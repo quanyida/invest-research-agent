@@ -9,11 +9,8 @@ from typing import Any, Sequence
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.agent.persist import (
-    RunFenced,
-    failed_message_payload,
-    mark_assistant_failed_in_session,
-)
+from app.agent.persist import RunFenced
+
 from app.db import session_scope, tenant_scope
 
 logger = logging.getLogger(__name__)
@@ -243,8 +240,8 @@ def sweep(
 ) -> list[tuple[QueueTicket, str]]:
     """回收租约过期的 running 任务：未超次数回队列，超次数判失败。
 
-    任务状态与消息状态在同一个事务里提交；扫尾 Worker 在两步之间宕机时
-    两者一起回滚，不会留下「任务失败、消息仍在运行」的孤儿。
+    阶段 3 起不再同步写 API 侧消息：失败态由 API Service 按 run_id 从
+    run_results 回填，这里只负责任务状态与收尾事件。
     """
     limit = max(1, int(max_attempts))
     recovered: list[tuple[QueueTicket, str]] = []
@@ -312,13 +309,7 @@ def sweep(
             if int(result.rowcount or 0) != 1:
                 continue
             if state == "failed":
-                mark_assistant_failed_in_session(
-                    db,
-                    ticket.message_id,
-                    "failed",
-                    code,
-                    message,
-                )
+                # 阶段 3 起不再改 API 侧消息；API 按 run_id 从 run_results 回填。
                 # 同一事务补两条事件：观战中的前端靠它立刻收尾，
                 # 否则要等 EVENT_TAIL_TIMEOUT_SECONDS（600 秒）才断开。
                 append_event_in_session(
@@ -352,68 +343,8 @@ def sweep(
                         "hours": int(retention_hours),
                     },
                 )
-            else:
-                db.execute(
-                    text(
-                        "update messages set status = 'queued'"
-                        " where id = :id and status = 'running'"
-                    ),
-                    {"id": str(ticket.message_id)},
-                )
             recovered.append((ticket, state))
     return recovered
-
-def _known_tenants(db: Session) -> list[tuple[str, str]]:
-    """跨租户作业的租户清单只能取自无 RLS 的 chat_runs。
-
-    messages / session_events 都是强制 RLS，没有 app.tenant_id 时一行也看不到。
-    """
-    rows = db.execute(text("select distinct tenant_id, user_id from chat_runs")).all()
-    return [(str(row[0]), str(row[1])) for row in rows]
-
-def _scope(db: Session, tenant_id: str, user_id: str) -> None:
-    db.execute(
-        text(
-            "select set_config('app.tenant_id', :tenant_id, true),"
-            " set_config('app.user_id', :user_id, true)"
-        ),
-        {"tenant_id": tenant_id, "user_id": user_id},
-    )
-
-def sweep_orphan_messages(timeout_seconds: float) -> int:
-    """把长期停在 running 且没有 chat_runs 的消息标记为失败。
-
-    ``/chat`` 不写 ``chat_runs``，所以租约回收扫不到它；这里是后台兜底。
-    messages 是强制 RLS，只能逐租户 set_config 后再更新；纯 /chat 租户
-    没有 chat_runs 行，其孤儿由读取时的 90 秒检测兜底。
-    """
-    timeout = max(0.0, float(timeout_seconds))
-    content, meta = failed_message_payload("CHAT_ORPHANED", "执行中断，请重试。")
-    marked = 0
-    with session_scope() as db:
-        for tenant_id, user_id in _known_tenants(db):
-            _scope(db, tenant_id, user_id)
-            result = db.execute(
-                text(
-                    "update messages m"
-                    "   set status = 'failed',"
-                    "       content = :content,"
-                    "       meta = m.meta || cast(:meta as jsonb),"
-                    "       updated_at = now()"
-                    " where m.status = 'running'"
-                    "   and m.updated_at < now() - (:timeout * interval '1 second')"
-                    "   and not exists ("
-                    "       select 1 from chat_runs r where r.message_id = m.id"
-                    "   )"
-                ),
-                {
-                    "content": content,
-                    "meta": json.dumps(meta, ensure_ascii=False),
-                    "timeout": timeout,
-                },
-            )
-            marked += int(result.rowcount or 0)
-    return marked
 
 def mark_events_expiring(
     tenant_id: uuid.UUID,
@@ -756,46 +687,52 @@ def run_for_request(
         ).mappings().first()
     return dict(row) if row is not None else None
 
-def load_message(
+def load_result(
     tenant_id: uuid.UUID,
     user_id: uuid.UUID,
-    message_id: uuid.UUID,
+    run_id: uuid.UUID,
 ) -> dict[str, Any] | None:
-    """?????????????????"""
+    """取回任务与它的最终结果；结果行可能尚未落库（仍在执行或已失败）。"""
     with tenant_scope(tenant_id, user_id) as db:
         row = db.execute(
             text(
-                "select id, role, content, status, meta"
-                "  from messages"
-                " where id = :id and tenant_id = :tenant_id"
+                "select r.id, r.tenant_id, r.user_id, r.conversation_id, r.message_id,"
+                "       r.run_type, r.attempt,"
+                "       r.status as run_status, r.turn as run_turn,"
+                "       r.error_code as run_error_code,"
+                "       r.error_message as run_error_message,"
+                "       res.status as result_status, res.answer, res.usage, res.meta,"
+                "       res.turn as result_turn, res.artifact_id,"
+                "       res.error_code as result_error_code,"
+                "       res.error_message as result_error_message"
+                "  from chat_runs r"
+                "  left join run_results res on res.run_id = r.id"
+                " where r.id = :id and r.tenant_id = :tenant_id"
+                "   and r.user_id = :user_id"
             ),
-            {"id": str(message_id), "tenant_id": str(tenant_id)},
+            {
+                "id": str(run_id),
+                "tenant_id": str(tenant_id),
+                "user_id": str(user_id),
+            },
         ).mappings().first()
     return dict(row) if row is not None else None
 
-def run_usage(
-    tenant_id: uuid.UUID,
-    user_id: uuid.UUID,
-    message_id: uuid.UUID,
-) -> dict[str, int]:
-    """? message ?????????/???????"""
-    with tenant_scope(tenant_id, user_id) as db:
-        tool_calls = db.execute(
-            text(
-                "select count(*) from tool_calls"
-                " where message_id = :id and tenant_id = :tenant_id"
-            ),
-            {"id": str(message_id), "tenant_id": str(tenant_id)},
-        ).scalar_one()
-        llm_calls = db.execute(
-            text(
-                "select count(*) from llm_calls"
-                " where message_id = :id and tenant_id = :tenant_id"
-            ),
-            {"id": str(message_id), "tenant_id": str(tenant_id)},
-        ).scalar_one()
-    return {"tool_calls": int(tool_calls or 0), "llm_calls": int(llm_calls or 0)}
+def pending_reconcile_messages(limit: int = 50) -> list[dict[str, Any]]:
+    """列出仍停在 queued/running 的助手消息，供 API 侧补偿回填。
 
+    跨租户扫描：函数在库里由 BYPASSRLS 角色持有，这里不带 tenant_scope，
+    调用方拿到 (tenant_id, user_id, message_id) 后再按租户回填。
+    """
+    with session_scope() as db:
+        rows = db.execute(
+            text(
+                "select tenant_id, user_id, message_id"
+                "  from pending_reconcile_messages(:limit)"
+            ),
+            {"limit": max(1, int(limit))},
+        ).mappings().all()
+    return [dict(row) for row in rows]
 def run_status(tenant_id: uuid.UUID, run_id: uuid.UUID) -> str | None:
     with session_scope() as db:
         return db.execute(

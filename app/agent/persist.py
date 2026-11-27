@@ -1,19 +1,17 @@
 from __future__ import annotations
 
+import json
 import logging
 import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select, text
-from sqlalchemy.orm import Session
+from sqlalchemy import text
 
 from app.agent.agent_state_store import save_state_in_session
 from app.db import tenant_scope
-from app.models import Conversation, Evidence, LlmCall, Message, ToolCall
-from app.shared.message_status import apply_failed_status
-from app.shared.message_text import failed_message_payload, message_preview
+from app.models import Evidence, LlmCall, ToolCall
 from app.tools.channels import resolve_channel
 
 logger = logging.getLogger(__name__)
@@ -169,26 +167,26 @@ def persist_turn(
     worker_id: str | None = None,
     attempt: int | None = None,
 ) -> tuple[bool | None, bool]:
-    """Write one turn and advance its run state in the same transaction."""
+    """落一轮执行数据，并在同一事务里推进任务终态。
+
+    阶段 3 起不再写 API 侧的 ``messages`` / ``conversations`` / ``usage_daily``：
+    最终回答落进 ``run_results``，由 API Service 按 run_id 幂等回填。
+    ``question`` 仅为保持调用方签名一致而保留。
+    """
+    del question
     token_prompt = sum(int(item.get("prompt_tokens") or 0) for item in llm_audits)
     token_completion = sum(int(item.get("completion_tokens") or 0) for item in llm_audits)
+    usage_payload = {
+        **json_safe(usage or {}),
+        "tool_calls": len(tool_audits),
+        "llm_calls": len(llm_audits),
+        "elapsed_ms": int(elapsed_ms or 0),
+        "prompt_tokens": token_prompt,
+        "completion_tokens": token_completion,
+        "total_tokens": token_prompt + token_completion,
+    }
 
     with tenant_scope(tenant_id, user_id) as db:
-        message = db.scalar(
-            select(Message).where(
-                Message.id == message_id,
-                Message.conversation_id == conversation_id,
-            )
-        )
-        if message is None:
-            raise RuntimeError("assistant message not found")
-        message.content = answer
-        message.status = status
-        # 合并而非覆盖：meta 里的 run_id / run_type 是刷新后接回放流的唯一线索，
-        # 被终态写入冲掉的话前端就再也找不到这条 run。
-        previous = message.meta if isinstance(message.meta, dict) else {}
-        message.meta = {**previous, **json_safe(meta)}
-
         for evidence in evidences:
             db.add(_evidence_row(tenant_id, user_id, message_id, evidence))
 
@@ -220,21 +218,6 @@ def persist_turn(
                 )
             )
 
-        conversation = db.scalar(select(Conversation).where(Conversation.id == conversation_id))
-        if conversation is not None:
-            conversation.updated_at = datetime.now(timezone.utc)
-            if conversation.title in {"", "新会话"}:
-                conversation.title = question[:36]
-            db.execute(
-                text(
-                    "update conversations "
-                    "set last_message_preview = coalesce(nullif(:preview, ''), last_message_preview), "
-                    "    message_count = (select count(*) from messages where conversation_id = :id) "
-                    "where id = :id"
-                ),
-                {"preview": message_preview(answer), "id": conversation_id},
-            )
-
         state_saved: bool | None = None
         if agent_state is not None and agent_state_version is not None:
             state_saved = save_state_in_session(
@@ -246,31 +229,6 @@ def persist_turn(
                 agent_state_version,
                 processed_message_id=message_id,
             )
-
-        db.execute(
-            text(
-                "insert into usage_daily (tenant_id, user_id, day, questions, tool_calls, llm_calls, failed, prompt_tokens, completion_tokens, total_latency_ms) "
-                "values (:tenant_id, :user_id, current_date, 1, :tool_calls, :llm_calls, :failed, :prompt_tokens, :completion_tokens, :total_latency_ms) "
-                "on conflict (tenant_id, user_id, day) do update set "
-                "questions = usage_daily.questions + 1, "
-                "tool_calls = usage_daily.tool_calls + excluded.tool_calls, "
-                "llm_calls = usage_daily.llm_calls + excluded.llm_calls, "
-                "failed = usage_daily.failed + excluded.failed, "
-                "prompt_tokens = usage_daily.prompt_tokens + excluded.prompt_tokens, "
-                "completion_tokens = usage_daily.completion_tokens + excluded.completion_tokens, "
-                "total_latency_ms = usage_daily.total_latency_ms + excluded.total_latency_ms"
-            ),
-            {
-                "tenant_id": tenant_id,
-                "user_id": user_id,
-                "tool_calls": len(tool_audits),
-                "llm_calls": len(llm_audits),
-                "failed": 0 if status == "done" else 1,
-                "prompt_tokens": token_prompt,
-                "completion_tokens": token_completion,
-                "total_latency_ms": elapsed_ms,
-            },
-        )
 
         run_finalized = False
         if run_id is not None:
@@ -307,66 +265,39 @@ def persist_turn(
                     ),
                     {"message_id": str(message_id)},
                 )
+                # 只有真正持有任务的一方才能写结果；被 fence 时整体回滚。
+                db.execute(
+                    text(
+                        "insert into run_results ("
+                        "    run_id, tenant_id, user_id, conversation_id, message_id,"
+                        "    run_type, status, answer, usage, meta, turn, updated_at"
+                        ") select :run_id, :tenant_id, :user_id, :conversation_id, :message_id,"
+                        "    coalesce((select run_type from chat_runs where id = :run_id), 'research'),"
+                        "    :status, :answer, cast(:usage as jsonb), cast(:meta as jsonb),"
+                        "    (select turn from chat_runs where id = :run_id), now()"
+                        " on conflict (run_id) do update set"
+                        "    status = excluded.status,"
+                        "    answer = excluded.answer,"
+                        "    usage = excluded.usage,"
+                        "    meta = excluded.meta,"
+                        "    turn = excluded.turn,"
+                        "    updated_at = now()"
+                    ),
+                    {
+                        "run_id": str(run_id),
+                        "tenant_id": str(tenant_id),
+                        "user_id": str(user_id),
+                        "conversation_id": str(conversation_id),
+                        "message_id": str(message_id),
+                        "status": status,
+                        "answer": answer,
+                        "usage": json.dumps(usage_payload, ensure_ascii=False),
+                        "meta": json.dumps(json_safe(meta or {}), ensure_ascii=False),
+                    },
+                )
             if not run_finalized:
                 raise RunFenced(
                     f"run {run_id} is not owned by worker {worker_id} (attempt {attempt})"
                 )
 
     return state_saved, run_finalized
-
-def mark_assistant_failed_in_session(
-    db: Session,
-    message_id: uuid.UUID,
-    status: str,
-    code: str,
-    message: str,
-) -> bool:
-    """在调用方事务内同步助手消息状态，供租约回收与任务状态一起提交。"""
-    row = db.scalar(select(Message).where(Message.id == message_id))
-    return apply_failed_status(row, status, code, message)
-
-def mark_assistant_failed(
-    tenant_id: uuid.UUID,
-    user_id: uuid.UUID,
-    message_id: uuid.UUID,
-    status: str,
-    code: str,
-    message: str,
-    *,
-    run_id: uuid.UUID | None = None,
-    worker_id: str | None = None,
-    attempt: int | None = None,
-) -> bool:
-    """把仍处于 running 的助手消息标记为失败，避免重启后留僵尸。
-
-    带 run fencing 时先确认自己仍是持有者：被接管的旧 Worker
-    不能把新持有者正在跑的消息改成失败。
-    """
-    try:
-        with tenant_scope(tenant_id, user_id) as db:
-            if run_id is not None and worker_id is not None and attempt is not None:
-                owned = db.execute(
-                    text(
-                        "select 1 from chat_runs"
-                        " where id = :id and worker_id = :worker_id"
-                        "   and attempt = :attempt and status = 'running'"
-                    ),
-                    {
-                        "id": str(run_id),
-                        "worker_id": worker_id,
-                        "attempt": int(attempt),
-                    },
-                ).first()
-                if owned is None:
-                    logger.warning(
-                        "run %s no longer owned by %s; skip failed mark",
-                        run_id,
-                        worker_id,
-                    )
-                    return False
-            return mark_assistant_failed_in_session(
-                db, message_id, status, code, message
-            )
-    except Exception:
-        logger.exception("failed to mark assistant message %s", message_id)
-        return False

@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent import run_queue
-from app.agent.persist import message_preview
+from app.shared.message_text import message_preview
 from app.api import chat
 
 TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")

@@ -14,7 +14,7 @@ from sqlalchemy import text
 from app.agent.agentscope_runtime import AgentScopeRunner
 from app.agent.history_client import fetch_history_rows
 from app.agent.loop import AgentLoop, ChatRun
-from app.agent.persist import RunFenced, mark_assistant_failed
+from app.agent.persist import RunFenced
 from app.agent.run_queue import (
     QueueTicket,
     append_event,
@@ -27,7 +27,6 @@ from app.agent.run_queue import (
     renew_lease,
     run_status,
     sweep,
-    sweep_orphan_messages,
 )
 from app.config import Settings, get_settings
 from app.db import tenant_scope
@@ -35,7 +34,6 @@ from app.db import tenant_scope
 logger = logging.getLogger(__name__)
 
 _LEGACY_DONE = object()
-ORPHAN_SWEEP_INTERVAL_SECONDS = 60.0
 EVENT_PURGE_INTERVAL_SECONDS = 600.0
 # 真流式下 delta 很密，落事件表前合并成小块，避免一轮产生上千行。
 _DELTA_FLUSH_CHARS = 200
@@ -69,7 +67,7 @@ async def _drain(*tasks: asyncio.Task[Any]) -> None:
         await asyncio.gather(*tasks, return_exceptions=True)
 
 def load_chat_run(ticket: QueueTicket, settings: Settings | None = None) -> ChatRun | None:
-    """还原本轮对话，并把助手消息切到 running。
+    """还原本轮对话；消息状态由 API 侧按 run_id 回填。
 
     阶段 2 增量 B 起不再回查 ``messages``：问题和轮次在创建 run 时写入
     ``chat_runs.question/turn``。``settings`` 参数保留，兼容既有调用方。
@@ -91,26 +89,6 @@ def load_chat_run(ticket: QueueTicket, settings: Settings | None = None) -> Chat
         if not question:
             return None
 
-        # 阶段 3 会把 running 状态的维护挪回 API 侧；这里只做一次轻量更新，
-        # 不再把整条消息加载成 ORM 对象。
-        if ticket.attempt > 1:
-            db.execute(
-                text(
-                    "update messages"
-                    "   set status = 'running', content = '', meta = '{}'::jsonb,"
-                    "       updated_at = now()"
-                    " where id = :id"
-                ),
-                {"id": str(ticket.message_id)},
-            )
-        else:
-            db.execute(
-                text(
-                    "update messages set status = 'running', updated_at = now()"
-                    " where id = :id"
-                ),
-                {"id": str(ticket.message_id)},
-            )
         turn = int(row.get("turn") or 1)
 
     return ChatRun(
@@ -176,7 +154,6 @@ class RunWorker:
     async def _loop(self, run_type: str) -> None:
         # 维护类任务只让 chat 组的第 0 个协程做，避免 N 个协程重复扫库。
         is_maintenance = run_type == "chat" and asyncio.current_task() is self._tasks[0]
-        last_orphan_sweep = 0.0
         last_event_purge = 0.0
         purge_interval = float(
             getattr(
@@ -206,16 +183,6 @@ class RunWorker:
                         )
 
                     now = time.monotonic()
-                    if now - last_orphan_sweep >= ORPHAN_SWEEP_INTERVAL_SECONDS:
-                        last_orphan_sweep = now
-                        orphans = await asyncio.to_thread(
-                            sweep_orphan_messages,
-                            self.settings.orphan_sweep_seconds,
-                        )
-                        if orphans:
-                            logger.warning(
-                                "marked %s orphan chat message(s) as failed", orphans
-                            )
                     if now - last_event_purge >= purge_interval:
                         last_event_purge = now
                         purged = await asyncio.to_thread(purge_expired_events)
@@ -419,18 +386,7 @@ class RunWorker:
                         "request_id": str(ticket.request_id),
                     },
                 )
-                await asyncio.to_thread(
-                    mark_assistant_failed,
-                    ticket.tenant_id,
-                    ticket.user_id,
-                    ticket.message_id,
-                    "error",
-                    type(exc).__name__,
-                    "回答生成失败，请重新提问。",
-                    run_id=ticket.run_id,
-                    worker_id=ticket.worker_id,
-                    attempt=ticket.attempt,
-                )
+
                 await asyncio.to_thread(
                     mark_events_expiring,
                     ticket.tenant_id,
@@ -476,18 +432,7 @@ class RunWorker:
                         "request_id": str(ticket.request_id),
                     },
                 )
-                await asyncio.to_thread(
-                    mark_assistant_failed,
-                    ticket.tenant_id,
-                    ticket.user_id,
-                    ticket.message_id,
-                    "error",
-                    "PERSIST_FAILED",
-                    "回答保存失败，请重新提问。",
-                    run_id=ticket.run_id,
-                    worker_id=ticket.worker_id,
-                    attempt=ticket.attempt,
-                )
+
                 await asyncio.to_thread(
                     mark_events_expiring,
                     ticket.tenant_id,

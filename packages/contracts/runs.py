@@ -47,5 +47,9 @@ class RunResult(BaseModel):
     message_id: uuid.UUID
     run_type: str
     usage: dict[str, Any] = Field(default_factory=dict)
+    meta: dict[str, Any] = Field(default_factory=dict)
+    turn: int | None = None
     artifact_id: uuid.UUID | None = None
     error: dict[str, Any] | None = None
+    # False 表示 run 已终态但结果行尚未写入；API 侧不能据此完成消息。
+    result_ready: bool = True

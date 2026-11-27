@@ -181,31 +181,51 @@ def get_run(run_id: uuid.UUID, request: Request) -> RunInfo:
 
 @router.get("/runs/{run_id}/result", response_model=RunResult)
 def get_result(run_id: uuid.UUID, request: Request) -> RunResult:
+    """取回一个 run 的最终结果。
+
+    ``result_ready`` 为 False 时表示 run 已达终态但 ``run_results`` 尚未写入，
+    API 侧不能据此把消息置为完成；失败状态仍从 ``chat_runs`` 带回，便于补偿。
+    """
     tenant_id, user_id = _scope(request)
-    run = run_queue.load_run(tenant_id, user_id, run_id)
-    if run is None:
+    row = run_queue.load_result(tenant_id, user_id, run_id)
+    if row is None:
         raise HTTPException(
             status_code=404,
             detail={"code": "NOT_FOUND", "message": "任务不存在"},
         )
-    message = run_queue.load_message(tenant_id, user_id, run["message_id"])
-    usage = run_queue.run_usage(tenant_id, user_id, run["message_id"])
-    status = str(run["status"])
+
+    run_status = str(row["run_status"])
+    result_status = row.get("result_status")
+    result_ready = result_status is not None
+    status = str(result_status or run_status)
     error = None
-    if status == "failed" or run.get("error_code"):
+    if status in {"failed", "cancelled", "error"}:
         error = {
-            "code": run.get("error_code") or "RUN_FAILED",
-            "message": run.get("error_message") or "",
+            "code": row.get("result_error_code")
+            or row.get("run_error_code")
+            or "RUN_FAILED",
+            "message": row.get("result_error_message")
+            or row.get("run_error_message")
+            or "",
         }
+
+    usage = row.get("usage") if isinstance(row.get("usage"), dict) else {}
+    meta = row.get("meta") if isinstance(row.get("meta"), dict) else {}
+    turn = row.get("result_turn")
+    if turn is None:
+        turn = row.get("run_turn")
     return RunResult(
-        run_id=run["id"],
+        run_id=row["id"],
         status=status,
-        answer=str(message["content"] or "") if message else "",
-        message_id=run["message_id"],
-        run_type=str(run["run_type"] or "research"),
-        usage=usage,
-        artifact_id=None,
+        answer=str(row.get("answer") or "") if result_ready else "",
+        message_id=row["message_id"],
+        run_type=str(row["run_type"] or "research"),
+        usage=dict(usage),
+        meta=dict(meta),
+        turn=int(turn) if turn is not None else None,
+        artifact_id=row.get("artifact_id"),
         error=error,
+        result_ready=result_ready,
     )
 
 def _resolve_cursor(after: int, request: Request) -> int:
