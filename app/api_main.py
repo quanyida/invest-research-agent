@@ -6,7 +6,6 @@ Agent 的执行逻辑在 ``app/agent_service_main.py``（:8001）。
 from __future__ import annotations
 
 import logging
-from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
@@ -16,7 +15,7 @@ from app.api.auth import me as auth_me, router as auth_router
 from app.api.catalog import router as catalog_router
 from app.api.chat import router as chat_router
 from app.api.conversations import router as conversations_router
-from app.api.health import router as health_router
+from app.shared.health import router as health_router
 from app.api.usage import router as usage_router
 from app.config import ROOT, get_settings
 
@@ -25,27 +24,10 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
 
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    settings = get_settings()
-    worker = None
-    if settings.run_worker_enabled:
-        # 延迟导入：API 层默认不依赖 Agent 执行栈，单进程开发时才加载。
-        from app.agent.run_worker import RunWorker
-
-        worker = RunWorker(settings)
-        await worker.start()
-    try:
-        yield
-    finally:
-        if worker is not None:
-            await worker.stop()
-
 app = FastAPI(
     title="投研 Agent",
     version="1.0.0",
     docs_url="/docs" if get_settings().is_dev else None,
-    lifespan=lifespan,
 )
 app.include_router(health_router)
 app.include_router(auth_router)

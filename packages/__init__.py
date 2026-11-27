@@ -1,0 +1,1 @@
+"""Shared, dependency-free service contracts (DTOs and enums only)."""

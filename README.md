@@ -31,7 +31,7 @@ cd invest-research-agent
 .\scripts\dev.ps1
 ```
 
-`dev.ps1` 会依次完成：启动容器、创建 `.venv`、安装依赖、初始化数据库、启动服务。
+`dev.ps1` 会依次完成：启动容器、创建 `.venv`、安装依赖、初始化数据库，然后同时启动 Agent Service（`:8001`）与 API Service（`:8000`）两个进程。
 
 打开 <http://127.0.0.1:8000/ui/>，在 `dev` 环境可以直接注册账号。
 
@@ -40,13 +40,24 @@ cd invest-research-agent
 
 ### 手动启动（等价步骤）
 
+API 与 Agent 是两个进程，需要两个终端（或先用 `Start-Job` 起 Agent）：
+
+```powershell
+# 终端 1：Agent Service（内部 API + Worker）
+.\.venv\Scripts\python.exe -m uvicorn app.agent_service_main:app --host 127.0.0.1 --port 8001
+
+# 终端 2：API Service（对外）
+.\.venv\Scripts\python.exe -m uvicorn app.api_main:app --host 127.0.0.1 --port 8000
+```
+
+首次初始化数据库仍按顺序执行：
+
 ```powershell
 docker compose up -d
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 Copy-Item .env.example .env
 .\.venv\Scripts\python.exe scripts\bootstrap_db.py
-.\.venv\Scripts\python.exe -m uvicorn app.api_main:app --host 127.0.0.1 --port 8000
 ```
 
 macOS / Linux：
@@ -58,6 +69,10 @@ source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
 python scripts/bootstrap_db.py
+
+# 终端 1
+uvicorn app.agent_service_main:app --host 127.0.0.1 --port 8001
+# 终端 2
 uvicorn app.api_main:app --host 127.0.0.1 --port 8000
 ```
 

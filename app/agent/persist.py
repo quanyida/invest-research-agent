@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import re
 import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -10,8 +9,11 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.agent.agent_state_store import save_state_in_session
 from app.db import tenant_scope
 from app.models import Conversation, Evidence, LlmCall, Message, ToolCall
+from app.shared.message_status import apply_failed_status
+from app.shared.message_text import failed_message_payload, message_preview
 from app.tools.channels import resolve_channel
 
 logger = logging.getLogger(__name__)
@@ -31,15 +33,6 @@ def json_safe(value: Any) -> Any:
     if isinstance(value, Decimal):
         return str(value)
     return value
-
-_PREVIEW_CITATION_RE = re.compile(r"[\[(（【]\s*E\s*\d+\s*[-–—]\s*\d+\s*[\])）】]")
-_PREVIEW_WHITESPACE_RE = re.compile(r"\s+")
-
-def message_preview(text: str, limit: int = 80) -> str:
-    """Remove citation markers and collapse whitespace for the conversation list."""
-    value = _PREVIEW_CITATION_RE.sub("", str(text or ""))
-    value = _PREVIEW_WHITESPACE_RE.sub(" ", value).strip()
-    return value[:limit]
 
 def run_terminal_status(status: str) -> str:
     """Map a message status to the chat_runs terminal status."""
@@ -244,21 +237,14 @@ def persist_turn(
 
         state_saved: bool | None = None
         if agent_state is not None and agent_state_version is not None:
-            result = db.execute(
-                text(
-                    "update conversations "
-                    "set agent_state = cast(:state as jsonb), "
-                    "agent_state_version = agent_state_version + 1, "
-                    "agent_state_updated_at = now() "
-                    "where id = :id and agent_state_version = :version"
-                ),
-                {
-                    "state": __import__("json").dumps(agent_state, ensure_ascii=False),
-                    "id": conversation_id,
-                    "version": agent_state_version,
-                },
+            state_saved = save_state_in_session(
+                db,
+                tenant_id,
+                user_id,
+                conversation_id,
+                agent_state,
+                agent_state_version,
             )
-            state_saved = int(result.rowcount or 0) == 1
 
         db.execute(
             text(
@@ -327,22 +313,6 @@ def persist_turn(
 
     return state_saved, run_finalized
 
-def failed_message_payload(
-    code: str,
-    message: str,
-) -> tuple[str, dict[str, Any]]:
-    content = (
-        "结论：本次回答未完成。\n"
-        "依据：服务端没有保存到可用的完整回答。\n"
-        "关键数据：本轮无关键数字。\n"
-        f"待确认：{message}"
-    )
-    meta = {
-        "error": {"code": code, "message": message},
-        "failed_at": datetime.now(timezone.utc).isoformat(),
-    }
-    return content, meta
-
 def mark_assistant_failed_in_session(
     db: Session,
     message_id: uuid.UUID,
@@ -352,16 +322,7 @@ def mark_assistant_failed_in_session(
 ) -> bool:
     """在调用方事务内同步助手消息状态，供租约回收与任务状态一起提交。"""
     row = db.scalar(select(Message).where(Message.id == message_id))
-    if row is None or row.status not in {"queued", "running"}:
-        return False
-    content, meta = failed_message_payload(code, message)
-    row.content = content
-    row.status = status
-    # 保留 run_id / run_type：失败后前端仍要能连回放看已生成的部分
-    previous = row.meta if isinstance(row.meta, dict) else {}
-    row.meta = {**previous, **meta}
-    row.updated_at = datetime.now(timezone.utc)
-    return True
+    return apply_failed_status(row, status, code, message)
 
 def mark_assistant_failed(
     tenant_id: uuid.UUID,

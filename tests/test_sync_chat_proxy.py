@@ -21,6 +21,7 @@ TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")
 USER = uuid.UUID("22222222-2222-2222-2222-222222222222")
 CONV = uuid.UUID("33333333-3333-3333-3333-333333333333")
 MESSAGE = uuid.UUID("44444444-4444-4444-4444-444444444444")
+RUN = uuid.UUID("66666666-6666-6666-6666-666666666666")
 REQUEST = uuid.UUID("55555555-5555-5555-5555-555555555555")
 
 
@@ -115,7 +116,7 @@ def test_chat_busy_returns_409(monkeypatch):
 
     with pytest.raises(Exception) as raised:
         chat._prepare_turn(
-            session, principal, body, "追问", REQUEST, MESSAGE, enqueue=False
+            session, principal, body, "追问", REQUEST, MESSAGE, run_id=RUN
         )
 
     detail = getattr(raised.value, "detail", {})

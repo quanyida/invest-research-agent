@@ -59,29 +59,33 @@ def enqueue(
     request_id: uuid.UUID,
     run_type: str = "research",
     priority: int | None = None,
+    run_id: uuid.UUID | None = None,
 ) -> uuid.UUID:
     """在调用方事务内写入一条待执行任务。
 
-    依赖 ``chat_runs_one_active`` 唯一索引保证同会话串行；
-    冲突会抛 ``IntegrityError``，由调用方转成 409。
+    ``request_id`` 是稳定的幂等键：同一次 API 请求因超时重试时不会创建
+    第二条 run，而是返回既有 run_id。依赖 ``chat_runs_request_id_uidx``。
+    ``chat_runs_one_active`` 仍保证同会话串行；该冲突会抛
+    ``IntegrityError``，由调用方转成 409。
 
     ``run_type`` 决定 worker 用哪一组协程消费它，也决定崩溃后是否重试。
     ``priority`` 越小越先被抢占；不传时 chat=10、research=100。
     """
-    run_id = uuid.uuid4()
+    resolved_run_id = run_id if run_id is not None else uuid.uuid4()
     resolved_priority = priority if priority is not None else (
         10 if run_type == "chat" else 100
     )
-    db.execute(
+    result = db.execute(
         text(
             "insert into chat_runs "
             "(id, tenant_id, user_id, conversation_id, message_id, request_id,"
             " run_type, priority) "
             "values (:id, :tenant_id, :user_id, :conversation_id, :message_id,"
-            " :request_id, :run_type, :priority)"
+            " :request_id, :run_type, :priority) "
+            "on conflict (request_id) do nothing"
         ),
         {
-            "id": str(run_id),
+            "id": str(resolved_run_id),
             "tenant_id": str(tenant_id),
             "user_id": str(user_id),
             "conversation_id": str(conversation_id),
@@ -91,7 +95,15 @@ def enqueue(
             "priority": int(resolved_priority),
         },
     )
-    return run_id
+    if int(result.rowcount or 0) == 1:
+        return resolved_run_id
+    existing = db.execute(
+        text("select id from chat_runs where request_id = :request_id"),
+        {"request_id": str(request_id)},
+    ).scalar_one_or_none()
+    if existing is None:
+        raise RuntimeError(f"enqueue idempotency lookup failed for {request_id}")
+    return existing
 
 def claim(
     worker_id: str,
@@ -619,7 +631,8 @@ def load_run(
     with session_scope() as db:
         row = db.execute(
             text(
-                "select id, message_id, conversation_id, run_type, status, attempt"
+                "select id, tenant_id, user_id, message_id, conversation_id,"
+                "       run_type, status, attempt, error_code, error_message"
                 "  from chat_runs"
                 " where id = :id and tenant_id = :tenant_id and user_id = :user_id"
             ),
@@ -667,6 +680,94 @@ def run_state(
             {"id": str(run_id), "tenant_id": str(tenant_id), "user_id": str(user_id)},
         ).fetchone()
     return str(row[0]) if row is not None else None
+
+def run_for_message(
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    message_id: uuid.UUID,
+) -> dict[str, Any] | None:
+    """按 message_id 取最近一条 run，供历史消息的孤儿判定使用。"""
+    with session_scope() as db:
+        row = db.execute(
+            text(
+                "select id, tenant_id, user_id, message_id, conversation_id,"
+                "       run_type, status, attempt, error_code, error_message"
+                "  from chat_runs"
+                " where message_id = :message_id"
+                "   and tenant_id = :tenant_id and user_id = :user_id"
+                " order by created_at desc limit 1"
+            ),
+            {
+                "message_id": str(message_id),
+                "tenant_id": str(tenant_id),
+                "user_id": str(user_id),
+            },
+        ).mappings().first()
+    return dict(row) if row is not None else None
+
+def run_for_request(
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    request_id: uuid.UUID,
+) -> dict[str, Any] | None:
+    """??????? run????????????"""
+    with session_scope() as db:
+        row = db.execute(
+            text(
+                "select id, tenant_id, user_id, message_id, conversation_id,"
+                "       run_type, status, attempt, error_code, error_message"
+                "  from chat_runs"
+                " where request_id = :request_id"
+                "   and tenant_id = :tenant_id and user_id = :user_id"
+                " limit 1"
+            ),
+            {
+                "request_id": str(request_id),
+                "tenant_id": str(tenant_id),
+                "user_id": str(user_id),
+            },
+        ).mappings().first()
+    return dict(row) if row is not None else None
+
+def load_message(
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    message_id: uuid.UUID,
+) -> dict[str, Any] | None:
+    """?????????????????"""
+    with tenant_scope(tenant_id, user_id) as db:
+        row = db.execute(
+            text(
+                "select id, role, content, status, meta"
+                "  from messages"
+                " where id = :id and tenant_id = :tenant_id"
+            ),
+            {"id": str(message_id), "tenant_id": str(tenant_id)},
+        ).mappings().first()
+    return dict(row) if row is not None else None
+
+def run_usage(
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    message_id: uuid.UUID,
+) -> dict[str, int]:
+    """? message ?????????/???????"""
+    with tenant_scope(tenant_id, user_id) as db:
+        tool_calls = db.execute(
+            text(
+                "select count(*) from tool_calls"
+                " where message_id = :id and tenant_id = :tenant_id"
+            ),
+            {"id": str(message_id), "tenant_id": str(tenant_id)},
+        ).scalar_one()
+        llm_calls = db.execute(
+            text(
+                "select count(*) from llm_calls"
+                " where message_id = :id and tenant_id = :tenant_id"
+            ),
+            {"id": str(message_id), "tenant_id": str(tenant_id)},
+        ).scalar_one()
+    return {"tool_calls": int(tool_calls or 0), "llm_calls": int(llm_calls or 0)}
 
 def run_status(tenant_id: uuid.UUID, run_id: uuid.UUID) -> str | None:
     with session_scope() as db:

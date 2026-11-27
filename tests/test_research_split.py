@@ -13,6 +13,8 @@ from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 
 from app.api import chat
+from app.clients.agent_client import AgentServiceUnavailable
+from packages.contracts import RunCreateResponse, SseEvent
 
 ROOT = Path(__file__).resolve().parents[1]
 TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")
@@ -21,22 +23,73 @@ RUN = uuid.UUID("33333333-3333-3333-3333-333333333333")
 MESSAGE = uuid.UUID("44444444-4444-4444-4444-444444444444")
 
 class _FakeDB:
+    """够用的 Session 替身：区分 count 查询与按 id 取消息。"""
+
     def __init__(self) -> None:
         self.added: list[object] = []
+        self.message: object | None = None
 
     def add(self, obj: object) -> None:
         self.added.append(obj)
+        if getattr(obj, "role", None) == "assistant":
+            self.message = obj
 
     def flush(self) -> None:
         return None
 
-    def scalar(self, _statement):
+    def scalar(self, statement):
+        sql = str(statement).lower()
+        if "count(" in sql:
+            return 0
+        if "from messages" in sql:
+            return self.message
         return None
 
 class _Request:
     def __init__(self, headers: dict[str, str] | None = None) -> None:
         self.headers = headers or {}
         self.cookies: dict[str, str] = {}
+
+class _FakeAgent:
+    def __init__(
+        self,
+        *,
+        run_id: uuid.UUID | None = None,
+        run_info: object | None = None,
+        events: list[SseEvent] | None = None,
+        error: Exception | None = None,
+    ) -> None:
+        self.run_id = run_id
+        self.run_info = run_info
+        self.events = list(events or [])
+        self.error = error
+        self.calls: list[tuple] = []
+
+    def create_run(self, run_type: str, payload) -> RunCreateResponse:
+        self.calls.append(("create_run", run_type, payload))
+        if self.error is not None:
+            raise self.error
+        return RunCreateResponse(
+            run_id=self.run_id or payload.run_id,
+            message_id=payload.message_id,
+            status="queued",
+        )
+
+    def get_run(self, tenant_id: uuid.UUID, user_id: uuid.UUID, run_id: uuid.UUID):
+        self.calls.append(("get_run", run_id))
+        return self.run_info
+
+    async def stream_events(
+        self,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
+        run_id: uuid.UUID,
+        *,
+        after_seq: int = 0,
+    ):
+        self.calls.append(("stream_events", run_id, after_seq))
+        for event in self.events:
+            yield event
 
 def _principal():
     return SimpleNamespace(tenant_id=TENANT, user_id=USER)
@@ -54,44 +107,65 @@ def _patch_request(monkeypatch) -> _FakeDB:
     monkeypatch.setattr(chat, "tenant_scope", fake_scope)
     return db
 
+def _use_agent(monkeypatch, agent: _FakeAgent) -> _FakeAgent:
+    monkeypatch.setattr(chat, "get_agent_client", lambda: agent)
+    return agent
+
 def test_research_returns_run_id_and_stream_url(monkeypatch):
     db = _patch_request(monkeypatch)
-    monkeypatch.setattr(chat.run_queue, "enqueue", lambda *_a, **_k: RUN)
+    agent = _use_agent(monkeypatch, _FakeAgent())
 
     payload = chat.research(chat.ChatBody(message="深度研究一下瑞芯微"), _Request())
 
-    assert payload["run_id"] == str(RUN)
-    assert payload["stream_url"] == f"/api/v1/runs/{RUN}/events"
-    assert uuid.UUID(payload["message_id"])
+    kind, run_type, request = agent.calls[0]
+    assert kind == "create_run"
+    assert run_type == "research"
+    run_id = str(request.run_id)
+    assert payload["run_id"] == run_id
+    assert payload["stream_url"] == f"/api/v1/runs/{run_id}/events"
+    assert payload["message_id"] == str(request.message_id)
     assert uuid.UUID(payload["conversation_id"])
     assistant = [item for item in db.added if getattr(item, "role", None) == "assistant"]
     assert len(assistant) == 1
     assert assistant[0].status == "queued"
     assert assistant[0].meta["run_type"] == "research"
+    assert assistant[0].meta["run_id"] == run_id
 
-def test_chat_enqueues_as_chat_type(monkeypatch):
-    """普通聊天也投队列，但 run_type=chat：崩溃后不重试。"""
+def test_chat_creates_chat_run(monkeypatch):
+    """普通聊天也建 run，但 run_type=chat：崩溃后不重试。"""
     db = _patch_request(monkeypatch)
-    seen: dict[str, object] = {}
-
-    def fake_enqueue(*_a, **kwargs):
-        seen.update(kwargs)
-        return RUN
-
-    monkeypatch.setattr(chat.run_queue, "enqueue", fake_enqueue)
+    agent = _use_agent(monkeypatch, _FakeAgent())
 
     response = chat.chat(chat.ChatBody(message="问题二"), _Request())
 
     assert isinstance(response, StreamingResponse)
-    assert seen.get("run_type") == "chat"
+    kind, run_type, request = agent.calls[0]
+    assert kind == "create_run"
+    assert run_type == "chat"
     assistant = [
         item for item in db.added if getattr(item, "role", None) == "assistant"
     ]
     assert len(assistant) == 1
-    # 投队列后状态是 queued，由 worker 抢占改成 running
+    # 建任务后状态是 queued，由 worker 抢占改成 running
     assert assistant[0].status == "queued"
     assert assistant[0].meta["run_type"] == "chat"
-    assert assistant[0].meta["run_id"] == str(RUN)
+    assert assistant[0].meta["run_id"] == str(request.run_id)
+
+def test_chat_marks_message_failed_when_agent_unavailable(monkeypatch):
+    db = _patch_request(monkeypatch)
+    _use_agent(monkeypatch, _FakeAgent(error=AgentServiceUnavailable("down")))
+
+    with pytest.raises(HTTPException) as raised:
+        chat.chat(chat.ChatBody(message="问题"), _Request())
+
+    assert raised.value.status_code == 503
+    assert raised.value.detail["code"] == "AGENT_UNAVAILABLE"
+    assistant = [
+        item for item in db.added if getattr(item, "role", None) == "assistant"
+    ]
+    assert len(assistant) == 1
+    assert assistant[0].status == "failed"
+    assert assistant[0].meta["run_id"]
 
 def test_only_one_replay_endpoint_remains():
     """回放入口只保留 /runs/{run_id}/events。
@@ -105,7 +179,6 @@ def test_only_one_replay_endpoint_remains():
     assert "/api/v1/research/{run_id}/stream" not in paths
     assert "/api/v1/messages/{message_id}/events" not in paths
 
-
 def test_cursor_takes_max_of_query_and_header():
     assert chat._resolve_cursor(3, _Request(headers={"last-event-id": "7"})) == 7
     assert chat._resolve_cursor(9, _Request(headers={"last-event-id": "7"})) == 9
@@ -114,91 +187,31 @@ def test_cursor_takes_max_of_query_and_header():
 def test_run_events_rejects_foreign_run(monkeypatch):
     """别人的 run 一律 404，不泄露存在性。"""
     _patch_request(monkeypatch)
-    monkeypatch.setattr(chat.run_queue, "load_run", lambda *_a, **_k: None)
+    _use_agent(monkeypatch, _FakeAgent(run_info=None))
 
     with pytest.raises(HTTPException) as raised:
         chat.run_events(RUN, _Request(), after_seq=0)
 
     assert raised.value.status_code == 404
 
-def test_chat_run_first_replay_uses_last_snapshot(monkeypatch):
-    """chat 首帧恢复只吐最后一条 snapshot，不逐条重绘。
-
-    只验证分流决策：chat + after_seq=0 时查一次 last_snapshot，
-    并把游标退到快照前一条；不跑完整流（那需要真实终态）。
-    """
+def test_sse_proxy_preserves_event_ids(monkeypatch):
     _patch_request(monkeypatch)
-    calls: list[tuple] = []
-
-    def fake_snapshot(tenant_id, user_id, run_id):
-        calls.append((tenant_id, user_id, run_id))
-        return {"id": 42, "event": "snapshot", "data": {"text": "已生成的内容"}}
-
-    monkeypatch.setattr(chat.run_queue, "last_snapshot", fake_snapshot)
-    monkeypatch.setattr(chat, "_tail_run", lambda *a, **k: _empty_stream())
-
-    run = {
-        "id": RUN,
-        "message_id": MESSAGE,
-        "conversation_id": UUID("00000000-0000-0000-0000-0000000000cc"),
-        "run_type": "chat",
-        "status": "running",
-        "attempt": 1,
-    }
-
-    seen: dict[str, object] = {}
-
-    def capture_tail(principal, run_id, run_type, cursor):
-        seen.update(run_type=run_type, cursor=cursor)
-        return _empty_stream()
-
-    monkeypatch.setattr(chat, "_tail_run", capture_tail)
+    events = [
+        SseEvent(id=1, event="delta", data={"text": "a"}),
+        SseEvent(id=2, event="delta", data={"text": "b"}),
+        SseEvent(id=None, event="done", data={"status": "done"}),
+    ]
+    agent = _use_agent(monkeypatch, _FakeAgent(run_info=SimpleNamespace(), events=events))
 
     async def drain():
-        chunks = []
-        async for chunk in chat._replay_run(_principal(), run, 0):
-            chunks.append(chunk)
-        return chunks
+        return [chunk async for chunk in chat._replay_run(_principal(), RUN, 5)]
 
-    asyncio.run(drain())
+    chunks = asyncio.run(drain())
 
-    assert calls == [(TENANT, USER, RUN)], "chat 的 after_seq=0 应该查一次最后快照"
-    # 游标退到快照前一条，让重放把它吐出来
-    assert seen == {"run_type": "chat", "cursor": 41}
-
-
-def _empty_stream():
-    async def _gen():
-        if False:  # pragma: no cover
-            yield ""
-
-    return _gen()
-
-
-def test_research_run_does_not_snapshot(monkeypatch):
-    """research 逐条重放，不查快照。"""
-    _patch_request(monkeypatch)
-    calls: list[int] = []
-    monkeypatch.setattr(
-        chat.run_queue, "last_snapshot", lambda *a, **k: calls.append(1) or None
-    )
-    monkeypatch.setattr(chat, "_tail_run", lambda *a, **k: _empty_stream())
-
-    run = {
-        "id": RUN,
-        "message_id": MESSAGE,
-        "conversation_id": UUID("00000000-0000-0000-0000-0000000000cc"),
-        "run_type": "research",
-        "status": "running",
-        "attempt": 1,
-    }
-
-    async def drain():
-        async for _ in chat._replay_run(_principal(), run, 0):
-            pass
-
-    asyncio.run(drain())
-    assert calls == [], "research 不该走快照路径"
+    assert agent.calls == [("stream_events", RUN, 5)]
+    assert chunks[0].startswith("id: 1\nevent: delta")
+    assert chunks[1].startswith("id: 2\nevent: delta")
+    assert chunks[2].startswith("event: done")
 
 def test_entry_points_renamed():
     assert (ROOT / "app" / "api_main.py").is_file()
@@ -230,20 +243,27 @@ def test_api_layer_does_not_import_agentscope():
     assert offenders == []
 
 def test_api_layer_does_not_import_agent_service():
+    """API 层只能通过 AgentClient 访问 Agent，不能 import 其业务模块。"""
     paths = [ROOT / "app" / "api_main.py", *sorted((ROOT / "app" / "api").glob("*.py"))]
-    offenders = [
-        path.name
-        for path in paths
-        if "from app.agent_service" in path.read_text(encoding="utf-8")
-    ]
+    offenders: list[str] = []
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        tokens = ("from app.agent ", "from app.agent.", "import app.agent", "from app.agent_service", "import app.agent_service")
+        if any(token in text for token in tokens):
+            offenders.append(path.name)
     assert offenders == []
 
-def test_agent_service_only_runs_the_worker():
-    """Agent Service 不再暴露 /execute：API 与它只通过数据库通信。"""
+def test_agent_service_exposes_internal_api():
+    """Agent Service 只对内提供 run 创建/查询/事件流，不再暴露 /execute。"""
     from app.agent_service_main import app
 
     paths = {route.path for route in app.routes}
     assert "/execute" not in paths, "同步转发端点已删除"
+    assert "/internal/v1/chat-runs" in paths
+    assert "/internal/v1/research-runs" in paths
+    assert "/internal/v1/runs/{run_id}" in paths
+    assert "/internal/v1/runs/{run_id}/result" in paths
+    assert "/internal/v1/runs/{run_id}/events" in paths
     assert "/healthz" in paths
     assert "/readyz" in paths
 

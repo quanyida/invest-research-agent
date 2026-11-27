@@ -6,6 +6,7 @@ import uuid
 from typing import Any
 
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from agentscope.state import AgentState
 
@@ -75,6 +76,49 @@ def state_was_truncated(state: AgentState) -> bool:
         )
     return TRUNCATED_MARKER in text
 
+_UPSERT_STATE_SQL = (
+    "insert into conversation_memories "
+    "  (conversation_id, tenant_id, user_id, agent_state, "
+    "   agent_state_version, agent_state_updated_at, updated_at) "
+    "values (:id, :tenant_id, :user_id, cast(:state as jsonb), "
+    "        :next_version, now(), now()) "
+    "on conflict (conversation_id) do update "
+    "  set agent_state = excluded.agent_state, "
+    "      agent_state_version = conversation_memories.agent_state_version + 1, "
+    "      agent_state_updated_at = now(), "
+    "      updated_at = now() "
+    "  where conversation_memories.agent_state_version = :version"
+)
+
+
+def save_state_in_session(
+    db: Session,
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    conversation_id: uuid.UUID,
+    payload: dict[str, Any],
+    expected_version: int,
+) -> bool:
+    """Write AgentState with an optimistic version check.
+
+    Callers that already hold a transaction (``persist_turn``) reuse this so the
+    state write commits together with the turn. Returns False on a version
+    conflict so the caller can report ``agent_state_conflict``.
+    """
+    result = db.execute(
+        text(_UPSERT_STATE_SQL),
+        {
+            "id": str(conversation_id),
+            "tenant_id": str(tenant_id),
+            "user_id": str(user_id),
+            "state": json.dumps(payload, ensure_ascii=False),
+            "next_version": int(expected_version) + 1,
+            "version": int(expected_version),
+        },
+    )
+    return int(result.rowcount or 0) == 1
+
+
 class AgentStateStore:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -91,7 +135,7 @@ class AgentStateStore:
                 row = db.execute(
                     text(
                         "select agent_state, agent_state_version "
-                        "from conversations where id = :id"
+                        "from conversation_memories where conversation_id = :id"
                     ),
                     {"id": str(conversation_id)},
                 ).mappings().first()
@@ -138,21 +182,14 @@ class AgentStateStore:
     ) -> bool:
         try:
             with tenant_scope(tenant_id, user_id) as db:
-                result = db.execute(
-                    text(
-                        "update conversations "
-                        "set agent_state = cast(:state as jsonb), "
-                        "agent_state_version = agent_state_version + 1, "
-                        "agent_state_updated_at = now() "
-                        "where id = :id and agent_state_version = :version"
-                    ),
-                    {
-                        "state": json.dumps(payload, ensure_ascii=False),
-                        "id": str(conversation_id),
-                        "version": int(expected_version),
-                    },
+                return save_state_in_session(
+                    db,
+                    tenant_id,
+                    user_id,
+                    conversation_id,
+                    payload,
+                    expected_version,
                 )
-                return int(result.rowcount or 0) == 1
         except Exception:
             logger.exception("agent state save failed for conversation %s", conversation_id)
             return False

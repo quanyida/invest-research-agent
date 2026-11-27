@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 from app.agent.answer_guard import verify_payload
-from app.agent.citation_support import build_citation_support
+from app.shared.citation_support import build_citation_support
 from app.agent.verify import VerifyResult
 from app.api.conversations import _message_payload
 

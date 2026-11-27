@@ -5,7 +5,7 @@ from typing import Any
 
 from app.agent.answer_format import SECTION_PATTERNS
 from app.agent.context import degraded_answer, no_evidence_answer
-from app.agent.citation_support import build_citation_support
+from app.shared.citation_support import build_citation_support
 from app.agent.verify import VerifyResult, repair_citations, verify_answer, verify_raw_answer
 
 @dataclass

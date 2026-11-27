@@ -114,6 +114,8 @@ class Settings:
     event_poll_seconds: float
     event_tail_timeout_seconds: float
     agent_service_url: str
+    agent_internal_token: str
+    agent_internal_timeout_seconds: float
     chat_timeout_seconds: float
     orphan_threshold_seconds: float
     orphan_sweep_seconds: float
@@ -197,6 +199,8 @@ def get_settings() -> Settings:
         event_poll_seconds=_float("EVENT_POLL_SECONDS", 0.05),
         event_tail_timeout_seconds=_float("EVENT_TAIL_TIMEOUT_SECONDS", 600.0),
         agent_service_url=os.getenv("AGENT_SERVICE_URL", "http://127.0.0.1:8001").rstrip("/"),
+        agent_internal_token=os.getenv("AGENT_INTERNAL_TOKEN", "dev-internal-token"),
+        agent_internal_timeout_seconds=_float("AGENT_INTERNAL_TIMEOUT_SECONDS", 10.0),
         chat_timeout_seconds=_float("CHAT_TIMEOUT_SECONDS", 60.0),
         orphan_threshold_seconds=_float("ORPHAN_THRESHOLD_SECONDS", 90.0),
         orphan_sweep_seconds=_float("ORPHAN_SWEEP_SECONDS", 3600.0),

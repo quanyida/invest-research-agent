@@ -330,17 +330,16 @@ def test_single_event_helper_keeps_old_signature():
 
 @pytest.mark.asyncio
 async def test_replay_uses_last_snapshot_only_for_legacy_chat(monkeypatch):
-    from app.api import chat
+    from app.agent import internal_api
 
     seen: list[int] = []
 
-    async def fake_tail(principal, run_id, run_type, cursor):
+    async def fake_tail(tenant_id, user_id, run_id, cursor):
         seen.append(cursor)
         if False:  # pragma: no cover
             yield ""
 
-    monkeypatch.setattr(chat, "_tail_run", fake_tail)
-    principal = SimpleNamespace(tenant_id=TENANT, user_id=USER)
+    monkeypatch.setattr(internal_api, "_tail_run", fake_tail)
     run = {
         "id": RUN,
         "run_type": "chat",
@@ -349,20 +348,18 @@ async def test_replay_uses_last_snapshot_only_for_legacy_chat(monkeypatch):
     }
 
     monkeypatch.setattr(
-        chat.run_queue,
+        internal_api.run_queue,
         "last_snapshot",
         lambda *a, **k: {"id": 42, "event": "snapshot", "data": {"text": "历史全文"}},
     )
-    chunks = [chunk async for chunk in chat._replay_run(principal, run, 0)]
+    chunks = [chunk async for chunk in internal_api._replay_run(TENANT, USER, run, 0)]
     assert chunks[0].startswith("event: meta")
     assert seen == [41], "历史 run 从最后一条 snapshot 的前一条开始回放"
 
     seen.clear()
-    monkeypatch.setattr(chat.run_queue, "last_snapshot", lambda *a, **k: None)
-    [chunk async for chunk in chat._replay_run(principal, run, 0)]
+    monkeypatch.setattr(internal_api.run_queue, "last_snapshot", lambda *a, **k: None)
+    [chunk async for chunk in internal_api._replay_run(TENANT, USER, run, 0)]
     assert seen == [0], "新 run 没有 snapshot，从 0 开始按 delta 回放"
-
-
 def test_read_events_uses_after_cursor_and_id_order():
     from app.agent import run_queue
 

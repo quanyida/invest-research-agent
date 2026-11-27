@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -8,8 +9,9 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import case, select, text
 
-from app.agent.citation_support import build_citation_support
-from app.agent.persist import mark_assistant_failed_in_session
+from app.clients.agent_client import AgentServiceError, get_agent_client
+from app.shared.citation_support import build_citation_support
+from app.shared.message_status import apply_failed_status
 from app.api.deps import check_origin, require_principal
 from app.config import get_settings
 from app.db import tenant_scope
@@ -18,6 +20,7 @@ from app.tools.channels import resolve_channel
 from app.tools.registry import get_tool
 from app.tools.source_registry import apply_source_naming
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/conversations", tags=["conversations"])
 
 
@@ -56,7 +59,8 @@ def _last_message_payload(row: Any) -> dict | None:
 def _mark_orphan_messages(db: Any, rows: list[Message]) -> int:
     """把超时的 running 消息就地标为失败。
 
-    只处理没有 chat_runs 的记录：research 任务由租约回收负责。
+    只有确认 Agent 侧没有对应 run 时才落失败态；Agent Service 不可用时
+    跳过本轮，宁可暂时保留 running，也不能把仍在执行的任务误杀。
     """
     threshold = max(0.0, float(get_settings().orphan_threshold_seconds))
     now = datetime.now(timezone.utc)
@@ -66,15 +70,23 @@ def _mark_orphan_messages(db: Any, rows: list[Message]) -> int:
             continue
         if (now - row.updated_at).total_seconds() <= threshold:
             continue
-        has_run = db.scalar(
-            text("select count(*) from chat_runs where message_id = :id"),
-            {"id": str(row.id)},
-        )
-        if has_run:
+        try:
+            run = get_agent_client().run_for_message(
+                row.tenant_id,
+                row.user_id,
+                row.id,
+            )
+        except AgentServiceError:
+            logger.warning(
+                "agent service unavailable; skip orphan check for %s",
+                row.id,
+                exc_info=True,
+            )
             continue
-        if mark_assistant_failed_in_session(
-            db,
-            row.id,
+        if run is not None:
+            continue
+        if apply_failed_status(
+            row,
             "failed",
             "CHAT_ORPHANED",
             "执行中断，请重试。",

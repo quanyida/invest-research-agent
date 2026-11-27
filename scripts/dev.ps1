@@ -1,4 +1,4 @@
-# 一键启动本地开发环境：依赖容器 -> Python 依赖 -> 数据库初始化 -> Web 服务
+# 一键启动本地开发环境：依赖容器 -> Python 依赖 -> 数据库初始化 -> API + Agent 两个进程
 # 用法：.\scripts\dev.ps1
 # 可选：-SkipDocker（已有 PostgreSQL/Redis）、-SkipInstall（依赖已装好）、-Port 8080
 param(
@@ -51,8 +51,26 @@ Write-Host '初始化数据库（可重复执行）…'
 if ($LASTEXITCODE -ne 0) { throw '数据库初始化失败。' }
 
 Write-Host ''
-Write-Host "服务地址：http://127.0.0.1:$Port/ui/"
-Write-Host '按 Ctrl+C 停止。'
-# 单进程开发：Worker 跑在 API 进程内。生产用 api_main(8000) + agent_service_main(8001) 两个进程。
-$env:RUN_WORKER_ENABLED = 'true'
-& $python -m uvicorn app.api_main:app --host 127.0.0.1 --port $Port
+Write-Host "API 地址：http://127.0.0.1:$Port/ui/"
+Write-Host 'Agent 内部 API：http://127.0.0.1:8001/internal/v1'
+Write-Host '按 Ctrl+C 停止（API 与 Agent 两个进程）。'
+
+if (-not $env:AGENT_SERVICE_URL) { $env:AGENT_SERVICE_URL = 'http://127.0.0.1:8001' }
+$agentLog = Join-Path $env:TEMP 'invest-agent-service.out.log'
+$agentErr = Join-Path $env:TEMP 'invest-agent-service.err.log'
+$agent = Start-Process -FilePath $python -ArgumentList @(
+    '-m', 'uvicorn', 'app.agent_service_main:app',
+    '--host', '127.0.0.1', '--port', '8001'
+) -WindowStyle Hidden -PassThru -RedirectStandardOutput $agentLog -RedirectStandardError $agentErr
+
+try {
+    Start-Sleep -Seconds 2
+    if ($agent.HasExited) {
+        Write-Host "Agent Service 启动失败，查看日志：$agentErr"
+    }
+    & $python -m uvicorn app.api_main:app --host 127.0.0.1 --port $Port
+} finally {
+    if ($agent -and -not $agent.HasExited) {
+        $agent.Kill()
+    }
+}

@@ -1,0 +1,108 @@
+# 服务间契约（Agent 内部 HTTP API）
+
+> 状态：阶段 1 已落地。API Service 通过 `AgentClient`（`app/clients/agent_client/client.py`）
+> 调用 Agent Service。所有请求必须携带 `X-Internal-Token`，并用 `X-Tenant-Id` / `X-User-Id`
+> 透传租户与用户；请求体里的 `tenant_id`/`user_id` 必须与请求头一致，否则 403。
+
+## 鉴权与错误码
+
+| HTTP | code | 场景 |
+|---|---|---|
+| 401 | `UNAUTHORIZED` | 缺少或错误的 `X-Internal-Token` |
+| 400 | `BAD_SCOPE` | 缺少或非法的租户/用户头 |
+| 403 | `SCOPE_MISMATCH` | 请求头与请求体的租户/用户不一致 |
+| 400 | `IDEMPOTENCY_MISMATCH` | `Idempotency-Key` 与 `request_id` 不一致 |
+| 409 | `CONVERSATION_BUSY` | 同会话已有活跃 run（`chat_runs_one_active`） |
+| 404 | `NOT_FOUND` | run/message 不存在或不属于当前租户 |
+
+## 一、端点
+
+### 创建 Chat / Research Run
+
+`POST /internal/v1/chat-runs`
+`POST /internal/v1/research-runs`
+
+请求头：`Idempotency-Key: <request_id>`（必须与请求体的 `request_id` 相同）。
+
+```json
+{
+  "tenant_id": "uuid",
+  "user_id": "uuid",
+  "conversation_id": "uuid",
+  "message_id": "uuid",
+  "request_id": "uuid",
+  "run_id": "uuid",
+  "question": "string",
+  "client_request_id": "string|null"
+}
+```
+
+- `run_id` 由 API 预先生成，Agent 以它作为 run 主键。
+- 同一 `request_id` 再次提交返回既有 run（`idempotent=true`），不会重复入队。
+- 不传历史消息：正常聊天由 Agent 从自己的记忆恢复；历史只在记忆初始化/重建时按需获取
+  （阶段 2 实现历史导出接口）。
+
+返回：
+
+```json
+{"run_id":"uuid","message_id":"uuid","status":"queued","idempotent":false}
+```
+
+### 查询 Run 状态
+
+`GET /internal/v1/runs/{run_id}`
+
+```json
+{"run_id":"uuid","tenant_id":"uuid","user_id":"uuid","conversation_id":"uuid",
+ "message_id":"uuid","run_type":"chat|research",
+ "status":"queued|running|done|failed|cancelled",
+ "attempt":1,"error_code":null,"error_message":null}
+```
+
+### 按消息查 Run
+
+`GET /internal/v1/runs/by-message/{message_id}` —— 返回同上；不存在时 404。
+API 会话列表用它判断 pending 消息是否还有对应任务。
+
+### 查询最终结果
+
+`GET /internal/v1/runs/{run_id}/result`
+
+```json
+{"run_id":"uuid","status":"done","answer":"完整正文（含引用标记）",
+ "message_id":"uuid","run_type":"chat|research",
+ "usage":{"tool_calls":6,"llm_calls":4},
+ "artifact_id":null,"error":null}
+```
+
+> 阶段 1 过渡：`answer` 仍从共享库的 `messages` 读取，`artifact_id` 固定为 null；
+> 阶段 3 改为从 Agent 侧结果读取。
+
+### 订阅事件（SSE）
+
+`GET /internal/v1/runs/{run_id}/events?after_seq=0`
+
+- `text/event-stream`；首帧 `meta`，随后按 `session_events.id` 升序输出。
+- 每帧带 `id:` 作为游标；支持 `Last-Event-ID` 与 `after_seq`（取较大值）。
+- 历史 `chat` run 且游标为 0 时，只回放最后一条 `snapshot` 及其后事件；新 run 没有
+  snapshot，从 0 开始按 delta 回放。
+- 终态 `done`/`error` 后关流；`EVENT_TAIL_TIMEOUT_SECONDS` 到点也会关流，
+  由前端带 `Last-Event-ID` 重连续看。
+
+### 研究报告
+
+`GET /internal/v1/reports/{artifact_id}` —— **尚未实现**。当前代码库没有 report/artifact
+表，阶段 2/后续建表后再补契约，不提前伪造接口。
+
+## 二、幂等与对账
+
+- 创建 run：`request_id` 唯一 + `Idempotency-Key`；HTTP 超时后可用同一键重试。
+- 结果查询：按 `run_id` 可重复读取；API 重启后可回拉。
+- 阶段 1 仍由 Worker 在共享库写最终回答；阶段 3 改为 API 按 `run_id` 幂等回填。
+- 阶段 3 增加对账 Worker：扫描长时间 `queued/running` 的消息，按 run 状态补偿。
+
+## 三、边界规则
+
+- API Service 不 import Agent 业务模块；Agent Service 不 import API 业务模块。
+- 只共享 `packages/contracts`（DTO / SSE 帧），其中不含 DB / ORM / 业务逻辑。
+- 任一服务重启不破坏另一服务数据：结果按 `run_id` 可回拉，SSE 断开不影响后台执行。

@@ -1,9 +1,10 @@
 """Agent Service 入口（:8001）。
 
-只做一件事：后台消费 chat_runs 队列，用 RunWorker 执行任务、写 session_events。
-API 层不直接调用这里，两者只通过数据库通信。
-
+对 API Service 提供内网 HTTP API 与 SSE；同时启动 RunWorker 消费队列。
 只绑定内网地址（``127.0.0.1:8001``），不对外暴露。
+
+阶段 5 会把 Worker 拆成独立进程；本阶段先保持单进程启动，行为与拆进程等价：
+API Service 不再启动 Worker，也不再直接碰 ``chat_runs`` / ``session_events``。
 """
 from __future__ import annotations
 
@@ -12,15 +13,15 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.agent.internal_api import router as internal_router
 from app.agent.run_worker import RunWorker
-from app.api.health import router as health_router
+from app.shared.health import router as health_router
 from app.config import get_settings
 
 logging.basicConfig(
     level=getattr(logging, get_settings().log_level, logging.INFO),
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
-
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -31,7 +32,6 @@ async def lifespan(_: FastAPI):
     finally:
         await worker.stop()
 
-
 app = FastAPI(
     title="投研 Agent Service",
     version="1.0.0",
@@ -39,3 +39,4 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(health_router)
+app.include_router(internal_router)
