@@ -35,6 +35,8 @@ from app.agent.agent_state_store import (
     detect_gap,
     ensure_turn_marks,
     mark_gap,
+    mark_rebuild_pending,
+    rebuild_pending,
     record_saved_turn,
     reset_turn_marks,
     state_was_truncated,
@@ -338,6 +340,7 @@ class AgentScopeRunner:
             "audit": None,
             "gap_turns": list(gap_turns),
             "rebuild_reason": "",
+            "rebuild_failed": False,
         }
         try:
             turns = await asyncio.to_thread(
@@ -354,9 +357,11 @@ class AgentScopeRunner:
             )
             turns = []
             info["history_source"] = "unavailable"
+            info["rebuild_failed"] = True
         if not turns and getattr(run, "history", None):
             turns = turns_from_history(run.history)
             info["history_source"] = "run_history"
+            info["rebuild_failed"] = False
         early, recent = split_history(
             turns, max(1, int(self.settings.history_turns))
         )
@@ -384,6 +389,7 @@ class AgentScopeRunner:
             )
             info["summary_skipped"] = True
             info["summary_skip_reason"] = type(exc).__name__
+            info["rebuild_failed"] = True
             return "", recent_messages, info
         info["audit"] = audit
         info["summary_calls"] = int((audit or {}).get("calls") or 0)
@@ -425,6 +431,10 @@ class AgentScopeRunner:
         if not self.settings.agent_state_save:
             state_skipped = True
             skip_reason = "state_disabled"
+        elif meta.get("agent_state_rebuild_failed") and int(state_version or 0) > 0:
+            # 重建失败时保留旧 AgentState：本轮不写，下一轮继续重试。
+            state_skipped = True
+            skip_reason = "rebuild_failed"
         elif agent is None:
             state_skipped = True
             skip_reason = "agent_unavailable"
@@ -492,6 +502,14 @@ class AgentScopeRunner:
         rebuild_reason = "state_missing" if state_rebuilt else ""
         loaded_released = 0
         gap_turns: list[int] = []
+        if state is not None and rebuild_pending(state):
+            logger.warning(
+                "agent state for conversation %s has a pending rebuild; retrying",
+                run.conversation_id,
+            )
+            state = None
+            state_rebuilt = True
+            rebuild_reason = "state_rebuild_pending"
         if state is not None and state_was_truncated(state):
             logger.warning(
                 "agent state for conversation %s contains fallback truncation; "
@@ -523,7 +541,10 @@ class AgentScopeRunner:
             )
             if summary:
                 state.summary = summary
-            reset_turn_marks(state, ctx.turn)
+            if rebuild_info.get("rebuild_failed"):
+                mark_rebuild_pending(state, ctx.turn)
+            else:
+                reset_turn_marks(state, ctx.turn)
             mark_gap(state, gap_turns)
         else:
             mark_gap(state, gap_turns)
@@ -538,6 +559,7 @@ class AgentScopeRunner:
             "agent_state_version": state_version,
             "agent_state_rebuilt": state_rebuilt,
             "agent_state_rebuild_reason": rebuild_reason,
+            "agent_state_rebuild_failed": bool(rebuild_info.get("rebuild_failed")),
             "agent_state_gap_turns": gap_turns,
             "agent_state_summary_turns": rebuild_info.get("summary_turns", []),
             "agent_state_summary_chars": rebuild_info.get("summary_chars", 0),

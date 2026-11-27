@@ -212,6 +212,7 @@ TURNS_KEY = "agent_state_saved_turns"
 BASE_TURN_KEY = "agent_state_base_turn"
 TRACKING_KEY = "agent_state_turn_tracking"
 GAP_KEY = "agent_state_gap_turns"
+REBUILD_PENDING_KEY = "agent_state_rebuild_pending"
 
 def ensure_turn_marks(state: AgentState, turn: int) -> None:
     """Initialize turn tracking for states saved before this feature existed.
@@ -233,6 +234,24 @@ def reset_turn_marks(state: AgentState, turn: int) -> None:
     context[BASE_TURN_KEY] = max(0, int(turn) - 1)
     context[TURNS_KEY] = []
     context[GAP_KEY] = []
+    context.pop(REBUILD_PENDING_KEY, None)
+
+def mark_rebuild_pending(state: AgentState, turn: int) -> None:
+    """Remember that a rebuild failed so the next turn retries it.
+
+    The turn must not claim earlier turns are covered: reset the coverage base
+    to 0 so a gap is still detected, and keep an explicit marker that forces a
+    rebuild even before ``GAP_REBUILD_TURNS`` is reached.
+    """
+    context = state.middle_context
+    context[TRACKING_KEY] = True
+    context[BASE_TURN_KEY] = 0
+    context[TURNS_KEY] = []
+    context[GAP_KEY] = []
+    context[REBUILD_PENDING_KEY] = True
+
+def rebuild_pending(state: AgentState) -> bool:
+    return bool(state.middle_context.get(REBUILD_PENDING_KEY))
 
 def record_saved_turn(state: AgentState, turn: int) -> None:
     context = state.middle_context

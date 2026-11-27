@@ -131,3 +131,47 @@ async def test_fenced_run_leaves_message_and_events_untouched(monkeypatch):
     assert events == []
     assert marks == []
     assert finishes == []
+
+def test_fenced_persist_rolls_back_state_write(monkeypatch):
+    fake = _FakeSession(run_rowcount=0)
+    outcome = {"committed": False, "rolled_back": False}
+
+    @contextmanager
+    def fake_scope(tenant_id, user_id):
+        try:
+            yield fake
+            outcome["committed"] = True
+        except Exception:
+            outcome["rolled_back"] = True
+            raise
+
+    monkeypatch.setattr(persist, "tenant_scope", fake_scope)
+
+    with pytest.raises(RunFenced):
+        persist.persist_turn(
+            tenant_id=TENANT,
+            user_id=USER,
+            conversation_id=CONV,
+            message_id=MESSAGE,
+            request_id=REQUEST,
+            question="q",
+            answer="stale answer",
+            status="done",
+            meta={},
+            evidences=[],
+            tool_audits=[],
+            llm_audits=[],
+            usage={},
+            agent_state={"schema_version": 1, "state": {}},
+            agent_state_version=4,
+            run_id=RUN,
+            worker_id="worker-a",
+            attempt=1,
+        )
+
+    assert outcome["committed"] is False
+    assert outcome["rolled_back"] is True
+    assert any(
+        "insert into conversation_memories" in sql.lower()
+        for sql in fake.executed
+    ), "状态写入必须与任务终态在同一事务，被 fence 时一起回滚"

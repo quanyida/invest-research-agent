@@ -1,6 +1,6 @@
 # 微服务解耦迁移计划
 
-> 基线：271 passed；阶段 1 完成后 280 passed；阶段 2 增量 A 后 285 passed；增量 B 后 304 passed。
+> 基线：271 passed；阶段 1 完成后 280 passed；阶段 2 增量 A 后 285 passed；增量 B 后 304 passed；增量 C 后 311 passed。
 > 原则：不丢 fencing / lease / RLS / SSE 续传；不一次性删旧表；不做无迁移的破坏性改动。
 
 ## 阶段 0：工作区确认与设计文档（已完成）
@@ -26,7 +26,7 @@
 - `persist.persist_turn` 仍写 `messages` / `conversations`。
 - `/internal/v1/reports/{artifact_id}` 未实现（当前没有 report/artifact 表）。
 
-## 阶段 2：AgentState / 记忆迁到 Agent DB（进行中）
+## 阶段 2：AgentState / 记忆迁到 Agent DB（增量 A/B/C 已完成）
 目标：`conversations.agent_state` → Agent DB 的 `conversation_memories`；保留现有序列化、压缩、摘要逻辑。
 
 ### 增量 A（已完成，仍单库）
@@ -49,10 +49,16 @@
 5. 测试：`test_run_context.py`、`test_internal_history.py`、`test_history_client.py`、
    `test_rebuild_history_source.py`、`test_conversation_memory_store.py`；全量 304 passed。
 
-### 增量 C（下一步）
-1. 记忆重建使用临时状态，成功后再原子替换正式记忆；失败不覆盖旧 AgentState。
-2. 明确同一 `conversation_id` 的串行/并发提交规则，并补齐旧 attempt 不覆盖新状态的集成测试。
-3. API 历史导出与 Agent 记忆重建的失败补偿、对账测试。
+### 增量 C（已完成：重建失败不覆盖 + 会话并发规则）
+1. `_rebuild_state` 记录 `rebuild_failed`（历史导出不可用、摘要异常）；重建成功前状态只存在于内存。
+2. 失败时若已有旧记忆（version>0），`_persist` 跳过写状态并保留旧 `agent_state`；无旧记忆时写入
+   `agent_state_rebuild_pending` 标记，下一轮立即重试，成功后 `reset_turn_marks` 清除标记。
+3. 记忆替换仍走 `save_state_in_session` 的版本条件 upsert（同一事务、乐观锁），即「成功后才原子替换」。
+4. 同一 `conversation_id` 的并发规则：各 Worker 按 `agent_state_version` 乐观提交；先提交者生效，
+   后提交者返回冲突（`agent_state_conflict=true`），其轮次由 `detect_gap` 在后续轮次触发重建。
+   任务终态与状态写入同事务，旧 attempt 被 fence 时整体回滚，不覆盖新持有者记忆。
+5. 测试：`test_memory_rebuild_guard.py`（失败标记、旧状态保留、pending 重试、标记清除）、
+   `test_run_fencing.py::test_fenced_persist_rolls_back_state_write`（状态写入随 fence 回滚）；全量 311 passed。
 
 ## 阶段 3：Agent 不再写 API 表
 1. `persist.py` 只写 Agent DB（run result、evidence、tool/llm 审计、AgentState）。

@@ -37,6 +37,15 @@ Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/
 - 队列/事件：`chat_runs`、`session_events` 由原生 SQL 定义，未纳入 ORM Base。
 - 记忆：阶段 2 起 AgentState 写入 `conversation_memories`；`conversations.agent_state` 仅保留回填的历史数据，不再由 Agent 写入。
 
+### 记忆写入一致性规则（阶段 2 增量 C）
+
+1. 重建成功前状态只在内存中；写库仍走 `agent_state_version` 条件 upsert，成功才替换正式记忆。
+2. 历史导出或摘要失败时：有旧记忆（version>0）则本轮不写、保留旧 `agent_state`；无旧记忆则写入
+   `agent_state_rebuild_pending`，下一轮强制重试。
+3. 同一 `conversation_id` 并发执行时按版本乐观提交：先提交者生效，冲突方返回 `agent_state_conflict`，
+   其轮次由 `detect_gap` 在后续轮次触发重建。第一版不引入会话级分布式锁。
+4. 任务终态、证据与记忆写入在同一事务；旧 attempt 被 fencing 拒绝时整体回滚，包括记忆更新。
+
 ## 二、目标隔离要求
 
 1. API Service 连接串只允许访问 API DB。
