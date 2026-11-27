@@ -1,6 +1,6 @@
 # 微服务解耦迁移计划
 
-> 基线：271 passed；阶段 1 完成后 280 passed；阶段 2 增量 A 后 285 passed。
+> 基线：271 passed；阶段 1 完成后 280 passed；阶段 2 增量 A 后 285 passed；增量 B 后 304 passed。
 > 原则：不丢 fencing / lease / RLS / SSE 续传；不一次性删旧表；不做无迁移的破坏性改动。
 
 ## 阶段 0：工作区确认与设计文档（已完成）
@@ -22,7 +22,7 @@
 
 过渡性妥协（进入后续阶段）：
 - Agent 的 `get_result` 仍从共享库 `messages` 读最终正文。
-- `run_worker.load_chat_run` 仍直接读 `messages`。
+- `run_worker.load_chat_run` 已不再读 `messages`，但仍会更新 `messages.status`（阶段 3 挪回 API 侧）。
 - `persist.persist_turn` 仍写 `messages` / `conversations`。
 - `/internal/v1/reports/{artifact_id}` 未实现（当前没有 report/artifact 表）。
 
@@ -39,11 +39,20 @@
 4. 测试：`tests/test_conversation_memory_store.py`（读隔离、版本递增、冲突、upsert 参数）。
 5. 真实 PG 冒烟：首次保存 v0→1、陈旧版本写入返回 False、`conversations.agent_state` 保持 `{}`。
 
-### 增量 B（待做）
-1. 移除 `run_worker.load_chat_run`、`history_context.load_history_turns` 对 `messages` 的直接查询。
-2. 新增 API 历史导出接口（内网鉴权、分页、`message_id` 游标），只在记忆初始化/重建时调用。
-3. 记忆重建幂等：临时状态成功后原子替换；同一 conversation 串行或按 turn/消息序号校验。
-4. 用 `last_processed_message_id` 记录已处理游标，避免重复写入同一轮。
+### 增量 B（已完成：历史导出 + Worker 去 messages）
+1. `run_worker.load_chat_run` 只从 `chat_runs.question/turn` 还原本轮上下文，不再回查 `messages`。
+2. `history_context.load_history_turns` 删除直查 `Message`；新增 `app/api/internal_history.py`
+   （`GET /internal/v1/conversations/{id}/history`，内网鉴权、`message_id` 游标、`limit<=500`）
+   和 Agent 侧 `app/agent/history_client.py`，只在记忆初始化/重建时拉取。
+3. 创建 run 时把 `question/turn` 一并写入 `chat_runs`（`013_run_context.sql`），历史行回填已完成。
+4. `conversation_memories.last_processed_message_id` 由 `persist_turn` 写入，重复执行不会倒退游标。
+5. 测试：`test_run_context.py`、`test_internal_history.py`、`test_history_client.py`、
+   `test_rebuild_history_source.py`、`test_conversation_memory_store.py`；全量 304 passed。
+
+### 增量 C（下一步）
+1. 记忆重建使用临时状态，成功后再原子替换正式记忆；失败不覆盖旧 AgentState。
+2. 明确同一 `conversation_id` 的串行/并发提交规则，并补齐旧 attempt 不覆盖新状态的集成测试。
+3. API 历史导出与 Agent 记忆重建的失败补偿、对账测试。
 
 ## 阶段 3：Agent 不再写 API 表
 1. `persist.py` 只写 Agent DB（run result、evidence、tool/llm 审计、AgentState）。

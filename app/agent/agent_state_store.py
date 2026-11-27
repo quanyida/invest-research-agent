@@ -79,13 +79,18 @@ def state_was_truncated(state: AgentState) -> bool:
 _UPSERT_STATE_SQL = (
     "insert into conversation_memories "
     "  (conversation_id, tenant_id, user_id, agent_state, "
-    "   agent_state_version, agent_state_updated_at, updated_at) "
+    "   agent_state_version, agent_state_updated_at, "
+    "   last_processed_message_id, updated_at) "
     "values (:id, :tenant_id, :user_id, cast(:state as jsonb), "
-    "        :next_version, now(), now()) "
+    "        :next_version, now(), :processed_message_id, now()) "
     "on conflict (conversation_id) do update "
     "  set agent_state = excluded.agent_state, "
     "      agent_state_version = conversation_memories.agent_state_version + 1, "
     "      agent_state_updated_at = now(), "
+    "      last_processed_message_id = coalesce("
+    "          excluded.last_processed_message_id,"
+    "          conversation_memories.last_processed_message_id"
+    "      ), "
     "      updated_at = now() "
     "  where conversation_memories.agent_state_version = :version"
 )
@@ -98,12 +103,17 @@ def save_state_in_session(
     conversation_id: uuid.UUID,
     payload: dict[str, Any],
     expected_version: int,
+    *,
+    processed_message_id: uuid.UUID | None = None,
 ) -> bool:
     """Write AgentState with an optimistic version check.
 
     Callers that already hold a transaction (``persist_turn``) reuse this so the
     state write commits together with the turn. Returns False on a version
     conflict so the caller can report ``agent_state_conflict``.
+
+    ``processed_message_id`` 记录本轮已并入记忆的助手消息，作为重建/对账
+    的游标；重复执行同一轮不会把旧游标改回去（coalesce 保留新值）。
     """
     result = db.execute(
         text(_UPSERT_STATE_SQL),
@@ -114,6 +124,11 @@ def save_state_in_session(
             "state": json.dumps(payload, ensure_ascii=False),
             "next_version": int(expected_version) + 1,
             "version": int(expected_version),
+            "processed_message_id": (
+                str(processed_message_id)
+                if processed_message_id is not None
+                else None
+            ),
         },
     )
     return int(result.rowcount or 0) == 1

@@ -1,14 +1,9 @@
 from __future__ import annotations
 
 import re
-import uuid
 from typing import Any
 
-from sqlalchemy import case, select
-
 from app.agent.verify import strip_citations
-from app.db import tenant_scope
-from app.models import Message
 
 SUMMARY_SYSTEM_PROMPT = """把下面的多轮投研对话压缩成要点，供后续追问使用。
 每轮输出一行，格式：第N轮：讨论标的/用户口径/关键数字与结论（不超过80字）。
@@ -62,34 +57,6 @@ def group_history(
         pending = ""
     turns = [by_turn[key] for key in sorted(by_turn)]
     return turns[-max(1, int(max_turns)):]
-
-def load_history_turns(
-    tenant_id: uuid.UUID,
-    user_id: uuid.UUID,
-    conversation_id: uuid.UUID,
-    exclude_request_id: uuid.UUID,
-    max_turns: int = MAX_HISTORY_TURNS,
-) -> list[dict[str, Any]]:
-    """Load completed prior turns, excluding the current request."""
-    with tenant_scope(tenant_id, user_id) as db:
-        rows = db.execute(
-            select(
-                Message.role,
-                Message.content,
-                Message.meta,
-                Message.status,
-                Message.created_at,
-            )
-            .where(
-                Message.conversation_id == conversation_id,
-                Message.request_id != exclude_request_id,
-            )
-            .order_by(
-                Message.created_at,
-                case((Message.role == "user", 0), else_=1),
-            )
-        ).mappings().all()
-    return group_history([dict(row) for row in rows], max_turns=max_turns)
 
 def turns_from_history(history: list[dict[str, str]] | None) -> list[dict[str, Any]]:
     """Fallback when the database history is unavailable."""

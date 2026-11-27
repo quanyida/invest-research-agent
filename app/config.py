@@ -113,6 +113,7 @@ class Settings:
     research_detach_seconds: float
     event_poll_seconds: float
     event_tail_timeout_seconds: float
+    api_service_url: str
     agent_service_url: str
     agent_internal_token: str
     agent_internal_timeout_seconds: float
@@ -198,6 +199,7 @@ def get_settings() -> Settings:
         research_detach_seconds=_float("RESEARCH_DETACH_SECONDS", 300.0),
         event_poll_seconds=_float("EVENT_POLL_SECONDS", 0.05),
         event_tail_timeout_seconds=_float("EVENT_TAIL_TIMEOUT_SECONDS", 600.0),
+        api_service_url=os.getenv("API_SERVICE_URL", "http://127.0.0.1:8000").rstrip("/"),
         agent_service_url=os.getenv("AGENT_SERVICE_URL", "http://127.0.0.1:8001").rstrip("/"),
         agent_internal_token=os.getenv("AGENT_INTERNAL_TOKEN", "dev-internal-token"),
         agent_internal_timeout_seconds=_float("AGENT_INTERNAL_TIMEOUT_SECONDS", 10.0),

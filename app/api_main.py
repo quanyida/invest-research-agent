@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.auth import me as auth_me, router as auth_router
 from app.api.catalog import router as catalog_router
 from app.api.chat import router as chat_router
+from app.api.internal_history import router as internal_history_router
 from app.api.conversations import router as conversations_router
 from app.shared.health import router as health_router
 from app.api.usage import router as usage_router
@@ -34,6 +35,7 @@ app.include_router(auth_router)
 app.include_router(conversations_router)
 app.include_router(catalog_router)
 app.include_router(chat_router)
+app.include_router(internal_history_router)
 app.include_router(usage_router)
 
 STATIC_DIR = ROOT / "static"

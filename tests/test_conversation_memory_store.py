@@ -112,3 +112,30 @@ def test_save_state_in_session_shares_upsert():
     sql, params = fake.calls[-1]
     assert "conversation_memories" in sql
     assert params["next_version"] == 1
+def test_save_state_in_session_records_processed_cursor():
+    fake = _FakeSession(rowcount=1)
+    message_id = uuid.UUID("44444444-4444-4444-4444-444444444444")
+
+    ok = save_state_in_session(
+        fake,
+        TENANT,
+        USER,
+        CONV,
+        _payload(),
+        4,
+        processed_message_id=message_id,
+    )
+
+    assert ok is True
+    _, params = fake.calls[-1]
+    assert params["processed_message_id"] == str(message_id)
+
+
+def test_save_state_in_session_without_cursor_keeps_existing_one():
+    fake = _FakeSession(rowcount=1)
+
+    save_state_in_session(fake, TENANT, USER, CONV, _payload(), 0)
+
+    sql, params = fake.calls[-1]
+    assert "coalesce(" in sql
+    assert params["processed_message_id"] is None

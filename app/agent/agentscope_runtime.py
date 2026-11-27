@@ -18,10 +18,10 @@ from openai import APITimeoutError
 from app.agent.context_pruning import ContextPruningMiddleware
 from app.agent.context_probe import ContextProbeMiddleware
 from app.agent.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
+from app.agent.history_client import load_history_turns
 from app.agent.history_context import (
     SUMMARY_SYSTEM_PROMPT,
     chunk_turns,
-    load_history_turns,
     render_summary_input,
     split_history,
     turns_from_history,
@@ -334,7 +334,7 @@ class AgentScopeRunner:
             "summary_failed_turns": [],
             "summary_skipped": False,
             "recent_turns": [],
-            "history_source": "db",
+            "history_source": "api",
             "audit": None,
             "gap_turns": list(gap_turns),
             "rebuild_reason": "",
@@ -346,6 +346,7 @@ class AgentScopeRunner:
                 run.user_id,
                 run.conversation_id,
                 run.request_id,
+                settings=self.settings,
             )
         except Exception:
             logger.exception(

@@ -16,6 +16,7 @@ class RunCreateRequest(BaseModel):
     request_id: uuid.UUID
     run_id: uuid.UUID
     question: str = Field(min_length=1, max_length=2000)
+    turn: int | None = Field(default=None, ge=1)
     client_request_id: str | None = Field(default=None, max_length=128)
 
 

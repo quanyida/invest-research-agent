@@ -55,6 +55,7 @@ Write-Host "API 地址：http://127.0.0.1:$Port/ui/"
 Write-Host 'Agent 内部 API：http://127.0.0.1:8001/internal/v1'
 Write-Host '按 Ctrl+C 停止（API 与 Agent 两个进程）。'
 
+if (-not $env:API_SERVICE_URL) { $env:API_SERVICE_URL = "http://127.0.0.1:$Port" }
 if (-not $env:AGENT_SERVICE_URL) { $env:AGENT_SERVICE_URL = 'http://127.0.0.1:8001' }
 $agentLog = Join-Path $env:TEMP 'invest-agent-service.out.log'
 $agentErr = Join-Path $env:TEMP 'invest-agent-service.err.log'

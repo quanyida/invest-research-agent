@@ -9,9 +9,10 @@ import time
 import uuid
 from typing import Any, AsyncIterator
 
-from sqlalchemy import func, select
+from sqlalchemy import text
 
 from app.agent.agentscope_runtime import AgentScopeRunner
+from app.agent.history_client import fetch_history_rows
 from app.agent.loop import AgentLoop, ChatRun
 from app.agent.persist import RunFenced, mark_assistant_failed
 from app.agent.run_queue import (
@@ -30,7 +31,6 @@ from app.agent.run_queue import (
 )
 from app.config import Settings, get_settings
 from app.db import tenant_scope
-from app.models import Message
 
 logger = logging.getLogger(__name__)
 
@@ -69,68 +69,63 @@ async def _drain(*tasks: asyncio.Task[Any]) -> None:
         await asyncio.gather(*tasks, return_exceptions=True)
 
 def load_chat_run(ticket: QueueTicket, settings: Settings | None = None) -> ChatRun | None:
-    """从数据库还原一轮对话，并把助手消息切到 running。"""
+    """还原本轮对话，并把助手消息切到 running。
+
+    阶段 2 增量 B 起不再回查 ``messages``：问题和轮次在创建 run 时写入
+    ``chat_runs.question/turn``。``settings`` 参数保留，兼容既有调用方。
+    """
+    del settings
     with tenant_scope(ticket.tenant_id, ticket.user_id) as db:
-        assistant = db.scalar(select(Message).where(Message.id == ticket.message_id))
-        if assistant is None:
-            return None
-        user_message = db.scalar(
-            select(Message)
-            .where(
-                Message.request_id == ticket.request_id,
-                Message.role == "user",
-            )
-            .order_by(Message.created_at)
-            .limit(1)
-        )
-        if user_message is None:
+        row = db.execute(
+            text(
+                "select question, turn from chat_runs"
+                " where id = :id and tenant_id = :tenant_id and user_id = :user_id"
+            ),
+            {
+                "id": str(ticket.run_id),
+                "tenant_id": str(ticket.tenant_id),
+                "user_id": str(ticket.user_id),
+            },
+        ).mappings().first()
+        question = str(row.get("question") or "").strip() if row is not None else ""
+        if not question:
             return None
 
-        assistant.status = "running"
+        # 阶段 3 会把 running 状态的维护挪回 API 侧；这里只做一次轻量更新，
+        # 不再把整条消息加载成 ORM 对象。
         if ticket.attempt > 1:
-            assistant.content = ""
-            assistant.meta = {}
-
-        previous = db.scalars(
-            select(Message)
-            .where(
-                Message.conversation_id == ticket.conversation_id,
-                Message.request_id != ticket.request_id,
-                Message.status.in_(["done", "degraded"]),
+            db.execute(
+                text(
+                    "update messages"
+                    "   set status = 'running', content = '', meta = '{}'::jsonb,"
+                    "       updated_at = now()"
+                    " where id = :id"
+                ),
+                {"id": str(ticket.message_id)},
             )
-            .order_by(Message.created_at.desc())
-            .limit(max(2, int((settings or get_settings()).history_turns) * 2))
-        ).all()
-        history = [
-            {"role": item.role, "content": item.content}
-            for item in reversed(previous)
-            if item.role in {"user", "assistant"} and item.content
-        ]
-        turn = int(
-            db.scalar(
-                select(func.count(Message.id)).where(
-                    Message.conversation_id == ticket.conversation_id,
-                    Message.role == "assistant",
-                    Message.created_at < assistant.created_at,
-                )
+        else:
+            db.execute(
+                text(
+                    "update messages set status = 'running', updated_at = now()"
+                    " where id = :id"
+                ),
+                {"id": str(ticket.message_id)},
             )
-            or 0
-        ) + 1
+        turn = int(row.get("turn") or 1)
 
-        return ChatRun(
-            tenant_id=ticket.tenant_id,
-            user_id=ticket.user_id,
-            conversation_id=ticket.conversation_id,
-            message_id=ticket.message_id,
-            request_id=ticket.request_id,
-            question=user_message.content,
-            history=history,
-            turn=max(1, turn),
-            run_id=ticket.run_id,
-            worker_id=ticket.worker_id,
-            attempt=ticket.attempt,
-        )
-
+    return ChatRun(
+        tenant_id=ticket.tenant_id,
+        user_id=ticket.user_id,
+        conversation_id=ticket.conversation_id,
+        message_id=ticket.message_id,
+        request_id=ticket.request_id,
+        question=question,
+        history=[],
+        turn=max(1, turn),
+        run_id=ticket.run_id,
+        worker_id=ticket.worker_id,
+        attempt=ticket.attempt,
+    )
 class RunWorker:
     """单进程内的 durable queue worker；多实例靠 SKIP LOCKED 协作。
 
@@ -575,6 +570,30 @@ class RunWorker:
         attempt: int,
     ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
         if self.settings.agent_engine == "legacy":
+            # legacy 引擎直接用 run.history 组装提示词；它不读 AgentState，
+            # 所以这里按需补一次历史，避免拆掉 messages 读取后上下文变空。
+            if not run.history:
+                try:
+                    rows = await asyncio.to_thread(
+                        fetch_history_rows,
+                        run.tenant_id,
+                        run.user_id,
+                        run.conversation_id,
+                        exclude_request_id=run.request_id,
+                        settings=self.settings,
+                    )
+                except Exception:
+                    logger.exception(
+                        "history export failed for conversation %s",
+                        run.conversation_id,
+                    )
+                    rows = []
+                limit = max(2, int(self.settings.history_turns) * 2)
+                run.history = [
+                    {"role": item["role"], "content": item["content"]}
+                    for item in rows[-limit:]
+                    if item.get("content")
+                ]
             yield (
                 "meta",
                 {

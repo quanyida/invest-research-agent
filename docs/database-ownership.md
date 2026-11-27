@@ -16,13 +16,15 @@
 
 用户侧任务展示所需的最小关联（run_id、artifact_id、message status）保存在 `messages.meta` / `messages.status`，不复制 Agent 执行明细。
 
+Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/conversations/{id}/history` 导出接口按需分页获取；只在记忆初始化/损坏重建时调用。
+
 ### Agent DB（Agent Service 唯一事实来源）
 
 | 表 | 说明 | 现状 |
 |---|---|---|
-| `chat_runs` | Run + 队列（lease/attempt/worker_id/run_type/claim_at） | 原生 SQL（`run_queue.py`） |
+| `chat_runs` | Run + 队列（lease/attempt/worker_id/run_type/claim_at）+ 本轮 `question/turn` | 原生 SQL（`run_queue.py`，`013_run_context.sql`） |
 | `session_events` | 执行事件（delta/snapshot/tool/evidence/verify/usage/done/error） | 原生 SQL |
-| `conversation_memories` | 会话记忆 / AgentState（`agent_state`、版本、处理游标） | 阶段 2 新增（`012_conversation_memories.sql`） |
+| `conversation_memories` | 会话记忆 / AgentState（`agent_state`、版本、`last_processed_message_id`） | 阶段 2 新增（`012_conversation_memories.sql`） |
 | `evidence` | 证据 | ORM |
 | `tool_calls` | 工具调用审计 | ORM |
 | `llm_calls` | LLM 调用审计 | ORM |

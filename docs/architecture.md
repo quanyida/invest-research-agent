@@ -27,8 +27,8 @@
 **Agent → API 数据耦合（阶段 2/3 处理）：**
 
 - `app/agent/persist.py:14` `from app.models import Conversation, Evidence, LlmCall, Message, ToolCall`
-- `app/agent/history_context.py` `from app.models import Message`（Agent 直接读历史消息）
-- `app/agent/run_worker.py` 的 `load_chat_run` 直接读 `messages`
+- `app/agent/history_client.py` 通过 API 内部历史导出接口按需取历史；`history_context.py` 已无 API DB 依赖。
+- `app/agent/run_worker.py` 的 `load_chat_run` 不再读 `messages`，本轮问题/轮次来自 `chat_runs.question/turn`；但仍会更新 `messages.status`（阶段 3 挪回 API 侧）。
 
 **仍共享的表（阶段 2/3 拆）：**
 
@@ -128,7 +128,7 @@ Chat 与 Research 共用一条执行流（`app/agent/run_worker.py::_execute_inn
 
 - [x] 阶段 0：源码分析、表归属、服务契约、迁移计划（本文档组）。
 - [x] 阶段 1：内部 Agent HTTP API + AgentClient + SSE 代理（仍单库），移除 API→Agent import 与 API 直读 Agent 表。
-- [ ] 阶段 2：AgentState / 记忆迁到 Agent DB（`conversation_memories`），历史消息按需导出。（增量 A 已完成：表 + store + persist + 回填 + 乐观锁测试；增量 B 待做）
+- [ ] 阶段 2：AgentState / 记忆迁到 Agent DB（`conversation_memories`），历史消息按需导出。（增量 A：表 + store + persist + 回填 + 乐观锁；增量 B：Worker 读 run_context、历史导出接口 + HistoryClient 按需重建、记忆处理游标。均已完成）
 - [ ] 阶段 3：Agent 不再写 API 表；API 按 run_id 幂等回填 + 对账补偿。
 - [ ] 阶段 4：物理拆库（API DB / Agent DB）、独立账号与权限、独立迁移。
 - [ ] 阶段 5：目录重构进 `services/*`、独立依赖与配置、Docker 三进程。

@@ -128,6 +128,8 @@ def _create_run(
                 request_id=payload.request_id,
                 run_type=run_type,
                 run_id=payload.run_id,
+                question=payload.question,
+                turn=payload.turn,
             )
     except IntegrityError as exc:
         if _is_one_active(exc):

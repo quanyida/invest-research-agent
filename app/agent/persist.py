@@ -244,6 +244,7 @@ def persist_turn(
                 conversation_id,
                 agent_state,
                 agent_state_version,
+                processed_message_id=message_id,
             )
 
         db.execute(

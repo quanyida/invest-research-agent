@@ -60,6 +60,8 @@ def enqueue(
     run_type: str = "research",
     priority: int | None = None,
     run_id: uuid.UUID | None = None,
+    question: str | None = None,
+    turn: int | None = None,
 ) -> uuid.UUID:
     """在调用方事务内写入一条待执行任务。
 
@@ -70,6 +72,9 @@ def enqueue(
 
     ``run_type`` 决定 worker 用哪一组协程消费它，也决定崩溃后是否重试。
     ``priority`` 越小越先被抢占；不传时 chat=10、research=100。
+
+    ``question`` / ``turn`` 由 API 在创建 run 时一并写入，Worker 起跑时
+    直接从这里还原本轮上下文，不再回查 ``messages``。
     """
     resolved_run_id = run_id if run_id is not None else uuid.uuid4()
     resolved_priority = priority if priority is not None else (
@@ -79,9 +84,9 @@ def enqueue(
         text(
             "insert into chat_runs "
             "(id, tenant_id, user_id, conversation_id, message_id, request_id,"
-            " run_type, priority) "
+            " run_type, priority, question, turn) "
             "values (:id, :tenant_id, :user_id, :conversation_id, :message_id,"
-            " :request_id, :run_type, :priority) "
+            " :request_id, :run_type, :priority, :question, :turn) "
             "on conflict (request_id) do nothing"
         ),
         {
@@ -93,6 +98,8 @@ def enqueue(
             "request_id": str(request_id),
             "run_type": run_type,
             "priority": int(resolved_priority),
+            "question": question,
+            "turn": int(turn) if turn is not None else None,
         },
     )
     if int(result.rowcount or 0) == 1:
@@ -637,6 +644,26 @@ def load_run(
                 " where id = :id and tenant_id = :tenant_id and user_id = :user_id"
             ),
             {"id": str(run_id), "tenant_id": str(tenant_id), "user_id": str(user_id)},
+        ).mappings().first()
+    return dict(row) if row is not None else None
+
+def load_run_context(
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    run_id: uuid.UUID,
+) -> dict[str, Any] | None:
+    """本轮问题与轮次；创建 run 时随请求写入，Worker 不再回查 messages。"""
+    with session_scope() as db:
+        row = db.execute(
+            text(
+                "select question, turn from chat_runs"
+                " where id = :id and tenant_id = :tenant_id and user_id = :user_id"
+            ),
+            {
+                "id": str(run_id),
+                "tenant_id": str(tenant_id),
+                "user_id": str(user_id),
+            },
         ).mappings().first()
     return dict(row) if row is not None else None
 

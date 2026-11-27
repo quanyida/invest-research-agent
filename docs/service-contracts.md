@@ -10,6 +10,7 @@
 |---|---|---|
 | 401 | `UNAUTHORIZED` | 缺少或错误的 `X-Internal-Token` |
 | 400 | `BAD_SCOPE` | 缺少或非法的租户/用户头 |
+| 400 | `BAD_CURSOR` | 历史导出游标不属于该会话 |
 | 403 | `SCOPE_MISMATCH` | 请求头与请求体的租户/用户不一致 |
 | 400 | `IDEMPOTENCY_MISMATCH` | `Idempotency-Key` 与 `request_id` 不一致 |
 | 409 | `CONVERSATION_BUSY` | 同会话已有活跃 run（`chat_runs_one_active`） |
@@ -33,14 +34,16 @@
   "request_id": "uuid",
   "run_id": "uuid",
   "question": "string",
+  "turn": 3,
   "client_request_id": "string|null"
 }
 ```
 
 - `run_id` 由 API 预先生成，Agent 以它作为 run 主键。
 - 同一 `request_id` 再次提交返回既有 run（`idempotent=true`），不会重复入队。
-- 不传历史消息：正常聊天由 Agent 从自己的记忆恢复；历史只在记忆初始化/重建时按需获取
-  （阶段 2 实现历史导出接口）。
+- 不传历史消息：正常聊天由 Agent 从自己的记忆恢复；历史只在记忆初始化/重建时
+  经 API 内部历史导出接口按需获取（阶段 2 增量 B 已实现）。
+- `turn` 与 `question` 一并写入 `chat_runs`，Worker 起跑时不再回查 `messages`。
 
 返回：
 
@@ -94,14 +97,52 @@ API 会话列表用它判断 pending 消息是否还有对应任务。
 `GET /internal/v1/reports/{artifact_id}` —— **尚未实现**。当前代码库没有 report/artifact
 表，阶段 2/后续建表后再补契约，不提前伪造接口。
 
-## 二、幂等与对账
+## 二、API Service 内部接口（Agent -> API）
+
+### 导出已完成历史
+
+`GET /internal/v1/conversations/{conversation_id}/history`
+
+Agent 只在记忆初始化、损坏或缺口重建时调用；正常对话不经过这里。
+
+请求头：
+
+- `X-Internal-Token: <AGENT_INTERNAL_TOKEN>`
+- `X-Tenant-Id: <tenant_id>`
+- `X-User-Id: <user_id>`
+
+查询参数：
+
+| 参数 | 说明 |
+|---|---|
+| `after_message_id` | 可选，上一页最后一条消息 ID；按 `(created_at, role, id)` 稳定游标继续 |
+| `exclude_request_id` | 可选，排除当前轮请求，避免把正在执行的 turn 当历史 |
+| `limit` | 默认 200，范围 1..500 |
+
+只返回 `role in ('user','assistant')` 且 `status in ('done','degraded')` 的消息，按
+`created_at, role(user 在前), id` 升序。游标不属于该会话时返回 `400 BAD_CURSOR`。
+
+```json
+{
+  "items": [
+    {"message_id":"uuid","role":"user","content":"Q1","status":"done",
+     "turn":null,"created_at":"2026-01-01T12:00:00Z"},
+    {"message_id":"uuid","role":"assistant","content":"A1","status":"done",
+     "turn":1,"created_at":"2026-01-01T12:00:01Z"}
+  ],
+  "next_after_message_id": "uuid|null",
+  "has_more": false
+}
+```
+
+## 三、幂等与对账
 
 - 创建 run：`request_id` 唯一 + `Idempotency-Key`；HTTP 超时后可用同一键重试。
 - 结果查询：按 `run_id` 可重复读取；API 重启后可回拉。
 - 阶段 1 仍由 Worker 在共享库写最终回答；阶段 3 改为 API 按 `run_id` 幂等回填。
 - 阶段 3 增加对账 Worker：扫描长时间 `queued/running` 的消息，按 run 状态补偿。
 
-## 三、边界规则
+## 四、边界规则
 
 - API Service 不 import Agent 业务模块；Agent Service 不 import API 业务模块。
 - 只共享 `packages/contracts`（DTO / SSE 帧），其中不含 DB / ORM / 业务逻辑。

@@ -280,6 +280,7 @@ def _start_turn(
         request_id=request_id,
         run_id=run_id,
         question=question,
+        turn=prepared.turn,
         client_request_id=body.client_request_id,
     )
     try:
