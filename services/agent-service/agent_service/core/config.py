@@ -50,7 +50,11 @@ class Settings:
     chat_concurrency: int
     research_concurrency: int
     event_poll_seconds: float
+    event_poll_fallback_seconds: float
+    event_listen_enabled: bool
+    event_listen_reconnect_seconds: float
     event_tail_timeout_seconds: float
+    run_sweep_interval_seconds: float
     agent_internal_token: str
     event_retention_chat_hours: int
     event_retention_research_hours: int
@@ -115,7 +119,11 @@ def get_settings() -> Settings:
         chat_concurrency=env_int("CHAT_CONCURRENCY", 8),
         research_concurrency=env_int("RESEARCH_CONCURRENCY", 2),
         event_poll_seconds=env_float("EVENT_POLL_SECONDS", 0.05),
+        event_poll_fallback_seconds=max(0.1, env_float("EVENT_POLL_FALLBACK_SECONDS", 1.0)),
+        event_listen_enabled=env_bool("EVENT_LISTEN_ENABLED", True),
+        event_listen_reconnect_seconds=max(0.2, env_float("EVENT_LISTEN_RECONNECT_SECONDS", 2.0)),
         event_tail_timeout_seconds=env_float("EVENT_TAIL_TIMEOUT_SECONDS", 600.0),
+        run_sweep_interval_seconds=max(1.0, env_float("RUN_SWEEP_INTERVAL_SECONDS", 5.0)),
         agent_internal_token=os.getenv("AGENT_INTERNAL_TOKEN", "dev-internal-token"),
         event_retention_chat_hours=max(1, env_int("EVENT_RETENTION_CHAT_HOURS", 24)),
         event_retention_research_hours=max(1, env_int("EVENT_RETENTION_RESEARCH_HOURS", 24)),

@@ -2,6 +2,9 @@
 
 事件事实来源始终是 agent_db.session_events；这里只负责游标、终止判定和
 keepalive，不缓存事件内容，也不影响 Worker 写入。
+
+追尾等待优先用 PostgreSQL LISTEN 通知（见 ``listener.py``），通知丢失或
+LISTEN 不可用时按 ``EVENT_POLL_FALLBACK_SECONDS`` 低频轮询兜底。
 """
 from __future__ import annotations
 
@@ -15,6 +18,7 @@ from fastapi import Request
 
 from agent_service.core.config import get_settings
 from agent_service.infrastructure.queue import run_queue
+from agent_service.sse import listener as event_listener
 from packages.contracts import format_sse
 
 logger = logging.getLogger(__name__)
@@ -36,6 +40,8 @@ async def _tail_run(
     cursor: int,
 ) -> AsyncIterator[str]:
     settings = get_settings()
+    notifier = event_listener.ensure_listener()
+    fallback_seconds = float(getattr(settings, "event_poll_fallback_seconds", 1.0))
     deadline = time.monotonic() + settings.event_tail_timeout_seconds
     last_keepalive = time.monotonic()
     terminal = {"done", "error"}
@@ -77,7 +83,11 @@ async def _tail_run(
         if now - last_keepalive >= 10:
             last_keepalive = now
             yield ": keepalive\n\n"
-        await asyncio.sleep(settings.event_poll_seconds)
+        if notifier is not None:
+            # 被通知唤醒后立即回表；超时说明通知缺口，下一轮照常读取。
+            await notifier.wait(run_id, fallback_seconds)
+        else:
+            await asyncio.sleep(settings.event_poll_seconds)
 
 async def _replay_run(
     tenant_id: uuid.UUID,
@@ -108,4 +118,3 @@ async def _replay_run(
 
     async for chunk in _tail_run(tenant_id, user_id, run_id, cursor):
         yield chunk
-

@@ -88,7 +88,7 @@
 交付：
 
 1. **迁移拆分**：`infra/sql/api/001…007`（tenants/users/sessions/conversations/messages/feedback/usage_daily
-   + RLS + `auth_*` + `pending_reconcile_messages`）、`infra/sql/agent/001…009`
+   + RLS + `auth_*` + `pending_reconcile_messages`）、`infra/sql/agent/001…010`
    （chat_runs/session_events/conversation_memories/run_results/evidence/tool_calls/llm_calls + RLS + 过期索引）；
    旧单库 `001…014` 归档到 `infra/sql/legacy/`。
 2. **ORM 拆分**：删除共享 Model；API 表归 `api_service/infrastructure/database/models.py`（`ApiBase`，7 表），
@@ -125,9 +125,17 @@
 ## 阶段 6：数据迁移与验收
 1. 历史 conversations/messages 留 API DB；chat_runs/session_events/evidence 迁 Agent DB
    （`scripts/migrate_split_db.py` 已实现，待在真实库执行）。
-2. 数据完整性校验（行数、抽样、关联、AgentState 反序列化）；脚本已内置 dry-run 预检。
-3. 边界测试：禁止跨服务 import / 共享 model / 共享 session（阶段 4 已落地 8 项）。
-4. 集成：聊天、研究、断线重连、重启恢复、幂等、权限隔离、同会话并发顺序。
+2. `infra/sql/agent/010_session_events_notify.sql` 创建 `run_events` 通知触发器；
+   `bootstrap_db.py` 按文件名顺序自动执行，无需手工登记。
+3. 数据完整性校验（行数、抽样、关联、AgentState 反序列化）；脚本已内置 dry-run 预检。
+4. 边界测试：禁止跨服务 import / 共享 model / 共享 session（阶段 4 已落地 8 项）。
+5. 集成：聊天、研究、断线重连、重启恢复、幂等、权限隔离、同会话并发顺序。
+
+### 阶段 6 代码侧进展（未用真实库验证）
+1. NOTIFY 触发器 + Gateway `LISTEN` 唤醒 + 1s 轮询兜底已落地（`sse/listener.py`、`010_session_events_notify.sql`）。
+2. Worker `sweep()` 与 50ms claim 轮询解耦，独立 5s 间隔；purge 保持 600s。
+3. 新增 `tests/test_sse_notify.py`、`tests/test_worker_sweep_interval.py`；全量 350 passed。
+4. 真实 PostgreSQL 上的迁移、隔离验证、断线重连与并发顺序仍未执行。
 
 ## 回滚策略
 - 每阶段独立 commit；物理拆库前保留旧库快照。
@@ -137,7 +145,8 @@
 - 跨库无共享事务：靠幂等 + 对账补偿，非强一致。
 - 去 FK 后完整性靠应用层，需测试兜底。
 - 目录迁移会大范围改 import，需分批并以测试守护。
-- `run_queue.sweep()` 仍随 50ms 轮询每轮执行，高频轮询下的开销待后续单独评估。
+- `run_queue.sweep()` 已与 claim 轮询解耦（`RUN_SWEEP_INTERVAL_SECONDS`，默认 5s）；
+  真实库下的租约回收延迟与扫描开销仍需实测。
 - 本机无可用 PostgreSQL：拆库迁移、bootstrap 权限校验、隔离验证脚本**未真实执行**，
   部署前必须在目标环境跑 `migrate_split_db.py --dry-run` → 正式迁移 → `verify_db_isolation.py`。
 - `scripts/migrate_split_db.py` 假定旧库已升级到 `legacy/014`；未升级的旧库会跳过缺表并提示。

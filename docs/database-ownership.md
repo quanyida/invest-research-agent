@@ -34,12 +34,12 @@ Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/
 - 连接账号：`invest_agent`（只能连 `invest_agent`）
 - Engine / Session：`agent_service/infrastructure/database/session.py::agent_engine` / `AgentSessionLocal`
 - ORM Base：`agent_service/infrastructure/database/models.py::AgentBase`
-- 迁移：`infra/sql/agent/001…009`
+- 迁移：`infra/sql/agent/001…010`（010 为 `run_events` 通知触发器）
 
 | 表 | 说明 | 实现 | RLS |
 |---|---|---|---|
 | `chat_runs` | Run + 队列（lease/attempt/worker_id/run_type/request_id/`question`/`turn`） | 原生 SQL（`run_queue.py`） | 无（查询必须显式带 `tenant_id`） |
-| `session_events` | 执行事件（delta/snapshot/tool/evidence/verify/usage/done/error，含 `expires_at`） | 原生 SQL | FORCE |
+| `session_events` | 执行事件（delta/snapshot/tool/evidence/verify/usage/done/error，含 `expires_at`）；插入提交时触发器 `pg_notify('run_events', run_id)` | 原生 SQL | FORCE |
 | `conversation_memories` | 会话记忆 / AgentState（`agent_state`、版本、`last_processed_message_id`） | 原生 SQL（`agent_state_store.py`） | FORCE |
 | `run_results` | 终态最终结果（answer / usage / meta / turn / artifact_id） | 原生 SQL（`persist.py`） | FORCE |
 | `evidence` | 证据 | ORM / 原生写入 | FORCE |

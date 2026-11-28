@@ -35,6 +35,9 @@ logger = logging.getLogger(__name__)
 
 _LEGACY_DONE = object()
 EVENT_PURGE_INTERVAL_SECONDS = 600.0
+# 租约回收是跨租户的 `for update skip locked` 扫描，不能跟着 50ms 的 claim
+# 轮询每轮执行；独立成低频间隔，兼顾故障恢复延迟与数据库开销。
+RUN_SWEEP_INTERVAL_SECONDS = 5.0
 # 真流式下 delta 很密，落事件表前合并成小块，避免一轮产生上千行。
 _DELTA_FLUSH_CHARS = 200
 # 时间阈值：低速生成时也要按这个间隔落一次，否则正文长时间只在内存里，
@@ -151,10 +154,38 @@ class RunWorker:
         with contextlib.suppress(asyncio.TimeoutError):
             await asyncio.wait_for(self._stopping.wait(), timeout=max(0.05, seconds))
 
-    async def _loop(self, run_type: str) -> None:
-        # 维护类任务只让 chat 组的第 0 个协程做，避免 N 个协程重复扫库。
-        is_maintenance = run_type == "chat" and asyncio.current_task() is self._tasks[0]
-        last_event_purge = 0.0
+    async def _maintain(self, timers: dict[str, float]) -> None:
+        """按各自间隔执行租约回收与过期事件清理。
+
+        ``timers`` 由调用方的轮询循环持有；首次进入时两个计时都是 0，
+        因此启动后第一轮就会执行一次维护。
+        """
+        now = time.monotonic()
+
+        sweep_interval = float(
+            getattr(
+                self.settings,
+                "run_sweep_interval_seconds",
+                RUN_SWEEP_INTERVAL_SECONDS,
+            )
+        )
+        if now - timers.get("sweep", 0.0) >= sweep_interval:
+            timers["sweep"] = now
+            recovered = await asyncio.to_thread(
+                sweep,
+                self.settings.run_max_attempts,
+                chat_retention_hours=_retention_hours(self.settings, "chat"),
+                research_retention_hours=_retention_hours(self.settings, "research"),
+            )
+            for ticket, state in recovered:
+                logger.warning(
+                    "run %s recovered by lease sweep (type=%s attempt=%s state=%s)",
+                    ticket.run_id,
+                    ticket.run_type,
+                    ticket.attempt,
+                    state,
+                )
+
         purge_interval = float(
             getattr(
                 self.settings,
@@ -162,32 +193,20 @@ class RunWorker:
                 EVENT_PURGE_INTERVAL_SECONDS,
             )
         )
+        if now - timers.get("purge", 0.0) >= purge_interval:
+            timers["purge"] = now
+            purged = await asyncio.to_thread(purge_expired_events)
+            if purged:
+                logger.info("purged %s expired session event(s)", purged)
+
+    async def _loop(self, run_type: str) -> None:
+        # 维护类任务只让 chat 组的第 0 个协程做，避免 N 个协程重复扫库。
+        is_maintenance = run_type == "chat" and asyncio.current_task() is self._tasks[0]
+        timers: dict[str, float] = {}
         while not self._stopping.is_set():
             try:
                 if is_maintenance:
-                    recovered = await asyncio.to_thread(
-                        sweep,
-                        self.settings.run_max_attempts,
-                        chat_retention_hours=_retention_hours(self.settings, "chat"),
-                        research_retention_hours=_retention_hours(
-                            self.settings, "research"
-                        ),
-                    )
-                    for ticket, state in recovered:
-                        logger.warning(
-                            "run %s recovered by lease sweep (type=%s attempt=%s state=%s)",
-                            ticket.run_id,
-                            ticket.run_type,
-                            ticket.attempt,
-                            state,
-                        )
-
-                    now = time.monotonic()
-                    if now - last_event_purge >= purge_interval:
-                        last_event_purge = now
-                        purged = await asyncio.to_thread(purge_expired_events)
-                        if purged:
-                            logger.info("purged %s expired session event(s)", purged)
+                    await self._maintain(timers)
 
                 ticket = await asyncio.to_thread(
                     claim,

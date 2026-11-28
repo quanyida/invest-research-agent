@@ -90,7 +90,7 @@ uvicorn api_service.main:app --app-dir services/api-service --host 127.0.0.1 --p
    `invest_api`、`invest_agent`（密码取自各自连接串）；
 2. 创建两个逻辑库：`invest_api`（所有者 `invest_api`）和 `invest_agent`
    （所有者 `invest_agent`），编码 UTF8；
-3. 分别按文件名顺序执行 `infra/sql/api/001…007` 与 `infra/sql/agent/001…009`，
+3. 分别按文件名顺序执行 `infra/sql/api/001…007` 与 `infra/sql/agent/001…010`，
    两个库各有独立的 `schema_migrations`；
 4. 校验 API 库 RLS 已强制开启、`auth_*` 归 `invest_auth`、应用账号不能切换到该角色；
    校验 Agent 库表清单与 RLS，并确认没有任何跨库外键。

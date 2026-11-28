@@ -72,7 +72,8 @@ services/
   agent-service/
     agent_service/
       api/internal.py      # 内部 run / result / events / history 接口
-      sse/gateway.py       # 游标解析、回放、追尾
+      sse/gateway.py       # 游标解析、回放、追尾（LISTEN 唤醒 + 轮询兜底）
+      sse/listener.py      # PostgreSQL LISTEN run_events（独立连接、断线退避）
       application/dispatchers/
       domain/events.py
       agents/              # agentscope_runtime, loop, context, router, verify ...
@@ -110,6 +111,16 @@ Chat 与 Research 共用一条执行流（`agent_service/worker/runner.py`）：
 - Worker 通过 heartbeat 续租 + fencing 防止旧 Worker 污染新持有者（`test_worker_heartbeat_fence.py`）。
 
 解耦不重写以上语义，只把它归入 Agent Service，并把「写 API 表」改为「写 Agent DB + 由 API 回拉」。
+
+SSE 追尾路径：
+
+- `session_events` 上的语句级触发器（`010_session_events_notify.sql`）在插入事务提交时
+  `pg_notify('run_events', run_id)`；一次批量 INSERT 只发一条，payload 只有 run_id。
+- Agent API 进程常驻一个 `LISTEN` 连接（`sse/listener.py`），收到通知后唤醒对应 Gateway 协程。
+- 通知只是加速：Gateway 被唤醒后仍按 `run_id + after_seq` 回表读取，通知丢失/重复不影响事件完整性；
+  LISTEN 断开时按 `EVENT_POLL_FALLBACK_SECONDS`（默认 1s）轮询兜底，并指数退避重连。
+- Worker 的 `sweep()` 与 claim 轮询解耦，按 `RUN_SWEEP_INTERVAL_SECONDS`（默认 5s）执行；
+  过期事件清理仍按 `EVENT_PURGE_INTERVAL_SECONDS`（默认 600s）。
 
 ## 六、阶段状态
 

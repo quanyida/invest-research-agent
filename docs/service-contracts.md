@@ -112,6 +112,9 @@ API 会话列表用它判断 pending 消息是否还有对应任务。
   snapshot，从 0 开始按 delta 回放。
 - 终态 `done`/`error` 后关流；`EVENT_TAIL_TIMEOUT_SECONDS` 到点也会关流，
   由前端带 `Last-Event-ID` 重连续看。
+- 追尾等待优先由 PostgreSQL `LISTEN run_events` 唤醒（事件插入提交时触发器只通知
+  `run_id`）；通知缺失或 LISTEN 断开时按 `EVENT_POLL_FALLBACK_SECONDS`（默认 1s）
+  回表轮询，事件完整性不依赖通知。
 
 ### 研究报告
 
