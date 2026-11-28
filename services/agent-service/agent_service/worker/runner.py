@@ -38,6 +38,9 @@ EVENT_PURGE_INTERVAL_SECONDS = 600.0
 # 租约回收是跨租户的 `for update skip locked` 扫描，不能跟着 50ms 的 claim
 # 轮询每轮执行；独立成低频间隔，兼顾故障恢复延迟与数据库开销。
 RUN_SWEEP_INTERVAL_SECONDS = 5.0
+# SIGTERM 后先停止领取新任务，给在途 Chat/Research 留出收尾窗口；
+# 超过宽限期仍未完成才取消，租约与 fencing 继续保证接管安全。
+_DEFAULT_SHUTDOWN_GRACE_SECONDS = 20.0
 # 真流式下 delta 很密，落事件表前合并成小块，避免一轮产生上千行。
 _DELTA_FLUSH_CHARS = 200
 # 时间阈值：低速生成时也要按这个间隔落一次，否则正文长时间只在内存里，
@@ -141,12 +144,38 @@ class RunWorker:
         )
 
     async def stop(self) -> None:
+        """先停止领取新任务，给在途任务留出收尾窗口，超时才取消。"""
         self._stopping.set()
-        for task in self._tasks:
+        tasks = list(self._tasks)
+        if not tasks:
+            self._tasks = []
+            logger.info("run worker stopped: %s", self.worker_id)
+            return
+
+        grace = max(
+            0.0,
+            float(
+                getattr(
+                    self.settings,
+                    "worker_shutdown_grace_seconds",
+                    _DEFAULT_SHUTDOWN_GRACE_SECONDS,
+                )
+            ),
+        )
+        if grace > 0:
+            _done, pending = await asyncio.wait(tasks, timeout=grace)
+        else:
+            pending = set(tasks)
+        for task in pending:
             task.cancel()
-        for task in self._tasks:
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
+        # 取消后再收一遍；return_exceptions 防止把正常取消当成未取回异常。
+        await asyncio.gather(*tasks, return_exceptions=True)
+        if pending:
+            logger.warning(
+                "run worker forced shutdown after %.1fs grace: %s",
+                grace,
+                self.worker_id,
+            )
         self._tasks = []
         logger.info("run worker stopped: %s", self.worker_id)
 

@@ -121,6 +121,8 @@ SSE 追尾路径：
   LISTEN 断开时按 `EVENT_POLL_FALLBACK_SECONDS`（默认 1s）轮询兜底，并指数退避重连。
 - Worker 的 `sweep()` 与 claim 轮询解耦，按 `RUN_SWEEP_INTERVAL_SECONDS`（默认 5s）执行；
   过期事件清理仍按 `EVENT_PURGE_INTERVAL_SECONDS`（默认 600s）。
+- Worker 收到 SIGTERM 后停止 claim，在 `WORKER_SHUTDOWN_GRACE_SECONDS`（默认 20s）内等待
+  在途任务收尾；超时才取消，未完成的 run 继续由 lease/sweep/fencing 安全接管。
 
 ## 六、阶段状态
 
