@@ -29,7 +29,7 @@ from app.agent.run_queue import (
     sweep,
 )
 from app.config import Settings, get_settings
-from app.db import tenant_scope
+from app.db import agent_tenant_scope as tenant_scope
 
 logger = logging.getLogger(__name__)
 

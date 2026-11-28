@@ -31,12 +31,20 @@ def _patch_common(monkeypatch):
     monkeypatch.setattr(run_worker, "load_chat_run", lambda ticket, settings: object())
     events = []
     finishes = []
+    def record_events(_ticket, items):
+        events.extend(event for event, _data in items)
+
+    monkeypatch.setattr(run_worker, "append_events", record_events)
     monkeypatch.setattr(
         run_worker,
         "append_event",
         lambda ticket, event, data: events.append(event),
     )
-
+    monkeypatch.setattr(
+        run_worker,
+        "mark_events_expiring",
+        lambda *args, **kwargs: 0,
+    )
     monkeypatch.setattr(
         run_worker,
         "finish",

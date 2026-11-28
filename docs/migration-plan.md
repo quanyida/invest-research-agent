@@ -1,6 +1,7 @@
 # 微服务解耦迁移计划
 
-> 基线：271 passed；阶段 1 完成后 280 passed；阶段 2 增量 A 后 285 passed；增量 B 后 304 passed；增量 C 后 311 passed；阶段 3 后 321 passed。
+> 基线：271 passed；阶段 1 后 280；阶段 2 增量 A/B/C 后 285 → 304 → 311；阶段 3 后 321；
+> 阶段 4 后 329（新增 8 个架构边界测试）。
 > 原则：不丢 fencing / lease / RLS / SSE 续传；不一次性删旧表；不做无迁移的破坏性改动。
 
 ## 阶段 0：工作区确认与设计文档（已完成）
@@ -75,16 +76,43 @@
 6. 孤儿消息处理：`conversations._mark_orphan_messages` 先尝试回填，确认无 run 才标 orphan。
 7. 测试：`test_run_results.py`、`test_result_reconciliation.py`；全量 321 passed。
 
-阶段 3 遗留（阶段 4 必须处理）：
-- 仍单库：`pending_reconcile_messages()` 是共享库内函数，不是 Agent 内部 HTTP；拆库后必须改为
-  内部 API，或由 API DB 自身维护待对账索引。
-- 本机无 PostgreSQL，`014` 迁移与函数 owner 转交未做真实冒烟。
+阶段 3 遗留（阶段 4 处理结果）：
+- ✅ `pending_reconcile_messages()` 随 `infra/sql/api/007_reconcile.sql` 归入 API DB，成为 API 库本地函数；
+  API 对账不再需要访问 Agent 库，也不跨库调用。函数为 `SECURITY DEFINER`，owner 转交
+  `invest_auth`（BYPASSRLS），只授予 `invest_api` 执行。
+- ⚠️ 本机无可用 PostgreSQL，`014` 迁移、函数 owner 转交与 `scripts/bootstrap_db.py` 的权限校验
+  仍未在真实库冒烟。
 
-## 阶段 4：物理拆库 + 独立账号
-1. `infra/sql` 拆成 API / Agent 两套迁移。
-2. 去掉跨库外键（tool_calls / llm_calls / evidence → messages）。
-3. `invest_api` / `invest_agent` 两个账号，实测互访被拒。
-4. `API_DATABASE_URL` / `AGENT_DATABASE_URL` 分离；独立 Engine / Session / Base / Repository。
+## 阶段 4：物理拆库 + 独立账号（已完成，真实 PG 未验证）
+
+交付：
+
+1. **迁移拆分**：`infra/sql/api/001…007`（tenants/users/sessions/conversations/messages/feedback/usage_daily
+   + RLS + `auth_*` + `pending_reconcile_messages`）、`infra/sql/agent/001…009`
+   （chat_runs/session_events/conversation_memories/run_results/evidence/tool_calls/llm_calls + RLS + 过期索引）；
+   旧单库 `001…014` 归档到 `infra/sql/legacy/`。
+2. **ORM 拆分**：删除 `app/models.py`；新增 `app/api_models.py`（`ApiBase`，7 表）与
+   `app/agent_models.py`（`AgentBase`，3 张审计表）；Agent DB 迁移中**外键数为 0**。
+3. **连接拆分**：`app/config.py` 增加 `api_database_url` / `agent_database_url`（不回落
+   `DATABASE_URL`）；`app/db.py` 提供 `api_engine` / `agent_engine`、`ApiSessionLocal` /
+   `AgentSessionLocal`、`api_*_scope` / `agent_*_scope`；业务模块分别改用对应 scope。
+4. **账号与权限**：`scripts/bootstrap_db.py` 建 `invest_api` / `invest_agent` 两个登录角色、
+   `invest_auth`（NOLOGIN + BYPASSRLS），建 `invest_api` / `invest_agent` 两库并各跑一套迁移；
+   迁移窗口内临时 `grant invest_auth to invest_api`，结束立即 `revoke`。
+5. **迁移脚本**：`scripts/migrate_split_db.py`（源库只读快照、`--dry-run` 预检 AgentState 反序列化、
+   批量 `on conflict do nothing`、迁移窗口临时 `no force` RLS、修正 `session_events` 序列、回填
+   `chat_runs.question/turn`、推导 `conversation_memories` / `run_results`）。
+6. **隔离验证**：`scripts/verify_db_isolation.py`，13 项实测断言（跨库连接失败、跨库查表失败、
+   两账号都不是 `invest_auth` 成员）。
+7. **测试**：新增 `tests/test_architecture_boundaries.py`（8 项），断言 API/Agent 不互相 import、
+   不 import `agentscope`、`app.models` 不存在、两个 Engine / URL 不共享、两套 schema 表不重叠；
+   全量 329 passed。
+
+已知限制：
+- 本机 PostgreSQL 认证失败，`bootstrap_db.py`、`migrate_split_db.py`、`verify_db_isolation.py`
+  均未连接真实数据库执行；隔离结论来自迁移文件、bootstrap 逻辑与架构测试。
+- `scripts/migrate_split_db.py` 依赖旧库已升级到 `legacy/014`（`messages.updated_at`、
+  `conversations.last_message_preview/message_count` 等列存在）。
 
 ## 阶段 5：目录与依赖重构
 1. 迁入 `services/api-service`、`services/agent-service`。
@@ -93,9 +121,10 @@
 4. `deploy/docker-compose.yml` 三进程（API、Agent API、Agent Worker）。
 
 ## 阶段 6：数据迁移与验收
-1. 历史 conversations/messages 留 API DB；chat_runs/session_events/evidence 迁 Agent DB。
-2. 数据完整性校验（行数、抽样、关联、AgentState 反序列化）。
-3. 边界测试：禁止跨服务 import / 共享 model / 共享 session。
+1. 历史 conversations/messages 留 API DB；chat_runs/session_events/evidence 迁 Agent DB
+   （`scripts/migrate_split_db.py` 已实现，待在真实库执行）。
+2. 数据完整性校验（行数、抽样、关联、AgentState 反序列化）；脚本已内置 dry-run 预检。
+3. 边界测试：禁止跨服务 import / 共享 model / 共享 session（阶段 4 已落地 8 项）。
 4. 集成：聊天、研究、断线重连、重启恢复、幂等、权限隔离、同会话并发顺序。
 
 ## 回滚策略
@@ -106,6 +135,8 @@
 - 跨库无共享事务：靠幂等 + 对账补偿，非强一致。
 - 去 FK 后完整性靠应用层，需测试兜底。
 - 目录迁移会大范围改 import，需分批并以测试守护。
-- 阶段 3 的对账扫描直接调用共享库函数，阶段 4 拆库时必须替换。
 - `run_queue.sweep()` 仍随 50ms 轮询每轮执行，高频轮询下的开销待后续单独评估。
+- 本机无可用 PostgreSQL：拆库迁移、bootstrap 权限校验、隔离验证脚本**未真实执行**，
+  部署前必须在目标环境跑 `migrate_split_db.py --dry-run` → 正式迁移 → `verify_db_isolation.py`。
+- `scripts/migrate_split_db.py` 假定旧库已升级到 `legacy/014`；未升级的旧库会跳过缺表并提示。
 - 本仓库无 apply_patch，改动经脚本 / WriteAllText 写入，需注意编码。

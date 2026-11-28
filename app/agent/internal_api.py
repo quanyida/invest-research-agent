@@ -18,8 +18,10 @@ from sqlalchemy.exc import IntegrityError
 
 from app.agent import run_queue
 from app.config import get_settings
-from app.db import tenant_scope
+from app.db import agent_tenant_scope as tenant_scope
 from packages.contracts import (
+    EvidenceList,
+    EvidenceRecord,
     RunCreateRequest,
     RunCreateResponse,
     RunInfo,
@@ -157,6 +159,24 @@ def create_chat_run(payload: RunCreateRequest, request: Request) -> RunCreateRes
 def create_research_run(payload: RunCreateRequest, request: Request) -> RunCreateResponse:
     return _create_run(request, payload, "research")
 
+@router.get("/evidence", response_model=EvidenceList)
+def list_evidence(request: Request, message_ids: str = Query(default="")) -> EvidenceList:
+    """按 message_id 批量返回证据；message_ids 为逗号分隔的 UUID。"""
+    tenant_id, user_id = _scope(request)
+    ids: list[uuid.UUID] = []
+    for raw in message_ids.split(","):
+        raw = raw.strip()
+        if not raw:
+            continue
+        try:
+            ids.append(uuid.UUID(raw))
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail={"code": "BAD_MESSAGE_ID", "message": "message_ids 含非法 UUID"},
+            ) from None
+    rows = run_queue.read_evidence_for_messages(tenant_id, user_id, ids)
+    return EvidenceList(items=[EvidenceRecord.model_validate(row) for row in rows])
 @router.get("/runs/by-message/{message_id}", response_model=RunInfo)
 def get_run_for_message(message_id: uuid.UUID, request: Request) -> RunInfo:
     tenant_id, user_id = _scope(request)

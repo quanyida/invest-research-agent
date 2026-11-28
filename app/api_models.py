@@ -2,19 +2,18 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Date, DateTime, ForeignKeyConstraint, Index, Integer, Numeric, String, Text, UniqueConstraint, func, text
+from sqlalchemy import BigInteger, Date, DateTime, ForeignKeyConstraint, Index, Integer, Text, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
-class Base(DeclarativeBase):
-    pass
+class ApiBase(DeclarativeBase):
+    """ORM base owned by the API service / api_db."""
 
 
-class Tenant(Base):
+class Tenant(ApiBase):
     __tablename__ = "tenants"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -24,7 +23,7 @@ class Tenant(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
-class User(Base):
+class User(ApiBase):
     __tablename__ = "users"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -41,7 +40,7 @@ class User(Base):
     )
 
 
-class Session(Base):
+class Session(ApiBase):
     __tablename__ = "sessions"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -59,7 +58,7 @@ class Session(Base):
     )
 
 
-class Conversation(Base):
+class Conversation(ApiBase):
     __tablename__ = "conversations"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -77,7 +76,7 @@ class Conversation(Base):
     )
 
 
-class Message(Base):
+class Message(ApiBase):
     __tablename__ = "messages"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -111,105 +110,7 @@ class Message(Base):
     )
 
 
-class Evidence(Base):
-    __tablename__ = "evidence"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    message_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    seq: Mapped[int] = mapped_column(Integer, nullable=False)
-    tool: Mapped[str] = mapped_column(Text, nullable=False)
-    server: Mapped[str] = mapped_column(Text, nullable=False)
-    upstream_tool: Mapped[str] = mapped_column(Text, nullable=False)
-    args: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
-    args_hash: Mapped[str] = mapped_column(Text, nullable=False)
-    query_text: Mapped[str | None] = mapped_column(Text)
-    period_end: Mapped[date | None] = mapped_column(Date)
-    data_as_of: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    as_of_label: Mapped[str | None] = mapped_column(Text)
-    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    facts: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
-    raw_excerpt: Mapped[str | None] = mapped_column(Text)
-    truncated: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))
-    parse_quality: Mapped[Decimal] = mapped_column(Numeric(3, 2), nullable=False, server_default=text("0.90"))
-    parser_version: Mapped[str | None] = mapped_column(Text)
-    tool_schema_hash: Mapped[str | None] = mapped_column(Text)
-    source_title: Mapped[str | None] = mapped_column(Text)
-    source_url: Mapped[str | None] = mapped_column(Text)
-    source_publisher: Mapped[str | None] = mapped_column(Text)
-    source_published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    channel: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'unknown'"))
-
-    __table_args__ = (
-        UniqueConstraint("message_id", "seq"),
-        UniqueConstraint("tenant_id", "id"),
-        ForeignKeyConstraint(["tenant_id", "user_id"], ["users.tenant_id", "users.id"]),
-        ForeignKeyConstraint(["tenant_id", "message_id"], ["messages.tenant_id", "messages.id"]),
-        Index("evidence_message_seq_idx", "message_id", "seq"),
-        Index("evidence_channel_idx", "channel", "fetched_at"),
-    )
-
-
-class ToolCall(Base):
-    __tablename__ = "tool_calls"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    message_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    conversation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    request_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    parent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
-    step: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
-    tool: Mapped[str] = mapped_column(Text, nullable=False)
-    server: Mapped[str] = mapped_column(Text, nullable=False)
-    upstream_tool: Mapped[str] = mapped_column(Text, nullable=False)
-    args: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
-    args_hash: Mapped[str] = mapped_column(Text, nullable=False)
-    query_text: Mapped[str | None] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(Text, nullable=False)
-    cached: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))
-    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False)
-    error_code: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-
-    __table_args__ = (
-        ForeignKeyConstraint(["tenant_id", "user_id"], ["users.tenant_id", "users.id"]),
-        ForeignKeyConstraint(["tenant_id", "message_id"], ["messages.tenant_id", "messages.id"]),
-        Index("tool_calls_tenant_created_idx", "tenant_id", "created_at"),
-    )
-
-
-class LlmCall(Base):
-    __tablename__ = "llm_calls"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    message_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    request_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    purpose: Mapped[str] = mapped_column(Text, nullable=False)
-    model: Mapped[str] = mapped_column(Text, nullable=False)
-    prompt_version: Mapped[str | None] = mapped_column(Text)
-    temperature: Mapped[Decimal | None] = mapped_column(Numeric(3, 2))
-    max_tokens: Mapped[int | None] = mapped_column(Integer)
-    prompt_tokens: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
-    completion_tokens: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
-    reasoning_tokens: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
-    finish_reason: Mapped[str | None] = mapped_column(Text)
-    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False)
-    status: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-
-    __table_args__ = (
-        ForeignKeyConstraint(["tenant_id", "user_id"], ["users.tenant_id", "users.id"]),
-        ForeignKeyConstraint(["tenant_id", "message_id"], ["messages.tenant_id", "messages.id"]),
-    )
-
-
-class Feedback(Base):
+class Feedback(ApiBase):
     __tablename__ = "feedback"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -227,7 +128,7 @@ class Feedback(Base):
     )
 
 
-class UsageDaily(Base):
+class UsageDaily(ApiBase):
     __tablename__ = "usage_daily"
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
@@ -237,9 +138,9 @@ class UsageDaily(Base):
     tool_calls: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     llm_calls: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     failed: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
-    prompt_tokens: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
-    completion_tokens: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
-    total_latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    prompt_tokens: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
+    completion_tokens: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
+    total_latency_ms: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
 
     __table_args__ = (
         ForeignKeyConstraint(["tenant_id", "user_id"], ["users.tenant_id", "users.id"]),

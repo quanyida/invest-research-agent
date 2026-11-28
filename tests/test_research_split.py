@@ -271,18 +271,24 @@ def test_run_worker_default_is_false():
     source = (ROOT / "app" / "config.py").read_text(encoding="utf-8")
     assert '_bool("RUN_WORKER_ENABLED", False)' in source
 
-def test_migration_008_is_idempotent():
-    sql = (ROOT / "infra" / "sql" / "008_chat_research_split.sql").read_text(encoding="utf-8")
-    ddl = [
-        line.strip().lower()
-        for line in sql.splitlines()
-        if line.strip() and not line.strip().startswith("--")
-    ]
-    add_columns = [line for line in ddl if line.startswith("add column")]
-    indexes = [line for line in ddl if line.startswith("create index")]
-    assert add_columns and all("if not exists" in line for line in add_columns)
-    assert indexes and all("if not exists" in line for line in indexes)
-    assert "last_message_preview" in sql
-    assert "message_count" in sql
-    assert "messages_orphan_idx" in sql
-    assert "session_events_expiry_idx" in sql
+def test_split_migrations_are_idempotent():
+    api_sql = (ROOT / "infra" / "sql" / "api" / "006_conversations_columns.sql").read_text(
+        encoding="utf-8"
+    )
+    agent_sql = (ROOT / "infra" / "sql" / "agent" / "009_session_events_expiry.sql").read_text(
+        encoding="utf-8"
+    )
+    for sql in (api_sql, agent_sql):
+        ddl = [
+            line.strip().lower()
+            for line in sql.splitlines()
+            if line.strip() and not line.strip().startswith("--")
+        ]
+        add_columns = [line for line in ddl if line.startswith("add column")]
+        indexes = [line for line in ddl if line.startswith("create index")]
+        assert add_columns and all("if not exists" in line for line in add_columns)
+        assert indexes and all("if not exists" in line for line in indexes)
+    assert "last_message_preview" in api_sql
+    assert "message_count" in api_sql
+    assert "messages_orphan_idx" in api_sql
+    assert "session_events_expiry_idx" in agent_sql

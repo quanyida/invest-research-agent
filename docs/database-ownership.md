@@ -2,42 +2,64 @@
 
 ## 一、表归属清单
 
-### API DB（API Service 唯一事实来源）
+### API DB：`invest_api`
 
-| 表 | 说明 |
-|---|---|
-| `tenants` | 租户 |
-| `users` | 用户 |
-| `sessions` | 登录会话令牌 |
-| `conversations` | 会话 |
-| `messages` | 用户/助手消息（含最终回答正文、status） |
-| `feedback` | 用户反馈 |
-| `usage_daily` | 每日用量（提问/工具/LLM/token） |
+- 连接账号：`invest_api`（只能连 `invest_api`）
+- Engine / Session：`app/db.py::api_engine` / `ApiSessionLocal`
+- ORM Base：`app/api_models.py::ApiBase`
+- 迁移：`infra/sql/api/001…007`
 
-用户侧任务展示所需的最小关联（run_id、artifact_id、message status）保存在 `messages.meta` / `messages.status`，不复制 Agent 执行明细。
-
-Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/conversations/{id}/history` 导出接口按需分页获取；只在记忆初始化/损坏重建时调用。
-
-### Agent DB（Agent Service 唯一事实来源）
-
-| 表 | 说明 | 现状 |
+| 表 | 说明 | RLS |
 |---|---|---|
-| `chat_runs` | Run + 队列（lease/attempt/worker_id/run_type/claim_at）+ 本轮 `question/turn` | 原生 SQL（`run_queue.py`，`013_run_context.sql`） |
-| `session_events` | 执行事件（delta/snapshot/tool/evidence/verify/usage/done/error） | 原生 SQL |
-| `conversation_memories` | 会话记忆 / AgentState（`agent_state`、版本、`last_processed_message_id`） | 阶段 2 新增（`012_conversation_memories.sql`） |
-| `evidence` | 证据 | ORM |
-| `tool_calls` | 工具调用审计 | ORM |
-| `llm_calls` | LLM 调用审计 | ORM |
-| `run_results` | 终态最终结果（answer / usage / meta / turn / artifact_id）+ 租户级 RLS | 阶段 3 新增（`014_run_results.sql`） |
-| Research Plan / Report / Artifact | 研究与产物 | 现有实现存于 evidence/state，后续建表 |
+| `tenants` | 租户 | FORCE |
+| `users` | 用户 | FORCE |
+| `sessions` | 登录会话令牌（按 token_hash 策略） | FORCE |
+| `conversations` | 会话（含列表摘要列 `last_message_preview` / `message_count`；`agent_state*` 仅保留历史回填） | FORCE |
+| `messages` | 用户/助手消息（最终回答正文、status、`request_id`、`updated_at`） | FORCE |
+| `feedback` | 用户反馈 | FORCE |
+| `usage_daily` | 每日用量（提问/工具/LLM/token，token 与延迟为 bigint） | FORCE |
 
-### 当前混放与冲突
+另有一个 SQL 函数 `pending_reconcile_messages(p_limit)`：`SECURITY DEFINER`，归
+`invest_auth`（NOLOGIN + BYPASSRLS）所有，只授予 `invest_api` 执行权，用于跨租户扫描仍停在
+`queued/running` 的助手消息。它是 API 库内部实现，不跨库调用。
 
-- ORM 层：`app/models.py` 同一个 `Base` 同时定义 API 表与 Agent/审计表（`evidence`/`tool_calls`/`llm_calls`）。
-- 外键跨库：`tool_calls`/`llm_calls`/`evidence` 现有 `FK -> messages(tenant_id,id)`。物理拆库后这些 FK 必须去掉，改为应用层冗余 `tenant_id/user_id/message_id` 且不建 DB 外键。
-- 队列/事件：`chat_runs`、`session_events` 由原生 SQL 定义，未纳入 ORM Base。
-- 记忆：阶段 2 起 AgentState 写入 `conversation_memories`；`conversations.agent_state` 仅保留回填的历史数据，不再由 Agent 写入。
-- 结果：阶段 3 起 `run_worker` / `persist_turn` 不再写 `messages` / `conversations` / `usage_daily`；最终回答落 `run_results`，由 API 按 `run_id` 幂等回填。
+用户侧任务展示所需的最小关联（run_id、artifact_id、message status）保存在
+`messages.meta` / `messages.status`，不复制 Agent 执行明细。
+
+Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/conversations/{id}/history`
+导出接口按需分页获取；只在记忆初始化/损坏重建时调用。
+
+### Agent DB：`invest_agent`
+
+- 连接账号：`invest_agent`（只能连 `invest_agent`）
+- Engine / Session：`app/db.py::agent_engine` / `AgentSessionLocal`
+- ORM Base：`app/agent_models.py::AgentBase`
+- 迁移：`infra/sql/agent/001…009`
+
+| 表 | 说明 | 实现 | RLS |
+|---|---|---|---|
+| `chat_runs` | Run + 队列（lease/attempt/worker_id/run_type/request_id/`question`/`turn`） | 原生 SQL（`run_queue.py`） | 无（查询必须显式带 `tenant_id`） |
+| `session_events` | 执行事件（delta/snapshot/tool/evidence/verify/usage/done/error，含 `expires_at`） | 原生 SQL | FORCE |
+| `conversation_memories` | 会话记忆 / AgentState（`agent_state`、版本、`last_processed_message_id`） | 原生 SQL（`agent_state_store.py`） | FORCE |
+| `run_results` | 终态最终结果（answer / usage / meta / turn / artifact_id） | 原生 SQL（`persist.py`） | FORCE |
+| `evidence` | 证据 | ORM / 原生写入 | FORCE |
+| `tool_calls` | 工具调用审计 | ORM | FORCE |
+| `llm_calls` | LLM 调用审计 | ORM | FORCE |
+
+Agent DB 的 7 张表**没有任何外键**：`conversation_id` / `message_id` 只是业务关联 ID，
+完整性由写入方保证。Research Plan / Report / Artifact 目前存于 evidence/state，尚未单独建表。
+
+### 混放问题的解决状态（阶段 4）
+
+- ✅ ORM 已拆分：`app/models.py` 删除；API 表归 `app/api_models.py::ApiBase`，审计表归
+  `app/agent_models.py::AgentBase`，两者互不 import。
+- ✅ 跨库外键已移除：`tool_calls` / `llm_calls` / `evidence` 只保留 `tenant_id/user_id/message_id`
+  冗余列；测试断言 Agent 迁移中 `foreign key` 出现次数为 0。
+- ✅ 队列/事件仍由原生 SQL 维护（不在 ORM Base 内），但已整体归入 Agent DB。
+- ✅ 记忆写入 `conversation_memories`；`conversations.agent_state*` 仅为迁移兼容列，Agent 不再读写。
+- ✅ 结果写入 `run_results`，由 API 按 `run_id` 幂等回填。
+- 目录层面 `app/api/**` 与 `app/agent/**` 仍在同一 Python 包内，靠架构边界测试守护；
+  物理目录拆分在阶段 5。
 
 ### 记忆写入一致性规则（阶段 2 增量 C）
 
@@ -61,26 +83,55 @@ Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/
    Agent 不可用时跳过，不误删用户消息。
 
 
-## 二、目标隔离要求
+## 二、隔离要求（阶段 4 已落实）
 
-1. API Service 连接串只允许访问 API DB。
-2. Agent API / Agent Worker 只允许访问 Agent DB。
-3. 不共享 Engine / Session / ORM Model / Repository。
-4. 禁止跨库查询、跨库外键、跨库视图。
-5. 两个数据库使用独立账号，权限经实测验证。
-6. 第一版可同一 PostgreSQL 实例，但必须是两个逻辑数据库。
+1. API Service 连接串只允许访问 API DB：`API_DATABASE_URL`，账号 `invest_api`。
+2. Agent API / Agent Worker 只允许访问 Agent DB：`AGENT_DATABASE_URL`，账号 `invest_agent`。
+3. 不共享 Engine / Session / ORM Model / Repository：`api_engine` vs `agent_engine`、
+   `ApiBase` vs `AgentBase`，会话工厂各自绑定。
+4. 禁止跨库查询、跨库外键、跨库视图：Agent DB 外键数为 0，API DB 只引用自身表。
+5. 两个数据库使用独立账号；跨库连接与跨库查表都必须失败。
+6. 第一版同一 PostgreSQL 实例（`127.0.0.1:55432`），但 `invest_api` 与 `invest_agent` 是两个逻辑库。
+7. 两个连接串**不回落** `DATABASE_URL`；后者仅作为 `migrate_split_db.py` 的源库入口。
 
-## 三、拆库后必须处理的 FK
+## 三、外键处理结果（阶段 4）
 
-| 原 FK | 拆库后处理 |
+| 原 FK | 处理 |
 |---|---|
-| `tool_calls(tenant_id,message_id) -> messages` | 去掉 DB 外键，保留列值；完整性由写入方保证 |
-| `llm_calls(tenant_id,message_id) -> messages` | 同上 |
-| `evidence(tenant_id,message_id) -> messages` | 同上 |
-| `feedback.message_id -> messages` | 留在 API DB，无需改 |
-| `chat_runs`/`session_events` 对 messages | 现状弱关联；拆库后 Agent DB 内不建对 API 表的外键 |
+| `tool_calls(tenant_id,message_id) -> messages` | 已删除 DB 外键，保留 `tenant_id/user_id/message_id` 列值 |
+| `llm_calls(tenant_id,message_id) -> messages` | 已删除 DB 外键 |
+| `evidence(tenant_id,message_id) -> messages` | 已删除 DB 外键 |
+| `feedback.message_id -> messages` | 保留在 API DB（同库内引用） |
+| `chat_runs` / `session_events` 对 messages | 从未建跨库外键；仅弱关联 ID |
 
-## 四、权限验证方法
+## 四、权限验证与迁移
 
-- 用 `invest_api` / `invest_agent` 两个账号分别连接两库，断言：API 账号访问 `session_events` 被拒；Agent 账号访问 `messages` 被拒。
-- 校验脚本放 `scripts/`，输出为验收证据。
+### 权限验证
+
+```powershell
+.\.venv\Scripts\python.exe scripts\verify_db_isolation.py
+```
+
+脚本会实测 13 项断言，任一失败即以非 0 退出：
+
+- `invest_api` 连接 `invest_agent` 失败；`invest_agent` 连接 `invest_api` 失败；
+- `invest_api` 在 API 库查 `session_events` / `chat_runs` 失败（表不存在）；
+- `invest_agent` 在 Agent 库查 `messages` / `users` 失败（表不存在）；
+- 两个账号都不是对方库的所有者，也不是 `invest_auth` 的成员（防止 `SET ROLE` 绕过 RLS）。
+
+> 本机当前没有可用的 PostgreSQL（`127.0.0.1:55432` 认证失败），该脚本尚未在真实库执行；
+> 上面的隔离结论来自迁移文件、bootstrap 逻辑与架构测试，**未声称已实测通过**。
+
+### 从旧单库迁移
+
+```powershell
+.\.venv\Scripts\python.exe scripts\migrate_split_db.py --dry-run
+.\.venv\Scripts\python.exe scripts\migrate_split_db.py
+```
+
+- 源库默认 `DATABASE_URL`，只读 + `repeatable read` 快照；
+- API 表：`tenants/users/sessions/conversations/messages/feedback/usage_daily`；
+- Agent 表：`chat_runs/session_events/evidence/tool_calls/llm_calls`，并由旧数据推导
+  `conversation_memories` / `run_results`；
+- 插入全部 `on conflict do nothing`，可重复执行；迁移窗口内临时 `no force` RLS，结束恢复 `force`；
+- 迁移后修正 `session_events.id` 序列，并按 `messages` 回填 `chat_runs.question/turn`。

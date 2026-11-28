@@ -24,8 +24,8 @@ from app.clients.agent_client import (
     get_agent_client,
 )
 from app.config import get_settings
-from app.db import tenant_scope
-from app.models import Conversation, Message, UsageDaily
+from app.db import api_tenant_scope as tenant_scope
+from app.api_models import Conversation, Message, UsageDaily
 from app.shared.message_status import apply_failed_status
 from packages.contracts import RunCreateRequest, format_sse
 

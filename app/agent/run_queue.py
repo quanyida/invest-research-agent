@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.agent.persist import RunFenced
 
-from app.db import session_scope, tenant_scope
+from app.db import agent_session_scope as session_scope, agent_tenant_scope as tenant_scope
 
 logger = logging.getLogger(__name__)
 
@@ -527,6 +527,31 @@ def append_event_in_session(
 
 def append_event(ticket: QueueTicket, event: str, data: dict[str, Any]) -> None:
     append_events(ticket, [(event, data)])
+
+def read_evidence_for_messages(
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    message_ids: Sequence[uuid.UUID],
+) -> list[dict[str, Any]]:
+    """按 message_id 批量读取证据，供 API Service 回填历史消息。"""
+    ids = [str(item) for item in dict.fromkeys(message_ids)]
+    if not ids:
+        return []
+    with tenant_scope(tenant_id, user_id) as db:
+        rows = db.execute(
+            text(
+                "select id, message_id, seq, tool, server, upstream_tool, args,"
+                "       args_hash, query_text, period_end, data_as_of, as_of_label,"
+                "       fetched_at, payload, facts, raw_excerpt, truncated,"
+                "       parse_quality, channel, source_title, source_url,"
+                "       source_publisher, source_published_at"
+                "  from evidence"
+                " where message_id = any(cast(:ids as uuid[]))"
+                " order by message_id, seq"
+            ),
+            {"ids": ids},
+        ).mappings().all()
+    return [dict(row) for row in rows]
 
 def read_events_by_run(
     tenant_id: uuid.UUID,

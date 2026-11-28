@@ -10,8 +10,8 @@ from typing import Any
 from sqlalchemy import text
 
 from app.agent.agent_state_store import save_state_in_session
-from app.db import tenant_scope
-from app.models import Evidence, LlmCall, ToolCall
+from app.db import agent_tenant_scope as tenant_scope
+from app.agent_models import Evidence, LlmCall, ToolCall
 from app.tools.channels import resolve_channel
 
 logger = logging.getLogger(__name__)

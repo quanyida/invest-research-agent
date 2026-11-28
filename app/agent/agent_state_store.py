@@ -12,7 +12,7 @@ from agentscope.state import AgentState
 
 from app.agent.verify import strip_citations
 from app.config import Settings
-from app.db import tenant_scope
+from app.db import agent_tenant_scope as tenant_scope
 
 logger = logging.getLogger(__name__)
 

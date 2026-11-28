@@ -1,8 +1,9 @@
 # 本地依赖：PostgreSQL + Redis
 # 用法：docker compose up -d
 #
-# 端口刻意映射到项目的默认值（55432 / 6379），
-# 这样 .env 不填 DATABASE_URL 也能直接跑起来。
+# 端口刻意映射到项目的默认值（55432 / 6379）。
+# 这里只起一个 PostgreSQL 实例；两个逻辑库 invest_api / invest_agent
+# 与各自账号由 scripts/bootstrap_db.py 创建，不在这里写 POSTGRES_DB。
 name: invest-research-agent
 
 services:

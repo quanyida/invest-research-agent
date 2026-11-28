@@ -1,5 +1,10 @@
 from packages.contracts.events import SseEvent, format_sse
-from packages.contracts.history import HistoryMessage, HistoryPage
+from packages.contracts.history import (
+    EvidenceList,
+    EvidenceRecord,
+    HistoryMessage,
+    HistoryPage,
+)
 from packages.contracts.runs import (
     RunCreateRequest,
     RunCreateResponse,
@@ -8,6 +13,8 @@ from packages.contracts.runs import (
 )
 
 __all__ = [
+    "EvidenceList",
+    "EvidenceRecord",
     "HistoryMessage",
     "HistoryPage",
     "RunCreateRequest",

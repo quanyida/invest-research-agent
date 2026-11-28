@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import HTTPException, Request
 
 from app.config import get_settings
-from app.db import session_scope
+from app.db import api_session_scope as session_scope
 from app.security import COOKIE_NAME, Principal, resolve_session, touch_session
 
 

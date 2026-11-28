@@ -15,7 +15,8 @@ from fastapi import FastAPI
 
 from app.agent.internal_api import router as internal_router
 from app.agent.run_worker import RunWorker
-from app.shared.health import router as health_router
+from app.db import agent_session_scope
+from app.shared.health import build_health_router
 from app.config import get_settings
 
 logging.basicConfig(
@@ -38,5 +39,5 @@ app = FastAPI(
     docs_url="/docs" if get_settings().is_dev else None,
     lifespan=lifespan,
 )
-app.include_router(health_router)
+app.include_router(build_health_router(agent_session_scope, "投研Agent Service"))
 app.include_router(internal_router)

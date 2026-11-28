@@ -63,6 +63,18 @@ def _float(name: str, default: float) -> float:
         return default
 
 
+DEFAULT_API_DATABASE_URL = (
+    "postgresql+psycopg://invest_api:ira_dev_9f3c@127.0.0.1:55432/invest_api"
+)
+DEFAULT_AGENT_DATABASE_URL = (
+    "postgresql+psycopg://invest_agent:ira_dev_9f3c@127.0.0.1:55432/invest_agent"
+)
+
+
+def _database_url(name: str, default: str) -> str:
+    return os.getenv(name, default).strip()
+
+
 @dataclass(frozen=True)
 class Settings:
     app_env: str
@@ -70,6 +82,8 @@ class Settings:
     app_base_url: str
     log_level: str
     database_url: str
+    api_database_url: str
+    agent_database_url: str
     llm_base_url: str
     llm_api_key: str
     llm_model: str
@@ -150,10 +164,12 @@ def get_settings() -> Settings:
         app_secret=os.getenv("APP_SECRET", "dev-only-change-me"),
         app_base_url=os.getenv("APP_BASE_URL", "http://127.0.0.1:8000").rstrip("/"),
         log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
-        database_url=os.getenv(
-            "DATABASE_URL",
-            "postgresql+psycopg://invest_app:ira_dev_9f3c@127.0.0.1:55432/invest",
-        ),
+        # Legacy field: only scripts/migrate_split_db.py reads it (as the
+        # migration source). Neither service URL falls back to DATABASE_URL --
+        # a stale single-DB value must never make both engines point at the same DB.
+        database_url=_database_url("DATABASE_URL", DEFAULT_API_DATABASE_URL),
+        api_database_url=_database_url("API_DATABASE_URL", DEFAULT_API_DATABASE_URL),
+        agent_database_url=_database_url("AGENT_DATABASE_URL", DEFAULT_AGENT_DATABASE_URL),
         llm_base_url=os.getenv("LLM_BASE_URL", "http://localhost:20128/v1").rstrip("/"),
         llm_api_key=os.getenv("LLM_API_KEY", ""),
         llm_model=os.getenv("LLM_MODEL", "scnet/SCNet-Max"),

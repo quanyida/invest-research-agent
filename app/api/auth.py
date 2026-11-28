@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import check_origin, require_principal
 from app.config import get_settings
-from app.db import session_scope
+from app.db import api_session_scope as session_scope
 from app.security import (
     COOKIE_NAME,
     Principal,

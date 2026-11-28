@@ -1,48 +1,58 @@
 # 投研 Agent 架构总览
 
 > 本文是微服务解耦改造的现状分析与目标架构说明。
-> 现状（阶段 3 完成）：两个进程、一个共享 app 包、一个共享 PostgreSQL 库；API 只通过
-> 内部 HTTP 调 Agent，Agent 也不再写 API 侧的 messages / conversations / usage_daily。
-> 目标：API Service 与 Agent Service 在代码、数据库、通信三层面彻底解耦。
+> 现状（阶段 4 完成）：两个进程，`app/` 仍是共享代码目录，但数据库已拆成两个逻辑库
+> （`invest_api` / `invest_agent`）、两个账号，以及两套 ORM Base / Engine / Session / Migration。
+> API 只通过内部 HTTP 调 Agent；Agent 不写 API 表，也不读 API DB。
+> 目标：阶段 5 完成目录、依赖、配置与部署层面的最终拆分。
 
-## 一、现状（改造前）
+## 一、当前状态（阶段 4 完成后）
 
-### 1.1 进程
+### 1.1 进程与数据库
 
-| 进程 | 入口 | 端口 | 实际职责 |
-|---|---|---|---|
-| API Service | `app/api_main.py` | 8000 | 认证、会话/消息、用量、聊天入口；通过 `AgentClient` 调内网 API 并代理 SSE |
-| Agent Service | `app/agent_service_main.py` | 8001 | 内部 HTTP API + `RunWorker`：消费 `chat_runs`、写 `session_events`、提供事件流 |
+| 进程 | 入口 | 端口 | 实际职责 | 数据库 |
+|---|---|---|---|---|
+| API Service | `app/api_main.py` | 8000 | 认证、会话/消息、用量、聊天入口；通过 `AgentClient` 调内网 API 并代理 SSE | 仅 `invest_api`（账号 `invest_api`） |
+| Agent Service | `app/agent_service_main.py` | 8001 | 内部 HTTP API + `RunWorker`：消费 `chat_runs`、写 `session_events`、提供事件流 | 仅 `invest_agent`（账号 `invest_agent`） |
 
-两进程共用 `app/` 包、`app/db.py`（同一个 SQLAlchemy Engine / Session）、`app/models.py`，以及同一个数据库
-（阶段 3 的过渡状态）。API 不再 import Agent 执行模块，也不再直接查 `chat_runs` / `session_events`； 不再写 `messages` / `conversations` / `usage_daily`，最终结果落 `run_results` 由 API 回填。
+两个库位于同一个 PostgreSQL 实例（本地默认 `127.0.0.1:55432`），但逻辑库、账号、连接串、
+Engine、Session、ORM Base 和迁移目录完全独立：
 
-### 1.2 真实的双向耦合（关键问题）
+- `app/db.py`：`api_engine` / `agent_engine`，`ApiSessionLocal` / `AgentSessionLocal`，
+  `api_session_scope` / `api_tenant_scope` / `api_session_token_scope` / `agent_session_scope` / `agent_tenant_scope`。
+- `app/api_models.py`：`ApiBase` + `tenants/users/sessions/conversations/messages/feedback/usage_daily`。
+- `app/agent_models.py`：`AgentBase` + `evidence/tool_calls/llm_calls`；
+  `chat_runs/session_events/conversation_memories/run_results` 仍由 `app/agent/run_queue.py` 的原生 SQL 维护。
+- 迁移：`infra/sql/api/001…007`、`infra/sql/agent/001…009`；旧的单库脚本归档到 `infra/sql/legacy/`。
+- 两个服务 URL 不回落 `DATABASE_URL`；`DATABASE_URL` 只作为 `scripts/migrate_split_db.py` 的迁移源库。
 
-**API → Agent 代码耦合（阶段 1 已解除）：**
+### 1.2 服务边界现状
 
-- API 侧只依赖 `app.clients.agent_client`（HTTP）与 `packages.contracts`（DTO / SSE 帧）。
-- `app/api/chat.py`、`app/api/conversations.py` 不再 import `app.agent.*`，也不再直接查 `chat_runs` / `session_events`。
+**API → Agent：只走 HTTP。** API 侧只依赖 `app.clients.agent_client`（HTTP）与
+`packages.contracts`（DTO / SSE 帧）；不 import `app.agent.*`，不查 `chat_runs` / `session_events`，
+也不触碰 `conversation_memories` / `run_results` / `evidence`。
 
-**Agent → API 数据耦合（阶段 2/3 处理）：**
+**Agent → API：只按需取历史。** `app/agent/history_client.py` 通过 API 的
+`GET /internal/v1/conversations/{id}/history` 导出历史消息，只在记忆初始化、损坏或缺口重建时调用；
+正常对话由 Agent 从自己的 `conversation_memories` 恢复上下文。
+`app/agent/run_worker.py` 不再读 `messages`，本轮问题/轮次来自 `chat_runs.question/turn`。
 
-- `app/agent/persist.py` 只保留 `Evidence / LlmCall / ToolCall` 审计 ORM 依赖（拆库时迁 Agent DB），不再 import `Message` / `Conversation`。
-- `app/agent/history_client.py` 通过 API 内部历史导出接口按需取历史；`history_context.py` 已无 API DB 依赖。
-- `app/agent/run_worker.py` 的 `load_chat_run` 不再读 `messages`，本轮问题/轮次来自 `chat_runs.question/turn`；失败/取消也不再改 `messages.status`。
+**无共享表。** API 侧 Model 在 `app/api_models.py`，Agent 侧在 `app/agent_models.py`；
+两个 Base 之间没有外键，Agent 审计表只保留 `tenant_id/user_id/message_id` 冗余列。
+`app/models.py` 已删除，仓库内不再有混合 Base。
 
-**仍共享的表（阶段 2/3 拆）：**
+### 1.3 与最终目标的剩余差距
 
-- `messages`、`conversations`：API 业务表，但 Agent 的 `persist.py` / `run_worker.py` 仍读或写。
-- `chat_runs`、`session_events`：只在 Agent Service 内访问；API 通过 HTTP 拿结果和事件。
-
-### 1.3 现状违背目标的点
-
-1. ✅ 阶段 1 已解除：API 不再 import Agent 业务模块，全部走 `AgentClient`。
-2. ✅ 阶段 3 已解除：Agent 不再写 `messages` / `conversations` / `usage_daily`，最终回答写 `run_results`。
-3. 两进程共用一个数据库，无库级/账号级隔离（阶段 4）。阶段 3 的跨租户对账仍直接调用共享库函数 `pending_reconcile_messages()`，拆库时必须替换。
-4. `chat_runs`/`session_events` 没有 ORM，是 `run_queue.py` 里的原生 SQL（25+ 处），跨层散落（随目录重构处理）。
-5. `models.py` 把 API 表（users/conversations/messages/feedback/usage_daily）与 Agent/审计表（evidence/tool_calls/llm_calls）混在一个 Base（阶段 4）。
-6. ✅ 阶段 1 已补齐：`AgentClient` + `/internal/v1/*` 契约已落地。
+1. ✅ 阶段 1：API 不再 import Agent 业务模块，全部走 `AgentClient`。
+2. ✅ 阶段 2：AgentState / 记忆迁入 Agent DB 的 `conversation_memories`，历史消息按需导出。
+3. ✅ 阶段 3：Agent 不再写 `messages` / `conversations` / `usage_daily`，最终回答写 `run_results` 由 API 回填。
+4. ✅ 阶段 4：两个逻辑库 + 两个账号 + 两套 ORM Base / Engine / Session / 迁移；
+   `tool_calls` / `llm_calls` / `evidence` 去掉指向 `messages` 的外键，Agent DB 外键数为 0。
+5. 目录仍是共享 `app/` 包（`app/api/**` 与 `app/agent/**` 同包不同前缀），尚未迁到
+   `services/api-service`、`services/agent-service`——阶段 5。
+6. `GET /internal/v1/reports/{artifact_id}` 仍未实现：当前没有 report/artifact 表，不伪造接口。
+7. 真实 PostgreSQL 尚未在本机验证：`bootstrap_db.py`、`verify_db_isolation.py`、
+   `migrate_split_db.py` 只通过编译检查，未在真实库执行。
 
 ## 二、目标架构
 
@@ -130,7 +140,8 @@ Chat 与 Research 共用一条执行流（`app/agent/run_worker.py::_execute_inn
 - [x] 阶段 1：内部 Agent HTTP API + AgentClient + SSE 代理（仍单库），移除 API→Agent import 与 API 直读 Agent 表。
 - [x] 阶段 2：AgentState / 记忆迁到 Agent DB（`conversation_memories`），历史消息按需导出。（增量 A：表 + store + persist + 回填 + 乐观锁；增量 B：Worker 读 run_context、历史导出接口 + HistoryClient 按需重建、记忆处理游标；增量 C：重建失败不覆盖旧状态、pending 重试、并发版本规则与 fence 回滚测试）
 - [x] 阶段 3：Agent 不再写 API 表；`run_results` + API 按 run_id 幂等回填 + 启动定时对账（仍单库）。
-- [ ] 阶段 4：物理拆库（API DB / Agent DB）、独立账号与权限、独立迁移。
+- [x] 阶段 4：物理拆库（`invest_api` / `invest_agent`）、独立账号与权限、
+  独立 ORM / Engine / Session / 迁移；旧单库脚本归档 `legacy/`。
 - [ ] 阶段 5：目录重构进 `services/*`、独立依赖与配置、Docker 三进程。
 - [ ] 阶段 6：数据迁移与历史数据校验、边界测试、集成验收。
 

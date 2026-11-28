@@ -18,8 +18,8 @@ from typing import Any
 from sqlalchemy import select, text
 
 from app.clients.agent_client import AgentServiceError, get_agent_client
-from app.db import session_scope, tenant_scope
-from app.models import Message
+from app.db import api_session_scope as session_scope, api_tenant_scope as tenant_scope
+from app.api_models import Message
 from app.shared.message_status import apply_failed_status
 from app.shared.message_text import message_preview
 from packages.contracts import RunResult

@@ -10,6 +10,7 @@ import httpx
 
 from app.config import get_settings
 from packages.contracts import (
+    EvidenceList,
     RunCreateRequest,
     RunCreateResponse,
     RunInfo,
@@ -187,6 +188,23 @@ class AgentClient:
             raise
         return RunInfo.model_validate(response.json())
 
+    def list_evidence(
+        self,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
+        message_ids: list[uuid.UUID],
+    ) -> list[dict[str, Any]]:
+        """批量读取某个租户下若干消息的证据记录。"""
+        if not message_ids:
+            return []
+        response = self._request(
+            "GET",
+            "/internal/v1/evidence",
+            headers=self._scope_headers(tenant_id, user_id),
+            params={"message_ids": ",".join(str(item) for item in message_ids)},
+        )
+        payload = EvidenceList.model_validate(response.json())
+        return [item.model_dump(mode="json") for item in payload.items]
     async def stream_events(
         self,
         tenant_id: uuid.UUID,

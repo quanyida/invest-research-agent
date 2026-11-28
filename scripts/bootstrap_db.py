@@ -1,16 +1,31 @@
-"""Create local database roles/schema and apply infra/sql migrations.
+"""Create the two service databases, their roles, and apply per-service migrations.
 
-Usage:
+用法:
+
     python scripts/bootstrap_db.py
 
-Idempotent: safe to run after every git pull. Defaults match docker-compose.yml.
+产出两个逻辑数据库（可以同属一个 PostgreSQL 实例）:
+
+* invest_api   -- 归 API Service，账号 invest_api
+* invest_agent -- 归 Agent Service，账号 invest_agent
+
+两个库各自一套 infra/sql/api / infra/sql/agent 迁移与独立的 schema_migrations
+表。两个账号互不授权对方数据库，因此 API 侧查不到 session_events，
+Agent 侧也查不到 messages。
+
+invest_auth（NOLOGIN + BYPASSRLS）只存在于 API 库：它是 auth_* 与
+pending_reconcile_messages 的所有者，用来在 FORCE RLS 之上完成登录和跨租户
+对账扫描。迁移窗口内临时 grant invest_auth to invest_api，迁移结束立即 revoke，
+保证运行时应用账号无法 SET ROLE 到 BYPASSRLS 角色。
+
+幂等：可以在每次 git pull 之后重复执行。
 """
 from __future__ import annotations
 
 import os
-import re
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,21 +35,49 @@ import psycopg
 from psycopg import sql
 from sqlalchemy.engine import make_url
 
-DEFAULT_DATABASE_URL = (
-    'postgresql+psycopg://invest_app:ira_dev_9f3c@127.0.0.1:55432/invest'
-)
-APP_ROLE = 'invest_app'
-AUTH_ROLE = 'invest_auth'
 SQL_DIR = ROOT / 'infra' / 'sql'
+API_ROLE = 'invest_api'
+AGENT_ROLE = 'invest_agent'
+AUTH_ROLE = 'invest_auth'
 
+DEFAULT_API_URL = (
+    'postgresql+psycopg://invest_api:ira_dev_9f3c@127.0.0.1:55432/invest_api'
+)
+DEFAULT_AGENT_URL = (
+    'postgresql+psycopg://invest_agent:ira_dev_9f3c@127.0.0.1:55432/invest_agent'
+)
 
-def _app_url():
-    # app.config loads .env into os.environ as a side effect.
+@dataclass(frozen=True)
+class ServiceDB:
+    name: str          # 'api' / 'agent'
+    role: str          # 数据库所有者与应用连接账号
+    url: object        # SQLAlchemy URL
+    sql_dir: Path
+
+    @property
+    def dbname(self) -> str:
+        return self.url.database or ''
+
+def _service_urls():
+    """读取两个服务各自的连接串。
+
+    刻意不回落到 DATABASE_URL：那是单库阶段的遗留变量，一旦回落到同一个库，
+    两套 Engine 会悄悄指向同一个数据库，拆库就形同虚设。
+    """
     from app.config import get_settings
 
-    get_settings()
-    return make_url(os.getenv('DATABASE_URL', DEFAULT_DATABASE_URL))
+    settings = get_settings()
+    return (
+        make_url(settings.api_database_url or DEFAULT_API_URL),
+        make_url(settings.agent_database_url or DEFAULT_AGENT_URL),
+    )
 
+def _services() -> list[ServiceDB]:
+    api_url, agent_url = _service_urls()
+    return [
+        ServiceDB('api', API_ROLE, api_url, SQL_DIR / 'api'),
+        ServiceDB('agent', AGENT_ROLE, agent_url, SQL_DIR / 'agent'),
+    ]
 
 def _conninfo(url) -> dict:
     return {
@@ -45,14 +88,13 @@ def _conninfo(url) -> dict:
         'dbname': url.database,
     }
 
-
-def _admin_conninfo(app_url) -> dict:
+def _admin_conninfo(service: ServiceDB) -> dict:
     raw = os.getenv('PG_ADMIN_URL', '').strip()
     if raw:
         return _conninfo(make_url(raw))
     return {
-        'host': app_url.host or '127.0.0.1',
-        'port': app_url.port or 5432,
+        'host': service.url.host or '127.0.0.1',
+        'port': service.url.port or 5432,
         'user': os.getenv('PG_ADMIN_USER', 'invest_admin'),
         'password': (
             os.getenv('PG_ADMIN_PASSWORD')
@@ -61,8 +103,6 @@ def _admin_conninfo(app_url) -> dict:
         ),
         'dbname': os.getenv('PG_ADMIN_DB', 'postgres'),
     }
-
-
 def _connect_with_retry(conninfo: dict, label: str, seconds: int = 60):
     deadline = time.monotonic() + seconds
     while True:
@@ -71,17 +111,23 @@ def _connect_with_retry(conninfo: dict, label: str, seconds: int = 60):
         except psycopg.OperationalError as exc:
             if time.monotonic() >= deadline:
                 raise SystemExit(
-                    f'无法连接{label} {conninfo["host"]}:{conninfo["port"]}：{exc}\n'
-                    '请确认 PostgreSQL 已启动。使用 Docker 时先执行 docker compose up -d。'
+                    '无法连接' + label + ' ' + str(conninfo['host']) + ':'
+                    + str(conninfo['port']) + '：' + str(exc)
+                    + '。请确认 PostgreSQL 已启动；使用 Docker 时先执行 '
+                    + 'docker compose up -d。'
                 ) from exc
-            print(f'等待{label}启动 …')
+            print('等待' + label + '启动 …')
             time.sleep(1)
 
+def _try_connect(conninfo: dict):
+    try:
+        return psycopg.connect(**conninfo, connect_timeout=3)
+    except psycopg.OperationalError:
+        return None
 
-def _ensure_roles(admin, app_password):
-    if not app_password:
-        raise SystemExit('DATABASE_URL 里没有密码；请为 invest_app 设置连接密码。')
+def _ensure_roles(admin, services: list[ServiceDB]) -> None:
     with admin.cursor() as cur:
+        # BYPASSRLS 助手角色：只有 API 库用得到，建一次即可。
         cur.execute('select 1 from pg_roles where rolname = %s', (AUTH_ROLE,))
         if cur.fetchone() is None:
             cur.execute(
@@ -96,237 +142,331 @@ def _ensure_roles(admin, app_password):
                 )
             )
 
-        cur.execute('select 1 from pg_roles where rolname = %s', (APP_ROLE,))
-        if cur.fetchone() is None:
-            cur.execute(sql.SQL('create role {} login').format(sql.Identifier(APP_ROLE)))
-        cur.execute(
-            sql.SQL('alter role {} with login password {}').format(
-                sql.Identifier(APP_ROLE), sql.Literal(app_password)
+        for service in services:
+            if not service.url.password:
+                raise SystemExit(
+                    service.name + ' 数据库连接串里没有密码；请为 '
+                    + service.role + ' 设置连接密码。'
+                )
+            cur.execute('select 1 from pg_roles where rolname = %s', (service.role,))
+            if cur.fetchone() is None:
+                cur.execute(
+                    sql.SQL('create role {} login').format(
+                        sql.Identifier(service.role)
+                    )
+                )
+            cur.execute(
+                sql.SQL('alter role {} with login password {}').format(
+                    sql.Identifier(service.role), sql.Literal(service.url.password)
+                )
             )
-        )
 
-        # Temporary membership is only needed while 004 assigns function ownership.
-        cur.execute(
-            sql.SQL('grant {} to {}').format(
-                sql.Identifier(AUTH_ROLE), sql.Identifier(APP_ROLE)
-            )
-        )
-    admin.commit()
-
-
-def _ensure_database(admin, dbname):
+def _ensure_database(admin, service: ServiceDB) -> None:
+    dbname = service.dbname
+    if dbname in {'', 'postgres', 'template0', 'template1'}:
+        raise SystemExit(service.name + ' 数据库名无效：' + repr(dbname))
     with admin.cursor() as cur:
         cur.execute('select 1 from pg_database where datname = %s', (dbname,))
         if cur.fetchone() is None:
             cur.execute(
                 sql.SQL(
-                    "create database {} owner {} template template0 "
+                    'create database {} owner {} template template0 '
                     "encoding 'UTF8' lc_collate 'C' lc_ctype 'C'"
-                ).format(
-                    sql.Identifier(dbname), sql.Identifier(APP_ROLE)
+                ).format(sql.Identifier(dbname), sql.Identifier(service.role))
+            )
+        else:
+            cur.execute(
+                sql.SQL('alter database {} owner to {}').format(
+                    sql.Identifier(dbname), sql.Identifier(service.role)
                 )
             )
-    admin.commit()
 
+def _set_auth_membership(admin, service: ServiceDB, enabled: bool) -> None:
+    """迁移窗口内临时把 invest_auth 授予 API 账号。
 
+    只有 API 库需要（auth_* 与 pending_reconcile_messages 的 owner 转交）。
+    必须成对调用，并在 finally 里撤销。
+    """
+    if service.name != 'api':
+        return
+    verb = sql.SQL('grant') if enabled else sql.SQL('revoke')
+    with admin.cursor() as cur:
+        cur.execute(
+            sql.SQL('{} {} to {}').format(
+                verb,
+                sql.Identifier(AUTH_ROLE),
+                sql.Identifier(service.role),
+            )
+        )
 
-
-def _migration_files():
-    files = sorted(SQL_DIR.glob('[0-9][0-9][0-9]_*.sql'))
+def _migration_files(service: ServiceDB) -> list[Path]:
+    files = sorted(service.sql_dir.glob('[0-9][0-9][0-9]_*.sql'))
     if not files:
-        raise SystemExit(f'没有找到迁移脚本：{SQL_DIR}')
+        raise SystemExit('没有找到' + service.name + '迁移脚本：' + str(service.sql_dir))
     return files
 
 def _strip_transaction(text: str) -> str:
-    text = re.sub(r'(?im)^\s*begin\s*;\s*$', '', text, count=1)
-    text = re.sub(r'(?im)^\s*commit\s*;\s*$', '', text)
-    return text
+    """去掉文件首尾的 begin;/commit;，让整份迁移跑在调用方的事务里。"""
+    kept = []
+    for line in text.splitlines():
+        if line.strip().lower() in {'begin;', 'commit;'}:
+            continue
+        kept.append(line)
+    return '\n'.join(kept)
 
-def _apply_migrations(conn):
-    files = _migration_files()
+def _apply_migrations(conn, service: ServiceDB) -> None:
+    files = _migration_files(service)
     conn.execute(
-        "create table if not exists schema_migrations ("
-        "filename text primary key, applied_at timestamptz not null default now())"
+        'create table if not exists schema_migrations ('
+        'filename text primary key, applied_at timestamptz not null default now())'
     )
     conn.commit()
-    applied = {row[0] for row in conn.execute("select filename from schema_migrations")}
-    has_tenants = conn.execute(
-        "select to_regclass('public.tenants') is not null"
-    ).fetchone()[0]
-    conn.commit()
-    if not applied and has_tenants:
-        missing = [
-            name for name in ("chat_runs", "session_events")
-            if not conn.execute(
-                "select to_regclass(%s) is not null", (f"public.{name}",)
-            ).fetchone()[0]
-        ]
-        has_channel = conn.execute(
-            "select 1 from information_schema.columns where table_schema='public' "
-            "and table_name='evidence' and column_name='channel'"
-        ).fetchone()
-        if missing or not has_channel:
-            raise SystemExit(
-                "检测到已有库结构不完整（缺少 006/007 的对象），请先重建数据库。"
-            )
-        for path in files:
+    applied = {row[0] for row in conn.execute('select filename from schema_migrations')}
+    has_schema = conn.execute(
+        'select 1 from information_schema.tables '
+        "where table_schema = 'public' and table_name = 'tenants'"
+    ).fetchone()
+
+    for path in files:
+        if path.name in applied:
+            continue
+        if service.name == 'api' and path.name == '001_schema.sql' and has_schema:
+            # 从单库时代改名/迁移过来的库：表已存在，只登记不重建。
             conn.execute(
-                "insert into schema_migrations (filename) values (%s) "
-                "on conflict do nothing",
+                'insert into schema_migrations (filename) values (%s) '
+                'on conflict (filename) do nothing',
                 (path.name,),
             )
-        conn.commit()
-        print(f"  检测到已有库，登记 {len(files)} 个迁移为已应用")
-        return
-    for index, path in enumerate(files, 1):
-        if path.name in applied:
-            print(f"  [{index}/{len(files)}] {path.name} 已应用，跳过")
+            conn.commit()
+            print('      跳过 ' + service.name + '/' + path.name + '（表已存在）')
             continue
-        try:
-            with conn.transaction():
-                conn.execute(_strip_transaction(path.read_text(encoding="utf-8")))
-                conn.execute(
-                    "insert into schema_migrations (filename) values (%s)",
-                    (path.name,),
-                )
-        except Exception as exc:
-            raise SystemExit(f"迁移失败：{path.name}\n{exc}") from exc
-        print(f"  [{index}/{len(files)}] {path.name} ok")
+        print('      应用 ' + service.name + '/' + path.name)
+        conn.execute(_strip_transaction(path.read_text(encoding='utf-8')))
+        conn.execute(
+            'insert into schema_migrations (filename) values (%s) '
+            'on conflict (filename) do nothing',
+            (path.name,),
+        )
+        conn.commit()
 
-
-
-
-def _try_connect(conninfo: dict, seconds: int = 3):
-    try:
-        return psycopg.connect(**conninfo, connect_timeout=seconds)
-    except psycopg.OperationalError:
-        return None
-
-
-def _schema_complete(conn) -> bool:
-    names = {
+def _tables(conn) -> set[str]:
+    return {
         row[0]
         for row in conn.execute(
-            "select tablename from pg_tables where schemaname = 'public'"
+            'select tablename from pg_tables where schemaname = %s', ('public',)
         )
     }
-    required = {'tenants', 'messages', 'evidence', 'chat_runs', 'session_events'}
+
+API_REQUIRED = {
+    'tenants', 'users', 'sessions', 'conversations', 'messages', 'feedback',
+    'usage_daily',
+}
+API_FORBIDDEN = {
+    'chat_runs', 'session_events', 'conversation_memories', 'run_results',
+    'evidence', 'tool_calls', 'llm_calls',
+}
+AGENT_REQUIRED = {
+    'chat_runs', 'session_events', 'conversation_memories', 'run_results',
+    'evidence', 'tool_calls', 'llm_calls',
+}
+AGENT_FORBIDDEN = {
+    'tenants', 'users', 'sessions', 'conversations', 'messages', 'feedback',
+    'usage_daily',
+}
+def _schema_complete(service: ServiceDB, conn) -> bool:
+    names = _tables(conn)
+    required = API_REQUIRED if service.name == 'api' else AGENT_REQUIRED
     if not required <= names:
         return False
-    has_channel = conn.execute(
-        "select 1 from information_schema.columns where table_schema = 'public' "
-        "and table_name = 'evidence' and column_name = 'channel'"
+    if service.name == 'api':
+        has_column = conn.execute(
+            'select 1 from information_schema.columns '
+            "where table_schema = 'public' and table_name = 'messages' "
+            "and column_name = 'updated_at'"
+        ).fetchone()
+        has_reconcile = conn.execute(
+            'select 1 from pg_proc where proname = %s',
+            ('pending_reconcile_messages',),
+        ).fetchone()
+        return bool(has_column and has_reconcile)
+    has_expiry = conn.execute(
+        'select 1 from information_schema.columns '
+        "where table_schema = 'public' and table_name = 'session_events' "
+        "and column_name = 'expires_at'"
     ).fetchone()
-    has_state = conn.execute(
-        "select 1 from information_schema.columns where table_schema = 'public' "
-        "and table_name = 'conversations' and column_name = 'agent_state'"
+    return bool(has_expiry)
+
+def _verify_api(conn) -> list[str]:
+    problems: list[str] = []
+    names = _tables(conn)
+    missing = API_REQUIRED - names
+    extra = API_FORBIDDEN & names
+    if missing:
+        problems.append('API 库缺少表：' + repr(sorted(missing)))
+    if extra:
+        problems.append('API 库出现了 Agent 表：' + repr(sorted(extra)))
+
+    owners = conn.execute(
+        'select count(*) from pg_proc p join pg_roles r on r.oid = p.proowner '
+        "where left(p.proname, 5) = 'auth_' and r.rolname = %s",
+        (AUTH_ROLE,),
+    ).fetchone()[0]
+    if owners < 6:
+        problems.append(
+            'API 库 auth_* 函数 owner 不是 ' + AUTH_ROLE + '：只有 ' + str(owners) + ' 个'
+        )
+
+    reconcile_owner = conn.execute(
+        'select r.rolname from pg_proc p join pg_roles r on r.oid = p.proowner '
+        'where p.proname = %s',
+        ('pending_reconcile_messages',),
     ).fetchone()
-    return bool(has_channel and has_state)
+    if reconcile_owner is None or reconcile_owner[0] != AUTH_ROLE:
+        problems.append('API 库 pending_reconcile_messages 未转交 ' + AUTH_ROLE)
 
+    forced = conn.execute(
+        'select relrowsecurity and relforcerowsecurity from pg_class '
+        "where oid = 'public.messages'::regclass"
+    ).fetchone()[0]
+    if not forced:
+        problems.append('API 库 messages 未启用 FORCE RLS')
 
-def _verify(conninfo: dict, label: str = '[4/4] 校验') -> None:
-    print(label)
-    with psycopg.connect(**conninfo) as check:
-        tables = check.execute(
-            "select count(*) from pg_tables where schemaname = 'public' "
-            "and tablename <> 'schema_migrations'"
-        ).fetchone()[0]
-        forced = check.execute(
-            "select relrowsecurity and relforcerowsecurity "
-            "from pg_class where oid = 'public.evidence'::regclass"
-        ).fetchone()[0]
-        owners = check.execute(
-            'select count(*) from pg_proc p join pg_roles r on r.oid = p.proowner '
-            "where left(p.proname, 5) = 'auth_' and r.rolname = %s",
-            (AUTH_ROLE,),
-        ).fetchone()[0]
-        can_set_role = check.execute(
-            "select pg_has_role(current_user, %s, 'MEMBER')", (AUTH_ROLE,)
-        ).fetchone()[0]
+    can_set_role = conn.execute(
+        "select pg_has_role(current_user, %s, 'MEMBER')", (AUTH_ROLE,)
+    ).fetchone()[0]
+    if can_set_role:
+        problems.append(
+            API_ROLE + ' 仍是 ' + AUTH_ROLE + ' 的成员（可 SET ROLE 绕过 RLS）'
+        )
+    return problems
 
-    print(f'      业务表：{tables} 张')
-    print(f'      evidence RLS（强制）：{bool(forced)}')
-    print(f'      auth_* 函数归 {AUTH_ROLE} 所有：{owners} 个')
-    print(f'      应用账号可切换到 {AUTH_ROLE}：{bool(can_set_role)}')
-    if not forced or owners < 6 or can_set_role:
+def _verify_agent(conn) -> list[str]:
+    problems: list[str] = []
+    names = _tables(conn)
+    missing = AGENT_REQUIRED - names
+    extra = AGENT_FORBIDDEN & names
+    if missing:
+        problems.append('Agent 库缺少表：' + repr(sorted(missing)))
+    if extra:
+        problems.append('Agent 库出现了 API 表：' + repr(sorted(extra)))
+
+    for table in ('session_events', 'evidence', 'run_results', 'conversation_memories'):
+        if table not in names:
+            continue
+        forced = conn.execute(
+            'select relrowsecurity and relforcerowsecurity from pg_class '
+            "where oid = 'public." + table + "'::regclass"
+        ).fetchone()[0]
+        if not forced:
+            problems.append('Agent 库 ' + table + ' 未启用 FORCE RLS')
+
+    foreign_keys = conn.execute(
+        'select count(*) from pg_constraint c '
+        'join pg_class t on t.oid = c.conrelid '
+        'join pg_namespace n on n.oid = t.relnamespace '
+        "where n.nspname = 'public' and c.contype = 'f'"
+    ).fetchone()[0]
+    if foreign_keys:
+        problems.append(
+            'Agent 库仍有 ' + str(foreign_keys) + ' 个外键（拆库后应为 0）'
+        )
+
+    can_set_role = conn.execute(
+        "select pg_has_role(current_user, %s, 'MEMBER')", (AUTH_ROLE,)
+    ).fetchone()[0]
+    if can_set_role:
+        problems.append(AGENT_ROLE + ' 是 ' + AUTH_ROLE + ' 的成员')
+    return problems
+def _apply_service(service: ServiceDB) -> None:
+    target = _conninfo(service.url)
+    target['dbname'] = service.dbname
+    conn = _connect_with_retry(target, service.name + ' 数据库')
+    try:
+        _apply_migrations(conn, service)
+    finally:
+        conn.close()
+
+def _verify(service: ServiceDB) -> None:
+    target = _conninfo(service.url)
+    target['dbname'] = service.dbname
+    with psycopg.connect(**target) as conn:
+        problems = _verify_api(conn) if service.name == 'api' else _verify_agent(conn)
+        names = _tables(conn)
+    print('      ' + service.name + ' 库 ' + service.dbname + '：业务表 '
+          + str(len(names - {'schema_migrations'})) + ' 张')
+    if problems:
+        for problem in problems:
+            print('      ✗ ' + problem)
         raise SystemExit('初始化校验未通过，请检查上面的输出。')
-
+    print('      ✓ 校验通过')
 
 def _print_done() -> None:
+    print('')
     print('完成。可启动服务：')
-    print('  .\\.venv\\Scripts\\python.exe -m uvicorn app.api_main:app --host 127.0.0.1 --port 8000')
-
+    print('  .\\.venv\\Scripts\\python.exe -m uvicorn app.api_main:app --port 8000')
+    print('  .\\.venv\\Scripts\\python.exe -m uvicorn app.agent_service_main:app --port 8001')
 
 def main() -> int:
-    app_url = _app_url()
-    dbname = app_url.database or ''
-    if dbname in {'', 'postgres', 'template0', 'template1'}:
-        raise SystemExit(f'DATABASE_URL 指向了无效数据库：{dbname!r}')
+    services = _services()
+    for service in services:
+        if service.dbname in {'', 'postgres', 'template0', 'template1'}:
+            raise SystemExit(
+                service.name + ' 数据库名无效：' + repr(service.dbname)
+                + '（不能指向 postgres 模板库）'
+            )
+    if services[0].dbname == services[1].dbname:
+        raise SystemExit('API 与 Agent 指向了同一个数据库，拒绝继续')
 
-    target_info = _conninfo(app_url)
-    target_info['dbname'] = dbname
+    pending: list[ServiceDB] = []
+    for service in services:
+        target = _conninfo(service.url)
+        target['dbname'] = service.dbname
+        existing = _try_connect(target)
+        if existing is None:
+            pending.append(service)
+            continue
+        try:
+            if not _schema_complete(service, existing):
+                pending.append(service)
+        finally:
+            existing.close()
 
-    # Existing installs can refresh the schema without the admin password.
-    existing = _try_connect(target_info)
-    if existing is not None:
-        complete = _schema_complete(existing)
-        existing.close()
-        if complete:
-            print('[1/3] 已有数据库结构完整，跳过建角色/建库')
-            print('[2/3] 执行迁移')
-            conn = _connect_with_retry(target_info, '应用数据库')
+    admin_info = _admin_conninfo(services[0])
+    if pending:
+        print(
+            '[' + '1/3' + '] 连接管理员 '
+            + str(admin_info['user']) + '@' + str(admin_info['host']) + ':'
+            + str(admin_info['port'])
+        )
+        admin = _connect_with_retry(admin_info, '管理员数据库')
+        admin.autocommit = True
+        try:
+            print('[2/3] 准备角色与数据库：'
+                  + ', '.join(s.role + '->' + s.dbname for s in services))
+            _ensure_roles(admin, services)
+            for service in services:
+                _ensure_database(admin, service)
+            for service in services:
+                _set_auth_membership(admin, service, True)
             try:
-                _apply_migrations(conn)
+                for service in services:
+                    print('[3/3] 执行 ' + service.name + ' 迁移')
+                    _apply_service(service)
             finally:
-                conn.close()
-            _verify(target_info, '[3/3] 校验')
-            _print_done()
-            return 0
+                for service in services:
+                    _set_auth_membership(admin, service, False)
+        finally:
+            admin.close()
+    else:
+        print('[1/3] 两个库结构已完整，跳过建角色/建库')
+        print('[2/3] 执行增量迁移')
+        for service in services:
+            print('      ' + service.name + '/')
+            _apply_service(service)
 
-    admin_info = _admin_conninfo(app_url)
-    print(f'[1/4] 连接管理员 {admin_info["user"]}@{admin_info["host"]}:{admin_info["port"]}')
-    admin = _connect_with_retry(admin_info, '管理员数据库')
-    admin.autocommit = True
-    try:
-        print(f'[2/4] 准备角色 {AUTH_ROLE} / {APP_ROLE} 与数据库 {dbname}')
-        _ensure_roles(admin, app_url.password)
-        _ensure_database(admin, dbname)
-    finally:
-        admin.close()
-
-    owner_info = dict(target_info, user=admin_info['user'], password=admin_info['password'])
-
-    with psycopg.connect(**owner_info) as owner:
-        with owner.cursor() as cur:
-            cur.execute(
-                sql.SQL('grant create on schema public to {}').format(
-                    sql.Identifier(AUTH_ROLE)
-                )
-            )
-        owner.commit()
-
-    print('[3/4] 执行迁移')
-    app_conn = _connect_with_retry(target_info, '应用数据库')
-    try:
-        _apply_migrations(app_conn)
-    finally:
-        app_conn.close()
-
-    with psycopg.connect(**owner_info) as owner:
-        with owner.cursor() as cur:
-            cur.execute(
-                sql.SQL('revoke create on schema public from {}').format(
-                    sql.Identifier(AUTH_ROLE)
-                )
-            )
-            cur.execute(
-                sql.SQL('revoke {} from {}').format(
-                    sql.Identifier(AUTH_ROLE), sql.Identifier(APP_ROLE)
-                )
-            )
-        owner.commit()
-
-    _verify(target_info)
+    print('[' + '3/3' + '] 校验')
+    for service in services:
+        _verify(service)
     _print_done()
     return 0
 

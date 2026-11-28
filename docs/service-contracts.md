@@ -1,8 +1,9 @@
 # 服务间契约（Agent 内部 HTTP API）
 
-> 状态：阶段 1 落地，阶段 3 更新结果契约。API Service 通过 `AgentClient`（`app/clients/agent_client/client.py`）
-> 调用 Agent Service。所有请求必须携带 `X-Internal-Token`，并用 `X-Tenant-Id` / `X-User-Id`
-> 透传租户与用户；请求体里的 `tenant_id`/`user_id` 必须与请求头一致，否则 403。
+> 状态：阶段 4。API Service 通过 `AgentClient`（`app/clients/agent_client/client.py`）调用 Agent Service；
+> Agent 运行在独立进程并只连接 `invest_agent`，API 只连接 `invest_api`，两侧不共享 ORM / Session / 表。
+> 所有请求必须携带 `X-Internal-Token`，并用 `X-Tenant-Id` / `X-User-Id` 透传租户与用户；
+> 请求体里的 `tenant_id`/`user_id` 必须与请求头一致，否则 403。
 
 ## 鉴权与错误码
 
@@ -66,6 +67,20 @@
 
 `GET /internal/v1/runs/by-message/{message_id}` —— 返回同上；不存在时 404。
 API 会话列表用它判断 pending 消息是否还有对应任务。
+
+### 批量查询证据
+
+`GET /internal/v1/evidence?message_ids=<uuid,uuid,...>`
+
+- `message_ids` 为逗号分隔的 UUID；非法 UUID 返回 `400 BAD_MESSAGE_ID`。
+- 只返回当前租户/用户可见的证据，按 `(message_id, seq)` 组织。
+- 供 API 渲染历史消息引用，不暴露 Agent 执行明细。
+
+```json
+{"items":[{"id":"uuid","message_id":"uuid","seq":1,"tool":"ifind_news",
+           "server":"ifind","args":{},"fetched_at":"2026-01-01T12:00:00Z",
+           "payload":{},"facts":[],"channel":"ifind","source_title":"...","source_url":"..."}]}
+```
 
 ### 查询最终结果
 
@@ -149,9 +164,10 @@ Agent 只在记忆初始化、损坏或缺口重建时调用；正常对话不�
   `usage_daily` 只在消息真正推进时累加一次。
 - 失败态：`failed` / `error` / `cancelled` 走统一失败 payload，保留 `run_id` / `run_type`，
   用户可从历史 SSE 回放已生成的部分。
-- 对账补偿：API 启动 `_reconcile_loop()`，默认每 30s 调用 `pending_reconcile_messages()` 扫出
-  仍停在 `queued` / `running` 的消息；Agent 不可用时跳过，不误删用户消息。
-- 阶段 3 仍单库：对账扫描直接用共享库函数，阶段 4 拆库后改为内部 API。
+- 对账补偿：API 启动 `_reconcile_loop()`，默认每 30s 调用 **API DB 本地函数**
+  `pending_reconcile_messages()`（`infra/sql/api/007_reconcile.sql`，owner `invest_auth`，
+  仅授予 `invest_api`）扫出仍停在 `queued` / `running` 的消息；Agent 不可用时跳过，不误删用户消息。
+  拆库后该函数仍留在 API 库，Agent 不参与跨租户扫描，也不再跨库调用。
 
 ## 四、边界规则
 

@@ -15,8 +15,8 @@ from app.shared.citation_support import build_citation_support
 from app.shared.message_status import apply_failed_status
 from app.api.deps import check_origin, require_principal
 from app.config import get_settings
-from app.db import tenant_scope
-from app.models import Conversation, Evidence, Message
+from app.db import api_tenant_scope as tenant_scope
+from app.api_models import Conversation, Message
 from app.tools.channels import resolve_channel
 from app.tools.registry import get_tool
 from app.tools.source_registry import apply_source_naming
@@ -107,48 +107,62 @@ def _message_turn(row: Message) -> int | None:
         return None
     return turn if turn > 0 else None
 
-def _evidence_payload(row: Evidence, turn: int | None = None) -> dict:
-    channel = resolve_channel(row.channel)
+def _field(row: Any, name: str, default: Any = None) -> Any:
+    """证据既可能是 ORM 行（测试），也可能是内部 API 返回的 dict。"""
+    if isinstance(row, dict):
+        return row.get(name, default)
+    return getattr(row, name, default)
+
+def _iso(value: Any) -> str | None:
+    if value is None:
+        return None
+    return value.isoformat() if hasattr(value, "isoformat") else str(value)
+
+def _evidence_payload(row: Any, turn: int | None = None) -> dict:
+    tool = _field(row, "tool", "")
+    channel = resolve_channel(_field(row, "channel", ""))
     try:
-        tool_spec = get_tool(row.tool)
+        tool_spec = get_tool(tool)
         source_kind = tool_spec.source_kind
         source_kind_label = tool_spec.source_kind_label
     except KeyError:
         source_kind = channel.kind
         source_kind_label = channel.kind_label
-    payload = {
-        "id": str(row.id),
-        "citation_id": f"E{turn}-{row.seq}" if turn is not None else None,
-        "seq": row.seq,
-        "tool": row.tool,
-        "server": row.server,
-        "upstream_tool": row.upstream_tool,
-        "args": row.args,
-        "args_hash": row.args_hash,
-        "query_text": row.query_text,
-        "period_end": row.period_end.isoformat() if row.period_end else None,
-        "data_as_of": row.data_as_of.isoformat() if row.data_as_of else None,
-        "as_of_label": row.as_of_label,
-        "fetched_at": row.fetched_at.isoformat(),
-        "sections": (row.payload or {}).get("sections", []),
-        "facts": row.facts,
-        "raw_excerpt": row.raw_excerpt,
-        "truncated": row.truncated,
-        "parse_quality": float(row.parse_quality),
+    payload = _field(row, "payload") or {}
+    seq = _field(row, "seq")
+    evidence_payload = {
+        "id": str(_field(row, "id")),
+        "citation_id": f"E{turn}-{seq}" if turn is not None else None,
+        "seq": seq,
+        "tool": tool,
+        "server": _field(row, "server", ""),
+        "upstream_tool": _field(row, "upstream_tool", ""),
+        "args": _field(row, "args", {}),
+        "args_hash": _field(row, "args_hash", ""),
+        "query_text": _field(row, "query_text"),
+        "period_end": _iso(_field(row, "period_end")),
+        "data_as_of": _iso(_field(row, "data_as_of")),
+        "as_of_label": _field(row, "as_of_label"),
+        "fetched_at": _iso(_field(row, "fetched_at")),
+        "sections": payload.get("sections", []) if isinstance(payload, dict) else [],
+        "facts": _field(row, "facts", []),
+        "raw_excerpt": _field(row, "raw_excerpt"),
+        "truncated": bool(_field(row, "truncated", False)),
+        "parse_quality": float(_field(row, "parse_quality", 0) or 0),
         "channel": channel.key,
         "channel_label": channel.label,
         "channel_kind": channel.kind,
         "channel_kind_label": channel.kind_label,
         "source_kind": source_kind,
         "source_kind_label": source_kind_label,
-        "source_title": row.source_title,
-        "source_url": row.source_url,
-        "source_publisher": row.source_publisher,
-        "source_published_at": row.source_published_at.isoformat() if row.source_published_at else None,
+        "source_title": _field(row, "source_title"),
+        "source_url": _field(row, "source_url"),
+        "source_publisher": _field(row, "source_publisher"),
+        "source_published_at": _iso(_field(row, "source_published_at")),
     }
-    return apply_source_naming(payload)
+    return apply_source_naming(evidence_payload)
 
-def _message_payload(row: Message, evidence: list[Evidence]) -> dict:
+def _message_payload(row: Message, evidence: list[Any]) -> dict:
     turn = _message_turn(row)
     evidence_payload = [_evidence_payload(item, turn) for item in evidence]
     meta = row.meta
@@ -168,7 +182,6 @@ def _message_payload(row: Message, evidence: list[Evidence]) -> dict:
         "turn": turn,
         "evidence": evidence_payload,
     }
-
 @router.post("")
 def create_conversation(body: CreateConversationBody, request: Request) -> dict:
     check_origin(request)
@@ -257,14 +270,23 @@ def list_messages(conversation_id: uuid.UUID, request: Request) -> dict:
             .order_by(Message.created_at, role_order, Message.id)
         ).all()
         _mark_orphan_messages(db, list(messages))
-        evidence_rows = db.scalars(
-            select(Evidence)
-            .where(Evidence.message_id.in_([item.id for item in messages]))
-            .order_by(Evidence.message_id, Evidence.seq)
-        ).all() if messages else []
-        by_message: dict[uuid.UUID, list[Evidence]] = {}
-        for item in evidence_rows:
-            by_message.setdefault(item.message_id, []).append(item)
+        by_message: dict[uuid.UUID, list[dict]] = {}
+        message_ids = [item.id for item in messages]
+        if message_ids:
+            try:
+                evidence_rows = get_agent_client().list_evidence(
+                    principal.tenant_id,
+                    principal.user_id,
+                    message_ids,
+                )
+            except AgentServiceError:
+                logger.warning(
+                    "agent service unavailable; history evidence omitted",
+                    exc_info=True,
+                )
+                evidence_rows = []
+            for item in evidence_rows:
+                by_message.setdefault(uuid.UUID(str(item["message_id"])), []).append(item)
         return {
             "conversation": _conversation_payload(conversation),
             "items": [_message_payload(item, by_message.get(item.id, [])) for item in messages],

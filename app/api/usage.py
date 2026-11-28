@@ -8,8 +8,8 @@ from sqlalchemy import select
 
 from app.api.deps import require_principal
 from app.config import get_settings
-from app.db import tenant_scope
-from app.models import UsageDaily
+from app.db import api_tenant_scope as tenant_scope
+from app.api_models import UsageDaily
 
 router = APIRouter(prefix="/api/v1", tags=["usage"])
 

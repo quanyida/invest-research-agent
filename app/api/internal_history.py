@@ -14,7 +14,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from sqlalchemy import text
 
 from app.config import get_settings
-from app.db import tenant_scope
+from app.db import api_tenant_scope as tenant_scope
 from packages.contracts import HistoryMessage, HistoryPage
 
 router = APIRouter(prefix="/internal/v1", tags=["internal"])

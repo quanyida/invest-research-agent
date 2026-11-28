@@ -59,7 +59,7 @@ app = FastAPI(
     docs_url="/docs" if get_settings().is_dev else None,
     lifespan=lifespan,
 )
-app.include_router(health_router)
+app.include_router(build_health_router(api_session_scope, "投研Agent"))
 app.include_router(auth_router)
 app.include_router(conversations_router)
 app.include_router(catalog_router)
