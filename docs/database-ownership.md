@@ -28,6 +28,7 @@ Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/
 | `evidence` | 证据 | ORM |
 | `tool_calls` | 工具调用审计 | ORM |
 | `llm_calls` | LLM 调用审计 | ORM |
+| `run_results` | 终态最终结果（answer / usage / meta / turn / artifact_id）+ 租户级 RLS | 阶段 3 新增（`014_run_results.sql`） |
 | Research Plan / Report / Artifact | 研究与产物 | 现有实现存于 evidence/state，后续建表 |
 
 ### 当前混放与冲突
@@ -36,6 +37,7 @@ Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/
 - 外键跨库：`tool_calls`/`llm_calls`/`evidence` 现有 `FK -> messages(tenant_id,id)`。物理拆库后这些 FK 必须去掉，改为应用层冗余 `tenant_id/user_id/message_id` 且不建 DB 外键。
 - 队列/事件：`chat_runs`、`session_events` 由原生 SQL 定义，未纳入 ORM Base。
 - 记忆：阶段 2 起 AgentState 写入 `conversation_memories`；`conversations.agent_state` 仅保留回填的历史数据，不再由 Agent 写入。
+- 结果：阶段 3 起 `run_worker` / `persist_turn` 不再写 `messages` / `conversations` / `usage_daily`；最终回答落 `run_results`，由 API 按 `run_id` 幂等回填。
 
 ### 记忆写入一致性规则（阶段 2 增量 C）
 
@@ -45,6 +47,19 @@ Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/
 3. 同一 `conversation_id` 并发执行时按版本乐观提交：先提交者生效，冲突方返回 `agent_state_conflict`，
    其轮次由 `detect_gap` 在后续轮次触发重建。第一版不引入会话级分布式锁。
 4. 任务终态、证据与记忆写入在同一事务；旧 attempt 被 fencing 拒绝时整体回滚，包括记忆更新。
+
+### 结果交付与回填（阶段 3）
+
+1. Agent 只写 Agent DB：`persist_turn` 在 `chat_runs` fence 成功后，同一事务 upsert `run_results`；
+   `status` 保留消息级 `done` / `degraded`，而 `chat_runs.status` 只有 `done` / `failed` / `cancelled`。
+2. API 通过 `GET /internal/v1/runs/{run_id}/result` 取结果；`result_ready=false` 表示 run 已终态
+   但结果行未落库，API 不得据此完成消息。
+3. 回填只推进 `queued` / `running` 的消息；重复回填返回 False，`usage_daily` 只在消息真正推进时累加一次。
+4. 失败态（`failed` / `error` / `cancelled`）走统一 `apply_failed_status`，并保留 `run_id` / `run_type`，
+   SSE 回放仍可从历史事件恢复。
+5. API 启动后每 `RESULT_RECONCILE_INTERVAL_SECONDS`（默认 30s）扫描仍停在 `queued` / `running` 的消息补偿；
+   Agent 不可用时跳过，不误删用户消息。
+
 
 ## 二、目标隔离要求
 

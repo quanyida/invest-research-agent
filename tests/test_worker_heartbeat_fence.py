@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import persist, run_queue, run_worker
+from app.agent import run_queue, run_worker
 from app.agent.persist import RunFenced
 from app.agent.run_queue import QueueTicket
 
@@ -78,7 +78,6 @@ async def test_fenced_worker_stops_writing_events(monkeypatch):
     """被 fence 之后不再追加事件，也不写失败状态。"""
     appended: list[str] = []
     finished: list[tuple] = []
-    marked: list[tuple] = []
     first_event = asyncio.Event()
 
     monkeypatch.setattr(
@@ -88,9 +87,6 @@ async def test_fenced_worker_stops_writing_events(monkeypatch):
         run_worker, "append_event", lambda t, e, d: appended.append(e)
     )
     monkeypatch.setattr(run_worker, "finish", lambda *a, **k: finished.append(a))
-    monkeypatch.setattr(
-        run_worker, "mark_assistant_failed", lambda *a, **k: marked.append(a)
-    )
     monkeypatch.setattr(run_worker, "mark_events_expiring", lambda *a, **k: 0)
     monkeypatch.setattr(run_worker, "run_status", lambda *a, **k: "running")
 
@@ -112,7 +108,6 @@ async def test_fenced_worker_stops_writing_events(monkeypatch):
 
     assert appended == ["tool_start"], "被 fence 后不能再写事件"
     assert finished == [], "被 fence 后不能把任务标成失败"
-    assert marked == [], "被 fence 后不能改消息状态"
 
 @pytest.mark.asyncio
 async def test_execution_finishing_first_cancels_heartbeat():
@@ -174,16 +169,12 @@ async def test_external_cancel_is_not_converted_to_fence():
 async def test_simultaneous_completion_keeps_result(monkeypatch):
     """心跳与执行同时结束时不丢异常、不错写状态。"""
     finished: list[tuple] = []
-    marked: list[tuple] = []
 
     monkeypatch.setattr(
         run_worker, "load_chat_run", lambda ticket, settings: SimpleNamespace()
     )
     monkeypatch.setattr(run_worker, "append_event", lambda t, e, d: None)
     monkeypatch.setattr(run_worker, "finish", lambda *a, **k: finished.append(a))
-    monkeypatch.setattr(
-        run_worker, "mark_assistant_failed", lambda *a, **k: marked.append(a)
-    )
     monkeypatch.setattr(run_worker, "mark_events_expiring", lambda *a, **k: 0)
 
     async def stream(run, attempt):
@@ -201,7 +192,6 @@ async def test_simultaneous_completion_keeps_result(monkeypatch):
 
     await asyncio.wait_for(worker._execute(TICKET), timeout=5)
     assert finished == []
-    assert marked == []
 
 @pytest.mark.asyncio
 async def test_heartbeat_retries_transient_db_error(monkeypatch):
@@ -478,34 +468,12 @@ def test_finish_is_fenced(monkeypatch):
     assert "worker_id = :worker_id" in captured["sql"]
     assert captured["params"]["worker_id"] == "worker-a"
 
-def test_mark_assistant_failed_skips_when_not_owner(monkeypatch):
-    class _DB:
-        def execute(self, stmt, params=None):
-            return _Result(0, row=None)
-
-    @contextmanager
-    def fake_scope(_tenant, _user):
-        yield _DB()
-
-    monkeypatch.setattr(persist, "tenant_scope", fake_scope)
-
-    def _boom(*args, **kwargs):
-        raise AssertionError("非持有者不能写消息状态")
-
-    monkeypatch.setattr(persist, "mark_assistant_failed_in_session", _boom)
-
-    ok = persist.mark_assistant_failed(
-        TENANT, USER, MESSAGE, "error", "X", "msg",
-        run_id=RUN, worker_id="worker-a", attempt=1,
-    )
-    assert ok is False
 
 @pytest.mark.asyncio
 async def test_error_path_stops_at_first_fenced_write(monkeypatch):
     """失败流程里第一条被 fence 的写入就收手，后续标记一个都不发。"""
     written: list[str] = []
     finished: list[tuple] = []
-    marked: list[tuple] = []
 
     monkeypatch.setattr(
         run_worker, "load_chat_run", lambda ticket, settings: SimpleNamespace()
@@ -518,9 +486,6 @@ async def test_error_path_stops_at_first_fenced_write(monkeypatch):
 
     monkeypatch.setattr(run_worker, "append_event", fenced_append)
     monkeypatch.setattr(run_worker, "finish", lambda *a, **k: finished.append(a))
-    monkeypatch.setattr(
-        run_worker, "mark_assistant_failed", lambda *a, **k: marked.append(a)
-    )
     monkeypatch.setattr(run_worker, "mark_events_expiring", lambda *a, **k: 0)
 
     async def boom(run, attempt):
@@ -534,5 +499,4 @@ async def test_error_path_stops_at_first_fenced_write(monkeypatch):
     await asyncio.wait_for(worker._execute_inner(TICKET), timeout=5)
 
     assert written == ["error"], "第一条被拒绝后不应继续写"
-    assert marked == []
     assert finished == []

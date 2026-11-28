@@ -5,7 +5,9 @@ Agent 的执行逻辑在 ``app/agent_service_main.py``（:8001）。
 """
 from __future__ import annotations
 
+import asyncio
 import logging
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
@@ -16,19 +18,46 @@ from app.api.catalog import router as catalog_router
 from app.api.chat import router as chat_router
 from app.api.internal_history import router as internal_history_router
 from app.api.conversations import router as conversations_router
+from app.api.result_reconciliation import reconcile_pending_results
 from app.shared.health import router as health_router
 from app.api.usage import router as usage_router
 from app.config import ROOT, get_settings
+
+logger = logging.getLogger(__name__)
 
 logging.basicConfig(
     level=getattr(logging, get_settings().log_level, logging.INFO),
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
 
+async def _reconcile_loop() -> None:
+    """API 启动时的结果补偿：Agent 已完成但本服务还没来得及回填的消息。"""
+    interval = max(1.0, float(get_settings().result_reconcile_interval_seconds))
+    while True:
+        try:
+            count = await asyncio.to_thread(reconcile_pending_results, 50)
+            if count:
+                logger.info("reconciled %s pending run result(s)", count)
+        except Exception:
+            # 数据库或 Agent 暂时不可用都不能拖垮 API 进程。
+            logger.exception("result reconciliation failed")
+        await asyncio.sleep(interval)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    task = asyncio.create_task(_reconcile_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
 app = FastAPI(
     title="投研 Agent",
     version="1.0.0",
     docs_url="/docs" if get_settings().is_dev else None,
+    lifespan=lifespan,
 )
 app.include_router(health_router)
 app.include_router(auth_router)

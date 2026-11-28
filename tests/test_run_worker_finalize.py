@@ -30,29 +30,24 @@ async def _boom(run, attempt):
 def _patch_common(monkeypatch):
     monkeypatch.setattr(run_worker, "load_chat_run", lambda ticket, settings: object())
     events = []
-    marks = []
     finishes = []
     monkeypatch.setattr(
         run_worker,
         "append_event",
         lambda ticket, event, data: events.append(event),
     )
-    monkeypatch.setattr(
-        run_worker,
-        "mark_assistant_failed",
-        lambda *args, **kwargs: marks.append(args),
-    )
+
     monkeypatch.setattr(
         run_worker,
         "finish",
         lambda *args, **kwargs: finishes.append((args, kwargs)),
     )
-    return events, marks, finishes
+    return events, finishes
 
 
 @pytest.mark.asyncio
 async def test_late_error_after_commit_is_ignored(monkeypatch):
-    events, marks, finishes = _patch_common(monkeypatch)
+    events, finishes = _patch_common(monkeypatch)
     status_calls = []
 
     def fake_run_status(tenant_id, run_id):
@@ -67,13 +62,12 @@ async def test_late_error_after_commit_is_ignored(monkeypatch):
 
     assert status_calls == [(TENANT, RUN)]
     assert events == []
-    assert marks == []
     assert finishes == []
 
 
 @pytest.mark.asyncio
 async def test_error_before_commit_marks_message_and_run_failed(monkeypatch):
-    events, marks, finishes = _patch_common(monkeypatch)
+    events, finishes = _patch_common(monkeypatch)
 
     def fake_run_status(tenant_id, run_id):
         assert (tenant_id, run_id) == (TENANT, RUN)
@@ -86,10 +80,6 @@ async def test_error_before_commit_marks_message_and_run_failed(monkeypatch):
     await worker._execute(TICKET)
 
     assert events == ["error", "done"]
-    assert len(marks) == 1
-    assert marks[0][0] == TENANT
-    assert marks[0][1] == USER
-    assert marks[0][2] == MESSAGE
     assert len(finishes) == 1
     assert finishes[0][0] == (RUN, "failed")
     assert finishes[0][1]["error_code"] == "RuntimeError"

@@ -105,15 +105,11 @@ def test_persist_rolls_back_when_worker_is_fenced(monkeypatch):
 @pytest.mark.asyncio
 async def test_fenced_run_leaves_message_and_events_untouched(monkeypatch):
     events: list[str] = []
-    marks: list[tuple] = []
     finishes: list[tuple] = []
 
     monkeypatch.setattr(run_worker, "load_chat_run", lambda ticket, settings: object())
     monkeypatch.setattr(
         run_worker, "append_event", lambda ticket, event, data: events.append(event)
-    )
-    monkeypatch.setattr(
-        run_worker, "mark_assistant_failed", lambda *args: marks.append(args)
     )
     monkeypatch.setattr(
         run_worker, "finish", lambda *args, **kwargs: finishes.append((args, kwargs))
@@ -129,7 +125,6 @@ async def test_fenced_run_leaves_message_and_events_untouched(monkeypatch):
     await worker._execute(TICKET)
 
     assert events == []
-    assert marks == []
     assert finishes == []
 
 def test_fenced_persist_rolls_back_state_write(monkeypatch):

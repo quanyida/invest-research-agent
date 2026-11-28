@@ -1,6 +1,6 @@
 # 服务间契约（Agent 内部 HTTP API）
 
-> 状态：阶段 1 已落地。API Service 通过 `AgentClient`（`app/clients/agent_client/client.py`）
+> 状态：阶段 1 落地，阶段 3 更新结果契约。API Service 通过 `AgentClient`（`app/clients/agent_client/client.py`）
 > 调用 Agent Service。所有请求必须携带 `X-Internal-Token`，并用 `X-Tenant-Id` / `X-User-Id`
 > 透传租户与用户；请求体里的 `tenant_id`/`user_id` 必须与请求头一致，否则 403。
 
@@ -72,14 +72,20 @@ API 会话列表用它判断 pending 消息是否还有对应任务。
 `GET /internal/v1/runs/{run_id}/result`
 
 ```json
-{"run_id":"uuid","status":"done","answer":"完整正文（含引用标记）",
+{"run_id":"uuid","status":"done|degraded|failed|error|cancelled",
+ "answer":"完整正文（含引用标记）",
  "message_id":"uuid","run_type":"chat|research",
- "usage":{"tool_calls":6,"llm_calls":4},
- "artifact_id":null,"error":null}
+ "usage":{"tool_calls":6,"llm_calls":4,"prompt_tokens":1200,
+           "completion_tokens":800,"elapsed_ms":42000},
+ "meta":{},"turn":3,"artifact_id":null,"error":null,
+ "result_ready":true}
 ```
 
-> 阶段 1 过渡：`answer` 仍从共享库的 `messages` 读取，`artifact_id` 固定为 null；
-> 阶段 3 改为从 Agent 侧结果读取。
+- 结果来自 Agent DB 的 `chat_runs + run_results`，不再读 API 侧 `messages`。
+- `result_ready=false`：run 已到终态但 `run_results` 尚未写入；此时 `answer` 为空，
+  API 只能把 `queued` 推进到 `running`，不能把消息标成完成。
+- `status=degraded` 表示有可用回答但执行降级；`chat_runs.status` 只有
+  `done|failed|cancelled`，消息级 `degraded` 由 `run_results.status` 保留。
 
 ### 订阅事件（SSE）
 
@@ -138,9 +144,14 @@ Agent 只在记忆初始化、损坏或缺口重建时调用；正常对话不�
 ## 三、幂等与对账
 
 - 创建 run：`request_id` 唯一 + `Idempotency-Key`；HTTP 超时后可用同一键重试。
-- 结果查询：按 `run_id` 可重复读取；API 重启后可回拉。
-- 阶段 1 仍由 Worker 在共享库写最终回答；阶段 3 改为 API 按 `run_id` 幂等回填。
-- 阶段 3 增加对账 Worker：扫描长时间 `queued/running` 的消息，按 run 状态补偿。
+- 结果查询：按 `run_id` 可重复读取；Agent 完成而 API 暂不可用时结果不丢。
+- 最终回答：Agent 只写 `run_results`；API 按 `run_id` 幂等回填 `messages`，重复回填返回 False，
+  `usage_daily` 只在消息真正推进时累加一次。
+- 失败态：`failed` / `error` / `cancelled` 走统一失败 payload，保留 `run_id` / `run_type`，
+  用户可从历史 SSE 回放已生成的部分。
+- 对账补偿：API 启动 `_reconcile_loop()`，默认每 30s 调用 `pending_reconcile_messages()` 扫出
+  仍停在 `queued` / `running` 的消息；Agent 不可用时跳过，不误删用户消息。
+- 阶段 3 仍单库：对账扫描直接用共享库函数，阶段 4 拆库后改为内部 API。
 
 ## 四、边界规则
 

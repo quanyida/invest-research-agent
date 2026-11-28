@@ -1,6 +1,6 @@
 # 微服务解耦迁移计划
 
-> 基线：271 passed；阶段 1 完成后 280 passed；阶段 2 增量 A 后 285 passed；增量 B 后 304 passed；增量 C 后 311 passed。
+> 基线：271 passed；阶段 1 完成后 280 passed；阶段 2 增量 A 后 285 passed；增量 B 后 304 passed；增量 C 后 311 passed；阶段 3 后 321 passed。
 > 原则：不丢 fencing / lease / RLS / SSE 续传；不一次性删旧表；不做无迁移的破坏性改动。
 
 ## 阶段 0：工作区确认与设计文档（已完成）
@@ -60,11 +60,25 @@
 5. 测试：`test_memory_rebuild_guard.py`（失败标记、旧状态保留、pending 重试、标记清除）、
    `test_run_fencing.py::test_fenced_persist_rolls_back_state_write`（状态写入随 fence 回滚）；全量 311 passed。
 
-## 阶段 3：Agent 不再写 API 表
-1. `persist.py` 只写 Agent DB（run result、evidence、tool/llm 审计、AgentState）。
-2. API 新增结果对账 Worker：按 `run_id` 拉 `result` 并幂等回填 `messages`。
-3. 保留「Agent 完成、API 暂时不可用」不丢结果的路径；重复回填幂等。
-4. 孤儿消息处理：Agent 不可用时跳过，不误杀执行中的任务（阶段 1 已按此实现）。
+## 阶段 3：Agent 不再写 API 表（已完成，仍单库）
+1. `infra/sql/014_run_results.sql`：新增 `run_results`（run_id 主键、answer/usage/meta/turn/artifact），
+   启用 FORCE RLS；回填存量终态 run；新增跨租户 `pending_reconcile_messages()`
+   （SECURITY DEFINER，bootstrap 转交 `invest_auth`）。
+2. `persist_turn`：fence 成功后在 `chat_runs` 终态同一事务内 upsert `run_results`；
+   不再写 `messages` / `conversations` / `usage_daily`。
+3. `GET /internal/v1/runs/{id}/result` 改从 `chat_runs + run_results` 读取；新增
+   `result_ready`：run 已终态但结果行未落库时，API 不得完成消息。
+4. `app/api/result_reconciliation.py`：按 run_id 幂等回填；只推进 queued/running；
+   成功/降级/失败统一处理 meta、turn、usage 计数；网络调用在事务外，写回时 `FOR UPDATE`。
+5. API 启动 `_reconcile_loop()`，默认每 30s（`RESULT_RECONCILE_INTERVAL_SECONDS`）补偿
+   `pending_reconcile_messages()` 扫出的孤儿 pending 消息；Agent 不可用时跳过。
+6. 孤儿消息处理：`conversations._mark_orphan_messages` 先尝试回填，确认无 run 才标 orphan。
+7. 测试：`test_run_results.py`、`test_result_reconciliation.py`；全量 321 passed。
+
+阶段 3 遗留（阶段 4 必须处理）：
+- 仍单库：`pending_reconcile_messages()` 是共享库内函数，不是 Agent 内部 HTTP；拆库后必须改为
+  内部 API，或由 API DB 自身维护待对账索引。
+- 本机无 PostgreSQL，`014` 迁移与函数 owner 转交未做真实冒烟。
 
 ## 阶段 4：物理拆库 + 独立账号
 1. `infra/sql` 拆成 API / Agent 两套迁移。
@@ -92,4 +106,6 @@
 - 跨库无共享事务：靠幂等 + 对账补偿，非强一致。
 - 去 FK 后完整性靠应用层，需测试兜底。
 - 目录迁移会大范围改 import，需分批并以测试守护。
+- 阶段 3 的对账扫描直接调用共享库函数，阶段 4 拆库时必须替换。
+- `run_queue.sweep()` 仍随 50ms 轮询每轮执行，高频轮询下的开销待后续单独评估。
 - 本仓库无 apply_patch，改动经脚本 / WriteAllText 写入，需注意编码。

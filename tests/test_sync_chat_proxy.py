@@ -13,7 +13,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import run_queue
 from app.shared.message_text import message_preview
 from app.api import chat
 
@@ -67,27 +66,6 @@ def test_message_preview_truncates_to_limit():
     assert preview.startswith("甲")
 
 
-def test_sweep_orphan_messages_guards_running_without_runs(monkeypatch):
-    session = _Session(rowcount=2)
-    session.rows = [(str(TENANT), str(USER))]
-
-    @contextmanager
-    def fake_scope():
-        yield session
-
-    monkeypatch.setattr(run_queue, "session_scope", fake_scope)
-    assert run_queue.sweep_orphan_messages(3600) == 2
-
-    updates = [item for item in session.executed if "update messages" in item[0]]
-    assert len(updates) == 1
-    sql, params = updates[0]
-    assert "status = 'running'" in sql
-    assert "not exists" in sql.lower()
-    assert "updated_at < now()" in sql
-    assert params["timeout"] == 3600.0
-
-    scoped = [item for item in session.executed if "set_config('app.tenant_id'" in item[0]]
-    assert scoped and scoped[0][1]["tenant_id"] == str(TENANT)
 
 
 def test_chat_busy_returns_409(monkeypatch):

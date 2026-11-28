@@ -1,0 +1,156 @@
+# -*- coding: utf-8 -*-
+"""阶段 3：Agent 只把终态结果写进 ``run_results``。
+
+这些测试钉住三件事：
+  1. 结果写入必须幂等（同一 run 重试不产生第二行）；
+  2. Worker 不再碰 API 侧的 messages / conversations / usage_daily；
+  3. 被 fence 时结果行不能落库。
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from contextlib import contextmanager
+
+import pytest
+
+from app.agent import persist
+from app.agent.persist import RunFenced
+
+TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")
+USER = uuid.UUID("22222222-2222-2222-2222-222222222222")
+CONV = uuid.UUID("33333333-3333-3333-3333-333333333333")
+MESSAGE = uuid.UUID("44444444-4444-4444-4444-444444444444")
+REQUEST = uuid.UUID("55555555-5555-5555-5555-555555555555")
+RUN = uuid.UUID("66666666-6666-6666-6666-666666666666")
+
+
+class _Result:
+    def __init__(self, rowcount: int = 1) -> None:
+        self.rowcount = rowcount
+
+
+class _FakeSession:
+    def __init__(self, run_rowcount: int = 1) -> None:
+        self.run_rowcount = run_rowcount
+        self.executed: list[tuple[str, dict]] = []
+        self.added: list[object] = []
+
+    def add(self, obj: object) -> None:
+        self.added.append(obj)
+
+    def execute(self, stmt, params=None):
+        sql = str(stmt)
+        self.executed.append((sql, dict(params or {})))
+        if "update chat_runs" in sql:
+            return _Result(self.run_rowcount)
+        return _Result(1)
+
+
+def _scope(fake):
+    @contextmanager
+    def _ctx(_tenant_id, _user_id):
+        yield fake
+
+    return _ctx
+
+
+def _persist(fake, **over):
+    kwargs = dict(
+        tenant_id=TENANT,
+        user_id=USER,
+        conversation_id=CONV,
+        message_id=MESSAGE,
+        request_id=REQUEST,
+        question="q",
+        answer="the answer",
+        status="done",
+        meta={"run_type": "chat"},
+        evidences=[],
+        tool_audits=[],
+        llm_audits=[],
+        usage={},
+        elapsed_ms=1200,
+        run_id=RUN,
+        worker_id="worker-a",
+        attempt=1,
+    )
+    kwargs.update(over)
+    return persist.persist_turn(**kwargs)
+
+
+def _sql(fake) -> list[str]:
+    return [sql for sql, _ in fake.executed]
+
+
+def _result_params(fake) -> dict:
+    return [p for sql, p in fake.executed if "insert into run_results" in sql][0]
+
+
+def test_persist_writes_run_results_only(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+
+    _state, finalized = _persist(fake)
+
+    assert finalized is True
+    assert any("insert into run_results" in sql for sql in _sql(fake))
+    assert not any("insert into messages" in sql for sql in _sql(fake))
+    assert not any("update messages" in sql for sql in _sql(fake))
+    assert not any("update conversations" in sql for sql in _sql(fake))
+    assert not any("usage_daily" in sql for sql in _sql(fake))
+
+
+def test_run_results_upsert_is_idempotent(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+
+    _persist(fake)
+
+    sql = [s for s in _sql(fake) if "insert into run_results" in s][0]
+    assert "on conflict (run_id) do update" in sql
+
+
+def test_usage_payload_counts_audits_and_tokens(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+
+    _persist(
+        fake,
+        tool_audits=[{"tool": "a"}, {"tool": "b"}],
+        llm_audits=[
+            {"prompt_tokens": 10, "completion_tokens": 3},
+            {"prompt_tokens": 7, "completion_tokens": 5},
+        ],
+        elapsed_ms=1234,
+    )
+
+    usage = json.loads(_result_params(fake)["usage"])
+    assert usage["tool_calls"] == 2
+    assert usage["llm_calls"] == 2
+    assert usage["prompt_tokens"] == 17
+    assert usage["completion_tokens"] == 8
+    assert usage["total_tokens"] == 25
+    assert usage["elapsed_ms"] == 1234
+
+
+def test_fenced_worker_does_not_write_run_results(monkeypatch):
+    fake = _FakeSession(run_rowcount=0)
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+
+    with pytest.raises(RunFenced):
+        _persist(fake)
+
+    assert not any("insert into run_results" in sql for sql in _sql(fake))
+
+
+def test_degraded_answer_is_preserved_in_run_results(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+
+    _persist(fake, status="degraded", answer="partial answer")
+
+    params = _result_params(fake)
+    assert params["status"] == "degraded"
+    assert params["answer"] == "partial answer"

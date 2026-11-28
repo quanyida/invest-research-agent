@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import check_origin, require_principal
+from app.api.result_reconciliation import reconcile_message
 from app.clients.agent_client import (
     AgentServiceError,
     AgentServiceUnavailable,
@@ -363,6 +364,18 @@ async def _replay_run(
         yield _sse("error", {"code": exc.code, "message": exc.message})
 
 
+async def _reconcile_run_result(principal: Any, prepared: PreparedTurn) -> None:
+    """best-effort：回填失败不能让 SSE 转发报错。"""
+    try:
+        await asyncio.to_thread(
+            reconcile_message,
+            principal.tenant_id,
+            principal.user_id,
+            prepared.message_id,
+        )
+    except Exception:
+        logger.exception("failed to reconcile message %s", prepared.message_id)
+
 async def _watch_run(
     principal: Any,
     prepared: PreparedTurn,
@@ -389,6 +402,7 @@ async def _watch_run(
 
     started = time.monotonic()
     last_seq = 0
+    detached = False
     async for chunk in _replay_run(principal, prepared.run_id, 0):
         # 跟踪最后事件 id，断流时告诉前端从哪续
         if chunk.startswith("id: "):
@@ -397,15 +411,19 @@ async def _watch_run(
                 last_seq = int(head)
         yield chunk
         if time.monotonic() - started > detach_seconds:
-            yield _sse(
-                "run_detached",
-                {
-                    "run_id": str(prepared.run_id),
-                    "last_seq": last_seq,
-                    "stream_url": f"/api/v1/runs/{prepared.run_id}/events",
-                },
-            )
-            return
+            detached = True
+            break
+    # 流结束时把 Agent 的结果回填一次；客户端提前断开时由定时对账兜底。
+    await _reconcile_run_result(principal, prepared)
+    if detached:
+        yield _sse(
+            "run_detached",
+            {
+                "run_id": str(prepared.run_id),
+                "last_seq": last_seq,
+                "stream_url": f"/api/v1/runs/{prepared.run_id}/events",
+            },
+        )
 
 
 @router.post("/chat")

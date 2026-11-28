@@ -79,7 +79,6 @@ def _worker(monkeypatch, recorder: Recorder, stream, clock: Clock | None = None)
     monkeypatch.setattr(run_worker, "append_event", recorder.append_event)
     monkeypatch.setattr(run_worker, "append_events", recorder.append_events)
     monkeypatch.setattr(run_worker, "mark_events_expiring", lambda *a, **k: 0)
-    monkeypatch.setattr(run_worker, "mark_assistant_failed", lambda *a, **k: None)
     monkeypatch.setattr(run_worker, "finish", lambda *a, **k: True)
     monkeypatch.setattr(run_worker, "run_status", lambda *a, **k: "running")
     if clock is not None:
@@ -424,7 +423,6 @@ def test_purge_skips_when_advisory_lock_not_acquired(monkeypatch):
         yield _DB()
 
     monkeypatch.setattr(run_queue, "session_scope", fake_scope)
-    monkeypatch.setattr(run_queue, "_known_tenants", lambda db: [("t", "u")])
 
     assert run_queue.purge_expired_events() == 0
     assert any("pg_try_advisory_lock" in sql for sql, _ in statements)

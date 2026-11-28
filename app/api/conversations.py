@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import case, select, text
 
 from app.clients.agent_client import AgentServiceError, get_agent_client
+from app.api.result_reconciliation import reconcile_message
 from app.shared.citation_support import build_citation_support
 from app.shared.message_status import apply_failed_status
 from app.api.deps import check_origin, require_principal
@@ -57,10 +58,10 @@ def _last_message_payload(row: Any) -> dict | None:
 
 
 def _mark_orphan_messages(db: Any, rows: list[Message]) -> int:
-    """把超时的 running 消息就地标为失败。
+    """超时的 running 消息先按 run_id 回填结果，确认没有 run 才标失败。
 
-    只有确认 Agent 侧没有对应 run 时才落失败态；Agent Service 不可用时
-    跳过本轮，宁可暂时保留 running，也不能把仍在执行的任务误杀。
+    Agent Service 不可用时跳过本轮，宁可暂时保留 running，也不能把仍在
+    执行的任务误杀。回填走独立事务，所以成功后要让本会话重新读取该行。
     """
     threshold = max(0.0, float(get_settings().orphan_threshold_seconds))
     now = datetime.now(timezone.utc)
@@ -71,6 +72,10 @@ def _mark_orphan_messages(db: Any, rows: list[Message]) -> int:
         if (now - row.updated_at).total_seconds() <= threshold:
             continue
         try:
+            if reconcile_message(row.tenant_id, row.user_id, row.id):
+                db.expire(row)
+                marked += 1
+                continue
             run = get_agent_client().run_for_message(
                 row.tenant_id,
                 row.user_id,

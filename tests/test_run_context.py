@@ -139,23 +139,11 @@ def test_load_chat_run_returns_none_when_run_missing(monkeypatch):
 
     assert run_worker.load_chat_run(_ticket(), SimpleNamespace()) is None
 
-def test_load_chat_run_marks_running_without_full_message_load(monkeypatch):
-    fake = _FakeSession(results=[_Result([{"question": "继续", "turn": 2}])])
-    monkeypatch.setattr(run_worker, "tenant_scope", _scope(fake))
-
-    run_worker.load_chat_run(_ticket(attempt=1), SimpleNamespace())
-
-    updates = [sql.lower() for sql, _ in fake.calls if "update messages" in sql.lower()]
-    assert len(updates) == 1
-    assert "content = ''" not in updates[0]
-
-def test_load_chat_run_clears_previous_attempt(monkeypatch):
+def test_load_chat_run_never_writes_api_messages(monkeypatch):
+    """阶段 3：消息状态由 API 侧回填，Worker 不能再碰 messages。"""
     fake = _FakeSession(results=[_Result([{"question": "继续", "turn": 2}])])
     monkeypatch.setattr(run_worker, "tenant_scope", _scope(fake))
 
     run_worker.load_chat_run(_ticket(attempt=2), SimpleNamespace())
 
-    updates = [sql.lower() for sql, _ in fake.calls if "update messages" in sql.lower()]
-    assert len(updates) == 1
-    assert "content = ''" in updates[0]
-    assert "meta = '{}'::jsonb" in updates[0]
+    assert all("messages" not in sql.lower() for sql, _ in fake.calls)

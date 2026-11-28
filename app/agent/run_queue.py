@@ -718,21 +718,23 @@ def load_result(
         ).mappings().first()
     return dict(row) if row is not None else None
 
-def pending_reconcile_messages(limit: int = 50) -> list[dict[str, Any]]:
-    """列出仍停在 queued/running 的助手消息，供 API 侧补偿回填。
+def _known_tenants(db: Session) -> list[tuple[str, str]]:
+    """跨租户作业的租户清单只能取自无 RLS 的 chat_runs。
 
-    跨租户扫描：函数在库里由 BYPASSRLS 角色持有，这里不带 tenant_scope，
-    调用方拿到 (tenant_id, user_id, message_id) 后再按租户回填。
+    session_events 是强制 RLS，没有 app.tenant_id 时一行也看不到；
+    自动过期清理必须按 chat_runs 里出现过的租户逐个 set_config。
     """
-    with session_scope() as db:
-        rows = db.execute(
-            text(
-                "select tenant_id, user_id, message_id"
-                "  from pending_reconcile_messages(:limit)"
-            ),
-            {"limit": max(1, int(limit))},
-        ).mappings().all()
-    return [dict(row) for row in rows]
+    rows = db.execute(text("select distinct tenant_id, user_id from chat_runs")).all()
+    return [(str(row[0]), str(row[1])) for row in rows]
+
+def _scope(db: Session, tenant_id: str, user_id: str) -> None:
+    db.execute(
+        text(
+            "select set_config('app.tenant_id', :tenant_id, true),"
+            " set_config('app.user_id', :user_id, true)"
+        ),
+        {"tenant_id": tenant_id, "user_id": user_id},
+    )
 def run_status(tenant_id: uuid.UUID, run_id: uuid.UUID) -> str | None:
     with session_scope() as db:
         return db.execute(
