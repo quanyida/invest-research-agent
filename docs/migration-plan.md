@@ -159,7 +159,17 @@
    `invest_auth` 成员资格。
 7. 真实进程冒烟：Agent API :8010、API :8011 启动正常；`invest_api` 可直接执行
    `pending_reconcile_messages(5)`（返回 0 行），对账循环无权限错误。
-8. 测试：`tests/test_db_scripts.py` 11 项；全量 367 passed。
+8. 端到端冒烟（真实 PG + 真实 Agent Worker + 本地 LLM）：
+   - Chat：注册 → `/api/v1/chat` SSE 依次返回 `meta` / `plan` / `tool_*` / `evidence` /
+     `delta` / `verify` / `usage` / `done`，事件 `id` 严格递增；
+     `GET /api/v1/runs/{id}/events?after_seq=0` 回放的 delta 拼接与实时文本完全一致
+     （209 字符）；带 `Last-Event-ID` 重连只返回更大 id 的事件；API DB 中 assistant
+     message 状态为 `done`，内容长度与 delta 拼接一致。
+   - Research：`POST /api/v1/research` → 回放流共 112 条事件（`meta` 1、`plan` 1、
+     `tool_start` 15、`evidence` 73、`tool_end` 15、`delta` 4、`verify` 1、`usage` 1、
+     `done` 1），`id` 严格递增且唯一，无 `error`；4 条 delta 合计 563 字符，
+     与 API DB 最终 assistant message 完全一致。
+9. 测试：`tests/test_db_scripts.py` 11 项；全量 367 passed。
 
 ## 回滚策略
 - 每阶段独立 commit；物理拆库前保留旧库快照。
