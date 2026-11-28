@@ -179,6 +179,25 @@ def _ensure_database(admin, service: ServiceDB) -> None:
                     sql.Identifier(dbname), sql.Identifier(service.role)
                 )
             )
+def _ensure_connect_privileges(admin, services: list[ServiceDB]) -> None:
+    """收回 PUBLIC 的 CONNECT，只允许本库账号连接。
+
+    PostgreSQL 默认把 CONNECT 授予 PUBLIC，另一服务的账号即使没有表权限
+    也能建立连接。拆库要求跨库连接直接失败，因此必须显式收紧库级权限。
+    幂等：重复执行不会报错。
+    """
+    with admin.cursor() as cur:
+        for service in services:
+            cur.execute(
+                sql.SQL('revoke connect on database {} from public').format(
+                    sql.Identifier(service.dbname)
+                )
+            )
+            cur.execute(
+                sql.SQL('grant connect on database {} to {}').format(
+                    sql.Identifier(service.dbname), sql.Identifier(service.role)
+                )
+            )
 
 def _set_auth_membership(admin, service: ServiceDB, enabled: bool) -> None:
     """迁移窗口内临时把 invest_auth 授予 API 账号。
@@ -189,11 +208,13 @@ def _set_auth_membership(admin, service: ServiceDB, enabled: bool) -> None:
     if service.name != 'api':
         return
     verb = sql.SQL('grant') if enabled else sql.SQL('revoke')
+    preposition = sql.SQL('to') if enabled else sql.SQL('from')
     with admin.cursor() as cur:
         cur.execute(
-            sql.SQL('{} {} to {}').format(
+            sql.SQL('{} {} {} {}').format(
                 verb,
                 sql.Identifier(AUTH_ROLE),
+                preposition,
                 sql.Identifier(service.role),
             )
         )
@@ -330,6 +351,14 @@ def _verify_api(conn) -> list[str]:
     if not forced:
         problems.append('API 库 messages 未启用 FORCE RLS')
 
+    can_execute = conn.execute(
+        "select has_function_privilege(%s, "
+        "'pending_reconcile_messages(integer)', 'execute')",
+        (API_ROLE,),
+    ).fetchone()[0]
+    if not can_execute:
+        problems.append(API_ROLE + ' 没有 pending_reconcile_messages 的执行权')
+
     can_set_role = conn.execute(
         "select pg_has_role(current_user, %s, 'MEMBER')", (AUTH_ROLE,)
     ).fetchone()[0]
@@ -395,9 +424,9 @@ def _verify(service: ServiceDB) -> None:
           + str(len(names - {'schema_migrations'})) + ' 张')
     if problems:
         for problem in problems:
-            print('      ✗ ' + problem)
+            print('      [FAIL] ' + problem)
         raise SystemExit('初始化校验未通过，请检查上面的输出。')
-    print('      ✓ 校验通过')
+    print('      [OK] 校验通过')
 
 def _print_done() -> None:
     print('')
@@ -431,6 +460,7 @@ def main() -> int:
             existing.close()
 
     admin_info = _admin_conninfo(services[0])
+    admin = None
     if pending:
         print(
             '[' + '1/3' + '] 连接管理员 '
@@ -439,31 +469,50 @@ def main() -> int:
         )
         admin = _connect_with_retry(admin_info, '管理员数据库')
         admin.autocommit = True
-        try:
+    else:
+        # 结构已完整时管理员不是必需；连不上只提示。
+        admin = _try_connect(admin_info)
+        if admin is not None:
+            admin.autocommit = True
+        print('[1/3] 两个库结构已完整，跳过建角色/建库')
+
+    try:
+        if pending:
             print('[2/3] 准备角色与数据库：'
                   + ', '.join(s.role + '->' + s.dbname for s in services))
             _ensure_roles(admin, services)
             for service in services:
                 _ensure_database(admin, service)
+        elif admin is not None:
+            print('[2/3] 收紧库级 CONNECT 权限')
+        else:
+            print('[2/3] 未连接管理员，跳过库级 CONNECT 权限校验；'
+                  '请用 PG_ADMIN_URL 重新执行以阻断跨库连接。')
+
+        if admin is not None:
+            _ensure_connect_privileges(admin, services)
+
+        # 007/008 把 auth_* 与 pending_reconcile_messages 的 owner 转交
+        # invest_auth，并在转交后给 invest_api 补授 EXECUTE。增量和全新建库
+        # 都可能在本次执行里应用这些脚本，因此授权窗口必须覆盖全部迁移。
+        # 结束后无论如何都要撤销，保证运行时 invest_api 无法 SET ROLE 到
+        # BYPASSRLS 角色。
+        if admin is not None:
             for service in services:
                 _set_auth_membership(admin, service, True)
-            try:
-                for service in services:
-                    print('[3/3] 执行 ' + service.name + ' 迁移')
-                    _apply_service(service)
-            finally:
+        try:
+            for service in services:
+                print('[3/3] 执行 ' + service.name + ' 迁移')
+                _apply_service(service)
+        finally:
+            if admin is not None:
                 for service in services:
                     _set_auth_membership(admin, service, False)
-        finally:
+    finally:
+        if admin is not None:
             admin.close()
-    else:
-        print('[1/3] 两个库结构已完整，跳过建角色/建库')
-        print('[2/3] 执行增量迁移')
-        for service in services:
-            print('      ' + service.name + '/')
-            _apply_service(service)
 
-    print('[' + '3/3' + '] 校验')
+    print('[校验] 数据库结构、权限与隔离')
     for service in services:
         _verify(service)
     _print_done()

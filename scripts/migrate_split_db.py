@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import psycopg
+from psycopg.types.json import Json, Jsonb
 from sqlalchemy.engine import make_url
 
 from _env import agent_settings, api_settings
@@ -212,6 +213,27 @@ def _forced_tables(conn, tables: Sequence[str]) -> list[str]:
 # 迁移工具
 # ---------------------------------------------------------------------------
 
+def _json_columns(conn, table: str) -> dict[str, str]:
+    """目标表的 json/jsonb 列。psycopg 读出来是 dict/list，写回要显式包装。"""
+    rows = conn.execute(
+        "select column_name, data_type from information_schema.columns "
+        "where table_schema = 'public' and table_name = %s",
+        (table,),
+    ).fetchall()
+    return {
+        name: data_type
+        for name, data_type in rows
+        if data_type in ('json', 'jsonb')
+    }
+
+def _wrap_json(value, data_type: str | None):
+    if not isinstance(value, (dict, list)):
+        return value
+    if data_type == 'jsonb':
+        return Jsonb(value)
+    if data_type == 'json':
+        return Json(value)
+    return value
 def _stream_insert(
     src,
     dst,
@@ -231,6 +253,8 @@ def _stream_insert(
     inserted = 0
     cur = src.cursor(name="mig_" + table)
     cur.itersize = batch_size
+    write = None if dry_run else dst.cursor()
+    json_cols = {} if dry_run else _json_columns(dst, table)
     try:
         cur.execute(select_sql)
         batch: list[tuple] = []
@@ -238,18 +262,24 @@ def _stream_insert(
             read += 1
             if dry_run:
                 continue
-            batch.append(tuple(row))
+            batch.append(
+                tuple(
+                    _wrap_json(value, json_cols.get(name))
+                    for name, value in zip(columns, row)
+                )
+            )
             if len(batch) >= batch_size:
-                dst.executemany(insert_sql, batch)
-                inserted += max(0, dst.rowcount)
+                write.executemany(insert_sql, batch)
+                inserted += max(0, write.rowcount)
                 batch.clear()
         if batch:
-            dst.executemany(insert_sql, batch)
-            inserted += max(0, dst.rowcount)
+            write.executemany(insert_sql, batch)
+            inserted += max(0, write.rowcount)
     finally:
         cur.close()
+        if write is not None:
+            write.close()
     return read if dry_run else inserted
-
 def _copy_table(src, dst, table: str, wanted: Sequence[str], order: str, batch_size: int, dry_run: bool) -> int:
     src_cols = _table_columns(src, table)
     common = [col for col in wanted if col in src_cols]
@@ -330,8 +360,9 @@ def _backfill_run_context(dst, rows: Sequence[tuple[str, str | None, int | None]
         " where id = %s"
     )
     payload = [(question, turn, run_id) for run_id, question, turn in rows]
-    for start in range(0, len(payload), batch_size):
-        dst.executemany(sql, payload[start : start + batch_size])
+    with dst.cursor() as write:
+        for start in range(0, len(payload), batch_size):
+            write.executemany(sql, payload[start : start + batch_size])
 
 def _set_session_event_sequence(dst) -> None:
     row = dst.execute(

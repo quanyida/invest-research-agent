@@ -101,7 +101,7 @@ def main() -> int:
 
     failed = 0
     for label, ok, detail in results:
-        mark = '✓' if ok else '✗'
+        mark = '[OK]' if ok else '[FAIL]'
         print(mark + ' ' + label + '：' + detail)
         if not ok:
             failed += 1

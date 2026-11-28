@@ -21,7 +21,6 @@ as $$
 $$;
 
 revoke all on function pending_reconcile_messages(integer) from public;
-grant execute on function pending_reconcile_messages(integer) to invest_api;
 
 do $$
 begin
@@ -31,5 +30,8 @@ begin
     raise warning 'pending_reconcile_messages 仍属于当前角色；请用管理员账号重新执行 bootstrap 以转交 invest_auth';
   end;
 end $$;
+
+-- ALTER ... OWNER TO 会撤销旧 owner 的显式授权，因此必须在转交 owner 之后再授权。
+grant execute on function pending_reconcile_messages(integer) to invest_api;
 
 commit;

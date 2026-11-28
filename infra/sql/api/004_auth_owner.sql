@@ -4,6 +4,10 @@
 --
 -- 前置条件：迁移窗口内由 bootstrap 临时 grant invest_auth to invest_api，
 -- 迁移结束立即 revoke，保证运行时 invest_api 无法 SET ROLE 到 BYPASSRLS 角色。
+
+-- PG15+ 默认收回了 public schema 的 CREATE 权限。ALTER FUNCTION ... OWNER TO
+-- 要求新 owner 对函数所在 schema 有 CREATE，否则报 permission denied for schema public。
+grant usage, create on schema public to invest_auth;
 do $$
 declare
   fn record;

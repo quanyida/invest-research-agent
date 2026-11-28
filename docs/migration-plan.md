@@ -1,7 +1,8 @@
 # 微服务解耦迁移计划
 
 > 基线：271 passed；阶段 1 后 280；阶段 2 增量 A/B/C 后 285 → 304 → 311；阶段 3 后 321；
-> 阶段 4 后 329（新增 8 个架构边界测试）；阶段 5 后 332（目录拆分 + 三进程）。
+> 阶段 4 后 329（新增 8 个架构边界测试）；阶段 5 后 332（目录拆分 + 三进程）；
+> 阶段 6 后 367（真实库 bootstrap / 隔离 / 迁移幂等验证）。
 > 原则：不丢 fencing / lease / RLS / SSE 续传；不一次性删旧表；不做无迁移的破坏性改动。
 
 ## 阶段 0：工作区确认与设计文档（已完成）
@@ -108,9 +109,9 @@
    不互相 import、不 import `agentscope`、`app/` 不存在、两个 Engine / URL 不共享、两套 schema 表不重叠；
    全量 329 passed。
 
-已知限制：
-- 本机 PostgreSQL 认证失败，`bootstrap_db.py`、`migrate_split_db.py`、`verify_db_isolation.py`
-  均未连接真实数据库执行；隔离结论来自迁移文件、bootstrap 逻辑与架构测试。
+已知限制（阶段 6 已用真实库补齐）：
+- 阶段 4 当时本机 PostgreSQL 未连通；阶段 6 已在真实 PostgreSQL 16.10（127.0.0.1:55432）
+  上执行 bootstrap、隔离验证与正式迁移，结果见阶段 6。
 - `scripts/migrate_split_db.py` 依赖旧库已升级到 `legacy/014`（`messages.updated_at`、
   `conversations.last_message_preview/message_count` 等列存在）。
 
@@ -131,12 +132,34 @@
 4. 边界测试：禁止跨服务 import / 共享 model / 共享 session（阶段 4 已落地 8 项）。
 5. 集成：聊天、研究、断线重连、重启恢复、幂等、权限隔离、同会话并发顺序。
 
-### 阶段 6 代码侧进展（未用真实库验证）
+### 阶段 6 代码侧进展
 1. NOTIFY 触发器 + Gateway `LISTEN` 唤醒 + 1s 轮询兜底已落地（`sse/listener.py`、`010_session_events_notify.sql`）。
 2. Worker `sweep()` 与 50ms claim 轮询解耦，独立 5s 间隔；purge 保持 600s。
 3. Worker SIGTERM 优雅停止：停止 claim，`WORKER_SHUTDOWN_GRACE_SECONDS` 默认 20s 等待在途任务，超时取消；未完成 run 由 lease/sweep/fencing 接管。
-4. 新增 `tests/test_sse_notify.py`、`tests/test_worker_sweep_interval.py`、`tests/test_worker_drain.py`；全量 356 passed。
-5. 真实 PostgreSQL 上的迁移、隔离验证、断线重连与并发顺序仍未执行。
+4. 新增 `tests/test_sse_notify.py`、`tests/test_worker_sweep_interval.py`、`tests/test_worker_drain.py`、`tests/test_db_scripts.py`；全量 367 passed。
+5. 真实 PostgreSQL 上的迁移与隔离验证已完成，结果见下一节。
+
+### 阶段 6 真实库验证（PostgreSQL 16.10，127.0.0.1:55432）
+1. `bootstrap_db.py`：7 个 API SQL + 10 个 Agent SQL 全部应用，两库结构与权限校验通过。
+2. `verify_db_isolation.py`：13/13 通过；跨库连接均 `permission denied for database`；
+   `invest_api` 查不到 `session_events` / `chat_runs`，`invest_agent` 查不到 `messages` / `users`；
+   两账号都不是 `invest_auth` 成员。
+3. `migrate_split_db.py --dry-run`：AgentState 反序列化预检通过。
+4. 正式迁移计数：tenants 157、users 157、sessions 252、conversations 504、messages 1186、
+   usage_daily 139；chat_runs 180、session_events 10384、evidence 7248、tool_calls 4478、
+   llm_calls 1484；conversation_memories 128、run_results 180。各表源/目标计数一致，
+   128 条非空 AgentState 全部可解析，`tenant_id` 无 NULL，`session_events` 序列正常；
+   再次执行写入 0 行，迁移幂等。
+5. 真实库现场修复：PG15+ public schema 需显式 `grant usage, create ... to invest_auth`；
+   撤销角色成员必须用 `revoke ... from`；PostgreSQL 默认把库级 `CONNECT` 授予 PUBLIC，需收紧；
+   psycopg 连接需用 cursor 写 JSONB；`ALTER FUNCTION ... OWNER TO` 会撤销旧 owner 的显式授权，
+   因此 `007` 的 grant 移到 ALTER 之后，并新增幂等的 `008_reconcile_execute_grant.sql`。
+6. `bootstrap_db.py` 的 auth 授权窗口改为覆盖增量迁移；已有库上应用 `008` 不再因
+   `permission denied for function pending_reconcile_messages` 失败，运行时会话仍无
+   `invest_auth` 成员资格。
+7. 真实进程冒烟：Agent API :8010、API :8011 启动正常；`invest_api` 可直接执行
+   `pending_reconcile_messages(5)`（返回 0 行），对账循环无权限错误。
+8. 测试：`tests/test_db_scripts.py` 11 项；全量 367 passed。
 
 ## 回滚策略
 - 每阶段独立 commit；物理拆库前保留旧库快照。
@@ -148,7 +171,8 @@
 - 目录迁移会大范围改 import，需分批并以测试守护。
 - `run_queue.sweep()` 已与 claim 轮询解耦（`RUN_SWEEP_INTERVAL_SECONDS`，默认 5s）；
   真实库下的租约回收延迟与扫描开销仍需实测。
-- 本机无可用 PostgreSQL：拆库迁移、bootstrap 权限校验、隔离验证脚本**未真实执行**，
-  部署前必须在目标环境跑 `migrate_split_db.py --dry-run` → 正式迁移 → `verify_db_isolation.py`。
+- 拆库迁移已在开发机真实 PostgreSQL 16.10 验证；目标环境仍需按
+  `bootstrap_db.py` → `migrate_split_db.py --dry-run` → 正式迁移 → `verify_db_isolation.py`
+  重新执行，并在该环境验证数据库账号权限。
 - `scripts/migrate_split_db.py` 假定旧库已升级到 `legacy/014`；未升级的旧库会跳过缺表并提示。
 - 本仓库无 apply_patch，改动经脚本 / WriteAllText 写入，需注意编码。
