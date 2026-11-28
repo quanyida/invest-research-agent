@@ -135,7 +135,7 @@
 1. NOTIFY 触发器 + Gateway `LISTEN` 唤醒 + 1s 轮询兜底已落地（`sse/listener.py`、`010_session_events_notify.sql`）。
 2. Worker `sweep()` 与 50ms claim 轮询解耦，独立 5s 间隔；purge 保持 600s。
 3. Worker SIGTERM 优雅停止：停止 claim，`WORKER_SHUTDOWN_GRACE_SECONDS` 默认 20s 等待在途任务，超时取消；未完成 run 由 lease/sweep/fencing 接管。
-4. 新增 `tests/test_sse_notify.py`、`tests/test_worker_sweep_interval.py`、`tests/test_worker_drain.py`；全量 355 passed。
+4. 新增 `tests/test_sse_notify.py`、`tests/test_worker_sweep_interval.py`、`tests/test_worker_drain.py`；全量 356 passed。
 5. 真实 PostgreSQL 上的迁移、隔离验证、断线重连与并发顺序仍未执行。
 
 ## 回滚策略

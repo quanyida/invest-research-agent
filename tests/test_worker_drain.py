@@ -78,3 +78,13 @@ async def test_stop_without_tasks_returns_immediately():
 
 def test_default_grace_is_not_aggressive():
     assert 10.0 <= run_worker._DEFAULT_SHUTDOWN_GRACE_SECONDS <= 60.0
+
+
+def test_compose_gives_worker_more_time_than_grace():
+    """容器层不能先 SIGKILL：stop_grace_period 要大于 Worker 默认宽限期。"""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    compose = (root / "deploy" / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "stop_grace_period: 30s" in compose
+    assert 30.0 > run_worker._DEFAULT_SHUTDOWN_GRACE_SECONDS

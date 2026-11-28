@@ -123,6 +123,7 @@ SSE 追尾路径：
   过期事件清理仍按 `EVENT_PURGE_INTERVAL_SECONDS`（默认 600s）。
 - Worker 收到 SIGTERM 后停止 claim，在 `WORKER_SHUTDOWN_GRACE_SECONDS`（默认 20s）内等待
   在途任务收尾；超时才取消，未完成的 run 继续由 lease/sweep/fencing 安全接管。
+  Compose 的 agent-worker.stop_grace_period 设为 30s，大于默认宽限期，避免容器先 SIGKILL。
 
 ## 六、阶段状态
 
