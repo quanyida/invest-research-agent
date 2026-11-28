@@ -1,0 +1,167 @@
+"""API Service 历史消息导出客户端（Agent 侧）。
+
+正常对话只依赖 Agent DB 里的 AgentState；只有在记忆初始化、损坏或缺口
+重建时才按需向 API Service 拉取历史，避免 Agent 直连 API DB。
+"""
+from __future__ import annotations
+
+import logging
+import uuid
+from typing import Any
+
+import httpx
+
+from agent_service.memory.history_context import MAX_HISTORY_TURNS, group_history
+from agent_service.core.config import Settings, get_settings
+from packages.contracts import HistoryPage
+
+logger = logging.getLogger(__name__)
+
+PAGE_SIZE = 200
+MAX_PAGES = 20
+DEFAULT_API_SERVICE_URL = "http://127.0.0.1:8000"
+DEFAULT_TIMEOUT_SECONDS = 10.0
+
+class HistoryFetchError(RuntimeError):
+    """历史导出接口返回非 2xx 或无法解析。"""
+
+def _row(item: Any) -> dict[str, Any]:
+    """把契约 DTO 转成 ``group_history`` 认识的扁平行。"""
+    turn = getattr(item, "turn", None)
+    return {
+        "role": item.role,
+        "content": item.content,
+        "status": item.status,
+        "meta": {"turn": int(turn)} if turn else {},
+    }
+
+class HistoryClient:
+    def __init__(
+        self,
+        base_url: str,
+        token: str,
+        timeout: float = DEFAULT_TIMEOUT_SECONDS,
+        *,
+        client: httpx.Client | None = None,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.token = token
+        self.timeout = timeout
+        self._client = client
+
+    def _page(
+        self,
+        http: httpx.Client,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
+        conversation_id: uuid.UUID,
+        cursor: uuid.UUID | None,
+        page_size: int,
+        exclude_request_id: uuid.UUID | None,
+    ) -> HistoryPage:
+        params: dict[str, Any] = {"limit": int(page_size)}
+        if cursor is not None:
+            params["after_message_id"] = str(cursor)
+        if exclude_request_id is not None:
+            params["exclude_request_id"] = str(exclude_request_id)
+        response = http.get(
+            f"/internal/v1/conversations/{conversation_id}/history",
+            params=params,
+            headers={
+                "X-Internal-Token": self.token,
+                "X-Tenant-Id": str(tenant_id),
+                "X-User-Id": str(user_id),
+            },
+        )
+        if response.status_code != 200:
+            raise HistoryFetchError(
+                f"history export failed: {response.status_code} {response.text[:200]}"
+            )
+        return HistoryPage.model_validate(response.json())
+
+    def fetch_rows(
+        self,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
+        conversation_id: uuid.UUID,
+        *,
+        exclude_request_id: uuid.UUID | None = None,
+        page_size: int = PAGE_SIZE,
+        max_pages: int = MAX_PAGES,
+    ) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
+        cursor: uuid.UUID | None = None
+        http = self._client or httpx.Client(
+            base_url=self.base_url, timeout=self.timeout
+        )
+        try:
+            for _ in range(max(1, int(max_pages))):
+                page = self._page(
+                    http,
+                    tenant_id,
+                    user_id,
+                    conversation_id,
+                    cursor,
+                    page_size,
+                    exclude_request_id,
+                )
+                rows.extend(_row(item) for item in page.items)
+                cursor = page.next_after_message_id
+                if not page.has_more or cursor is None:
+                    return rows
+            logger.warning(
+                "history export truncated at %s pages for conversation %s",
+                max_pages,
+                conversation_id,
+            )
+            return rows
+        finally:
+            if self._client is None:
+                http.close()
+
+def _client_for(settings: Settings | None) -> HistoryClient:
+    resolved = settings or get_settings()
+    return HistoryClient(
+        str(getattr(resolved, "api_service_url", "") or DEFAULT_API_SERVICE_URL),
+        str(getattr(resolved, "agent_internal_token", "")),
+        timeout=float(
+            getattr(resolved, "agent_internal_timeout_seconds", DEFAULT_TIMEOUT_SECONDS)
+            or DEFAULT_TIMEOUT_SECONDS
+        ),
+    )
+
+def fetch_history_rows(
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    conversation_id: uuid.UUID,
+    *,
+    exclude_request_id: uuid.UUID | None = None,
+    max_pages: int = MAX_PAGES,
+    settings: Settings | None = None,
+) -> list[dict[str, Any]]:
+    return _client_for(settings).fetch_rows(
+        tenant_id,
+        user_id,
+        conversation_id,
+        exclude_request_id=exclude_request_id,
+        max_pages=max_pages,
+    )
+
+def load_history_turns(
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    conversation_id: uuid.UUID,
+    exclude_request_id: uuid.UUID,
+    max_turns: int = MAX_HISTORY_TURNS,
+    *,
+    settings: Settings | None = None,
+) -> list[dict[str, Any]]:
+    """按需拉取历史并配对成轮次；只用于记忆初始化/重建。"""
+    rows = fetch_history_rows(
+        tenant_id,
+        user_id,
+        conversation_id,
+        exclude_request_id=exclude_request_id,
+        settings=settings,
+    )
+    return group_history(rows, max_turns=max_turns)

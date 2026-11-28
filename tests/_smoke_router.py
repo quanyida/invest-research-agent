@@ -1,4 +1,4 @@
-from app.agent.router import route_question
+from agent_service.agents.router import route_question
 
 
 cases = [

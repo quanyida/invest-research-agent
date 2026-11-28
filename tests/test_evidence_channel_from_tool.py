@@ -1,8 +1,8 @@
 from uuid import uuid4
 
-from app.agent.evidence_collector import EvidenceCollector
-from app.agent.persist import _evidence_row
-from app.tools.ifind_gateway import ToolOutcome
+from agent_service.agents.evidence_collector import EvidenceCollector
+from agent_service.infrastructure.events.persist import _evidence_row
+from agent_service.tools.ifind_gateway import ToolOutcome
 
 
 def _outcome() -> ToolOutcome:

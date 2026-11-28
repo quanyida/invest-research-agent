@@ -1,5 +1,5 @@
 import json, uuid
-from app.tools.ifind_gateway import get_gateway
+from agent_service.tools.ifind_gateway import get_gateway
 out = get_gateway().call("ifind.stock_quote", {"symbols": ["300750"], "metrics": ["最新价","涨跌幅","总市值","市盈率TTM","成交额"]}, uuid.uuid4())
 print("STATUS", out.status, out.error_code, out.latency_ms, out.cached)
 print("QUERY", out.query_text)

@@ -1,5 +1,5 @@
-from app.agent.answer_guard import guard_answer
-from app.agent.verify import strip_citations, verify_answer, verify_raw_answer
+from agent_service.agents.answer_guard import guard_answer
+from agent_service.agents.verify import strip_citations, verify_answer, verify_raw_answer
 
 
 def _sections(body_conclusion: str, body_evidence: str) -> str:

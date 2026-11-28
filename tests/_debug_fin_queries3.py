@@ -1,6 +1,6 @@
 import json
-from app.tools.ifind_gateway import get_gateway
-from app.tools.parser import parse_ifind_response
+from agent_service.tools.ifind_gateway import get_gateway
+from agent_service.tools.parser import parse_ifind_response
 
 queries = [
     "宁德时代 2025年三季报 销售毛利率 单季度-销售毛利率同比增长率",

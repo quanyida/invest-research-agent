@@ -12,8 +12,8 @@ import pytest
 from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 
-from app.api import chat
-from app.clients.agent_client import AgentServiceUnavailable
+from api_service.api.routes import chat
+from api_service.clients.agent_client import AgentServiceUnavailable
 from packages.contracts import RunCreateResponse, SseEvent
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -214,9 +214,10 @@ def test_sse_proxy_preserves_event_ids(monkeypatch):
     assert chunks[2].startswith("event: done")
 
 def test_entry_points_renamed():
-    assert (ROOT / "app" / "api_main.py").is_file()
-    assert (ROOT / "app" / "agent_service_main.py").is_file()
-    assert not (ROOT / "app" / "main.py").exists()
+    assert (ROOT / "services" / "api-service" / "api_service" / "main.py").is_file()
+    assert (ROOT / "services" / "agent-service" / "agent_service" / "main.py").is_file()
+    assert (ROOT / "services" / "agent-service" / "agent_service" / "worker_main.py").is_file()
+    assert not (ROOT / "app").exists()
 
 def test_no_stale_entry_references():
     stale = "app" + ".main"
@@ -234,9 +235,9 @@ def test_no_stale_entry_references():
     assert offenders == []
 
 def test_api_layer_does_not_import_agentscope():
-    paths = [ROOT / "app" / "api_main.py", *sorted((ROOT / "app" / "api").glob("*.py"))]
+    paths = sorted((ROOT / "services" / "api-service" / "api_service").rglob("*.py"))
     offenders = [
-        path.name
+        str(path.relative_to(ROOT))
         for path in paths
         if "agentscope" in path.read_text(encoding="utf-8").lower()
     ]
@@ -244,18 +245,18 @@ def test_api_layer_does_not_import_agentscope():
 
 def test_api_layer_does_not_import_agent_service():
     """API 层只能通过 AgentClient 访问 Agent，不能 import 其业务模块。"""
-    paths = [ROOT / "app" / "api_main.py", *sorted((ROOT / "app" / "api").glob("*.py"))]
+    paths = sorted((ROOT / "services" / "api-service" / "api_service").rglob("*.py"))
     offenders: list[str] = []
     for path in paths:
         text = path.read_text(encoding="utf-8")
-        tokens = ("from app.agent ", "from app.agent.", "import app.agent", "from app.agent_service", "import app.agent_service")
+        tokens = ("from agent_service ", "from agent_service.", "import agent_service")
         if any(token in text for token in tokens):
             offenders.append(path.name)
     assert offenders == []
 
 def test_agent_service_exposes_internal_api():
     """Agent Service 只对内提供 run 创建/查询/事件流，不再暴露 /execute。"""
-    from app.agent_service_main import app
+    from agent_service.main import app
 
     paths = {route.path for route in app.routes}
     assert "/execute" not in paths, "同步转发端点已删除"
@@ -267,9 +268,11 @@ def test_agent_service_exposes_internal_api():
     assert "/healthz" in paths
     assert "/readyz" in paths
 
-def test_run_worker_default_is_false():
-    source = (ROOT / "app" / "config.py").read_text(encoding="utf-8")
-    assert '_bool("RUN_WORKER_ENABLED", False)' in source
+def test_agent_api_does_not_start_worker():
+    main_source = (ROOT / "services" / "agent-service" / "agent_service" / "main.py").read_text(encoding="utf-8")
+    worker_source = (ROOT / "services" / "agent-service" / "agent_service" / "worker_main.py").read_text(encoding="utf-8")
+    assert "RunWorker" not in main_source
+    assert "RunWorker" in worker_source
 
 def test_split_migrations_are_idempotent():
     api_sql = (ROOT / "infra" / "sql" / "api" / "006_conversations_columns.sql").read_text(

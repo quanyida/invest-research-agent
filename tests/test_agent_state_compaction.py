@@ -1,7 +1,7 @@
 from agentscope.message import Msg, TextBlock, ToolCallBlock, ToolResultBlock
 from agentscope.state import AgentState
 
-from app.agent.agent_state_store import compact_agent_state, state_was_truncated
+from agent_service.memory.agent_state_store import compact_agent_state, state_was_truncated
 
 
 def _state() -> AgentState:

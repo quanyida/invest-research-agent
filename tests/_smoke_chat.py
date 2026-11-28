@@ -3,7 +3,7 @@ import uuid
 
 from fastapi.testclient import TestClient
 
-from app.api_main import app
+from api_service.main import app
 
 def parse_sse(text: str):
     events = []

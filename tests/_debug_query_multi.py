@@ -1,6 +1,6 @@
-﻿import json
-from app.tools.ifind_gateway import get_gateway
-from app.tools.parser import parse_ifind_response
+import json
+from agent_service.tools.ifind_gateway import get_gateway
+from agent_service.tools.parser import parse_ifind_response
 queries = [
     "宁德时代 2025-09-30 2024-09-30 营业收入 净利润 销售毛利率",
     "宁德时代 2025年三季报 2024年三季报 营业收入 净利润 销售毛利率",

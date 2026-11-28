@@ -2,10 +2,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent.evidence_collector import EvidenceCollector
-from app.agent.event_bridge import EventBridge
-from app.agent.prefetch import build_prefetch_query, prefetch_web
-from app.tools.ifind_gateway import ToolOutcome
+from agent_service.agents.evidence_collector import EvidenceCollector
+from agent_service.domain.events import EventBridge
+from agent_service.agents.prefetch import build_prefetch_query, prefetch_web
+from agent_service.tools.ifind_gateway import ToolOutcome
 
 @pytest.mark.parametrize(
     ("question", "expected"),

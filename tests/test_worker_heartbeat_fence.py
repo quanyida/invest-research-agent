@@ -17,9 +17,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import run_queue, run_worker
-from app.agent.persist import RunFenced
-from app.agent.run_queue import QueueTicket
+from agent_service.infrastructure.queue import run_queue
+from agent_service.worker import runner as run_worker
+from agent_service.infrastructure.events.persist import RunFenced
+from agent_service.infrastructure.queue.run_queue import QueueTicket
 
 TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")
 USER = uuid.UUID("22222222-2222-2222-2222-222222222222")

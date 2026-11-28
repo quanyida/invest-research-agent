@@ -1,7 +1,7 @@
 # 微服务解耦迁移计划
 
 > 基线：271 passed；阶段 1 后 280；阶段 2 增量 A/B/C 后 285 → 304 → 311；阶段 3 后 321；
-> 阶段 4 后 329（新增 8 个架构边界测试）。
+> 阶段 4 后 329（新增 8 个架构边界测试）；阶段 5 后 332（目录拆分 + 三进程）。
 > 原则：不丢 fencing / lease / RLS / SSE 续传；不一次性删旧表；不做无迁移的破坏性改动。
 
 ## 阶段 0：工作区确认与设计文档（已完成）
@@ -10,14 +10,14 @@
 
 ## 阶段 1：代码调用边界解耦（已完成，仍单库）
 交付：
-1. `app/agent/internal_api.py`：`/internal/v1/{chat-runs,research-runs,runs,runs/{id}/result,runs/by-message/{id},runs/{id}/events}`；
+1. `agent_service/api/internal.py`：`/internal/v1/{chat-runs,research-runs,runs,runs/{id}/result,runs/by-message/{id},runs/{id}/events}`；
    `X-Internal-Token` 鉴权 + 租户/用户头校验 + `Idempotency-Key` 幂等 + `chat_runs_one_active` → 409。
-2. `app/clients/agent_client/`：`AgentClient`（create_run / get_run / get_result / run_for_message / stream_events）。
+2. `api_service/clients/agent_client/`：`AgentClient`（create_run / get_run / get_result / run_for_message / stream_events）。
 3. `packages/contracts/`：`RunCreateRequest/Response`、`RunInfo`、`RunResult`、`SseEvent`、`format_sse`。
-4. `app/api/chat.py`、`conversations.py`：不再 import `app.agent.*`、不再直查 `chat_runs` / `session_events`；
+4. `api_service/api/routes/chat.py`、`conversations.py`：不再 import Agent 业务模块、不再直查 `chat_runs` / `session_events`；
    创建 run 失败时本地助手消息落失败态；SSE 由 API 代理 Agent 内部流。
-5. `app/api_main.py` 不再启动 Worker；`app/agent_service_main.py` 挂内部 API + Worker。
-6. `scripts/dev.ps1` 同时启动 API（:8000）与 Agent（:8001）。
+5. `services/api-service/api_service/main.py` 不启动 Worker；`services/agent-service/agent_service/main.py` 只挂内部 API。
+6. `scripts/dev.ps1` 启动 API（:8000）、Agent API（:8001）与 Agent Worker。
 
 验证：`pytest tests -q --ignore=tests/eval_30.py` → 280 passed；两进程联调待真实 PG。
 
@@ -42,9 +42,9 @@
 
 ### 增量 B（已完成：历史导出 + Worker 去 messages）
 1. `run_worker.load_chat_run` 只从 `chat_runs.question/turn` 还原本轮上下文，不再回查 `messages`。
-2. `history_context.load_history_turns` 删除直查 `Message`；新增 `app/api/internal_history.py`
+2. `history_context.load_history_turns` 删除直查 `Message`；新增 `api_service/api/routes/internal_history.py`
    （`GET /internal/v1/conversations/{id}/history`，内网鉴权、`message_id` 游标、`limit<=500`）
-   和 Agent 侧 `app/agent/history_client.py`，只在记忆初始化/重建时拉取。
+   和 Agent 侧 `agent_service/clients/history_client.py`，只在记忆初始化/重建时拉取。
 3. 创建 run 时把 `question/turn` 一并写入 `chat_runs`（`013_run_context.sql`），历史行回填已完成。
 4. `conversation_memories.last_processed_message_id` 由 `persist_turn` 写入，重复执行不会倒退游标。
 5. 测试：`test_run_context.py`、`test_internal_history.py`、`test_history_client.py`、
@@ -69,7 +69,7 @@
    不再写 `messages` / `conversations` / `usage_daily`。
 3. `GET /internal/v1/runs/{id}/result` 改从 `chat_runs + run_results` 读取；新增
    `result_ready`：run 已终态但结果行未落库时，API 不得完成消息。
-4. `app/api/result_reconciliation.py`：按 run_id 幂等回填；只推进 queued/running；
+4. `api_service/application/services/result_reconciliation.py`：按 run_id 幂等回填；只推进 queued/running；
    成功/降级/失败统一处理 meta、turn、usage 计数；网络调用在事务外，写回时 `FOR UPDATE`。
 5. API 启动 `_reconcile_loop()`，默认每 30s（`RESULT_RECONCILE_INTERVAL_SECONDS`）补偿
    `pending_reconcile_messages()` 扫出的孤儿 pending 消息；Agent 不可用时跳过。
@@ -91,11 +91,11 @@
    + RLS + `auth_*` + `pending_reconcile_messages`）、`infra/sql/agent/001…009`
    （chat_runs/session_events/conversation_memories/run_results/evidence/tool_calls/llm_calls + RLS + 过期索引）；
    旧单库 `001…014` 归档到 `infra/sql/legacy/`。
-2. **ORM 拆分**：删除 `app/models.py`；新增 `app/api_models.py`（`ApiBase`，7 表）与
-   `app/agent_models.py`（`AgentBase`，3 张审计表）；Agent DB 迁移中**外键数为 0**。
-3. **连接拆分**：`app/config.py` 增加 `api_database_url` / `agent_database_url`（不回落
-   `DATABASE_URL`）；`app/db.py` 提供 `api_engine` / `agent_engine`、`ApiSessionLocal` /
-   `AgentSessionLocal`、`api_*_scope` / `agent_*_scope`；业务模块分别改用对应 scope。
+2. **ORM 拆分**：删除共享 Model；API 表归 `api_service/infrastructure/database/models.py`（`ApiBase`，7 表），
+   审计表归 `agent_service/infrastructure/database/models.py`（`AgentBase`，3 张审计表）；Agent DB 迁移中**外键数为 0**。
+3. **连接拆分**：两个服务各自 `core/config.py` 只保留自己的 DB URL（不回落 `DATABASE_URL`）；
+   `api_service/infrastructure/database/session.py` 与 `agent_service/infrastructure/database/session.py`
+   各自提供 Engine / Session / scope，业务模块分别改用对应 scope。
 4. **账号与权限**：`scripts/bootstrap_db.py` 建 `invest_api` / `invest_agent` 两个登录角色、
    `invest_auth`（NOLOGIN + BYPASSRLS），建 `invest_api` / `invest_agent` 两库并各跑一套迁移；
    迁移窗口内临时 `grant invest_auth to invest_api`，结束立即 `revoke`。
@@ -105,7 +105,7 @@
 6. **隔离验证**：`scripts/verify_db_isolation.py`，13 项实测断言（跨库连接失败、跨库查表失败、
    两账号都不是 `invest_auth` 成员）。
 7. **测试**：新增 `tests/test_architecture_boundaries.py`（8 项），断言 API/Agent 不互相 import、
-   不 import `agentscope`、`app.models` 不存在、两个 Engine / URL 不共享、两套 schema 表不重叠；
+   不互相 import、不 import `agentscope`、`app/` 不存在、两个 Engine / URL 不共享、两套 schema 表不重叠；
    全量 329 passed。
 
 已知限制：
@@ -114,11 +114,13 @@
 - `scripts/migrate_split_db.py` 依赖旧库已升级到 `legacy/014`（`messages.updated_at`、
   `conversations.last_message_preview/message_count` 等列存在）。
 
-## 阶段 5：目录与依赖重构
-1. 迁入 `services/api-service`、`services/agent-service`。
-2. 各自 `pyproject.toml`、`config.py`、`Dockerfile`、`Dockerfile.worker`。
-3. `packages/contracts` 只留 DTO / 枚举 / SSE。
-4. `deploy/docker-compose.yml` 三进程（API、Agent API、Agent Worker）。
+## 阶段 5：目录与依赖重构（已完成）
+1. 迁入 `services/api-service/api_service`、`services/agent-service/agent_service`；旧 `app/` 包已删除。
+2. 各自 `core/config.py`（字段互不包含）、`pyproject.toml`、`Dockerfile`；Worker 另有 `Dockerfile.worker`。
+3. `packages/` 只留无数据库依赖内容：`contracts/`、`env.py`、`citations.py`、`tool_meta/`。
+4. `deploy/docker-compose.yml` 三进程（API、Agent API、Agent Worker）+ PostgreSQL + Redis；`deploy/env/` 提供分离的环境变量模板。
+5. `scripts/_env.py` 让运维脚本按服务读取配置，不再依赖旧的 `app.config`。
+6. 全量测试 332 passed。
 
 ## 阶段 6：数据迁移与验收
 1. 历史 conversations/messages 留 API DB；chat_runs/session_events/evidence 迁 Agent DB

@@ -1,5 +1,5 @@
-from app.tools.registry import TOOL_SPECS
-from app.tools.source_registry import (
+from packages.tool_meta.registry import TOOL_SPECS
+from packages.tool_meta.source_registry import (
     SOURCE_DOMAINS,
     TOOL_SOURCE_DOMAINS,
     WEBSITE_NAMES,

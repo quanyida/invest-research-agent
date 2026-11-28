@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 import psycopg
 from sqlalchemy.engine import make_url
 
-from app.config import get_settings
+from _env import agent_settings, api_settings
 
 def _show(label: str, raw_url: str) -> bool:
     url = make_url(raw_url)
@@ -39,9 +39,10 @@ def _show(label: str, raw_url: str) -> bool:
     return True
 
 def main() -> int:
-    settings = get_settings()
-    ok_api = _show('API', settings.api_database_url)
-    ok_agent = _show('AGENT', settings.agent_database_url)
+    api = api_settings()
+    agent = agent_settings()
+    ok_api = _show('API', api.api_database_url)
+    ok_agent = _show('AGENT', agent.agent_database_url)
     return 0 if ok_api and ok_agent else 1
 
 if __name__ == '__main__':

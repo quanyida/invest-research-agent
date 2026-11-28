@@ -3,7 +3,7 @@ import asyncio
 from agentscope.message import Msg, TextBlock, ToolCallBlock, ToolResultBlock
 from agentscope.state import AgentState
 
-from app.agent.context_pruning import (
+from agent_service.agents.context_pruning import (
     PRUNED_PREFIX,
     ContextPruningMiddleware,
     prune_tool_payloads,

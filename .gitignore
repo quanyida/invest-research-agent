@@ -30,3 +30,6 @@ agentscope-react-loop.html
 
 # ---------- 第三方源码克隆（上游 AgentScope） ----------
 agentscope/
+# ---------- 部署环境变量（保留 example）----------
+deploy/env/*.env
+!deploy/env/*.env.example

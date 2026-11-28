@@ -1,5 +1,5 @@
 import json, uuid
-from app.tools.ifind_gateway import get_gateway
+from agent_service.tools.ifind_gateway import get_gateway
 for tool,args in [
  ("ifind.stock_financials", {"securities":["300750"],"period":"2025Q3","metrics":["营业收入","销售毛利率","净利润"],"compare":"同比"}),
  ("ifind.news_search", {"security":"300750","query":"海外建厂","days":30,"size":5}),

@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
-from app.agent.evidence_collector import public_evidence_payload
-from app.agent.event_bridge import EventBridge
+from agent_service.agents.evidence_collector import public_evidence_payload
+from agent_service.domain.events import EventBridge
 
 
 def test_public_payload_drops_full_raw_text_and_has_channel():

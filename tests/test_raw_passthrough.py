@@ -1,11 +1,11 @@
 from types import SimpleNamespace
 
-from app.agent.agentscope_runtime import _synthesis_context, _synthesis_prompt
-from app.agent.answer_format import answer_is_complete
-from app.agent.answer_guard import guard_answer
-from app.agent.context import build_agent_system_prompt, degraded_answer
-from app.agent.evidence_collector import EvidenceCollector
-from app.tools.ifind_gateway import ToolOutcome, _result_payload_text
+from agent_service.agents.agentscope_runtime import _synthesis_context, _synthesis_prompt
+from agent_service.agents.answer_format import answer_is_complete
+from agent_service.agents.answer_guard import guard_answer
+from agent_service.agents.context import build_agent_system_prompt, degraded_answer
+from agent_service.agents.evidence_collector import EvidenceCollector
+from agent_service.tools.ifind_gateway import ToolOutcome, _result_payload_text
 
 
 RAW = '{"code":0,"data":{"answer":"|证券代码|证券简称|\\n|603268.SH|松发股份|"}}'

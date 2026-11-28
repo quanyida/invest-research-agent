@@ -31,7 +31,7 @@ cd invest-research-agent
 .\scripts\dev.ps1
 ```
 
-`dev.ps1` 会依次完成：启动容器、创建 `.venv`、安装依赖、初始化数据库，然后同时启动 Agent Service（`:8001`）与 API Service（`:8000`）两个进程。
+`dev.ps1` 会依次完成：启动容器、创建 `.venv`、安装依赖、初始化数据库，然后同时启动三个进程：API Service（`:8000`）、Agent API（`:8001`）与 Agent Worker。
 
 打开 <http://127.0.0.1:8000/ui/>，在 `dev` 环境可以直接注册账号。
 
@@ -40,14 +40,17 @@ cd invest-research-agent
 
 ### 手动启动（等价步骤）
 
-API 与 Agent 是两个进程，需要两个终端（或先用 `Start-Job` 起 Agent）：
+三个进程可以分别启动（Agent API 与 Agent Worker 同属 Agent Service）：
 
 ```powershell
-# 终端 1：Agent Service（内部 API + Worker）
-.\.venv\Scripts\python.exe -m uvicorn app.agent_service_main:app --host 127.0.0.1 --port 8001
+# 终端 1：Agent API（内部 HTTP + SSE Gateway）
+.\.venv\Scripts\python.exe -m uvicorn agent_service.main:app --app-dir services/agent-service --host 127.0.0.1 --port 8001
 
-# 终端 2：API Service（对外）
-.\.venv\Scripts\python.exe -m uvicorn app.api_main:app --host 127.0.0.1 --port 8000
+# 终端 2：Agent Worker（后台执行 Chat / Research）
+Push-Location services/agent-service; ..\..\.venv\Scripts\python.exe -m agent_service.worker_main; Pop-Location
+
+# 终端 3：API Service（对外）
+.\.venv\Scripts\python.exe -m uvicorn api_service.main:app --app-dir services/api-service --host 127.0.0.1 --port 8000
 ```
 
 首次初始化数据库仍按顺序执行：
@@ -71,9 +74,11 @@ cp .env.example .env
 python scripts/bootstrap_db.py
 
 # 终端 1
-uvicorn app.agent_service_main:app --host 127.0.0.1 --port 8001
+uvicorn agent_service.main:app --app-dir services/agent-service --host 127.0.0.1 --port 8001
 # 终端 2
-uvicorn app.api_main:app --host 127.0.0.1 --port 8000
+(cd services/agent-service && python -m agent_service.worker_main)
+# 终端 3
+uvicorn api_service.main:app --app-dir services/api-service --host 127.0.0.1 --port 8000
 ```
 
 ## 数据库初始化做了什么
@@ -130,6 +135,27 @@ docker compose down -v
 迁移脚本读取 `DATABASE_URL` 作为源库；`API_DATABASE_URL` / `AGENT_DATABASE_URL`
 作为目标库。完成后两个服务不再读取 `DATABASE_URL`，保留它仅为迁移入口。
 
+## 三进程部署（Docker Compose）
+
+仓库根目录的 `docker-compose.yml` 只启动本地依赖（PostgreSQL / Redis）；完整的三进程部署在
+`deploy/docker-compose.yml`，包含 `api`、`agent-api`、`agent-worker` 三个容器。
+
+```powershell
+Copy-Item deploy\env\api.env.example  deploy\env\api.env
+Copy-Item deploy\env\agent.env.example deploy\env\agent.env
+# 两个 env 文件里的 AGENT_INTERNAL_TOKEN 必须一致
+
+docker compose up -d postgres redis       # 根 compose，仅启动本地依赖
+.\.venv\Scripts\python.exe scripts\bootstrap_db.py
+# 再启动三进程
+docker compose -f deploy\docker-compose.yml up -d --build
+```
+
+停止：`docker compose -f deploy/docker-compose.yml down`。
+
+`api.env` / `agent.env` 已被 `.gitignore` 忽略，只提交 `.example`。容器内数据库地址使用
+`postgres:5432`、Redis 使用 `redis:6379`，与 `deploy/docker-compose.yml` 的服务名一致。
+
 ## 配置
 
 配置从 `.env` 读取，模板见 `.env.example`。最常用的几项：
@@ -155,7 +181,9 @@ docker compose down -v
 
 | 目录 | 内容 |
 |---|---|
-| `app/` | FastAPI 应用、Agent 运行时、工具与持久化 |
+| `services/api-service/` | API Service：用户认证、会话、消息、最终回答、AgentClient、SSE 代理 |
+| `services/agent-service/` | Agent Service：内部 API、Worker、Chat/Research、AgentState、事件与报告 |
+| `packages/` | 无数据库依赖的共享契约、环境读取与工具元数据 |
 | `tests/` | pytest 测试 |
 | `static/` | 网页端静态资源 |
 | `infra/sql/` | `api/`（API 库）与 `agent/`（Agent 库）两套迁移；`legacy/` 是单库时代归档 |
@@ -167,7 +195,8 @@ docker compose down -v
 ## 安全约定
 
 - `.env`、API Key、iFinD Token、数据库密码一律不入库。
-- 业务表启用 RLS，新代码必须通过 `app/db.py` 的 `api_tenant_scope()` 或
+- 业务表启用 RLS，新代码必须通过 `api_service.infrastructure.database.session` 的
+  `api_tenant_scope()` 或 `agent_service.infrastructure.database.session` 的
   `agent_tenant_scope()` 访问；两个 Engine / Session 不得混用。
 - `chat_runs` 不启用 RLS，查询必须显式带 `tenant_id`。
 - 不要修改数据库认证配置（`pg_hba.conf`）来绕过权限；初始化脚本已处理角色和授权。

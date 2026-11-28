@@ -64,12 +64,11 @@ def _service_urls():
     刻意不回落到 DATABASE_URL：那是单库阶段的遗留变量，一旦回落到同一个库，
     两套 Engine 会悄悄指向同一个数据库，拆库就形同虚设。
     """
-    from app.config import get_settings
+    from _env import agent_settings, api_settings
 
-    settings = get_settings()
     return (
-        make_url(settings.api_database_url or DEFAULT_API_URL),
-        make_url(settings.agent_database_url or DEFAULT_AGENT_URL),
+        make_url(api_settings().api_database_url or DEFAULT_API_URL),
+        make_url(agent_settings().agent_database_url or DEFAULT_AGENT_URL),
     )
 
 def _services() -> list[ServiceDB]:
@@ -403,8 +402,8 @@ def _verify(service: ServiceDB) -> None:
 def _print_done() -> None:
     print('')
     print('完成。可启动服务：')
-    print('  .\\.venv\\Scripts\\python.exe -m uvicorn app.api_main:app --port 8000')
-    print('  .\\.venv\\Scripts\\python.exe -m uvicorn app.agent_service_main:app --port 8001')
+    print('  .\\.venv\\Scripts\\python.exe -m uvicorn api_service.main:app --port 8000')
+    print('  .\\.venv\\Scripts\\python.exe -m uvicorn agent_service.main:app --port 8001')
 
 def main() -> int:
     services = _services()

@@ -1,7 +1,7 @@
-"""架构边界测试：两个服务的代码、ORM 和数据库连接必须彼此隔离。
+"""架构边界测试：两个服务的代码、ORM、数据库连接和配置必须彼此隔离。
 
-这些断言只看直接 import，不做传递闭包：运行时是否真的不加载对方模块由
-import 图本身保证，测试负责挡住新加的直接依赖。
+只检查直接 import，不做传递闭包：运行时是否加载对方模块由 import 图保证，
+测试负责挡住新加的直接依赖。
 """
 from __future__ import annotations
 
@@ -9,7 +9,9 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = ROOT / "app"
+API_ROOT = ROOT / "services" / "api-service" / "api_service"
+AGENT_ROOT = ROOT / "services" / "agent-service" / "agent_service"
+PACKAGES = ROOT / "packages"
 
 def _files(*roots: Path) -> list[Path]:
     paths: list[Path] = []
@@ -53,70 +55,73 @@ def _offenders(paths: list[Path], forbidden: tuple[str, ...]) -> dict[str, list[
             found[str(path.relative_to(ROOT))] = hits
     return found
 
-API_FILES = _files(APP / "api_main.py", APP / "api", APP / "clients")
-AGENT_FILES = _files(
-    APP / "agent_service_main.py",
-    APP / "agent",
-    APP / "tools",
-    APP / "llm",
-    APP / "search",
-    APP / "ingest",
-)
+API_FILES = _files(API_ROOT)
+AGENT_FILES = _files(AGENT_ROOT)
+PACKAGE_FILES = _files(PACKAGES)
 
 def test_api_service_does_not_import_agent_service():
     offenders = _offenders(
         API_FILES,
-        ("app.agent", "app.agent_models", "app.agent_service_main"),
+        ("agent_service", "agentscope", "app.agent", "app.agent_models"),
     )
     assert offenders == {}
 
 def test_agent_service_does_not_import_api_service():
     offenders = _offenders(
         AGENT_FILES,
-        ("app.api", "app.api_models", "app.api_main"),
+        ("api_service", "app.api", "app.api_models"),
     )
     assert offenders == {}
 
-def test_api_service_does_not_import_agentscope():
-    offenders = {
-        str(path.relative_to(ROOT)): sorted(module for module in _direct_imports(path) if _matches(module, "agentscope"))
-        for path in API_FILES
-        if any(_matches(module, "agentscope") for module in _direct_imports(path))
-    }
+def test_api_service_does_not_implement_agent_execution():
+    offenders = _offenders(API_FILES, ("agentscope", "openai", "redis"))
     assert offenders == {}
 
-def test_orm_bases_are_not_shared():
-    api_models = APP / "api_models.py"
-    agent_models = APP / "agent_models.py"
-    api_imports = _direct_imports(api_models)
-    agent_imports = _direct_imports(agent_models)
-    assert not any(_matches(module, "app.agent_models") for module in api_imports)
-    assert not any(_matches(module, "app.api_models") for module in agent_imports)
-    assert not any(_matches(module, "app.models") for module in api_imports | agent_imports)
-
-def test_legacy_shared_models_removed():
-    assert not (APP / "models.py").exists(), "app/models.py 必须删除，API/Agent 各用自己的 ORM Base"
+def test_legacy_shared_app_package_removed():
+    assert not (ROOT / "app").exists(), "阶段 5 必须删除共享 app 包，不留双实现"
     offenders = [
         str(path.relative_to(ROOT))
-        for path in _files(APP, ROOT / "scripts", ROOT / "tests")
-        if any(_matches(module, "app.models") for module in _direct_imports(path))
+        for path in _files(ROOT / "tests", ROOT / "scripts", API_ROOT, AGENT_ROOT, PACKAGES)
+        if any(_matches(module, "app") for module in _direct_imports(path))
     ]
     assert offenders == []
 
+def test_orm_bases_are_not_shared():
+    api_models = API_ROOT / "infrastructure" / "database" / "models.py"
+    agent_models = AGENT_ROOT / "infrastructure" / "database" / "models.py"
+    assert api_models.is_file()
+    assert agent_models.is_file()
+    api_imports = _direct_imports(api_models)
+    agent_imports = _direct_imports(agent_models)
+    assert not any(_matches(module, "agent_service") for module in api_imports)
+    assert not any(_matches(module, "api_service") for module in agent_imports)
+
 def test_database_engines_are_distinct():
-    from app import db
+    from api_service.infrastructure.database import session as api_db
+    from agent_service.infrastructure.database import session as agent_db
 
-    assert db.api_engine is not db.agent_engine
-    assert db.ApiSessionLocal.kw["bind"] is db.api_engine
-    assert db.AgentSessionLocal.kw["bind"] is db.agent_engine
+    assert api_db.api_engine is not agent_db.agent_engine
+    assert api_db.ApiSessionLocal.kw["bind"] is api_db.api_engine
+    assert agent_db.AgentSessionLocal.kw["bind"] is agent_db.agent_engine
 
-def test_database_urls_do_not_collapse():
-    from app.config import get_settings
+def test_database_urls_and_configs_do_not_collapse():
+    from api_service.core.config import get_settings as api_settings
+    from agent_service.core.config import get_settings as agent_settings
 
-    settings = get_settings()
-    assert settings.api_database_url
-    assert settings.agent_database_url
-    assert settings.api_database_url != settings.agent_database_url
+    api = api_settings()
+    agent = agent_settings()
+    assert api.api_database_url
+    assert agent.agent_database_url
+    assert api.api_database_url != agent.agent_database_url
+    assert not hasattr(api, "agent_database_url")
+    assert not hasattr(agent, "api_database_url")
+
+def test_packages_have_no_database_or_service_dependencies():
+    offenders = _offenders(
+        PACKAGE_FILES,
+        ("sqlalchemy", "psycopg", "agentscope", "fastapi", "api_service", "agent_service"),
+    )
+    assert offenders == {}
 
 def test_migration_directories_are_separate():
     assert (ROOT / "infra" / "sql" / "api" / "001_schema.sql").is_file()
@@ -127,3 +132,16 @@ def test_migration_directories_are_separate():
     assert "create table if not exists chat_runs" in agent_tables
     assert "create table if not exists messages" not in agent_tables
     assert "create table if not exists chat_runs" not in api_tables
+
+def test_three_process_entry_points_exist():
+    assert (ROOT / "services" / "api-service" / "api_service" / "main.py").is_file()
+    assert (ROOT / "services" / "agent-service" / "agent_service" / "main.py").is_file()
+    assert (ROOT / "services" / "agent-service" / "agent_service" / "worker_main.py").is_file()
+    assert (ROOT / "services" / "api-service" / "pyproject.toml").is_file()
+    assert (ROOT / "services" / "agent-service" / "pyproject.toml").is_file()
+
+def test_agent_api_does_not_start_worker():
+    source = (AGENT_ROOT / "main.py").read_text(encoding="utf-8-sig")
+    assert "RunWorker" not in source
+    worker = (AGENT_ROOT / "worker_main.py").read_text(encoding="utf-8-sig")
+    assert "RunWorker" in worker

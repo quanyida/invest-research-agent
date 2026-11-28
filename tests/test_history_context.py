@@ -5,17 +5,17 @@ import asyncio
 from agentscope.message import UserMsg
 from agentscope.state import AgentState
 
-from app.agent.agent_state_store import (
+from agent_service.memory.agent_state_store import (
     detect_gap,
     ensure_turn_marks,
     record_saved_turn,
     reset_turn_marks,
 )
-from app.agent.context_probe import ContextProbeMiddleware
+from agent_service.agents.context_probe import ContextProbeMiddleware
 from types import SimpleNamespace
 
-from app.agent.budget import Budget
-from app.agent.history_context import (
+from agent_service.agents.budget import Budget
+from agent_service.memory.history_context import (
     SUMMARY_CHUNK_CHARS,
     chunk_turns,
     group_history,
@@ -168,7 +168,7 @@ def test_chunk_turns_keeps_newest_chunks_when_over_cap():
 
 
 def test_response_text_accepts_duck_typed_blocks():
-    from app.agent.agentscope_runtime import AgentScopeRunner
+    from agent_service.agents.agentscope_runtime import AgentScopeRunner
 
     response = SimpleNamespace(
         content=[
@@ -182,7 +182,7 @@ def test_response_text_accepts_duck_typed_blocks():
 
 
 def test_summarize_history_chunks_and_records_failures(monkeypatch):
-    from app.agent.agentscope_runtime import AgentScopeRunner
+    from agent_service.agents.agentscope_runtime import AgentScopeRunner
 
     runner = AgentScopeRunner.__new__(AgentScopeRunner)
     runner.settings = SimpleNamespace(llm_model="test-model")

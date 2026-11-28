@@ -5,8 +5,8 @@
 ### API DB：`invest_api`
 
 - 连接账号：`invest_api`（只能连 `invest_api`）
-- Engine / Session：`app/db.py::api_engine` / `ApiSessionLocal`
-- ORM Base：`app/api_models.py::ApiBase`
+- Engine / Session：`api_service/infrastructure/database/session.py::api_engine` / `ApiSessionLocal`
+- ORM Base：`api_service/infrastructure/database/models.py::ApiBase`
 - 迁移：`infra/sql/api/001…007`
 
 | 表 | 说明 | RLS |
@@ -32,8 +32,8 @@ Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/
 ### Agent DB：`invest_agent`
 
 - 连接账号：`invest_agent`（只能连 `invest_agent`）
-- Engine / Session：`app/db.py::agent_engine` / `AgentSessionLocal`
-- ORM Base：`app/agent_models.py::AgentBase`
+- Engine / Session：`agent_service/infrastructure/database/session.py::agent_engine` / `AgentSessionLocal`
+- ORM Base：`agent_service/infrastructure/database/models.py::AgentBase`
 - 迁移：`infra/sql/agent/001…009`
 
 | 表 | 说明 | 实现 | RLS |
@@ -49,17 +49,17 @@ Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/
 Agent DB 的 7 张表**没有任何外键**：`conversation_id` / `message_id` 只是业务关联 ID，
 完整性由写入方保证。Research Plan / Report / Artifact 目前存于 evidence/state，尚未单独建表。
 
-### 混放问题的解决状态（阶段 4）
+### 混放问题的解决状态（阶段 5）
 
-- ✅ ORM 已拆分：`app/models.py` 删除；API 表归 `app/api_models.py::ApiBase`，审计表归
-  `app/agent_models.py::AgentBase`，两者互不 import。
+- ✅ ORM 已拆分：API 表归 `api_service/infrastructure/database/models.py::ApiBase`，审计表归
+  `agent_service/infrastructure/database/models.py::AgentBase`，两者互不 import，也不共享 Engine / Session。
 - ✅ 跨库外键已移除：`tool_calls` / `llm_calls` / `evidence` 只保留 `tenant_id/user_id/message_id`
   冗余列；测试断言 Agent 迁移中 `foreign key` 出现次数为 0。
 - ✅ 队列/事件仍由原生 SQL 维护（不在 ORM Base 内），但已整体归入 Agent DB。
 - ✅ 记忆写入 `conversation_memories`；`conversations.agent_state*` 仅为迁移兼容列，Agent 不再读写。
 - ✅ 结果写入 `run_results`，由 API 按 `run_id` 幂等回填。
-- 目录层面 `app/api/**` 与 `app/agent/**` 仍在同一 Python 包内，靠架构边界测试守护；
-  物理目录拆分在阶段 5。
+- ✅ 目录已拆到 `services/api-service` 与 `services/agent-service`；旧的共享 `app/` 包已删除，
+  由 `tests/test_architecture_boundaries.py` 守护边界。
 
 ### 记忆写入一致性规则（阶段 2 增量 C）
 

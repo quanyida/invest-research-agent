@@ -3,7 +3,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 from uuid import uuid4
 
-from app.api.conversations import _evidence_payload, _message_payload
+from api_service.api.routes.conversations import _evidence_payload, _message_payload
 
 
 def _row(channel: str) -> SimpleNamespace:

@@ -1,5 +1,5 @@
-from app.tools.channels import CHANNELS, channel_for_provider, resolve_channel
-from app.tools.registry import get_tool
+from packages.tool_meta.channels import CHANNELS, channel_for_provider, resolve_channel
+from packages.tool_meta.registry import get_tool
 
 
 def test_provider_maps_to_channel():

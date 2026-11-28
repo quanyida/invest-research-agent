@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 from agentscope.state import AgentState
 
-from app.agent import agentscope_runtime as runtime
-from app.agent.agent_state_store import (
+from agent_service.agents import agentscope_runtime as runtime
+from agent_service.memory.agent_state_store import (
     AgentStateStore,
     AgentStateTooLarge,
     detect_gap,

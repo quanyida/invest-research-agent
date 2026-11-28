@@ -1,6 +1,6 @@
 # 服务间契约（Agent 内部 HTTP API）
 
-> 状态：阶段 4。API Service 通过 `AgentClient`（`app/clients/agent_client/client.py`）调用 Agent Service；
+> 状态：阶段 5。API Service 通过 `AgentClient`（`api_service/clients/agent_client/client.py`）调用 Agent Service；
 > Agent 运行在独立进程并只连接 `invest_agent`，API 只连接 `invest_api`，两侧不共享 ORM / Session / 表。
 > 所有请求必须携带 `X-Internal-Token`，并用 `X-Tenant-Id` / `X-User-Id` 透传租户与用户；
 > 请求体里的 `tenant_id`/`user_id` 必须与请求头一致，否则 403。

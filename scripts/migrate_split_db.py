@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,7 +31,7 @@ sys.path.insert(0, str(ROOT))
 import psycopg
 from sqlalchemy.engine import make_url
 
-from app.config import get_settings
+from _env import agent_settings, api_settings
 
 # ---------------------------------------------------------------------------
 # 表清单
@@ -456,11 +457,10 @@ def _copy_agent(src, dst, batch_size: int, dry_run: bool) -> dict[str, int]:
     return stats
 
 def main(argv: Sequence[str] | None = None) -> int:
-    settings = get_settings()
     parser = argparse.ArgumentParser(description="把单库数据拆到 api_db / agent_db")
     parser.add_argument(
         "--source-url",
-        default=settings.database_url,
+        default=os.getenv("DATABASE_URL", ""),
         help="旧单库连接串；默认 DATABASE_URL（仅迁移用，两个服务不再读取）",
     )
     parser.add_argument("--dry-run", action="store_true", help="只统计源库行数，不写目标库")
@@ -469,8 +469,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     batch_size = max(1, int(args.batch_size))
 
     source_url = make_url(args.source_url)
-    api_target = Target("api", make_url(settings.api_database_url))
-    agent_target = Target("agent", make_url(settings.agent_database_url))
+    api_target = Target("api", make_url(api_settings().api_database_url))
+    agent_target = Target("agent", make_url(agent_settings().agent_database_url))
     if source_url.database in {None, "", "postgres"}:
         raise SystemExit("源库连接串无效：" + args.source_url)
 

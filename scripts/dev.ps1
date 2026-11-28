@@ -53,25 +53,37 @@ if ($LASTEXITCODE -ne 0) { throw '数据库初始化失败。' }
 Write-Host ''
 Write-Host "API 地址：http://127.0.0.1:$Port/ui/"
 Write-Host 'Agent 内部 API：http://127.0.0.1:8001/internal/v1'
-Write-Host '按 Ctrl+C 停止（API 与 Agent 两个进程）。'
+Write-Host '按 Ctrl+C 停止（API、Agent API、Agent Worker 三个进程）。'
 
 if (-not $env:API_SERVICE_URL) { $env:API_SERVICE_URL = "http://127.0.0.1:$Port" }
 if (-not $env:AGENT_SERVICE_URL) { $env:AGENT_SERVICE_URL = 'http://127.0.0.1:8001' }
 $agentLog = Join-Path $env:TEMP 'invest-agent-service.out.log'
 $agentErr = Join-Path $env:TEMP 'invest-agent-service.err.log'
 $agent = Start-Process -FilePath $python -ArgumentList @(
-    '-m', 'uvicorn', 'app.agent_service_main:app',
+    '-m', 'uvicorn', 'agent_service.main:app', '--app-dir', 'services/agent-service',
     '--host', '127.0.0.1', '--port', '8001'
 ) -WindowStyle Hidden -PassThru -RedirectStandardOutput $agentLog -RedirectStandardError $agentErr
+
+$workerLog = Join-Path $env:TEMP 'invest-agent-worker.out.log'
+$workerErr = Join-Path $env:TEMP 'invest-agent-worker.err.log'
+$worker = Start-Process -FilePath $python -ArgumentList @(
+    '-m', 'agent_service.worker_main'
+) -WorkingDirectory (Join-Path $root 'services\agent-service') -WindowStyle Hidden -PassThru -RedirectStandardOutput $workerLog -RedirectStandardError $workerErr
 
 try {
     Start-Sleep -Seconds 2
     if ($agent.HasExited) {
         Write-Host "Agent Service 启动失败，查看日志：$agentErr"
     }
-    & $python -m uvicorn app.api_main:app --host 127.0.0.1 --port $Port
+    if ($worker.HasExited) {
+        Write-Host "Agent Worker 启动失败，查看日志：$workerErr"
+    }
+    & $python -m uvicorn api_service.main:app --app-dir services/api-service --host 127.0.0.1 --port $Port
 } finally {
     if ($agent -and -not $agent.HasExited) {
         $agent.Kill()
+    }
+    if ($worker -and -not $worker.HasExited) {
+        $worker.Kill()
     }
 }

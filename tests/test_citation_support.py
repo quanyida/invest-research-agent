@@ -3,10 +3,10 @@ from decimal import Decimal
 from types import SimpleNamespace
 from uuid import uuid4
 
-from app.agent.answer_guard import verify_payload
-from app.shared.citation_support import build_citation_support
-from app.agent.verify import VerifyResult
-from app.api.conversations import _message_payload
+from agent_service.agents.answer_guard import verify_payload
+from packages.citations import build_citation_support
+from agent_service.agents.verify import VerifyResult
+from api_service.api.routes.conversations import _message_payload
 
 def _evidence(
     citation_id,

@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 from agentscope.state import AgentState
 
-from app.agent import agent_state_store as store_mod
-from app.agent.agent_state_store import AgentStateStore, save_state_in_session
+from agent_service.memory import agent_state_store as store_mod
+from agent_service.memory.agent_state_store import AgentStateStore, save_state_in_session
 
 TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")
 USER = uuid.UUID("22222222-2222-2222-2222-222222222222")

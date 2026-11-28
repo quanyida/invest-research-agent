@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 from agentscope.state import AgentState
 
-from app.agent import agentscope_runtime
-from app.agent.agent_state_store import (
+from agent_service.agents import agentscope_runtime
+from agent_service.memory.agent_state_store import (
     detect_gap,
     mark_rebuild_pending,
     rebuild_pending,

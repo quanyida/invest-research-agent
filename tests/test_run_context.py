@@ -6,8 +6,8 @@ import uuid
 from contextlib import contextmanager
 from types import SimpleNamespace
 
-from app.agent import run_queue as queue_mod
-from app.agent import run_worker
+from agent_service.infrastructure.queue import run_queue as queue_mod
+from agent_service.worker import runner as run_worker
 
 TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")
 USER = uuid.UUID("22222222-2222-2222-2222-222222222222")

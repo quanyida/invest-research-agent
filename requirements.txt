@@ -1,3 +1,4 @@
+# 本地开发 / 测试聚合依赖；两个服务各自的运行依赖见 services/*/pyproject.toml
 fastapi==0.115.6
 uvicorn==0.33.0
 pydantic==2.9.2

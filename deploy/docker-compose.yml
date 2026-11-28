@@ -1,0 +1,102 @@
+# 三进程部署：API Service / Agent API / Agent Worker + PostgreSQL + Redis
+#
+# 准备：
+#   Copy-Item deploy/env/api.env.example  deploy/env/api.env
+#   Copy-Item deploy/env/agent.env.example deploy/env/agent.env
+#   两个 env 文件里的 AGENT_INTERNAL_TOKEN 必须一致。
+#
+# 启动：
+#   .\.venv\Scripts\python.exe scripts\bootstrap_db.py     # 建库/角色/迁移（宿主机执行一次）
+#   docker compose -f deploy/docker-compose.yml up -d --build
+#
+# 停止：
+#   docker compose -f deploy/docker-compose.yml down
+#
+name: invest-research-agent
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ira-postgres
+    environment:
+      POSTGRES_USER: invest_admin
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-invest_admin_dev}
+      POSTGRES_DB: postgres
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U invest_admin -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: ira-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ..
+      dockerfile: services/api-service/Dockerfile
+    container_name: ira-api
+    env_file:
+      - env/api.env
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      agent-api:
+        condition: service_started
+    restart: unless-stopped
+
+  agent-api:
+    build:
+      context: ..
+      dockerfile: services/agent-service/Dockerfile
+    container_name: ira-agent-api
+    env_file:
+      - env/agent.env
+    ports:
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  agent-worker:
+    build:
+      context: ..
+      dockerfile: services/agent-service/Dockerfile.worker
+    container_name: ira-agent-worker
+    env_file:
+      - env/agent.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      agent-api:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:

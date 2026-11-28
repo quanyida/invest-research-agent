@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from app.tools.parser import _metric_from_column, _normalize_unit_hint, _parse_number_with_unit, parse_ifind_response
+from agent_service.tools.parser import _metric_from_column, _normalize_unit_hint, _parse_number_with_unit, parse_ifind_response
 
 def test_unit_hint_extracts_trailing_unit():
     assert _normalize_unit_hint("十大股东排名：第1名；单位：%") == "%"

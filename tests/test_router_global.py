@@ -1,4 +1,4 @@
-from app.agent.router import extract_global_entities, route_question
+from agent_service.agents.router import extract_global_entities, route_question
 
 
 def test_smtc_deep_analysis_routes_to_global_analysis():

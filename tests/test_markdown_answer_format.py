@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.agent.answer_format import answer_is_complete, has_all_sections, section_body
-from app.agent.answer_guard import extract_answer
-from app.agent.verify import verify_answer, verify_raw_answer
+from agent_service.agents.answer_format import answer_is_complete, has_all_sections, section_body
+from agent_service.agents.answer_guard import extract_answer
+from agent_service.agents.verify import verify_answer, verify_raw_answer
 
 FACTS = [
     {

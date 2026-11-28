@@ -12,9 +12,9 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 
-from app.agent import internal_api
-from app.api.chat import PreparedTurn, _watch_run
-from app.clients.agent_client.client import AgentClient
+from agent_service.api import internal as internal_api
+from api_service.api.routes.chat import PreparedTurn, _watch_run
+from api_service.clients.agent_client.client import AgentClient
 from packages.contracts import RunCreateRequest, SseEvent
 
 TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")
@@ -201,7 +201,7 @@ def test_agent_client_sends_scope_and_idempotency_headers():
     assert captured["idempotency-key"] == str(REQUEST)
 
 def test_watch_run_emits_detach_marker(monkeypatch):
-    from app.api import chat
+    from api_service.api.routes import chat
 
     class _Agent:
         def get_run(self, tenant_id, user_id, run_id):

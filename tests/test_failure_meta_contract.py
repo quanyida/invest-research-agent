@@ -19,8 +19,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import run_worker
-from app.shared.message_text import failed_message_payload
+from agent_service.worker import runner as run_worker
+from api_service.domain.message_text import failed_message_payload
 
 TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")
 USER = uuid.UUID("22222222-2222-2222-2222-222222222222")

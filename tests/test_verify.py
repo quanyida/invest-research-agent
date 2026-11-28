@@ -1,8 +1,8 @@
-﻿from app.agent.verify import verify_answer
+from agent_service.agents.verify import verify_answer
 
 
-from app.agent.verify import repair_citations
-from app.agent.context import degraded_answer
+from agent_service.agents.verify import repair_citations
+from agent_service.agents.context import degraded_answer
 
 FACTS = [
     {"fact_id": "E1-1", "entity": "宁德时代", "period": "2025-09-30", "metric": "销售毛利率", "value": "25.3098", "unit": "%"},

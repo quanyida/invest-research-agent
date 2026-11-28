@@ -1,7 +1,7 @@
 import json
 import uuid
 
-from app.tools.ifind_gateway import get_gateway
+from agent_service.tools.ifind_gateway import get_gateway
 
 CASES = [
     ("ifind.stock_quote", {"symbols": ["300750"], "metrics": ["最新价", "涨跌幅", "总市值", "市盈率TTM"]}),

@@ -3,8 +3,8 @@ import time
 import pytest
 from agentscope.message import SystemMsg
 
-from app.agent.budget import Budget
-from app.agent.time_budget import (
+from agent_service.agents.budget import Budget
+from agent_service.agents.time_budget import (
     TIME_MARKER,
     TimeBudgetMiddleware,
     render_time_budget,

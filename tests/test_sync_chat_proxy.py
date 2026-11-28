@@ -13,8 +13,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.shared.message_text import message_preview
-from app.api import chat
+from api_service.domain.message_text import message_preview
+from api_service.api.routes import chat
 
 TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")
 USER = uuid.UUID("22222222-2222-2222-2222-222222222222")

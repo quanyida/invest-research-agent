@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from app.api import chat, usage as usage_api
+from api_service.api.routes import chat, usage as usage_api
 
 
 ROOT = Path(__file__).resolve().parents[1]

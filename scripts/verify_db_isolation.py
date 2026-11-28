@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 import psycopg
 from sqlalchemy.engine import make_url
 
-from app.config import get_settings
+from _env import agent_settings, api_settings
 
 def _conninfo(url, dbname: str | None = None) -> dict:
     return {
@@ -43,9 +43,8 @@ def _query(conninfo: dict, statement: str):
         return conn.execute(statement).fetchone()
 
 def main() -> int:
-    settings = get_settings()
-    api_url = make_url(settings.api_database_url)
-    agent_url = make_url(settings.agent_database_url)
+    api_url = make_url(api_settings().api_database_url)
+    agent_url = make_url(agent_settings().agent_database_url)
     api = _conninfo(api_url)
     agent = _conninfo(agent_url)
     api_to_agent = _conninfo(api_url, agent_url.database)

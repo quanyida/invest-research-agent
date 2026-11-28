@@ -3,8 +3,8 @@ import uuid
 
 from fastapi.testclient import TestClient
 
-import app.agent.loop as loop_module
-from app.api_main import app
+import agent_service.agents.loop as loop_module
+from api_service.main import app
 
 original_repair = loop_module.repair_citations
 original_verify = loop_module.verify_answer

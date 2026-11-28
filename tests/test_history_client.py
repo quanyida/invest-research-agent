@@ -7,7 +7,7 @@ import uuid
 import httpx
 import pytest
 
-from app.agent import history_client
+from agent_service.clients import history_client
 
 TENANT = uuid.UUID('11111111-1111-1111-1111-111111111111')
 USER = uuid.UUID('22222222-2222-2222-2222-222222222222')

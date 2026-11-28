@@ -15,9 +15,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import run_worker
-from app.agent.persist import RunFenced
-from app.agent.run_queue import QueueTicket
+from agent_service.worker import runner as run_worker
+from agent_service.infrastructure.events.persist import RunFenced
+from agent_service.infrastructure.queue.run_queue import QueueTicket
 
 TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")
 USER = uuid.UUID("22222222-2222-2222-2222-222222222222")
@@ -277,7 +277,7 @@ class _FakeSession:
 
 
 def test_batch_insert_is_one_statement_with_ordered_values():
-    from app.agent import run_queue
+    from agent_service.infrastructure.queue import run_queue
 
     db = _FakeSession(rowcount=2)
     items = [("delta", {"text": "a"}), ("tool_end", {"tool": "x"})]
@@ -294,7 +294,7 @@ def test_batch_insert_is_one_statement_with_ordered_values():
 
 
 def test_batch_insert_raises_when_fence_rejects_rows():
-    from app.agent import run_queue
+    from agent_service.infrastructure.queue import run_queue
 
     db = _FakeSession(rowcount=1)
     with pytest.raises(RunFenced):
@@ -304,7 +304,7 @@ def test_batch_insert_raises_when_fence_rejects_rows():
 
 
 def test_unfenced_batch_raises_instead_of_dropping_rows():
-    from app.agent import run_queue
+    from agent_service.infrastructure.queue import run_queue
 
     db = _FakeSession(rowcount=1)
     with pytest.raises(RuntimeError):
@@ -317,7 +317,7 @@ def test_unfenced_batch_raises_instead_of_dropping_rows():
 
 
 def test_single_event_helper_keeps_old_signature():
-    from app.agent import run_queue
+    from agent_service.infrastructure.queue import run_queue
 
     db = _FakeSession(rowcount=1)
     run_queue.append_event_in_session(db, _ticket("research"), "delta", {"text": "x"})
@@ -329,7 +329,8 @@ def test_single_event_helper_keeps_old_signature():
 
 @pytest.mark.asyncio
 async def test_replay_uses_last_snapshot_only_for_legacy_chat(monkeypatch):
-    from app.agent import internal_api
+    from agent_service.api import internal as internal_api
+    from agent_service.sse import gateway
 
     seen: list[int] = []
 
@@ -338,7 +339,7 @@ async def test_replay_uses_last_snapshot_only_for_legacy_chat(monkeypatch):
         if False:  # pragma: no cover
             yield ""
 
-    monkeypatch.setattr(internal_api, "_tail_run", fake_tail)
+    monkeypatch.setattr(gateway, "_tail_run", fake_tail)
     run = {
         "id": RUN,
         "run_type": "chat",
@@ -360,7 +361,7 @@ async def test_replay_uses_last_snapshot_only_for_legacy_chat(monkeypatch):
     [chunk async for chunk in internal_api._replay_run(TENANT, USER, run, 0)]
     assert seen == [0], "新 run 没有 snapshot，从 0 开始按 delta 回放"
 def test_read_events_uses_after_cursor_and_id_order():
-    from app.agent import run_queue
+    from agent_service.infrastructure.queue import run_queue
 
     captured: dict[str, str] = {}
 
@@ -383,7 +384,7 @@ def test_read_events_uses_after_cursor_and_id_order():
         def __exit__(self, *args):
             return False
 
-    import app.agent.run_queue as module
+    import agent_service.infrastructure.queue.run_queue as module
 
     original = module.tenant_scope
     module.tenant_scope = lambda tenant_id, user_id: _Scope()
@@ -398,7 +399,7 @@ def test_read_events_uses_after_cursor_and_id_order():
 def test_purge_skips_when_advisory_lock_not_acquired(monkeypatch):
     from contextlib import contextmanager
 
-    from app.agent import run_queue
+    from agent_service.infrastructure.queue import run_queue
 
     statements: list[tuple[str, dict]] = []
 
@@ -432,7 +433,7 @@ def test_purge_skips_when_advisory_lock_not_acquired(monkeypatch):
 def test_purge_deletes_in_batches_with_limit(monkeypatch):
     from contextlib import contextmanager
 
-    from app.agent import run_queue
+    from agent_service.infrastructure.queue import run_queue
 
     deletes: list[dict] = []
     commits = {"n": 0}

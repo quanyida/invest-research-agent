@@ -2,8 +2,8 @@ import asyncio
 
 import pytest
 
-from app.agent.agentscope_runtime import _await_write
-from app.agent.persist import run_terminal_status
+from agent_service.agents.agentscope_runtime import _await_write
+from agent_service.infrastructure.events.persist import run_terminal_status
 
 
 @pytest.mark.asyncio

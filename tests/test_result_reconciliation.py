@@ -14,9 +14,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import run_queue
-from app.api import result_reconciliation as rr
-from app.clients.agent_client import AgentServiceError
+from agent_service.infrastructure.queue import run_queue
+from api_service.application.services import result_reconciliation as rr
+from api_service.clients.agent_client import AgentServiceError
 from packages.contracts import RunResult
 
 TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")
@@ -236,7 +236,7 @@ def test_load_result_joins_run_results_and_never_messages(monkeypatch):
 
 
 def test_internal_api_marks_result_not_ready(monkeypatch):
-    from app.agent import internal_api
+    from agent_service.api import internal as internal_api
 
     monkeypatch.setattr(
         internal_api, "get_settings", lambda: SimpleNamespace(agent_internal_token="t")

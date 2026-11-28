@@ -6,7 +6,7 @@ import asyncio
 import uuid
 from types import SimpleNamespace
 
-from app.agent import agentscope_runtime
+from agent_service.agents import agentscope_runtime
 
 
 def _run(history=None):

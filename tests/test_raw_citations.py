@@ -3,14 +3,14 @@ import json
 from agentscope.message import Msg, TextBlock, ToolCallBlock, ToolResultBlock
 from agentscope.state import AgentState
 
-from app.agent.agent_state_store import compact_agent_state
-from app.agent.agentscope_runtime import AgentScopeRunner
-from app.agent.answer_guard import guard_answer, verify_payload
-from app.agent.context import history_text
-from app.agent.evidence_collector import EvidenceCollector
-from app.agent.event_bridge import EventBridge
-from app.agent.verify import strip_citations, verify_raw_answer
-from app.tools.ifind_gateway import ToolOutcome
+from agent_service.memory.agent_state_store import compact_agent_state
+from agent_service.agents.agentscope_runtime import AgentScopeRunner
+from agent_service.agents.answer_guard import guard_answer, verify_payload
+from agent_service.agents.context import history_text
+from agent_service.agents.evidence_collector import EvidenceCollector
+from agent_service.domain.events import EventBridge
+from agent_service.agents.verify import strip_citations, verify_raw_answer
+from agent_service.tools.ifind_gateway import ToolOutcome
 
 
 RAW_ANSWER = (

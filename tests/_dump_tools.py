@@ -1,5 +1,5 @@
 import json
-from app.tools.ifind_gateway import get_gateway
+from agent_service.tools.ifind_gateway import get_gateway
 g=get_gateway()
 for name,tool,args in [
  ("fin","get_stock_financials",{"query":"宁德时代 2025年三季报 营业收入 销售毛利率 净利润 同比"}),

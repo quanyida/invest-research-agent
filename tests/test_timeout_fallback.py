@@ -1,5 +1,5 @@
-from app.agent.agentscope_runtime import _timeout_fallback
-from app.agent.verify import verify_answer
+from agent_service.agents.agentscope_runtime import _timeout_fallback
+from agent_service.agents.verify import verify_answer
 
 FACTS = [
     {

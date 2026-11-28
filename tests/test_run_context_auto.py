@@ -1,11 +1,11 @@
 from dataclasses import replace
 from types import SimpleNamespace
 
-from app.config import get_settings
+from agent_service.core.config import get_settings
 
-from app.agent.run_context import build_run_context, plan_payload
-from app.tools.agentscope_tools import create_tools
-from app.tools.registry import tool_specs
+from agent_service.agents.run_context import build_run_context, plan_payload
+from agent_service.tools.agentscope_tools import create_tools
+from packages.tool_meta.registry import tool_specs
 
 
 def _context():
@@ -36,7 +36,7 @@ def test_agentscope_context_has_no_question_specific_plan():
 
 def test_agentscope_context_exposes_full_tool_catalog(monkeypatch):
     configured = replace(get_settings(), web_search_api_key='test-key')
-    monkeypatch.setattr('app.config.get_settings', lambda: configured)
+    monkeypatch.setattr('agent_service.core.config.get_settings', lambda: configured)
     ctx = _context()
     expected = {spec.name for spec in tool_specs()}
     assert set(ctx.allowed_tools) == expected

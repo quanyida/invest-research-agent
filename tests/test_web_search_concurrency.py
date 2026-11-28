@@ -8,13 +8,13 @@ from agentscope.message import ToolCallBlock
 from agentscope.model import ChatResponse
 from agentscope.tool import Toolkit
 
-import app.tools.web_search as web_search
-from app.agent.budget import Budget
-from app.agent.context import build_agent_system_prompt
-from app.agent.evidence_collector import EvidenceCollector
-from app.tools.agentscope_tools import AuditedTool
-from app.tools.ifind_gateway import ToolOutcome
-from app.tools.registry import ToolSpec
+import agent_service.tools.web_search as web_search
+from agent_service.agents.budget import Budget
+from agent_service.agents.context import build_agent_system_prompt
+from agent_service.agents.evidence_collector import EvidenceCollector
+from agent_service.tools.agentscope_tools import AuditedTool
+from agent_service.tools.ifind_gateway import ToolOutcome
+from packages.tool_meta.registry import ToolSpec
 
 def _spec(provider):
     name = "web.search" if provider == "web" else "ifind.stock_quote"

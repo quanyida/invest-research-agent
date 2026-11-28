@@ -1,5 +1,5 @@
 import json
-from app.tools.parser import extract_texts
+from agent_service.tools.parser import extract_texts
 for name in ("fin","news"):
  raw=json.load(open(f"tests/_raw_{name}.json",encoding="utf-8"))
  texts=extract_texts(raw)
