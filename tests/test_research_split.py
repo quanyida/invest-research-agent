@@ -13,6 +13,7 @@ from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 
 from api_service.api.routes import chat
+from api_service.application.services import submission_recovery
 from api_service.clients.agent_client import AgentServiceUnavailable
 from packages.contracts import RunCreateResponse, SseEvent
 
@@ -105,6 +106,7 @@ def _patch_request(monkeypatch) -> _FakeDB:
         yield db
 
     monkeypatch.setattr(chat, "tenant_scope", fake_scope)
+    monkeypatch.setattr(submission_recovery, "tenant_scope", fake_scope)
     return db
 
 def _use_agent(monkeypatch, agent: _FakeAgent) -> _FakeAgent:
@@ -151,20 +153,19 @@ def test_chat_creates_chat_run(monkeypatch):
     assert assistant[0].meta["run_type"] == "chat"
     assert assistant[0].meta["run_id"] == str(request.run_id)
 
-def test_chat_marks_message_failed_when_agent_unavailable(monkeypatch):
+def test_chat_keeps_message_recoverable_when_agent_unavailable(monkeypatch):
     db = _patch_request(monkeypatch)
     _use_agent(monkeypatch, _FakeAgent(error=AgentServiceUnavailable("down")))
 
-    with pytest.raises(HTTPException) as raised:
-        chat.chat(chat.ChatBody(message="问题"), _Request())
+    response = chat.chat(chat.ChatBody(message="问题"), _Request())
 
-    assert raised.value.status_code == 503
-    assert raised.value.detail["code"] == "AGENT_UNAVAILABLE"
+    assert isinstance(response, StreamingResponse)
     assistant = [
         item for item in db.added if getattr(item, "role", None) == "assistant"
     ]
     assert len(assistant) == 1
-    assert assistant[0].status == "failed"
+    assert assistant[0].status == "queued"
+    assert assistant[0].submission_status == "unknown"
     assert assistant[0].meta["run_id"]
 
 def test_only_one_replay_endpoint_remains():

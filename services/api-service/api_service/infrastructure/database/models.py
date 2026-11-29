@@ -89,6 +89,12 @@ class Message(ApiBase):
     content: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'running'"))
     meta: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    submission_status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'pending'"))
+    submission_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    submission_last_error: Mapped[str | None] = mapped_column(Text)
+    submission_next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    submission_lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    submission_lease_owner: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
@@ -99,6 +105,13 @@ class Message(ApiBase):
         ForeignKeyConstraint(["tenant_id", "user_id"], ["users.tenant_id", "users.id"]),
         ForeignKeyConstraint(["tenant_id", "conversation_id"], ["conversations.tenant_id", "conversations.id"]),
         Index("messages_conversation_created_idx", "conversation_id", "created_at"),
+        Index(
+            "messages_submission_recovery_idx",
+            "submission_status",
+            "submission_next_retry_at",
+            "submission_lease_until",
+            postgresql_where=text("submission_status in ('pending', 'unknown')"),
+        ),
         Index(
             "messages_client_request_uidx",
             "tenant_id",

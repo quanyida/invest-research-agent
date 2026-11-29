@@ -553,7 +553,10 @@
 
   function syncLiveAssistant(current) {
     if (!current) return;
-    const last = state.messages[state.messages.length - 1];
+    const index = current.id
+      ? state.messages.findIndex((item) => item.id === current.id)
+      : state.messages.length - 1;
+    const last = index >= 0 ? state.messages[index] : state.messages[state.messages.length - 1];
     if (!last || last.role !== "assistant") return;
     if (current.id) last.id = current.id;
     last.content = current.content || "";
@@ -1668,24 +1671,106 @@
     button.className = "answer-retry";
     button.textContent = label || "重新提问";
     button.addEventListener("click", () => {
-      if (state.streaming) return;
-      const question = lastUserQuestionFor(current);
-      if (question) sendQuestion(question);
+      if (state.streaming || !current.id) return;
+      retryMessage(current.id);
     });
     view.body.appendChild(button);
   }
 
-  function lastUserQuestionFor(current) {
-    const messages = state.messages || [];
-    const index = current && current.id
-      ? messages.findIndex((item) => item.id === current.id)
-      : -1;
-    const limit = index >= 0 ? index : messages.length;
-    for (let i = limit - 1; i >= 0; i -= 1) {
-      const item = messages[i];
-      if (item && item.role === "user" && item.content) return item.content;
+  async function retryMessage(messageId) {
+    if (!messageId || state.streaming) return;
+    const index = state.messages.findIndex((item) => item.id === messageId && item.role === "assistant");
+    if (index < 0) return;
+    const original = state.messages[index];
+    hideError();
+    setBusy(true);
+    renderHistory();
+    const row = document.querySelector('[data-message-id="' + CSS.escape(messageId) + '"]');
+    const body = row && row.querySelector(".message-body");
+    if (!row || !body) {
+      setBusy(false);
+      showError("无法定位原消息，请刷新会话后重试。");
+      return;
     }
-    return "";
+    row.querySelectorAll(".answer-retry").forEach((node) => node.remove());
+    const view = {
+      row,
+      body,
+      textNode: body.querySelector(".answer-text, .answer-empty"),
+      statusDotNode: row.querySelector(".status-dot"),
+      statusLabelNode: row.querySelector(".message-status span:last-child"),
+    };
+    const current = { ...original, status: "running", evidence: [], view };
+    state.currentAssistant = current;
+    setRowStatus(view, "running", "正在重试");
+    setAgentStatus("正在重新执行原任务…");
+    applyAgentEvent("delta_reset", { reason: "user_retry" });
+    resetRunProgress(current);
+    let lastEventId = 0;
+    let submissionUnknown = false;
+    const handle = (eventName, data, eventId) => {
+      if (state.currentAssistant !== current) return;
+      if (Number.isInteger(eventId)) lastEventId = Math.max(lastEventId, eventId);
+      applyAgentEvent(eventName, data);
+    };
+    const resume = async () => {
+      const runId = current.meta && current.meta.run_id;
+      if (!runId) return;
+      await streamChat(null, handle, {
+        method: "GET",
+        url: "/api/v1/runs/" + encodeURIComponent(runId) + "/events?after_seq=" + lastEventId,
+      });
+    };
+    try {
+      const created = await api("/api/v1/messages/" + encodeURIComponent(messageId) + "/retry", {
+        method: "POST",
+      });
+      current.id = created.message_id || messageId;
+      current.meta = { ...(current.meta || {}), run_id: created.run_id, run_type: (current.meta || {}).run_type };
+      if (created.conversation_id) state.activeId = created.conversation_id;
+      if (created.submission_status === "unknown") {
+        submissionUnknown = true;
+        current.status = "queued";
+        throw new Error("任务尚在恢复中，请稍后刷新。");
+      }
+      if (!created.stream_url) throw new Error(created.message || "任务尚在恢复中，请稍后刷新。");
+      if ((current.meta || {}).run_type === "research") startResearchTimer(view, Date.now());
+      await streamChat(null, handle, { method: "GET", url: created.stream_url });
+      for (let attempt = 0; attempt < 20 && current.status === "running"; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * (attempt + 1), 5000)));
+        await resume();
+      }
+      if (current.status === "running") throw new Error("连接恢复失败，请刷新会话查看结果。");
+    } catch (error) {
+      if (submissionUnknown) {
+        showError(error.message || "任务尚在恢复中");
+        setAgentStatus("任务投递确认中");
+      } else if (current.meta && current.meta.run_id && current.status === "running") {
+        try {
+          await resume();
+        } catch (resumeError) {
+          current.status = "error";
+        }
+      } else {
+        current.status = "error";
+      }
+      if (current.status === "error") {
+        finishRunProgress(current, "error");
+        showError(error.message || "重试失败");
+        setAgentStatus("重试失败");
+      }
+    } finally {
+      syncLiveAssistant(current);
+      state.currentAssistant = null;
+      renderHistory();
+      setBusy(false);
+      stopResearchTimer();
+      try {
+        await loadConversations();
+      } catch (error) {
+        showError(error.message);
+      }
+    }
   }
 
   async function pollUntilSettled(conversationId, messageId, _startedAt, pollToken) {

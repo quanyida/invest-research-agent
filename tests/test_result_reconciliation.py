@@ -212,6 +212,31 @@ class _ExecResult:
         return _Mappings(self.row)
 
 
+def test_reconcile_pending_results_also_recovers_unknown_submissions(monkeypatch):
+    calls = []
+    monkeypatch.setattr(rr, "pending_reconcile_messages", lambda limit: [])
+    monkeypatch.setattr(
+        "api_service.application.services.submission_recovery.recover_pending_submissions",
+        lambda limit: calls.append(("submission", limit)) or 2,
+    )
+
+    assert rr.reconcile_pending_results(7) == 2
+    assert calls == [("submission", 7)]
+
+
+def test_reconcile_pending_results_reports_result_count(monkeypatch):
+    calls = []
+    monkeypatch.setattr(rr, "pending_reconcile_messages", lambda limit: [{"tenant_id": TENANT, "user_id": USER, "message_id": MESSAGE}])
+    monkeypatch.setattr(rr, "reconcile_message", lambda *args: calls.append(args) or True)
+    monkeypatch.setattr(
+        "api_service.application.services.submission_recovery.recover_pending_submissions",
+        lambda limit: 0,
+    )
+
+    assert rr.reconcile_pending_results(7) == 1
+    assert calls == [(TENANT, USER, MESSAGE)]
+
+
 def test_load_result_joins_run_results_and_never_messages(monkeypatch):
     captured = {}
 

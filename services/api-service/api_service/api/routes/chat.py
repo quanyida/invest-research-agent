@@ -18,6 +18,11 @@ from sqlalchemy.exc import IntegrityError
 
 from api_service.api.dependencies import check_origin, require_principal
 from api_service.application.services.result_reconciliation import reconcile_message
+from api_service.application.services.submission_recovery import (
+    mark_submission_delivered,
+    mark_submission_unknown,
+    recover_submission,
+)
 from api_service.clients.agent_client import (
     AgentServiceError,
     AgentServiceUnavailable,
@@ -81,12 +86,77 @@ def _busy_error() -> HTTPException:
         detail={"code": "CONVERSATION_BUSY", "message": "该会话上一条回答仍在生成，请稍候再问"},
     )
 
-@dataclass(frozen=True)
+@dataclass
 class PreparedTurn:
     conversation_id: uuid.UUID
     message_id: uuid.UUID
     turn: int
     run_id: uuid.UUID | None = None
+    user_message_id: uuid.UUID | None = None
+    request_id: uuid.UUID | None = None
+    status: str = "queued"
+    idempotent: bool = False
+    submission_status: str = "delivered"
+
+
+def _response_payload(prepared: PreparedTurn) -> dict[str, Any]:
+    run_id = str(prepared.run_id) if prepared.run_id else None
+    return {
+        "conversation_id": str(prepared.conversation_id),
+        "user_message_id": str(prepared.user_message_id) if prepared.user_message_id else None,
+        "message_id": str(prepared.message_id),
+        "request_id": str(prepared.request_id) if prepared.request_id else None,
+        "run_id": run_id,
+        "status": prepared.status,
+        "idempotent": prepared.idempotent,
+        "submission_status": prepared.submission_status,
+        "stream_url": f"/api/v1/runs/{run_id}/events" if run_id else None,
+    }
+
+
+def _existing_turn(db: Any, principal: Any, client_request_id: str) -> PreparedTurn | None:
+    user_message = db.scalar(
+        select(Message).where(
+            Message.tenant_id == principal.tenant_id,
+            Message.user_id == principal.user_id,
+            Message.client_request_id == client_request_id,
+            Message.role == "user",
+        ).limit(1)
+    )
+    if user_message is None:
+        return None
+    assistant = db.scalar(
+        select(Message).where(
+            Message.tenant_id == principal.tenant_id,
+            Message.user_id == principal.user_id,
+            Message.request_id == user_message.request_id,
+            Message.role == "assistant",
+        ).limit(1)
+    )
+    if assistant is None:
+        assistant = db.scalar(
+            select(Message).where(
+                Message.tenant_id == principal.tenant_id,
+                Message.user_id == principal.user_id,
+                Message.meta["user_message_id"].astext == str(user_message.id),
+                Message.role == "assistant",
+            ).order_by(Message.created_at.desc()).limit(1)
+        )
+    if assistant is None:
+        return None
+    meta = assistant.meta if isinstance(assistant.meta, dict) else {}
+    return PreparedTurn(
+        conversation_id=assistant.conversation_id,
+        message_id=assistant.id,
+        turn=int(meta.get("turn") or 1),
+        run_id=uuid.UUID(str(meta["run_id"])) if meta.get("run_id") else None,
+        user_message_id=user_message.id,
+        request_id=assistant.request_id,
+        status=assistant.status,
+        idempotent=True,
+        submission_status=getattr(assistant, "submission_status", None) or "delivered",
+    )
+
 
 def _question_of(body: ChatBody) -> str:
     question = body.message.strip()
@@ -110,20 +180,12 @@ def _prepare_turn(
     活跃消息挡住绝大多数并发，再由 Agent 侧的 ``chat_runs_one_active``
     兜住跨进程竞态。
     """
-    _check_daily_quota(db, principal.user_id)
-
     if body.client_request_id:
-        duplicated = db.scalar(
-            select(Message.id).where(
-                Message.user_id == principal.user_id,
-                Message.client_request_id == body.client_request_id,
-            ).limit(1)
-        )
-        if duplicated is not None:
-            raise HTTPException(
-                status_code=409,
-                detail={"code": "DUPLICATE_REQUEST", "message": "该请求已提交过，请刷新会话查看结果"},
-            )
+        existing = _existing_turn(db, principal, body.client_request_id)
+        if existing is not None:
+            return existing
+
+    _check_daily_quota(db, principal.user_id)
 
     if body.conversation_id is None:
         conversation = Conversation(
@@ -165,9 +227,10 @@ def _prepare_turn(
         raise _busy_error()
 
     created_at = datetime.now(timezone.utc)
+    user_message_id = uuid.uuid4()
     db.add(
         Message(
-            id=uuid.uuid4(),
+            id=user_message_id,
             tenant_id=principal.tenant_id,
             user_id=principal.user_id,
             conversation_id=conversation.id,
@@ -190,10 +253,12 @@ def _prepare_turn(
         role="assistant",
         content="",
         status="queued",
+        submission_status="pending",
         meta={
             "run_id": str(run_id),
             "run_type": run_type,
             "queued": True,
+            "user_message_id": str(user_message_id),
         },
         created_at=created_at + timedelta(microseconds=1),
     )
@@ -205,6 +270,9 @@ def _prepare_turn(
         message_id=message_id,
         turn=turn,
         run_id=run_id,
+        user_message_id=user_message_id,
+        request_id=request_id,
+        submission_status="pending",
     )
 
 
@@ -268,10 +336,22 @@ def _start_turn(
                 run_type=run_type,
             )
     except IntegrityError as exc:
-        raise HTTPException(
-            status_code=409,
-            detail={"code": "DUPLICATE_REQUEST", "message": "该请求已提交过"},
-        ) from exc
+        if not body.client_request_id or "messages_client_request_uidx" not in str(exc):
+            raise
+        with tenant_scope(principal.tenant_id, principal.user_id) as db:
+            prepared = _existing_turn(db, principal, body.client_request_id)
+        if prepared is None:
+            raise HTTPException(
+                status_code=409,
+                detail={"code": "DUPLICATE_REQUEST", "message": "该请求已提交过"},
+            ) from exc
+
+    if prepared.idempotent:
+        if prepared.submission_status in {"pending", "unknown"} and recover_submission(
+            principal.tenant_id, principal.user_id, prepared.message_id
+        ):
+            prepared.submission_status = "delivered"
+        return prepared.request_id, prepared
 
     payload = RunCreateRequest(
         tenant_id=principal.tenant_id,
@@ -284,21 +364,37 @@ def _start_turn(
         turn=prepared.turn,
         client_request_id=body.client_request_id,
     )
+    prepared = _deliver_turn(principal, prepared, payload, run_type)
+    return request_id, prepared
+
+
+def _deliver_turn(
+    principal: Any,
+    prepared: PreparedTurn,
+    payload: RunCreateRequest,
+    run_type: str,
+) -> PreparedTurn:
     try:
         response = get_agent_client().create_run(run_type, payload)
     except AgentServiceUnavailable as exc:
-        _mark_failed(
-            principal,
+        prepared.submission_status = "unknown"
+        mark_submission_unknown(
+            principal.tenant_id,
+            principal.user_id,
             prepared.message_id,
-            "failed",
-            "AGENT_UNAVAILABLE",
-            "任务服务暂不可用，请稍后重试。",
+            exc.message,
         )
-        raise HTTPException(
-            status_code=503,
-            detail={"code": "AGENT_UNAVAILABLE", "message": exc.message},
-        ) from exc
+        return prepared
     except AgentServiceError as exc:
+        if exc.status_code >= 500 or exc.status_code == 408:
+            prepared.submission_status = "unknown"
+            mark_submission_unknown(
+                principal.tenant_id,
+                principal.user_id,
+                prepared.message_id,
+                exc.message,
+            )
+            return prepared
         if exc.code == "CONVERSATION_BUSY":
             _mark_failed(
                 principal,
@@ -321,6 +417,7 @@ def _start_turn(
             detail={"code": exc.code, "message": exc.message},
         ) from exc
 
+    prepared.submission_status = "delivered"
     if response.run_id != prepared.run_id:
         _update_run_id(principal, prepared.message_id, response.run_id, run_type)
         prepared = PreparedTurn(
@@ -328,8 +425,96 @@ def _start_turn(
             message_id=prepared.message_id,
             turn=prepared.turn,
             run_id=response.run_id,
+            user_message_id=prepared.user_message_id,
+            request_id=prepared.request_id,
+            idempotent=prepared.idempotent,
+            submission_status="delivered",
         )
-    return request_id, prepared
+    mark_submission_delivered(principal.tenant_id, principal.user_id, prepared.message_id)
+    return prepared
+
+
+def _prepare_retry(
+    db: Any,
+    principal: Any,
+    message_id: uuid.UUID,
+    request_id: uuid.UUID,
+    run_id: uuid.UUID,
+    *,
+    message: Any | None = None,
+) -> tuple[PreparedTurn, RunCreateRequest]:
+    if message is None:
+        message = db.scalar(
+            select(Message).where(
+                Message.tenant_id == principal.tenant_id,
+                Message.user_id == principal.user_id,
+                Message.id == message_id,
+                Message.role == "assistant",
+            ).with_for_update()
+        )
+    if message is None:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "消息不存在"})
+    if message.status in {"queued", "running"}:
+        raise HTTPException(status_code=409, detail={"code": "RUN_ACTIVE", "message": "任务仍在执行"})
+    if message.status not in {"failed", "error", "cancelled"}:
+        raise HTTPException(status_code=409, detail={"code": "INVALID_STATE", "message": "当前消息不可重试"})
+
+    meta = message.meta if isinstance(message.meta, dict) else {}
+    user_message_id = meta.get("user_message_id")
+    if not user_message_id:
+        raise HTTPException(status_code=409, detail={"code": "INVALID_STATE", "message": "原始提问不存在"})
+    user_message = db.scalar(
+        select(Message).where(
+            Message.tenant_id == principal.tenant_id,
+            Message.user_id == principal.user_id,
+            Message.id == uuid.UUID(str(user_message_id)),
+            Message.role == "user",
+        )
+    )
+    if user_message is None:
+        raise HTTPException(status_code=409, detail={"code": "INVALID_STATE", "message": "原始提问不存在"})
+
+    run_type = str(meta.get("run_type") or "chat")
+    turn = int(meta.get("turn") or 1)
+    message.request_id = request_id
+    message.status = "queued"
+    message.content = ""
+    message.submission_status = "pending"
+    message.submission_attempts = 0
+    message.submission_last_error = None
+    message.submission_next_retry_at = None
+    message.meta = {
+        **meta,
+        "run_id": str(run_id),
+        "run_type": run_type,
+        "turn": turn,
+        "queued": True,
+        "previous_run_id": meta.get("run_id"),
+        "retry_count": int(meta.get("retry_count") or 0) + 1,
+    }
+    message.meta.pop("error", None)
+    message.updated_at = datetime.now(timezone.utc)
+    prepared = PreparedTurn(
+        conversation_id=message.conversation_id,
+        message_id=message.id,
+        turn=turn,
+        run_id=run_id,
+        user_message_id=user_message.id,
+        request_id=request_id,
+        submission_status="pending",
+    )
+    payload = RunCreateRequest(
+        tenant_id=principal.tenant_id,
+        user_id=principal.user_id,
+        conversation_id=message.conversation_id,
+        message_id=message.id,
+        request_id=request_id,
+        run_id=run_id,
+        question=user_message.content,
+        turn=turn,
+        client_request_id=user_message.client_request_id,
+    )
+    return prepared, payload
 
 
 def _resolve_cursor(after: int, request: Request) -> int:
@@ -385,6 +570,24 @@ async def _watch_run(
     if prepared.run_id is None:
         yield _sse("error", {"code": "QUEUE_FAILED", "message": "任务创建失败"})
         return
+    if prepared.submission_status in {"pending", "unknown"}:
+        recovered = await asyncio.to_thread(
+            recover_submission,
+            principal.tenant_id,
+            principal.user_id,
+            prepared.message_id,
+        )
+        if not recovered:
+            yield _sse(
+                "error",
+                {
+                    "code": "SUBMISSION_UNKNOWN",
+                    "message": "任务投递结果尚未确认，后台将自动恢复",
+                    "retryable": True,
+                },
+            )
+            return
+        prepared.submission_status = "delivered"
 
     try:
         run = await asyncio.to_thread(
@@ -452,12 +655,53 @@ def research(body: ChatBody, request: Request) -> dict[str, Any]:
     _check_rate(principal.user_id)
 
     _, prepared = _start_turn(principal, body, question, run_type="research")
-    return {
-        "run_id": str(prepared.run_id),
-        "message_id": str(prepared.message_id),
-        "conversation_id": str(prepared.conversation_id),
-        "stream_url": f"/api/v1/runs/{prepared.run_id}/events",
-    }
+    return _response_payload(prepared)
+
+
+@router.post("/messages/{message_id}/retry", status_code=202)
+def retry_message(message_id: uuid.UUID, request: Request) -> dict[str, Any]:
+    check_origin(request)
+    principal = require_principal(request)
+    _check_rate(principal.user_id)
+    request_id, run_id = uuid.uuid4(), uuid.uuid4()
+    unknown = False
+    with tenant_scope(principal.tenant_id, principal.user_id) as db:
+        message = db.scalar(
+            select(Message).where(
+                Message.tenant_id == principal.tenant_id,
+                Message.user_id == principal.user_id,
+                Message.id == message_id,
+                Message.role == "assistant",
+            ).with_for_update()
+        )
+        if message is None:
+            raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "消息不存在"})
+        unknown = message.submission_status in {"pending", "unknown"}
+        run_type = str((message.meta or {}).get("run_type") or "chat")
+        if not unknown:
+            prepared, payload = _prepare_retry(
+                db, principal, message_id, request_id, run_id, message=message
+            )
+
+    if unknown:
+        recovered = recover_submission(principal.tenant_id, principal.user_id, message_id)
+        with tenant_scope(principal.tenant_id, principal.user_id) as db:
+            message = db.scalar(select(Message).where(Message.id == message_id))
+            meta = message.meta if isinstance(message.meta, dict) else {}
+            prepared = PreparedTurn(
+                conversation_id=message.conversation_id,
+                message_id=message.id,
+                turn=int(meta.get("turn") or 1),
+                run_id=uuid.UUID(str(meta["run_id"])) if meta.get("run_id") else None,
+                user_message_id=uuid.UUID(str(meta["user_message_id"])) if meta.get("user_message_id") else None,
+                request_id=message.request_id,
+                status=message.status,
+                idempotent=True,
+                submission_status="delivered" if recovered else "unknown",
+            )
+    else:
+        prepared = _deliver_turn(principal, prepared, payload, run_type)
+    return _response_payload(prepared)
 
 
 @router.get("/runs/{run_id}/events")

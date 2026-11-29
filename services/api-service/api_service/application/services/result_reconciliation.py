@@ -197,8 +197,10 @@ def pending_reconcile_messages(limit: int = 50) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 def reconcile_pending_results(limit: int = 50) -> int:
-    """补偿扫一轮：返回真正推进了状态的消息条数。"""
-    reconciled = 0
+    """先恢复投递，再补偿结果；返回本轮真正推进状态的消息条数。"""
+    from api_service.application.services.submission_recovery import recover_pending_submissions
+
+    reconciled = recover_pending_submissions(limit)
     for row in pending_reconcile_messages(limit):
         try:
             if reconcile_message(row["tenant_id"], row["user_id"], row["message_id"]):

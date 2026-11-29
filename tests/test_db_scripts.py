@@ -81,6 +81,44 @@ def test_agent_service_is_not_touched_by_membership_window():
     bootstrap_db._set_auth_membership(admin, _service("agent", "invest_agent"), True)
     assert admin.statements == []
 
+class _Result:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def fetchone(self):
+        return self.rows[0] if self.rows else None
+
+    def __iter__(self):
+        return iter(self.rows)
+
+class _MigrationConnection:
+    def __init__(self, applied, table_exists=True):
+        self.applied = applied
+        self.table_exists = table_exists
+
+    def execute(self, statement):
+        if "to_regclass" in statement:
+            return _Result([("schema_migrations",)] if self.table_exists else [(None,)])
+        return _Result([(name,) for name in self.applied])
+
+def test_bootstrap_detects_incremental_migrations_on_complete_schema():
+    service = _service("api", "invest_api")
+    applied = {path.name for path in bootstrap_db._migration_files(service)}
+    applied.remove("009_submission_recovery.sql")
+
+    assert bootstrap_db._migrations_pending(_MigrationConnection(applied), service)
+
+def test_bootstrap_skips_admin_window_when_all_migrations_applied():
+    service = _service("api", "invest_api")
+    applied = {path.name for path in bootstrap_db._migration_files(service)}
+
+    assert not bootstrap_db._migrations_pending(_MigrationConnection(applied), service)
+
+def test_bootstrap_requires_admin_window_without_migration_table():
+    service = _service("api", "invest_api")
+
+    assert bootstrap_db._migrations_pending(_MigrationConnection(set(), False), service)
+
 def test_connect_privileges_are_tightened_per_database():
     admin = _Admin()
     services = [_service("api", "invest_api"), _service("agent", "invest_agent")]

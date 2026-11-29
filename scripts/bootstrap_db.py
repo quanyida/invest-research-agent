@@ -225,6 +225,13 @@ def _migration_files(service: ServiceDB) -> list[Path]:
         raise SystemExit('没有找到' + service.name + '迁移脚本：' + str(service.sql_dir))
     return files
 
+def _migrations_pending(conn, service: ServiceDB) -> bool:
+    table = conn.execute("select to_regclass('public.schema_migrations')").fetchone()
+    if table is None or table[0] is None:
+        return True
+    applied = {row[0] for row in conn.execute('select filename from schema_migrations')}
+    return any(path.name not in applied for path in _migration_files(service))
+
 def _strip_transaction(text: str) -> str:
     """去掉文件首尾的 begin;/commit;，让整份迁移跑在调用方的事务里。"""
     kept = []
@@ -454,7 +461,7 @@ def main() -> int:
             pending.append(service)
             continue
         try:
-            if not _schema_complete(service, existing):
+            if not _schema_complete(service, existing) or _migrations_pending(existing, service):
                 pending.append(service)
         finally:
             existing.close()
