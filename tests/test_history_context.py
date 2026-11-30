@@ -6,6 +6,10 @@ from agentscope.message import UserMsg
 from agentscope.state import AgentState
 
 from agent_service.memory.agent_state_store import (
+    BASE_TURN_KEY,
+    TRACKING_KEY,
+    TURNS_KEY,
+    covered_through,
     detect_gap,
     ensure_turn_marks,
     record_saved_turn,
@@ -153,19 +157,16 @@ def _turns(count: int, answer_chars: int = 800) -> list[dict]:
 
 def test_chunk_turns_respects_char_budget():
     turns = _turns(5)
-    chunks = chunk_turns(turns, max_chars=SUMMARY_CHUNK_CHARS, max_chunks=10)
+    chunks = chunk_turns(turns, max_chars=SUMMARY_CHUNK_CHARS)
     assert len(chunks) >= 2
     assert [item["turn"] for chunk in chunks for item in chunk] == [1, 2, 3, 4, 5]
 
 
-def test_chunk_turns_keeps_newest_chunks_when_over_cap():
-    turns = _turns(10)
-    chunks = chunk_turns(turns, max_chars=SUMMARY_CHUNK_CHARS, max_chunks=2)
-    assert len(chunks) == 2
+def test_chunk_turns_never_drops_turns():
+    turns = _turns(1000)
+    chunks = chunk_turns(turns, max_chars=SUMMARY_CHUNK_CHARS)
     covered = [item["turn"] for chunk in chunks for item in chunk]
-    assert covered == sorted(covered)
-    assert 10 in covered
-
+    assert covered == list(range(1, 1001))
 
 def test_response_text_accepts_duck_typed_blocks():
     from agent_service.agents.agentscope_runtime import AgentScopeRunner
@@ -218,3 +219,107 @@ def test_summarize_history_chunks_and_records_failures(monkeypatch):
     assert summary.startswith("【早期对话摘要（第1-3轮）】")
     assert "第1轮：讨论A。" in summary
     assert ctx.budget.models_used == 2
+
+
+def test_group_history_keeps_all_turns_by_default():
+    rows = []
+    for turn in range(1, 101):
+        rows.append({"role": "user", "content": f"Q{turn}", "status": "done", "meta": {}})
+        rows.append(
+            {
+                "role": "assistant",
+                "content": f"A{turn}",
+                "status": "done",
+                "meta": {"turn": turn},
+            }
+        )
+
+    assert [item["turn"] for item in group_history(rows)] == list(range(1, 101))
+    assert len(group_history(rows, max_turns=60)) == 60
+
+
+def test_turn_cursor_advances_across_thousand_turns():
+    state = AgentState()
+    reset_turn_marks(state, 1)
+    for turn in range(1, 1001):
+        record_saved_turn(state, turn)
+
+    assert covered_through(state) == 1000
+    assert detect_gap(state, 1001) == []
+
+
+def test_legacy_pruned_saved_list_is_compacted():
+    state = AgentState()
+    state.middle_context[TRACKING_KEY] = True
+    state.middle_context[BASE_TURN_KEY] = 1
+    state.middle_context[TURNS_KEY] = list(range(2, 202))
+
+    ensure_turn_marks(state, 202)
+
+    assert covered_through(state) == 201
+    assert detect_gap(state, 203) == [202]
+
+
+def test_gaps_above_contiguous_cursor_are_still_reported():
+    state = AgentState()
+    reset_turn_marks(state, 1)
+    for turn in (1, 2, 3, 5, 6):
+        record_saved_turn(state, turn)
+
+    assert covered_through(state) == 3
+    assert detect_gap(state, 7) == [4]
+
+def test_group_history_keeps_all_turns_at_scale():
+    for count in (10, 100, 500, 1000):
+        rows = []
+        for turn in range(1, count + 1):
+            rows.append(
+                {"role": "user", "content": f"Q{turn}", "status": "done", "meta": {}}
+            )
+            rows.append(
+                {
+                    "role": "assistant",
+                    "content": f"A{turn}",
+                    "status": "done",
+                    "meta": {"turn": turn},
+                }
+            )
+        assert [item["turn"] for item in group_history(rows)] == list(
+            range(1, count + 1)
+        )
+
+
+def test_chunk_turns_covers_scale_histories():
+    for count in (10, 100, 500, 1000):
+        turns = _turns(count)
+        chunks = chunk_turns(turns, max_chars=SUMMARY_CHUNK_CHARS)
+        covered = [item["turn"] for chunk in chunks for item in chunk]
+        assert covered == list(range(1, count + 1))
+
+
+def test_summarize_history_covers_all_turns_at_scale(monkeypatch):
+    from agent_service.agents.agentscope_runtime import AgentScopeRunner
+
+    runner = AgentScopeRunner.__new__(AgentScopeRunner)
+    runner.settings = SimpleNamespace(llm_model="test-model")
+    ctx = SimpleNamespace(
+        budget=Budget(timeout_seconds=600, max_tools=0, max_models=5000)
+    )
+
+    class FakeModel:
+        async def __call__(self, _messages):
+            return SimpleNamespace(
+                content=[SimpleNamespace(type="text", text="摘要")],
+                usage=SimpleNamespace(input_tokens=1, output_tokens=1),
+                finished_reason="completed",
+            )
+
+    monkeypatch.setattr(runner, "_model", lambda **_kwargs: FakeModel())
+
+    for count in (10, 100, 500, 1000):
+        turns = _turns(count, answer_chars=50)
+        summary, audit = asyncio.run(runner._summarize_history(turns, ctx))
+        assert summary
+        assert audit["complete"] is True
+        assert audit["covered_turns"] == list(range(1, count + 1))
+        assert audit["failed_turns"] == []

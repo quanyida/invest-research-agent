@@ -213,22 +213,71 @@ BASE_TURN_KEY = "agent_state_base_turn"
 TRACKING_KEY = "agent_state_turn_tracking"
 GAP_KEY = "agent_state_gap_turns"
 REBUILD_PENDING_KEY = "agent_state_rebuild_pending"
+# Safety bound for out-of-order turns above the contiguous cursor. Sequential
+# turns advance the cursor and leave this list empty; a large backlog means an
+# unresolved gap already exists and a rebuild is the correct recovery.
+TRACK_BACKLOG_LIMIT = 1000
+
+def _saved_turns(context: dict[str, Any]) -> set[int]:
+    saved: set[int] = set()
+    for value in context.get(TURNS_KEY) or []:
+        try:
+            saved.add(int(value))
+        except (TypeError, ValueError):
+            continue
+    return saved
+
+def _base_turn(context: dict[str, Any]) -> int:
+    try:
+        return max(0, int(context.get(BASE_TURN_KEY) or 0))
+    except (TypeError, ValueError):
+        return 0
+
+def _compact_tracking(context: dict[str, Any]) -> None:
+    """Advance the contiguous coverage cursor over saved turns.
+
+    Older AgentStates kept a fixed-size list of turn ids and never advanced the
+    base cursor, so pruning eventually made covered turns look missing. Here the
+    base cursor always moves over the uninterrupted prefix and the list only
+    holds out-of-order turns above an unresolved gap.
+
+    If that backlog grows beyond ``TRACK_BACKLOG_LIMIT`` the oldest entries are
+    dropped. They stay above the cursor, so gap detection still treats them as
+    uncovered (conservative) instead of silently claiming coverage.
+    """
+    base = _base_turn(context)
+    saved = {turn for turn in _saved_turns(context) if turn > base}
+    while base + 1 in saved:
+        base += 1
+        saved.discard(base)
+    if len(saved) > TRACK_BACKLOG_LIMIT:
+        saved = set(sorted(saved)[-TRACK_BACKLOG_LIMIT:])
+    context[BASE_TURN_KEY] = base
+    context[TURNS_KEY] = sorted(saved)
 
 def ensure_turn_marks(state: AgentState, turn: int) -> None:
     """Initialize turn tracking for states saved before this feature existed.
 
     Legacy states have no record of which turns were written, so we assume all
-    prior turns are covered and only track gaps from this turn onward.
+    prior turns are covered and only track gaps from this turn onward. States
+    written by the previous tracking implementation are compacted here so their
+    old fixed-size list does not turn into phantom gaps.
     """
     context = state.middle_context
-    if context.get(TRACKING_KEY):
+    if not context.get(TRACKING_KEY):
+        context[TRACKING_KEY] = True
+        context[BASE_TURN_KEY] = max(0, int(turn) - 1)
+        context[TURNS_KEY] = []
+        context[GAP_KEY] = []
         return
-    context[TRACKING_KEY] = True
-    context[BASE_TURN_KEY] = max(0, int(turn) - 1)
-    context[TURNS_KEY] = []
+    _compact_tracking(context)
 
 def reset_turn_marks(state: AgentState, turn: int) -> None:
-    """Mark every turn before ``turn`` as covered by a rebuild."""
+    """Mark every turn before ``turn`` as covered by a complete rebuild.
+
+    Callers must only use this after the history export and every early-turn
+    summary succeeded. Partial rebuilds must call ``mark_rebuild_pending``.
+    """
     context = state.middle_context
     context[TRACKING_KEY] = True
     context[BASE_TURN_KEY] = max(0, int(turn) - 1)
@@ -257,33 +306,26 @@ def record_saved_turn(state: AgentState, turn: int) -> None:
     context = state.middle_context
     if not context.get(TRACKING_KEY):
         ensure_turn_marks(state, turn)
-    saved: set[int] = set()
-    for value in context.get(TURNS_KEY) or []:
-        try:
-            saved.add(int(value))
-        except (TypeError, ValueError):
-            continue
+    else:
+        _compact_tracking(context)
+    saved = _saved_turns(context)
     saved.add(int(turn))
-    context[TURNS_KEY] = sorted(saved)[-200:]
-    if BASE_TURN_KEY not in context:
-        context[BASE_TURN_KEY] = max(0, int(turn) - 1)
+    context[TURNS_KEY] = sorted(saved)
+    _compact_tracking(context)
 
 def detect_gap(state: AgentState, turn: int) -> list[int]:
     """Return the turns between the coverage base and this turn that were never saved."""
     context = state.middle_context
     if not context.get(TRACKING_KEY):
         return []
-    try:
-        base = int(context.get(BASE_TURN_KEY) or 0)
-    except (TypeError, ValueError):
-        base = 0
-    saved: set[int] = set()
-    for value in context.get(TURNS_KEY) or []:
-        try:
-            saved.add(int(value))
-        except (TypeError, ValueError):
-            continue
+    _compact_tracking(context)
+    base = _base_turn(context)
+    saved = _saved_turns(context)
     return [item for item in range(base + 1, max(base + 1, int(turn))) if item not in saved]
+
+def covered_through(state: AgentState) -> int:
+    """Last turn guaranteed to be covered by a contiguous memory cursor."""
+    return _base_turn(state.middle_context)
 
 def mark_gap(state: AgentState, gap_turns: list[int]) -> None:
     state.middle_context[GAP_KEY] = [int(item) for item in gap_turns]

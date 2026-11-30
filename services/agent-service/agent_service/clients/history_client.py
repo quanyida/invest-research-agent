@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import logging
 import uuid
+from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
 
-from agent_service.memory.history_context import MAX_HISTORY_TURNS, group_history
+from agent_service.memory.history_context import group_history
 from agent_service.core.config import Settings, get_settings
 from packages.contracts import HistoryPage
 
@@ -24,6 +25,35 @@ DEFAULT_TIMEOUT_SECONDS = 10.0
 
 class HistoryFetchError(RuntimeError):
     """历史导出接口返回非 2xx 或无法解析。"""
+
+@dataclass(frozen=True)
+class HistoryFetchResult:
+    """Paginated history plus an explicit completeness flag.
+
+    ``complete=False`` means the export stopped before the API reported the end
+    (for example it hit ``max_pages``). Callers must not treat such rows as the
+    full conversation history.
+    """
+
+    rows: list[dict[str, Any]] = field(default_factory=list)
+    complete: bool = False
+    pages: int = 0
+
+    @property
+    def truncated(self) -> bool:
+        return not self.complete
+
+@dataclass(frozen=True)
+class HistoryTurnsResult:
+    """Paired turns plus the completeness of the underlying export."""
+
+    turns: list[dict[str, Any]] = field(default_factory=list)
+    complete: bool = False
+    pages: int = 0
+
+    @property
+    def truncated(self) -> bool:
+        return not self.complete
 
 def _row(item: Any) -> dict[str, Any]:
     """把契约 DTO 转成 ``group_history`` 认识的扁平行。"""
@@ -88,9 +118,10 @@ class HistoryClient:
         exclude_request_id: uuid.UUID | None = None,
         page_size: int = PAGE_SIZE,
         max_pages: int = MAX_PAGES,
-    ) -> list[dict[str, Any]]:
+    ) -> HistoryFetchResult:
         rows: list[dict[str, Any]] = []
         cursor: uuid.UUID | None = None
+        pages = 0
         http = self._client or httpx.Client(
             base_url=self.base_url, timeout=self.timeout
         )
@@ -105,16 +136,25 @@ class HistoryClient:
                     page_size,
                     exclude_request_id,
                 )
+                pages += 1
                 rows.extend(_row(item) for item in page.items)
                 cursor = page.next_after_message_id
-                if not page.has_more or cursor is None:
-                    return rows
+                if not page.has_more:
+                    return HistoryFetchResult(rows=rows, complete=True, pages=pages)
+                if cursor is None:
+                    logger.warning(
+                        "history export has_more without cursor for conversation %s",
+                        conversation_id,
+                    )
+                    return HistoryFetchResult(
+                        rows=rows, complete=False, pages=pages
+                    )
             logger.warning(
                 "history export truncated at %s pages for conversation %s",
                 max_pages,
                 conversation_id,
             )
-            return rows
+            return HistoryFetchResult(rows=rows, complete=False, pages=pages)
         finally:
             if self._client is None:
                 http.close()
@@ -138,7 +178,7 @@ def fetch_history_rows(
     exclude_request_id: uuid.UUID | None = None,
     max_pages: int = MAX_PAGES,
     settings: Settings | None = None,
-) -> list[dict[str, Any]]:
+) -> HistoryFetchResult:
     return _client_for(settings).fetch_rows(
         tenant_id,
         user_id,
@@ -152,16 +192,24 @@ def load_history_turns(
     user_id: uuid.UUID,
     conversation_id: uuid.UUID,
     exclude_request_id: uuid.UUID,
-    max_turns: int = MAX_HISTORY_TURNS,
+    max_turns: int | None = None,
     *,
     settings: Settings | None = None,
-) -> list[dict[str, Any]]:
-    """按需拉取历史并配对成轮次；只用于记忆初始化/重建。"""
-    rows = fetch_history_rows(
+) -> HistoryTurnsResult:
+    """按需拉取历史并配对成轮次；只用于记忆初始化/重建。
+
+    默认不截断轮次；``complete`` 透传分页是否读完，调用方必须据此决定能否
+    把重建标记为完整。
+    """
+    fetched = fetch_history_rows(
         tenant_id,
         user_id,
         conversation_id,
         exclude_request_id=exclude_request_id,
         settings=settings,
     )
-    return group_history(rows, max_turns=max_turns)
+    return HistoryTurnsResult(
+        turns=group_history(fetched.rows, max_turns=max_turns),
+        complete=fetched.complete,
+        pages=fetched.pages,
+    )

@@ -13,11 +13,8 @@ SUMMARY_SYSTEM_PROMPT = """把下面的多轮投研对话压缩成要点，供�
 
 SUMMARY_MAX_CHARS = 24000
 SUMMARY_CHUNK_CHARS = 2600
-SUMMARY_MAX_CHUNKS = 6
 SUMMARY_QUESTION_CHARS = 300
 SUMMARY_ANSWER_CHARS = 800
-MAX_HISTORY_TURNS = 60
-MAX_TRACKED_TURNS = 200
 
 def _clean(text: Any, limit: int) -> str:
     value = strip_citations(str(text or ""))
@@ -26,12 +23,16 @@ def _clean(text: Any, limit: int) -> str:
         value = value[:limit] + "…"
     return value
 
-
 def group_history(
     rows: list[dict[str, Any]],
-    max_turns: int = MAX_HISTORY_TURNS,
+    max_turns: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Pair user questions with the following assistant answer."""
+    """Pair user questions with the following assistant answer.
+
+    By default every completed turn is returned. Callers that need a bounded
+    window must pass ``max_turns`` explicitly so history is never dropped by a
+    hidden default.
+    """
     by_turn: dict[int, dict[str, Any]] = {}
     pending = ""
     fallback = 0
@@ -56,6 +57,8 @@ def group_history(
         by_turn[turn] = {"turn": turn, "question": pending, "answer": content}
         pending = ""
     turns = [by_turn[key] for key in sorted(by_turn)]
+    if max_turns is None:
+        return turns
     return turns[-max(1, int(max_turns)):]
 
 def turns_from_history(history: list[dict[str, str]] | None) -> list[dict[str, Any]]:
@@ -78,7 +81,6 @@ def turns_from_history(history: list[dict[str, str]] | None) -> list[dict[str, A
             pending = ""
     return turns
 
-
 def split_history(
     turns: list[dict[str, Any]],
     recent_turns: int,
@@ -92,7 +94,12 @@ def render_summary_input(
     turns: list[dict[str, Any]],
     max_chars: int = SUMMARY_MAX_CHARS,
 ) -> tuple[str, list[int]]:
-    """Render the early turns, keeping the newest ones when the budget is tight."""
+    """Render the early turns, keeping the newest ones when the budget is tight.
+
+    The returned turn list is the exact coverage of the rendered prompt. Any
+    turn omitted here must be reported as failed by the caller instead of being
+    silently treated as summarized.
+    """
     blocks: list[str] = []
     included: list[int] = []
     used = 0
@@ -113,24 +120,21 @@ def render_summary_input(
 
 def _block_chars(item: dict[str, Any]) -> int:
     return (
-        len(f"第{item['turn']}轮\n用户：") 
+        len(f"第{item['turn']}轮\n用户：")
         + len(_clean(item.get("question"), SUMMARY_QUESTION_CHARS))
         + len("\n助手：")
         + len(_clean(item.get("answer"), SUMMARY_ANSWER_CHARS))
     )
 
-
 def chunk_turns(
     turns: list[dict[str, Any]],
     max_chars: int = SUMMARY_CHUNK_CHARS,
-    max_chunks: int = SUMMARY_MAX_CHUNKS,
 ) -> list[list[dict[str, Any]]]:
-    """Pack turns into model-sized chunks, keeping only the newest chunks.
+    """Pack turns into model-sized chunks without dropping any turn.
 
-    Reasoning models spend their whole completion budget on hidden reasoning
-    when the prompt is long, so summaries are produced chunk by chunk. When the
-    history exceeds ``max_chunks``, the oldest chunks are dropped; callers can
-    derive the dropped turns from the returned coverage.
+    Chunking only bounds a single LLM call. If the total history exceeds the
+    caller's time budget, the caller must record the uncovered turns as failed;
+    it must not discard older chunks silently.
     """
     chunks: list[list[dict[str, Any]]] = []
     current: list[dict[str, Any]] = []
@@ -145,10 +149,7 @@ def chunk_turns(
         used += size
     if current:
         chunks.append(current)
-    if len(chunks) > max(1, int(max_chunks)):
-        return chunks[len(chunks) - max(1, int(max_chunks)) :]
     return chunks
-
 
 def turns_to_messages(turns: list[dict[str, Any]]) -> list[Any]:
     from agentscope.message import AssistantMsg, UserMsg

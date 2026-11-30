@@ -567,7 +567,7 @@ class RunWorker:
             # 所以这里按需补一次历史，避免拆掉 messages 读取后上下文变空。
             if not run.history:
                 try:
-                    rows = await asyncio.to_thread(
+                    export = await asyncio.to_thread(
                         fetch_history_rows,
                         run.tenant_id,
                         run.user_id,
@@ -575,6 +575,13 @@ class RunWorker:
                         exclude_request_id=run.request_id,
                         settings=self.settings,
                     )
+                    rows = export.rows
+                    if not export.complete:
+                        logger.warning(
+                            "history export incomplete for conversation %s; "
+                            "legacy context uses the partial window",
+                            run.conversation_id,
+                        )
                 except Exception:
                     logger.exception(
                         "history export failed for conversation %s",

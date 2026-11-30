@@ -60,7 +60,7 @@ def test_fetch_rows_sends_internal_scope_and_follows_cursor():
             },
         )
 
-    rows = _client(handler).fetch_rows(
+    fetched = _client(handler).fetch_rows(
         TENANT,
         USER,
         CONV,
@@ -78,7 +78,9 @@ def test_fetch_rows_sends_internal_scope_and_follows_cursor():
         assert request.url.params['limit'] == '10'
     assert 'after_message_id' not in requests[0].url.params
     assert requests[1].url.params['after_message_id'] == str(FIRST)
-    assert rows == [
+    assert fetched.complete is True
+    assert fetched.pages == 2
+    assert fetched.rows == [
         {'role': 'user', 'content': 'Q1', 'status': 'done', 'meta': {}},
         {
             'role': 'assistant',
@@ -120,11 +122,15 @@ def test_load_history_turns_groups_rows_into_turns(monkeypatch):
 
     def fake_fetch(*_args, **kwargs):
         seen.update(kwargs)
-        return rows
+        return history_client.HistoryFetchResult(
+            rows=rows,
+            complete=True,
+            pages=1,
+        )
 
     monkeypatch.setattr(history_client, 'fetch_history_rows', fake_fetch)
 
-    turns = history_client.load_history_turns(
+    result = history_client.load_history_turns(
         TENANT,
         USER,
         CONV,
@@ -132,7 +138,69 @@ def test_load_history_turns_groups_rows_into_turns(monkeypatch):
         max_turns=5,
     )
 
-    assert [item['turn'] for item in turns] == [1, 2]
-    assert turns[0]['question'] == 'Q1'
-    assert turns[1]['answer'] == 'A2'
+    assert [item['turn'] for item in result.turns] == [1, 2]
+    assert result.turns[0]['question'] == 'Q1'
+    assert result.turns[1]['answer'] == 'A2'
+    assert result.complete is True
     assert seen['exclude_request_id'] == REQUEST
+
+def test_fetch_rows_marks_incomplete_at_max_pages():
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(
+            200,
+            json={
+                'items': [_item(FIRST, 'user', 'Q1')],
+                'next_after_message_id': str(FIRST),
+                'has_more': True,
+            },
+        )
+
+    fetched = _client(handler).fetch_rows(
+        TENANT,
+        USER,
+        CONV,
+        page_size=1,
+        max_pages=2,
+    )
+
+    assert len(requests) == 2
+    assert fetched.complete is False
+    assert fetched.truncated is True
+    assert fetched.pages == 2
+    assert len(fetched.rows) == 2
+
+
+def test_fetch_rows_marks_incomplete_when_has_more_has_no_cursor():
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                'items': [_item(FIRST, 'user', 'Q1')],
+                'next_after_message_id': None,
+                'has_more': True,
+            },
+        )
+
+    fetched = _client(handler).fetch_rows(TENANT, USER, CONV)
+
+    assert fetched.complete is False
+    assert fetched.truncated is True
+    assert len(fetched.rows) == 1
+def test_load_history_turns_propagates_incomplete_export(monkeypatch):
+    monkeypatch.setattr(
+        history_client,
+        'fetch_history_rows',
+        lambda *a, **k: history_client.HistoryFetchResult(
+            rows=[], complete=False, pages=20
+        ),
+    )
+
+    result = history_client.load_history_turns(TENANT, USER, CONV, REQUEST)
+
+    assert result.turns == []
+    assert result.complete is False
+    assert result.pages == 20
+    assert result.truncated is True

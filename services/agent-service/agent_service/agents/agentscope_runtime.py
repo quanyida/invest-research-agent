@@ -249,6 +249,7 @@ class AgentScopeRunner:
         chunks = chunk_turns(turns)
         if not chunks:
             return "", None
+        expected = sorted({int(item["turn"]) for item in turns})
         deadline = time.monotonic() + SUMMARY_TOTAL_TIMEOUT_SECONDS
         started = time.monotonic()
         parts: list[str] = []
@@ -259,12 +260,15 @@ class AgentScopeRunner:
         calls = 0
         finish_reason = ""
         for chunk in chunks:
+            chunk_turn_ids = [int(item["turn"]) for item in chunk]
             body, included = render_summary_input(chunk)
+            missing = [turn for turn in chunk_turn_ids if turn not in included]
             if not body:
+                failed.extend(chunk_turn_ids)
                 continue
             remaining = min(deadline - time.monotonic(), ctx.budget.remaining())
             if remaining <= 1.0:
-                failed.extend(included)
+                failed.extend(chunk_turn_ids)
                 continue
             model = self._model(
                 max_tokens=SUMMARY_MAX_TOKENS,
@@ -283,15 +287,17 @@ class AgentScopeRunner:
                 )
             except Exception:
                 logger.exception(
-                    "history summary chunk failed for turns %s", included
+                    "history summary chunk failed for turns %s", chunk_turn_ids
                 )
-                failed.extend(included)
+                failed.extend(chunk_turn_ids)
                 continue
             text = self._response_text(response)
             usage = getattr(response, "usage", None)
             prompt_tokens += int(getattr(usage, "input_tokens", 0) or 0)
             completion_tokens += int(getattr(usage, "output_tokens", 0) or 0)
             finish_reason = str(getattr(response, "finished_reason", "") or "")
+            if missing:
+                failed.extend(missing)
             if not text:
                 logger.warning(
                     "history summary chunk returned no text for turns %s",
@@ -318,6 +324,8 @@ class AgentScopeRunner:
             "chunks": len(chunks),
             "covered_turns": sorted(set(covered)),
             "failed_turns": sorted(set(failed)),
+            "expected_turns": expected,
+            "complete": sorted(set(covered)) == expected and not failed,
         }
         if not parts:
             return "", audit
@@ -336,15 +344,20 @@ class AgentScopeRunner:
             "summary_calls": 0,
             "summary_failed_turns": [],
             "summary_skipped": False,
+            "summary_complete": False,
             "recent_turns": [],
             "history_source": "api",
+            "history_complete": False,
+            "history_pages": 0,
             "audit": None,
             "gap_turns": list(gap_turns),
             "rebuild_reason": "",
             "rebuild_failed": False,
+            "rebuild_errors": [],
         }
+        history_complete = True
         try:
-            turns = await asyncio.to_thread(
+            result = await asyncio.to_thread(
                 load_history_turns,
                 run.tenant_id,
                 run.user_id,
@@ -358,11 +371,25 @@ class AgentScopeRunner:
             )
             turns = []
             info["history_source"] = "unavailable"
-            info["rebuild_failed"] = True
+            history_complete = False
+            info["rebuild_errors"].append("history_unavailable")
+        else:
+            turns = list(getattr(result, "turns", result) or [])
+            history_complete = bool(getattr(result, "complete", True))
+            info["history_pages"] = int(getattr(result, "pages", 0) or 0)
         if not turns and getattr(run, "history", None):
             turns = turns_from_history(run.history)
             info["history_source"] = "run_history"
-            info["rebuild_failed"] = False
+            # run.history only carries the context attached to this run; it is
+            # not proof that the full conversation was exported.
+            history_complete = False
+            if "history_run_fallback" not in info["rebuild_errors"]:
+                info["rebuild_errors"].append("history_run_fallback")
+        info["history_complete"] = history_complete
+        if not history_complete:
+            info["rebuild_failed"] = True
+            if "history_unavailable" not in info["rebuild_errors"]:
+                info["rebuild_errors"].append("history_truncated")
         early, recent = split_history(
             turns, max(1, int(self.settings.history_turns))
         )
@@ -377,10 +404,14 @@ class AgentScopeRunner:
         if not self.settings.agent_state_save:
             info["summary_skipped"] = True
             info["summary_skip_reason"] = "state_disabled"
+            info["rebuild_failed"] = True
+            info["rebuild_errors"].append("state_disabled")
             return "", recent_messages, info
         if ctx.budget.expired():
             info["summary_skipped"] = True
             info["summary_skip_reason"] = "budget"
+            info["rebuild_failed"] = True
+            info["rebuild_errors"].append("budget")
             return "", recent_messages, info
         try:
             summary, audit = await self._summarize_history(early, ctx)
@@ -391,23 +422,34 @@ class AgentScopeRunner:
             info["summary_skipped"] = True
             info["summary_skip_reason"] = type(exc).__name__
             info["rebuild_failed"] = True
+            info["rebuild_errors"].append("summary_error")
             return "", recent_messages, info
         info["audit"] = audit
         info["summary_calls"] = int((audit or {}).get("calls") or 0)
-        info["summary_failed_turns"] = list(
-            (audit or {}).get("failed_turns") or []
+        failed_turns = sorted(
+            {int(item) for item in (audit or {}).get("failed_turns") or []}
         )
-        if not summary:
-            info["summary_skipped"] = True
-            info["summary_skip_reason"] = "empty"
-            return "", recent_messages, info
-        covered = set((audit or {}).get("covered_turns") or [])
+        covered = {
+            int(item) for item in (audit or {}).get("covered_turns") or []
+        }
         dropped = [
             int(item["turn"]) for item in early if int(item["turn"]) not in covered
         ]
+        info["summary_failed_turns"] = failed_turns
         info["summary_turns"] = sorted(covered)
         info["summary_dropped_turns"] = dropped
+        info["summary_complete"] = bool(summary) and not failed_turns and not dropped
+        if not summary:
+            info["summary_skipped"] = True
+            info["summary_skip_reason"] = "empty"
+            info["rebuild_errors"].append("summary_empty")
+        if failed_turns:
+            info["rebuild_errors"].append("summary_partial")
+        if dropped:
+            info["rebuild_errors"].append("summary_dropped")
         info["summary_chars"] = len(summary)
+        if not info["summary_complete"] or not info["history_complete"]:
+            info["rebuild_failed"] = True
         return summary, recent_messages, info
 
     async def _persist(
@@ -561,6 +603,21 @@ class AgentScopeRunner:
             "agent_state_rebuilt": state_rebuilt,
             "agent_state_rebuild_reason": rebuild_reason,
             "agent_state_rebuild_failed": bool(rebuild_info.get("rebuild_failed")),
+            "agent_state_rebuild_complete": bool(
+                rebuild_info.get("history_complete", False)
+            )
+            and not bool(rebuild_info.get("rebuild_failed")),
+            "agent_state_history_complete": bool(
+                rebuild_info.get("history_complete", False)
+            ),
+            "agent_state_history_pages": rebuild_info.get("history_pages", 0),
+            "agent_state_rebuild_errors": rebuild_info.get("rebuild_errors", []),
+            "agent_state_summary_complete": bool(
+                rebuild_info.get("summary_complete", False)
+            ),
+            "agent_state_summary_failed_turns": rebuild_info.get(
+                "summary_failed_turns", []
+            ),
             "agent_state_gap_turns": gap_turns,
             "agent_state_summary_turns": rebuild_info.get("summary_turns", []),
             "agent_state_summary_chars": rebuild_info.get("summary_chars", 0),
