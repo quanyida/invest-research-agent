@@ -417,7 +417,7 @@ class RunWorker:
             logger.exception("run %s failed", ticket.run_id)
             error = {
                 "code": type(exc).__name__,
-                "message": "回答生成失败，请重新提问。",
+                "message": "回答生成失败，可在原位置重试。",
             }
             # 所有权校验在 append_event 里：被接管后第一条写入就被拒绝，
             # 后面的失败标记全部跳过，不会覆盖新持有者的状态。

@@ -66,17 +66,19 @@ def _submission_payload(db, tenant_id, user_id, message):
             Message.role == "user",
         )
     )
-    run_id = meta.get("run_id")
-    if user_message is None or not run_id:
+    if user_message is None:
         return None
     run_type = str(meta.get("run_type") or "chat")
+    creation_reason = meta.get("run_creation_reason")
+    if creation_reason not in {"new_turn", "regenerate", "user_retry"}:
+        creation_reason = "user_retry" if int(meta.get("retry_count") or 0) > 0 else "new_turn"
     return RunCreateRequest(
         tenant_id=tenant_id,
         user_id=user_id,
         conversation_id=message.conversation_id,
         message_id=message.id,
         request_id=message.request_id,
-        run_id=uuid.UUID(str(run_id)),
+        creation_reason=creation_reason,
         question=user_message.content,
         turn=int(meta["turn"]) if meta.get("turn") else None,
         client_request_id=user_message.client_request_id,
@@ -101,9 +103,7 @@ def recover_submission(
         payload, run_type = loaded
 
     try:
-        run = agent.get_run(tenant_id, user_id, payload.run_id)
-        if run is None:
-            agent.create_run(run_type, payload)
+        run = agent.create_run(run_type, payload)
     except AgentServiceError as exc:
         mark_submission_unknown(tenant_id, user_id, message_id, exc.message)
         return False

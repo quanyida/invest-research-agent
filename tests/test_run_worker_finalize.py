@@ -76,6 +76,12 @@ async def test_late_error_after_commit_is_ignored(monkeypatch):
 @pytest.mark.asyncio
 async def test_error_before_commit_marks_message_and_run_failed(monkeypatch):
     events, finishes = _patch_common(monkeypatch)
+    error_events = []
+    def record_event(ticket, event, data):
+        events.append(event)
+        error_events.append((event, data))
+
+    monkeypatch.setattr(run_worker, "append_event", record_event)
 
     def fake_run_status(tenant_id, run_id):
         assert (tenant_id, run_id) == (TENANT, RUN)
@@ -88,6 +94,7 @@ async def test_error_before_commit_marks_message_and_run_failed(monkeypatch):
     await worker._execute(TICKET)
 
     assert events == ["error", "done"]
+    assert error_events[0][1]["message"] == "回答生成失败，可在原位置重试。"
     assert len(finishes) == 1
     assert finishes[0][0] == (RUN, "failed")
     assert finishes[0][1]["error_code"] == "RuntimeError"

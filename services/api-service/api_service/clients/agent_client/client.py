@@ -134,34 +134,16 @@ class AgentClient:
         )
         return RunCreateResponse.model_validate(response.json())
 
-    def get_run(
+    def get_result_by_message(
         self,
         tenant_id: uuid.UUID,
         user_id: uuid.UUID,
-        run_id: uuid.UUID,
-    ) -> RunInfo | None:
-        try:
-            response = self._request(
-                "GET",
-                f"/internal/v1/runs/{run_id}",
-                headers=self._scope_headers(tenant_id, user_id),
-            )
-        except AgentServiceError as exc:
-            if exc.status_code == 404:
-                return None
-            raise
-        return RunInfo.model_validate(response.json())
-
-    def get_result(
-        self,
-        tenant_id: uuid.UUID,
-        user_id: uuid.UUID,
-        run_id: uuid.UUID,
+        message_id: uuid.UUID,
     ) -> RunResult | None:
         try:
             response = self._request(
                 "GET",
-                f"/internal/v1/runs/{run_id}/result",
+                f"/internal/v1/runs/by-message/{message_id}/result",
                 headers=self._scope_headers(tenant_id, user_id),
             )
         except AgentServiceError as exc:
@@ -205,11 +187,11 @@ class AgentClient:
         )
         payload = EvidenceList.model_validate(response.json())
         return [item.model_dump(mode="json") for item in payload.items]
-    async def stream_events(
+    async def stream_events_by_message(
         self,
         tenant_id: uuid.UUID,
         user_id: uuid.UUID,
-        run_id: uuid.UUID,
+        message_id: uuid.UUID,
         *,
         after_seq: int = 0,
         last_event_id: str | None = None,
@@ -232,7 +214,7 @@ class AgentClient:
             try:
                 async with client.stream(
                     "GET",
-                    f"/internal/v1/runs/{run_id}/events",
+                    f"/internal/v1/runs/by-message/{message_id}/events",
                     headers=headers,
                     params={"after_seq": max(0, int(after_seq))},
                 ) as response:

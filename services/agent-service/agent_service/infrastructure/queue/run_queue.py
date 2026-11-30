@@ -272,9 +272,9 @@ def sweep(
                 state = "failed" if ticket.attempt >= limit else "queued"
             code = "WORKER_LOST" if is_chat else "LEASE_EXPIRED"
             message = (
-                "回答生成中断，请重新提问。"
+                "回答生成中断，可在原位置重试。"
                 if is_chat
-                else "执行中断，请重试。"
+                else "执行中断，可在原位置重试。"
             )
             db.execute(
                 text(
@@ -674,11 +674,11 @@ def run_for_message(
         row = db.execute(
             text(
                 "select id, tenant_id, user_id, message_id, conversation_id,"
-                "       run_type, status, attempt, error_code, error_message"
+                "       request_id, run_type, status, attempt, error_code, error_message"
                 "  from chat_runs"
                 " where message_id = :message_id"
                 "   and tenant_id = :tenant_id and user_id = :user_id"
-                " order by created_at desc limit 1"
+                " order by created_at desc, id desc limit 1"
             ),
             {
                 "message_id": str(message_id),
@@ -698,7 +698,7 @@ def run_for_request(
         row = db.execute(
             text(
                 "select id, tenant_id, user_id, message_id, conversation_id,"
-                "       run_type, status, attempt, error_code, error_message"
+                "       request_id, run_type, status, attempt, error_code, error_message"
                 "  from chat_runs"
                 " where request_id = :request_id"
                 "   and tenant_id = :tenant_id and user_id = :user_id"
@@ -722,7 +722,7 @@ def load_result(
         row = db.execute(
             text(
                 "select r.id, r.tenant_id, r.user_id, r.conversation_id, r.message_id,"
-                "       r.run_type, r.attempt,"
+                "       r.request_id, r.run_type, r.attempt,"
                 "       r.status as run_status, r.turn as run_turn,"
                 "       r.error_code as run_error_code,"
                 "       r.error_message as run_error_message,"
@@ -737,6 +737,38 @@ def load_result(
             ),
             {
                 "id": str(run_id),
+                "tenant_id": str(tenant_id),
+                "user_id": str(user_id),
+            },
+        ).mappings().first()
+    return dict(row) if row is not None else None
+
+def load_result_for_message(
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    message_id: uuid.UUID,
+) -> dict[str, Any] | None:
+    """返回消息最新一次尝试的结果；旧 attempt 的迟到结果不会被选中。"""
+    with tenant_scope(tenant_id, user_id) as db:
+        row = db.execute(
+            text(
+                "select r.id, r.tenant_id, r.user_id, r.conversation_id, r.message_id,"
+                "       r.request_id, r.run_type, r.attempt,"
+                "       r.status as run_status, r.turn as run_turn,"
+                "       r.error_code as run_error_code,"
+                "       r.error_message as run_error_message,"
+                "       res.status as result_status, res.answer, res.usage, res.meta,"
+                "       res.turn as result_turn, res.artifact_id,"
+                "       res.error_code as result_error_code,"
+                "       res.error_message as result_error_message"
+                "  from chat_runs r"
+                "  left join run_results res on res.run_id = r.id"
+                " where r.message_id = :message_id and r.tenant_id = :tenant_id"
+                "   and r.user_id = :user_id"
+                " order by r.created_at desc, r.id desc limit 1"
+            ),
+            {
+                "message_id": str(message_id),
                 "tenant_id": str(tenant_id),
                 "user_id": str(user_id),
             },

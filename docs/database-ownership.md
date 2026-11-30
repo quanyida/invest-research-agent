@@ -23,8 +23,8 @@
 `invest_auth`（NOLOGIN + BYPASSRLS）所有，只授予 `invest_api` 执行权，用于跨租户扫描仍停在
 `queued/running` 的助手消息。它是 API 库内部实现，不跨库调用。
 
-用户侧任务展示所需的最小关联（run_id、artifact_id、message status）保存在
-`messages.meta` / `messages.status`，不复制 Agent 执行明细。
+用户侧任务展示所需的最小关联（message_id、artifact_id、message status）保存在
+`messages.meta` / `messages.status`；`run_id` 只保存在 Agent DB，公开输出会过滤历史残留。
 
 Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/conversations/{id}/history`
 导出接口按需分页获取；只在记忆初始化/损坏重建时调用。
@@ -34,7 +34,7 @@ Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/
 - 连接账号：`invest_agent`（只能连 `invest_agent`）
 - Engine / Session：`agent_service/infrastructure/database/session.py::agent_engine` / `AgentSessionLocal`
 - ORM Base：`agent_service/infrastructure/database/models.py::AgentBase`
-- 迁移：`infra/sql/agent/001…010`（010 为 `run_events` 通知触发器）
+- 迁移：`infra/sql/agent/001…011`（010 为 `run_events` 通知触发器，011 为按消息查最新 run 的索引）
 
 | 表 | 说明 | 实现 | RLS |
 |---|---|---|---|
@@ -57,7 +57,7 @@ Agent DB 的 7 张表**没有任何外键**：`conversation_id` / `message_id` �
   冗余列；测试断言 Agent 迁移中 `foreign key` 出现次数为 0。
 - ✅ 队列/事件仍由原生 SQL 维护（不在 ORM Base 内），但已整体归入 Agent DB。
 - ✅ 记忆写入 `conversation_memories`；`conversations.agent_state*` 仅为迁移兼容列，Agent 不再读写。
-- ✅ 结果写入 `run_results`，由 API 按 `run_id` 幂等回填。
+- ✅ 结果写入 `run_results`，由 API 按 `message_id` 查询最新尝试并幂等回填；`run_id` 只留在 Agent DB。
 - ✅ 目录已拆到 `services/api-service` 与 `services/agent-service`；旧的共享 `app/` 包已删除，
   由 `tests/test_architecture_boundaries.py` 守护边界。
 
@@ -74,11 +74,12 @@ Agent DB 的 7 张表**没有任何外键**：`conversation_id` / `message_id` �
 
 1. Agent 只写 Agent DB：`persist_turn` 在 `chat_runs` fence 成功后，同一事务 upsert `run_results`；
    `status` 保留消息级 `done` / `degraded`，而 `chat_runs.status` 只有 `done` / `failed` / `cancelled`。
-2. API 通过 `GET /internal/v1/runs/{run_id}/result` 取结果；`result_ready=false` 表示 run 已终态
-   但结果行未落库，API 不得据此完成消息。
-3. 回填只推进 `queued` / `running` 的消息；重复回填返回 False，`usage_daily` 只在消息真正推进时累加一次。
-4. 失败态（`failed` / `error` / `cancelled`）走统一 `apply_failed_status`，并保留 `run_id` / `run_type`，
-   SSE 回放仍可从历史事件恢复。
+2. API 通过 `GET /internal/v1/runs/by-message/{message_id}/result` 取最新尝试结果；
+   `result_ready=false` 表示 run 已终态但结果行未落库，API 不得据此完成消息。
+3. 回填前校验 `RunResult.request_id == Message.request_id`，旧 attempt 的迟到结果直接忽略；
+   重复回填返回 False，`usage_daily` 只在消息真正推进时累加一次。
+4. 失败态（`failed` / `error` / `cancelled`）走统一 `apply_failed_status`，保留 `run_type` 等展示元数据；
+   公开 JSON 与 SSE 会过滤历史 `run_id` / `previous_run_id`，SSE 仍可从消息级路由回放。
 5. API 启动后每 `RESULT_RECONCILE_INTERVAL_SECONDS`（默认 30s）扫描仍停在 `queued` / `running` 的消息补偿；
    Agent 不可用时跳过，不误删用户消息。
 

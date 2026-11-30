@@ -1,12 +1,8 @@
-"""按 run_id 把 Agent 的最终结果幂等回填进 API 侧的消息。
+"""按 message_id 把 Agent 最新尝试的最终结果幂等回填进 API 侧的消息。
 
-阶段 3 起 Agent Worker 不再写 ``messages`` / ``conversations`` / ``usage_daily``：
-终态结果落在 Agent DB 的 ``run_results``，由这里按 run_id 取回并回填。
-
-跨库没有共享事务，回填必须幂等：
-* 只有 ``queued`` / ``running`` 的消息会被写，重复调用直接返回 False；
-* ``usage_daily`` 只在消息真正写入时累加，重放不会重复计数；
-* Agent 不可用时静默跳过，留给下一轮对账。
+跨库没有共享事务：Agent 只保证 ``run_results`` 可重复读取，API 负责把结果
+写进消息，并且重复执行不会重复计数。这些测试覆盖成功 / 降级 / 失败 /
+未就绪 / Agent 不可用几条分支。
 """
 from __future__ import annotations
 
@@ -41,11 +37,11 @@ def _usage_counts(result: RunResult) -> dict[str, int]:
     }
 
 def _merge_meta(message: Message, result: RunResult) -> dict[str, Any]:
-    """run_id / run_type 是刷新后接回放流的线索，任何分支都不能丢。"""
     previous = message.meta if isinstance(message.meta, dict) else {}
     merged = {**previous, **(result.meta or {})}
     merged.pop("queued", None)
-    merged["run_id"] = str(result.run_id)
+    merged.pop("run_id", None)
+    merged.pop("previous_run_id", None)
     merged["run_type"] = result.run_type
     if result.turn is not None:
         merged["turn"] = int(result.turn)
@@ -96,6 +92,8 @@ def apply_run_result(db: Any, message: Message | None, result: RunResult) -> boo
     """
     if message is None or message.status not in PENDING_STATUSES:
         return False
+    if str(result.request_id) != str(message.request_id):
+        return False
 
     if result.status in SUCCESS_STATUSES and not result.result_ready:
         # run 已终态但 run_results 还没写：只推进排队态，不能把空 answer 当完成。
@@ -131,29 +129,13 @@ def apply_run_result(db: Any, message: Message | None, result: RunResult) -> boo
     _touch_usage(db, message, result, failed)
     return True
 
-def _run_id_of(message: Message) -> uuid.UUID | None:
-    meta = message.meta if isinstance(message.meta, dict) else {}
-    raw = meta.get("run_id")
-    if not raw:
-        return None
-    try:
-        return uuid.UUID(str(raw))
-    except ValueError:
-        return None
-
 def _fetch_result(
     agent: Any,
     tenant_id: uuid.UUID,
     user_id: uuid.UUID,
     message_id: uuid.UUID,
-    run_id: uuid.UUID | None,
 ) -> RunResult | None:
-    if run_id is None:
-        run = agent.run_for_message(tenant_id, user_id, message_id)
-        if run is None:
-            return None
-        run_id = run.run_id
-    return agent.get_result(tenant_id, user_id, run_id)
+    return agent.get_result_by_message(tenant_id, user_id, message_id)
 def reconcile_message(
     tenant_id: uuid.UUID,
     user_id: uuid.UUID,
@@ -167,11 +149,10 @@ def reconcile_message(
         message = db.scalar(select(Message).where(Message.id == message_id))
         if message is None or message.status not in PENDING_STATUSES:
             return False
-        run_id = _run_id_of(message)
 
     try:
         # 网络调用放在事务外：不要握着行锁等 Agent。
-        result = _fetch_result(agent, tenant_id, user_id, message_id, run_id)
+        result = _fetch_result(agent, tenant_id, user_id, message_id)
     except AgentServiceError as exc:
         logger.warning("skip reconcile for message %s: %s", message_id, exc)
         return False

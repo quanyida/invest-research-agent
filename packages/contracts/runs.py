@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
+
+RunCreationReason = Literal["new_turn", "regenerate", "user_retry"]
 
 
 class RunCreateRequest(BaseModel):
@@ -14,14 +16,13 @@ class RunCreateRequest(BaseModel):
     conversation_id: uuid.UUID
     message_id: uuid.UUID
     request_id: uuid.UUID
-    run_id: uuid.UUID
+    creation_reason: RunCreationReason
     question: str = Field(min_length=1, max_length=2000)
     turn: int | None = Field(default=None, ge=1)
     client_request_id: str | None = Field(default=None, max_length=128)
 
 
 class RunCreateResponse(BaseModel):
-    run_id: uuid.UUID
     message_id: uuid.UUID
     status: str = "queued"
     idempotent: bool = False
@@ -33,6 +34,7 @@ class RunInfo(BaseModel):
     user_id: uuid.UUID
     conversation_id: uuid.UUID
     message_id: uuid.UUID
+    request_id: uuid.UUID
     run_type: str
     status: str
     attempt: int = 0
@@ -45,6 +47,7 @@ class RunResult(BaseModel):
     status: str
     answer: str = ""
     message_id: uuid.UUID
+    request_id: uuid.UUID
     run_type: str
     usage: dict[str, Any] = Field(default_factory=dict)
     meta: dict[str, Any] = Field(default_factory=dict)

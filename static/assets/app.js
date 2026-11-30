@@ -63,14 +63,6 @@
     return String(value).slice(5);
   }
 
-  function formatTurnRange(turns) {
-    const values = (turns || []).map(Number).filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
-    if (!values.length) return "";
-    const first = values[0];
-    const last = values[values.length - 1];
-    return first === last ? String(first) : first + "-" + last;
-  }
-
   function newRequestId() {
     if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
     return "req-" + Date.now() + "-" + Math.random().toString(16).slice(2);
@@ -88,8 +80,9 @@
     }
     if (status === "done") return { label: "已完成", dot: "ok" };
     if (status === "degraded") return { label: "已降级", dot: "warn" };
-    if (status === "error") return { label: "失败", dot: "err" };
-    if (status === "cancelled") return { label: "已取消", dot: "warn" };
+    if (status === "failed" || status === "error" || status === "cancelled") {
+      return { label: "异常", dot: "err" };
+    }
     if (status === "queued") return { label: "排队中", dot: "" };
     if (status === "running") return { label: "进行中", dot: "" };
     return { label: status || "—", dot: "" };
@@ -211,8 +204,9 @@
     queued: { label: "排队中", tone: "running" },
     done: { label: "完成", tone: "done" },
     degraded: { label: "部分完成", tone: "warn" },
-    failed: { label: "失败", tone: "fail" },
-    error: { label: "失败", tone: "fail" },
+    failed: { label: "异常", tone: "fail" },
+    error: { label: "异常", tone: "fail" },
+    cancelled: { label: "异常", tone: "fail" },
   };
 
   function renderConversationList() {
@@ -250,7 +244,7 @@
       }
 
       const nodes = [head];
-      const preview = last && last.preview ? String(last.preview).replace(/\s+/g, " ").trim() : "";
+      const preview = last && statusInfo?.tone !== "fail" && last.preview ? String(last.preview).replace(/\s+/g, " ").trim() : "";
       if (preview) {
         const previewNode = document.createElement("span");
         previewNode.className = "conversation-preview";
@@ -625,9 +619,8 @@
     row.append(meta, body);
     const view = { row, textNode, statusLabelNode, statusDotNode, body, progress };
     renderVerifyLine(view, message);
-    // 刷新后从库里读到失败消息，也要能重新提问，否则用户只能自己重打
     if (message.role === "assistant" && isFailureStatus(message.status)) {
-      renderRetryAction(view, message, "重新提问");
+      renderFailure(view, message);
     }
     return view;
   }
@@ -650,15 +643,6 @@
       } else if (verify.passed === false) {
         lines.push("核对未通过" + (verify.issues && verify.issues.length ? " · " + verify.issues[0] : ""));
       }
-    }
-    const summaryTurns = Array.isArray(meta.agent_state_summary_turns)
-      ? meta.agent_state_summary_turns
-      : [];
-    if (meta.agent_state_rebuilt) {
-      const range = summaryTurns.length
-        ? "第 " + formatTurnRange(summaryTurns) + " 轮以摘要载入"
-        : "早期轮次以摘要载入";
-      lines.push("上下文已重建 · " + range);
     }
     const gapTurns = Array.isArray(meta.agent_state_gap_turns)
       ? meta.agent_state_gap_turns
@@ -1492,11 +1476,11 @@
       return;
     }
     if (eventName === "run_detached") {
-      // 服务端主动断开观战；任务仍在跑，前端改走回放接口。
-      const runId = data && data.run_id;
+      // 服务端主动断开观战；任务仍在跑，前端改走消息级回放接口。
+      const messageId = data && data.message_id;
       const lastSeq = Number((data && data.last_seq) || 0);
       setAgentStatus("仍在生成，可离开页面");
-      if (runId) resumeRunStream(runId, lastSeq, current);
+      if (messageId) resumeRunStream(messageId, lastSeq, current);
       return;
     }
     if (eventName === "delta_reset") {
@@ -1536,11 +1520,13 @@
       }
       finishRunProgress(current, current.status);
       if (view) setRowStatus(view, current.status, statusInfo(current.status, current.meta).label);
-      setAgentStatus("完成 · " + statusInfo(current.status, current.meta).label);
-      // 失败就给「重新提问」：这个入口的存在只取决于「失败了」，
-      // 不按错误类型分类——分类必然会漏，漏掉用户就得自己重打问题。
-      if (isFailureStatus(current.status) && view) {
-        renderRetryAction(view, current, "重新提问");
+      setAgentStatus(
+        isFailureStatus(current.status)
+          ? "异常"
+          : "完成 · " + statusInfo(current.status, current.meta).label
+      );
+      if (isFailureStatus(current.status)) {
+        renderFailure(view, current);
       }
       return;
     }
@@ -1548,12 +1534,13 @@
       current.status = "error";
       stopResearchTimer();
       finishRunProgress(current, "error");
-      if (view) {
-        setRowStatus(view, "error");
-        renderRetryAction(view, current, "重新提问");
-      }
-      showError((data && data.message) || "回答失败");
-      setAgentStatus("回答失败");
+      if (view) setRowStatus(view, "error");
+      current.meta = {
+        ...(current.meta || {}),
+        error: data || { code: "EXECUTION_ERROR" },
+      };
+      renderFailure(view, current);
+      setAgentStatus("异常");
       return;
     }
     if (eventName === "ping") {
@@ -1578,12 +1565,8 @@
       renderHistory();
       const pending = [...state.messages].reverse().find((item) => item.role === "assistant");
       if (pending && pending.id && (pending.status === "running" || pending.status === "queued")) {
-        const runId = pending.meta && pending.meta.run_id;
-        if (runId) {
-          // research 任务：接事件流回放，失败再退回轮询。
-          const resumed = await replayRun(runId, pending, pollToken);
-          if (resumed) return;
-        }
+        const resumed = await replayRun(pending.id, pending, pollToken);
+        if (resumed) return;
         pollUntilSettled(id, pending.id, pending.created_at, pollToken);
       }
     } catch (error) {
@@ -1591,7 +1574,7 @@
     }
   }
 
-  async function replayRun(runId, pending, pollToken) {
+  async function replayRun(messageId, pending, pollToken) {
     const live = state.messages.find((item) => item.id === pending.id);
     if (!live) return false;
     // renderHistory 已建好节点，重新挂到 currentAssistant 上供 applyAgentEvent 消费。
@@ -1634,7 +1617,7 @@
         applyAgentEvent(eventName, data);
       }, {
         method: "GET",
-        url: "/api/v1/runs/" + encodeURIComponent(runId) + "/events?after_seq=0",
+        url: "/api/v1/messages/" + encodeURIComponent(messageId) + "/events?after_seq=0",
       });
       return true;
     } catch (error) {
@@ -1643,9 +1626,9 @@
     }
   }
 
-  async function resumeRunStream(runId, afterSeq, current) {
+  async function resumeRunStream(messageId, afterSeq, current) {
     // 服务端断开观战后接管：从 last_seq 续上，任务本身一直在 worker 里跑。
-    if (!runId || state.streaming) return;
+    if (!messageId || state.streaming) return;
     stopResearchTimer();
     try {
       await streamChat(null, (eventName, data) => {
@@ -1653,7 +1636,7 @@
         applyAgentEvent(eventName, data);
       }, {
         method: "GET",
-        url: "/api/v1/runs/" + encodeURIComponent(runId) + "/events?after_seq=" + afterSeq,
+        url: "/api/v1/messages/" + encodeURIComponent(messageId) + "/events?after_seq=" + afterSeq,
       });
     } catch (error) {
       // 续接失败就退回轮询，用户仍能看到最终结果
@@ -1663,18 +1646,28 @@
     }
   }
 
-  function renderRetryAction(view, current, label) {
+  function renderRetryAction(view, current) {
     if (!view || !view.body) return;
     if (view.body.querySelector(".answer-retry")) return;   // 幂等
     const button = document.createElement("button");
     button.type = "button";
     button.className = "answer-retry";
-    button.textContent = label || "重新提问";
+    button.textContent = "重试";
     button.addEventListener("click", () => {
       if (state.streaming || !current.id) return;
       retryMessage(current.id);
     });
     view.body.appendChild(button);
+  }
+
+  function renderFailure(view, current) {
+    if (!current) return;
+    if (view && view.textNode) {
+      view.textNode.textContent = "";
+      view.textNode.classList.remove("answer-text");
+      view.textNode.classList.add("answer-empty");
+    }
+    renderRetryAction(view, current);
   }
 
   async function retryMessage(messageId) {
@@ -1714,11 +1707,10 @@
       applyAgentEvent(eventName, data);
     };
     const resume = async () => {
-      const runId = current.meta && current.meta.run_id;
-      if (!runId) return;
+      if (!current.id) return;
       await streamChat(null, handle, {
         method: "GET",
-        url: "/api/v1/runs/" + encodeURIComponent(runId) + "/events?after_seq=" + lastEventId,
+        url: "/api/v1/messages/" + encodeURIComponent(current.id) + "/events?after_seq=" + lastEventId,
       });
     };
     try {
@@ -1726,7 +1718,7 @@
         method: "POST",
       });
       current.id = created.message_id || messageId;
-      current.meta = { ...(current.meta || {}), run_id: created.run_id, run_type: (current.meta || {}).run_type };
+      current.meta = { ...(current.meta || {}), run_type: (current.meta || {}).run_type };
       if (created.conversation_id) state.activeId = created.conversation_id;
       if (created.submission_status === "unknown") {
         submissionUnknown = true;
@@ -1745,7 +1737,7 @@
       if (submissionUnknown) {
         showError(error.message || "任务尚在恢复中");
         setAgentStatus("任务投递确认中");
-      } else if (current.meta && current.meta.run_id && current.status === "running") {
+      } else if (current.id && current.status === "running") {
         try {
           await resume();
         } catch (resumeError) {
@@ -1756,8 +1748,8 @@
       }
       if (current.status === "error") {
         finishRunProgress(current, "error");
-        showError(error.message || "重试失败");
-        setAgentStatus("重试失败");
+        renderFailure(current.view, current);
+        setAgentStatus("异常");
       }
     } finally {
       syncLiveAssistant(current);
@@ -1923,15 +1915,9 @@
     const resume = async () => {
       const current = state.currentAssistant;
       if (!current || !current.id) return false;
-      const runId = current.meta && current.meta.run_id;
-      if (!runId) {
-        // 改造前的旧消息没有 run_id：没有事件可回放，轮询到终态即可
-        pollUntilSettled(state.activeId, current.id, current.created_at, state.pollToken);
-        return true;
-      }
       await streamChat(null, handle, {
         method: "GET",
-        url: "/api/v1/runs/" + encodeURIComponent(runId) + "/events?after_seq=" + lastEventId,
+        url: "/api/v1/messages/" + encodeURIComponent(current.id) + "/events?after_seq=" + lastEventId,
       });
       return true;
     };
@@ -1981,8 +1967,8 @@
         state.currentAssistant.status = "error";
         finishRunProgress(state.currentAssistant, "error");
         setRowStatus(view, "error");
-        showError("连接恢复失败，请刷新会话查看结果。");
-        setAgentStatus("连接中断");
+        renderFailure(view, state.currentAssistant);
+        setAgentStatus("异常");
       }
     } catch (error) {
       let recovered = false;
@@ -1997,8 +1983,8 @@
         state.currentAssistant.status = "error";
         finishRunProgress(state.currentAssistant, "error");
         setRowStatus(view, "error");
-        showError(error.message || "提问失败");
-        setAgentStatus("请求失败");
+        renderFailure(view, state.currentAssistant);
+        setAgentStatus("异常");
       }
     } finally {
       stopResearchTimer();

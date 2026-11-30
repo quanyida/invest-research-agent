@@ -24,7 +24,7 @@ def apply_failed_status(
     content, meta = failed_message_payload(code, message)
     row.content = content
     row.status = status
-    # 保留 run_id / run_type：失败后前端仍要能连回放看已生成的部分
+    # 保留 run_type 等展示元数据；公开输出会过滤历史 run_id。
     previous = row.meta if isinstance(row.meta, dict) else {}
     row.meta = {**previous, **meta}
     if hasattr(row, "updated_at"):

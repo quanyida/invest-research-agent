@@ -44,8 +44,8 @@ def _payload(**overrides) -> RunCreateRequest:
         "conversation_id": CONV,
         "message_id": MESSAGE,
         "request_id": REQUEST,
-        "run_id": RUN,
         "question": "英伟达最近财报怎么样",
+        "creation_reason": "new_turn",
     }
     values.update(overrides)
     return RunCreateRequest(**values)
@@ -109,6 +109,11 @@ def test_create_run_returns_existing_run_for_same_request(monkeypatch):
         "run_for_request",
         lambda tenant_id, user_id, request_id: existing,
     )
+    monkeypatch.setattr(
+        internal_api.run_queue,
+        "run_for_message",
+        lambda *args: pytest.fail("idempotent replay must not validate a new run"),
+    )
 
     response = internal_api._create_run(
         _Req(_headers(**{"idempotency-key": str(REQUEST)})),
@@ -116,12 +121,16 @@ def test_create_run_returns_existing_run_for_same_request(monkeypatch):
         "chat",
     )
 
-    assert response.run_id == RUN
+    assert response.message_id == MESSAGE
     assert response.idempotent is True
+    assert "run_id" not in response.model_dump()
 
 def test_create_run_enqueues_with_stable_ids(monkeypatch):
     monkeypatch.setattr(
         internal_api.run_queue, "run_for_request", lambda *args: None
+    )
+    monkeypatch.setattr(
+        internal_api.run_queue, "run_for_message", lambda *args: None
     )
     seen: dict[str, object] = {}
 
@@ -131,7 +140,7 @@ def test_create_run_enqueues_with_stable_ids(monkeypatch):
 
     def fake_enqueue(_db, **kwargs):
         seen.update(kwargs)
-        return kwargs["run_id"]
+        return uuid.uuid4()
 
     monkeypatch.setattr(internal_api, "tenant_scope", fake_scope)
     monkeypatch.setattr(internal_api.run_queue, "enqueue", fake_enqueue)
@@ -142,16 +151,94 @@ def test_create_run_enqueues_with_stable_ids(monkeypatch):
         "research",
     )
 
-    assert response.run_id == RUN
+    assert response.message_id == MESSAGE
     assert response.idempotent is False
     assert seen["run_type"] == "research"
-    assert seen["run_id"] == RUN
+    assert "run_id" not in seen
     assert seen["request_id"] == REQUEST
     assert seen["message_id"] == MESSAGE
+
+
+@pytest.mark.parametrize(
+    ("creation_reason", "latest_status"),
+    [
+        ("new_turn", "done"),
+        ("user_retry", None),
+        ("user_retry", "done"),
+        ("regenerate", None),
+        ("regenerate", "failed"),
+    ],
+)
+def test_create_run_rejects_disallowed_transitions(
+    monkeypatch, creation_reason, latest_status
+):
+    monkeypatch.setattr(internal_api.run_queue, "run_for_request", lambda *args: None)
+    monkeypatch.setattr(
+        internal_api.run_queue,
+        "run_for_message",
+        lambda *args: None if latest_status is None else {"status": latest_status},
+    )
+    monkeypatch.setattr(
+        internal_api.run_queue,
+        "enqueue",
+        lambda *args, **kwargs: pytest.fail("disallowed transition must not enqueue"),
+    )
+
+    with pytest.raises(HTTPException) as raised:
+        internal_api._create_run(
+            _Req(_headers()),
+            _payload(creation_reason=creation_reason),
+            "chat",
+        )
+
+    assert raised.value.status_code == 409
+    assert raised.value.detail["code"] == "RUN_CREATION_NOT_ALLOWED"
+
+
+@pytest.mark.parametrize(
+    ("creation_reason", "latest_status"),
+    [("user_retry", "failed"), ("regenerate", "done")],
+)
+def test_create_run_allows_only_matching_terminal_transitions(
+    monkeypatch, creation_reason, latest_status
+):
+    monkeypatch.setattr(internal_api.run_queue, "run_for_request", lambda *args: None)
+    monkeypatch.setattr(
+        internal_api.run_queue,
+        "run_for_message",
+        lambda *args: {"status": latest_status},
+    )
+
+    @contextmanager
+    def fake_scope(*_args, **_kwargs):
+        yield object()
+
+    monkeypatch.setattr(internal_api, "tenant_scope", fake_scope)
+    monkeypatch.setattr(internal_api.run_queue, "enqueue", lambda *_args, **_kwargs: RUN)
+
+    response = internal_api._create_run(
+        _Req(_headers()),
+        _payload(creation_reason=creation_reason),
+        "chat",
+    )
+
+    assert response.idempotent is False
+
+
+def test_create_run_rejects_unknown_creation_reason(monkeypatch):
+    monkeypatch.setattr(internal_api.run_queue, "run_for_request", lambda *args: None)
+    monkeypatch.setattr(internal_api.run_queue, "run_for_message", lambda *args: None)
+
+    with pytest.raises(ValueError):
+        _payload(creation_reason="worker_retry")
+
 
 def test_create_run_maps_one_active_to_busy(monkeypatch):
     monkeypatch.setattr(
         internal_api.run_queue, "run_for_request", lambda *args: None
+    )
+    monkeypatch.setattr(
+        internal_api.run_queue, "run_for_message", lambda *args: None
     )
 
     @contextmanager
@@ -178,7 +265,6 @@ def test_agent_client_sends_scope_and_idempotency_headers():
         return httpx.Response(
             200,
             json={
-                "run_id": str(RUN),
                 "message_id": str(MESSAGE),
                 "status": "queued",
                 "idempotent": False,
@@ -194,7 +280,7 @@ def test_agent_client_sends_scope_and_idempotency_headers():
 
     response = client.create_run("chat", _payload())
 
-    assert response.run_id == RUN
+    assert response.message_id == MESSAGE
     assert captured["x-internal-token"] == TOKEN
     assert captured["x-tenant-id"] == str(TENANT)
     assert captured["x-user-id"] == str(USER)
@@ -204,11 +290,11 @@ def test_watch_run_emits_detach_marker(monkeypatch):
     from api_service.api.routes import chat
 
     class _Agent:
-        def get_run(self, tenant_id, user_id, run_id):
+        def run_for_message(self, tenant_id, user_id, message_id):
             return SimpleNamespace(status="running")
 
-        async def stream_events(self, tenant_id, user_id, run_id, *, after_seq=0):
-            yield SseEvent(id=None, event="meta", data={"run_id": str(run_id)})
+        async def stream_events_by_message(self, tenant_id, user_id, message_id, *, after_seq=0):
+            yield SseEvent(id=None, event="meta", data={"run_id": str(RUN)})
             yield SseEvent(id=1, event="delta", data={"text": "a"})
 
     monkeypatch.setattr(chat, "get_agent_client", lambda: _Agent())
@@ -218,7 +304,6 @@ def test_watch_run_emits_detach_marker(monkeypatch):
         conversation_id=CONV,
         message_id=MESSAGE,
         turn=1,
-        run_id=RUN,
     )
 
     async def drain():
@@ -227,6 +312,7 @@ def test_watch_run_emits_detach_marker(monkeypatch):
     chunks = asyncio.run(drain())
 
     assert chunks[0].startswith("event: meta")
+    assert "run_id" not in chunks[0]
     assert "event: run_detached" in chunks[1]
     assert '"last_seq":0' in chunks[1]
-    assert f"/api/v1/runs/{RUN}/events" in chunks[1]
+    assert f"/api/v1/messages/{MESSAGE}/events" in chunks[1]

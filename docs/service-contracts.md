@@ -15,6 +15,7 @@
 | 403 | `SCOPE_MISMATCH` | 请求头与请求体的租户/用户不一致 |
 | 400 | `IDEMPOTENCY_MISMATCH` | `Idempotency-Key` 与 `request_id` 不一致 |
 | 409 | `CONVERSATION_BUSY` | 同会话已有活跃 run（`chat_runs_one_active`） |
+| 409 | `RUN_CREATION_NOT_ALLOWED` | 当前消息状态不允许按指定原因新建 run |
 | 404 | `NOT_FOUND` | run/message 不存在或不属于当前租户 |
 
 ## 一、端点
@@ -33,15 +34,19 @@
   "conversation_id": "uuid",
   "message_id": "uuid",
   "request_id": "uuid",
-  "run_id": "uuid",
+  "creation_reason": "new_turn|regenerate|user_retry",
   "question": "string",
   "turn": 3,
   "client_request_id": "string|null"
 }
 ```
 
-- `run_id` 由 API 预先生成，Agent 以它作为 run 主键。
+- `run_id` 由 Agent Service 在入队时生成，只存在于 Agent DB；API 和前端不生成、保存或传递它。
 - 同一 `request_id` 再次提交返回既有 run（`idempotent=true`），不会重复入队。
+- `creation_reason=new_turn` 仅用于尚无 run 的新消息（新问题、编辑追加、继续对话）；
+  `user_retry` 仅用于失败/取消后的用户主动重试；`regenerate` 仅用于完整回答后的重新生成。
+- Worker 自动重试只复用原 run 并增加 `attempt`；执行异常只写失败终态；SSE 重连只回放，均不调用创建接口。
+- 一条 `message_id` 可以对应多个 run；API 只按消息查询最新一次尝试。
 - 不传历史消息：正常聊天由 Agent 从自己的记忆恢复；历史只在记忆初始化/重建时
   经 API 内部历史导出接口按需获取（阶段 2 增量 B 已实现）。
 - `turn` 与 `question` 一并写入 `chat_runs`，Worker 起跑时不再回查 `messages`。
@@ -49,23 +54,12 @@
 返回：
 
 ```json
-{"run_id":"uuid","message_id":"uuid","status":"queued","idempotent":false}
+{"message_id":"uuid","status":"queued","idempotent":false}
 ```
 
-### 查询 Run 状态
+### 按消息查最新 Run
 
-`GET /internal/v1/runs/{run_id}`
-
-```json
-{"run_id":"uuid","tenant_id":"uuid","user_id":"uuid","conversation_id":"uuid",
- "message_id":"uuid","run_type":"chat|research",
- "status":"queued|running|done|failed|cancelled",
- "attempt":1,"error_code":null,"error_message":null}
-```
-
-### 按消息查 Run
-
-`GET /internal/v1/runs/by-message/{message_id}` —— 返回同上；不存在时 404。
+`GET /internal/v1/runs/by-message/{message_id}` —— 返回最新一次尝试；不存在时 404。
 API 会话列表用它判断 pending 消息是否还有对应任务。
 
 ### 批量查询证据
@@ -84,10 +78,10 @@ API 会话列表用它判断 pending 消息是否还有对应任务。
 
 ### 查询最终结果
 
-`GET /internal/v1/runs/{run_id}/result`
+`GET /internal/v1/runs/by-message/{message_id}/result`
 
 ```json
-{"run_id":"uuid","status":"done|degraded|failed|error|cancelled",
+{"run_id":"uuid","request_id":"uuid","status":"done|degraded|failed|error|cancelled",
  "answer":"完整正文（含引用标记）",
  "message_id":"uuid","run_type":"chat|research",
  "usage":{"tool_calls":6,"llm_calls":4,"prompt_tokens":1200,
@@ -96,7 +90,8 @@ API 会话列表用它判断 pending 消息是否还有对应任务。
  "result_ready":true}
 ```
 
-- 结果来自 Agent DB 的 `chat_runs + run_results`，不再读 API 侧 `messages`。
+- 结果来自 Agent DB 的 `chat_runs + run_results`，按 `message_id` 选取最新 run，不再读 API 侧 `messages`。
+- API 写回前校验结果中的 `request_id` 与消息当前 `request_id` 一致，旧 attempt 的迟到结果不能覆盖新重试。
 - `result_ready=false`：run 已到终态但 `run_results` 尚未写入；此时 `answer` 为空，
   API 只能把 `queued` 推进到 `running`，不能把消息标成完成。
 - `status=degraded` 表示有可用回答但执行降级；`chat_runs.status` 只有
@@ -104,8 +99,9 @@ API 会话列表用它判断 pending 消息是否还有对应任务。
 
 ### 订阅事件（SSE）
 
-`GET /internal/v1/runs/{run_id}/events?after_seq=0`
+`GET /internal/v1/runs/by-message/{message_id}/events?after_seq=0`
 
+- 只订阅该消息最新一次 run；不会把同一消息多个 run 的 delta/done 混在一起。
 - `text/event-stream`；首帧 `meta`，随后按 `session_events.id` 升序输出。
 - 每帧带 `id:` 作为游标；支持 `Last-Event-ID` 与 `after_seq`（取较大值）。
 - 历史 `chat` run 且游标为 0 时，只回放最后一条 `snapshot` 及其后事件；新 run 没有
@@ -162,11 +158,11 @@ Agent 只在记忆初始化、损坏或缺口重建时调用；正常对话不�
 ## 三、幂等与对账
 
 - 创建 run：`request_id` 唯一 + `Idempotency-Key`；HTTP 超时后可用同一键重试。
-- 结果查询：按 `run_id` 可重复读取；Agent 完成而 API 暂不可用时结果不丢。
-- 最终回答：Agent 只写 `run_results`；API 按 `run_id` 幂等回填 `messages`，重复回填返回 False，
-  `usage_daily` 只在消息真正推进时累加一次。
-- 失败态：`failed` / `error` / `cancelled` 走统一失败 payload，保留 `run_id` / `run_type`，
-  用户可从历史 SSE 回放已生成的部分。
+- 结果查询：按 `message_id` 可重复读取最新尝试；Agent 完成而 API 暂不可用时结果不丢。
+- 最终回答：Agent 只写 `run_results`；API 按 `message_id` 查询，并校验 `request_id` 后幂等回填 `messages`，
+  重复回填返回 False，`usage_daily` 只在消息真正推进时累加一次。
+- 失败态：`failed` / `error` / `cancelled` 走统一失败 payload，保留 `run_type` 等展示元数据；
+  公开输出过滤历史 Run ID，用户可从消息级 SSE 回放已生成的部分。
 - 对账补偿：API 启动 `_reconcile_loop()`，默认每 30s 调用 **API DB 本地函数**
   `pending_reconcile_messages()`（`infra/sql/api/007_reconcile.sql`，owner `invest_auth`，
   仅授予 `invest_api`）扫出仍停在 `queued` / `running` 的消息；Agent 不可用时跳过，不误删用户消息。
@@ -176,4 +172,4 @@ Agent 只在记忆初始化、损坏或缺口重建时调用；正常对话不�
 
 - API Service 不 import Agent 业务模块；Agent Service 不 import API 业务模块。
 - 只共享 `packages/contracts`（DTO / SSE 帧），其中不含 DB / ORM / 业务逻辑。
-- 任一服务重启不破坏另一服务数据：结果按 `run_id` 可回拉，SSE 断开不影响后台执行。
+- 任一服务重启不破坏另一服务数据：结果按 `message_id` 可回拉，SSE 断开不影响后台执行。

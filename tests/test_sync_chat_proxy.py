@@ -94,7 +94,7 @@ def test_chat_busy_returns_409(monkeypatch):
 
     with pytest.raises(Exception) as raised:
         chat._prepare_turn(
-            session, principal, body, "追问", REQUEST, MESSAGE, run_id=RUN
+            session, principal, body, "追问", REQUEST, MESSAGE
         )
 
     detail = getattr(raised.value, "detail", {})

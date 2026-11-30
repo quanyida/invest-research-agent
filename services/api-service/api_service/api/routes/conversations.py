@@ -38,16 +38,25 @@ def _conversation_payload(row: Conversation) -> dict:
     }
 
 
+def _public_meta(meta: Any) -> dict:
+    if not isinstance(meta, dict):
+        return {}
+    return {
+        key: value
+        for key, value in meta.items()
+        if key not in {"run_id", "previous_run_id"}
+    }
+
+
 def _last_message_payload(row: Any) -> dict | None:
     """会话列表用的最新消息摘要。
 
     比 _message_payload 轻：不含证据、不查 citation_support，正文截断到 80 字。
-    meta 原样返回，前端要靠 meta.run_id 判断能否连事件回放。
     """
     if row is None:
         return None
     content = str(row["content"] or "")
-    meta = row["meta"] if isinstance(row["meta"], dict) else {}
+    meta = _public_meta(row["meta"])
     return {
         "id": str(row["id"]),
         "status": row["status"],
@@ -58,7 +67,7 @@ def _last_message_payload(row: Any) -> dict | None:
 
 
 def _mark_orphan_messages(db: Any, rows: list[Message]) -> int:
-    """超时的 running 消息先按 run_id 回填结果，确认没有 run 才标失败。
+    """超时的 running 消息先按 message_id 回填结果，确认没有任务才标失败。
 
     Agent Service 不可用时跳过本轮，宁可暂时保留 running，也不能把仍在
     执行的任务误杀。回填走独立事务，所以成功后要让本会话重新读取该行。
@@ -165,7 +174,7 @@ def _evidence_payload(row: Any, turn: int | None = None) -> dict:
 def _message_payload(row: Message, evidence: list[Any]) -> dict:
     turn = _message_turn(row)
     evidence_payload = [_evidence_payload(item, turn) for item in evidence]
-    meta = row.meta
+    meta = _public_meta(row.meta)
     if row.role == "assistant" and isinstance(meta, dict):
         verify = meta.get("verify")
         if isinstance(verify, dict):

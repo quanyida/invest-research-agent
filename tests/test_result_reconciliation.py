@@ -23,6 +23,7 @@ TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")
 USER = uuid.UUID("22222222-2222-2222-2222-222222222222")
 CONV = uuid.UUID("33333333-3333-3333-3333-333333333333")
 MESSAGE = uuid.UUID("44444444-4444-4444-4444-444444444444")
+REQUEST = uuid.UUID("55555555-5555-5555-5555-555555555555")
 RUN = uuid.UUID("66666666-6666-6666-6666-666666666666")
 
 
@@ -46,6 +47,7 @@ def _message(status="queued", meta=None, content=""):
         tenant_id=TENANT,
         user_id=USER,
         conversation_id=CONV,
+        request_id=REQUEST,
         status=status,
         content=content,
         meta=dict(meta or {}),
@@ -59,6 +61,7 @@ def _result(**over) -> RunResult:
         status="done",
         answer="final answer",
         message_id=MESSAGE,
+        request_id=REQUEST,
         run_type="chat",
         usage={},
         meta={},
@@ -80,7 +83,7 @@ def test_done_result_fills_content_status_and_meta():
 
     assert message.content == "final answer"
     assert message.status == "done"
-    assert message.meta == {"run_id": str(RUN), "run_type": "chat", "turn": 2}
+    assert message.meta == {"run_type": "chat", "turn": 2}
     assert any("update conversations" in sql for sql, _ in db.executed)
 
 
@@ -94,7 +97,7 @@ def test_degraded_keeps_message_status_and_counts_failed():
     assert _usage_param(db)["failed"] == 1
 
 
-def test_failed_result_uses_failed_payload_and_keeps_run_id():
+def test_failed_result_uses_failed_payload_and_drops_run_id():
     db = _DB()
     message = _message(meta={"run_id": str(RUN), "run_type": "research"})
     result = _result(status="failed", answer="", error={"code": "LLM", "message": "boom"})
@@ -103,7 +106,7 @@ def test_failed_result_uses_failed_payload_and_keeps_run_id():
 
     assert message.status == "failed"
     assert message.meta["error"] == {"code": "LLM", "message": "boom"}
-    assert message.meta["run_id"] == str(RUN)
+    assert "run_id" not in message.meta
     assert _usage_param(db)["failed"] == 1
 
 
@@ -144,14 +147,11 @@ class _Client:
         self.error = error
         self.calls = 0
 
-    def get_result(self, *_args, **_kwargs):
+    def get_result_by_message(self, *_args, **_kwargs):
         self.calls += 1
         if self.error is not None:
             raise self.error
         return self.result
-
-    def run_for_message(self, *_args, **_kwargs):
-        return SimpleNamespace(run_id=RUN)
 
 
 def test_reconcile_message_reads_then_writes_in_separate_scopes(monkeypatch):
@@ -268,13 +268,14 @@ def test_internal_api_marks_result_not_ready(monkeypatch):
     )
     monkeypatch.setattr(
         internal_api.run_queue,
-        "load_result",
+        "load_result_for_message",
         lambda *_a: {
             "id": RUN,
             "tenant_id": TENANT,
             "user_id": USER,
             "conversation_id": CONV,
             "message_id": MESSAGE,
+            "request_id": REQUEST,
             "run_type": "chat",
             "run_status": "done",
             "run_turn": 1,
@@ -298,8 +299,9 @@ def test_internal_api_marks_result_not_ready(monkeypatch):
         }
     )
 
-    result = internal_api.get_result(RUN, request)
+    result = internal_api.get_result_for_message(MESSAGE, request)
 
     assert result.result_ready is False
+    assert result.request_id == REQUEST
     assert result.status == "done"
     assert result.answer == ""

@@ -76,6 +76,33 @@ def _is_one_active(exc: IntegrityError) -> bool:
         return str(name) == "chat_runs_one_active"
     return "chat_runs_one_active" in str(exc)
 
+
+def _assert_creation_allowed(payload: RunCreateRequest) -> None:
+    latest = run_queue.run_for_message(
+        payload.tenant_id, payload.user_id, payload.message_id
+    )
+    latest_status = str(latest["status"]) if latest is not None else None
+    allowed = (
+        (payload.creation_reason == "new_turn" and latest is None)
+        or (
+            payload.creation_reason == "user_retry"
+            and latest_status in {"failed", "error", "cancelled"}
+        )
+        or (
+            payload.creation_reason == "regenerate"
+            and latest_status in {"done", "degraded"}
+        )
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "RUN_CREATION_NOT_ALLOWED",
+                "message": "当前状态不允许新建任务",
+            },
+        )
+
+
 def _run_info(row: dict[str, Any]) -> RunInfo:
     return RunInfo(
         run_id=row["id"],
@@ -83,6 +110,7 @@ def _run_info(row: dict[str, Any]) -> RunInfo:
         user_id=row["user_id"],
         conversation_id=row["conversation_id"],
         message_id=row["message_id"],
+        request_id=row["request_id"],
         run_type=str(row["run_type"] or "research"),
         status=str(row["status"]),
         attempt=int(row["attempt"] or 0),
@@ -110,15 +138,16 @@ def _create_run(
     )
     if existing is not None:
         return RunCreateResponse(
-            run_id=existing["id"],
             message_id=existing["message_id"],
             status=str(existing["status"]),
             idempotent=True,
         )
 
+    _assert_creation_allowed(payload)
+
     try:
         with tenant_scope(payload.tenant_id, payload.user_id) as db:
-            run_id = run_queue.enqueue(
+            run_queue.enqueue(
                 db,
                 tenant_id=payload.tenant_id,
                 user_id=payload.user_id,
@@ -126,7 +155,6 @@ def _create_run(
                 message_id=payload.message_id,
                 request_id=payload.request_id,
                 run_type=run_type,
-                run_id=payload.run_id,
                 question=payload.question,
                 turn=payload.turn,
             )
@@ -142,10 +170,9 @@ def _create_run(
         ) from exc
 
     return RunCreateResponse(
-        run_id=run_id,
         message_id=payload.message_id,
         status="queued",
-        idempotent=run_id != payload.run_id,
+        idempotent=False,
     )
 
 @router.post("/chat-runs", response_model=RunCreateResponse)
@@ -185,32 +212,8 @@ def get_run_for_message(message_id: uuid.UUID, request: Request) -> RunInfo:
         )
     return _run_info(row)
 
-@router.get("/runs/{run_id}", response_model=RunInfo)
-def get_run(run_id: uuid.UUID, request: Request) -> RunInfo:
-    tenant_id, user_id = _scope(request)
-    row = run_queue.load_run(tenant_id, user_id, run_id)
-    if row is None:
-        raise HTTPException(
-            status_code=404,
-            detail={"code": "NOT_FOUND", "message": "任务不存在"},
-        )
-    return _run_info(row)
-
-@router.get("/runs/{run_id}/result", response_model=RunResult)
-def get_result(run_id: uuid.UUID, request: Request) -> RunResult:
-    """取回一个 run 的最终结果。
-
-    ``result_ready`` 为 False 时表示 run 已达终态但 ``run_results`` 尚未写入，
-    API 侧不能据此把消息置为完成；失败状态仍从 ``chat_runs`` 带回，便于补偿。
-    """
-    tenant_id, user_id = _scope(request)
-    row = run_queue.load_result(tenant_id, user_id, run_id)
-    if row is None:
-        raise HTTPException(
-            status_code=404,
-            detail={"code": "NOT_FOUND", "message": "任务不存在"},
-        )
-
+def _result(row: dict[str, Any]) -> RunResult:
+    """结果行未就绪时保留 run 状态，API 不能把空回答当作完成。"""
     run_status = str(row["run_status"])
     result_status = row.get("result_status")
     result_ready = result_status is not None
@@ -236,6 +239,7 @@ def get_result(run_id: uuid.UUID, request: Request) -> RunResult:
         status=status,
         answer=str(row.get("answer") or "") if result_ready else "",
         message_id=row["message_id"],
+        request_id=row["request_id"],
         run_type=str(row["run_type"] or "research"),
         usage=dict(usage),
         meta=dict(meta),
@@ -245,15 +249,26 @@ def get_result(run_id: uuid.UUID, request: Request) -> RunResult:
         result_ready=result_ready,
     )
 
-@router.get("/runs/{run_id}/events")
-async def run_events(
-    run_id: uuid.UUID,
+@router.get("/runs/by-message/{message_id}/result", response_model=RunResult)
+def get_result_for_message(message_id: uuid.UUID, request: Request) -> RunResult:
+    tenant_id, user_id = _scope(request)
+    row = run_queue.load_result_for_message(tenant_id, user_id, message_id)
+    if row is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "NOT_FOUND", "message": "任务不存在"},
+        )
+    return _result(row)
+
+@router.get("/runs/by-message/{message_id}/events")
+async def run_events_for_message(
+    message_id: uuid.UUID,
     request: Request,
     after_seq: int = Query(default=0, ge=0),
 ) -> StreamingResponse:
     tenant_id, user_id = _scope(request)
     cursor = _resolve_cursor(after_seq, request)
-    run = await asyncio.to_thread(run_queue.load_run, tenant_id, user_id, run_id)
+    run = await asyncio.to_thread(run_queue.run_for_message, tenant_id, user_id, message_id)
     if run is None:
         raise HTTPException(
             status_code=404,

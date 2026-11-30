@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from api_service.api.routes import chat
 from api_service.application.services import submission_recovery
 from api_service.clients.agent_client import AgentServiceError, AgentServiceUnavailable
-from packages.contracts import RunCreateResponse, RunInfo
+from packages.contracts import RunCreateResponse
 
 TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")
 USER = uuid.UUID("22222222-2222-2222-2222-222222222222")
@@ -105,13 +105,12 @@ def test_duplicate_client_request_returns_original_turn_without_writes(monkeypat
         "原问题",
         uuid.uuid4(),
         uuid.uuid4(),
-        run_id=uuid.uuid4(),
     )
 
     assert prepared.message_id == MESSAGE
     assert prepared.user_message_id == USER_MESSAGE
     assert prepared.request_id == REQUEST
-    assert prepared.run_id == RUN
+    assert not hasattr(prepared, "run_id")
     assert prepared.idempotent is True
     assert prepared.status == "running"
     assert db.added == []
@@ -187,7 +186,8 @@ def test_agent_timeout_keeps_message_recoverable(monkeypatch):
         run_type="chat",
     )
 
-    assert prepared.run_id is not None
+    assert not hasattr(prepared, "run_id")
+    assert "run_id" not in created[-1].meta
     assert created[-1].status == "queued"
     assert created[-1].submission_status == "unknown"
     assert created[-1].submission_attempts == 1
@@ -258,63 +258,62 @@ def _recovery_db():
     return db
 
 
-def _run_info(status="running"):
-    return RunInfo(
-        run_id=RUN,
-        tenant_id=TENANT,
-        user_id=USER,
-        conversation_id=CONV,
-        message_id=MESSAGE,
-        run_type="chat",
-        status=status,
-        attempt=1,
-    )
-
-
-def test_recovery_confirms_existing_run_without_recreating(monkeypatch):
+def test_recovery_replays_idempotent_create(monkeypatch):
     db = _recovery_db()
     monkeypatch.setattr(submission_recovery, "tenant_scope", _scope(db))
+    calls = []
 
     class Agent:
-        def __init__(self):
-            self.created = 0
+        def create_run(self, run_type, payload):
+            calls.append((run_type, payload))
+            return RunCreateResponse(message_id=MESSAGE, status="running", idempotent=True)
 
-        def get_run(self, *_args):
-            return _run_info()
-
-        def create_run(self, *_args):
-            self.created += 1
-            raise AssertionError("existing run must not be recreated")
-
-    agent = Agent()
-    assert submission_recovery.recover_submission(TENANT, USER, MESSAGE, client=agent)
-    assert agent.created == 0
+    assert submission_recovery.recover_submission(TENANT, USER, MESSAGE, client=Agent())
+    assert len(calls) == 1
+    assert calls[0][0] == "chat"
+    assert calls[0][1].request_id == REQUEST
+    assert calls[0][1].creation_reason == "new_turn"
+    assert "run_id" not in calls[0][1].model_dump()
     assert db.assistant.submission_status == "delivered"
     assert db.assistant.status == "running"
 
 
-def test_recovery_recreates_absent_run_with_original_ids(monkeypatch):
+def test_recovery_creates_missing_run_without_run_id(monkeypatch):
     db = _recovery_db()
+    db.assistant.meta.pop("run_id")
     monkeypatch.setattr(submission_recovery, "tenant_scope", _scope(db))
     captured = {}
 
     class Agent:
-        def get_run(self, *_args):
-            return None
-
         def create_run(self, run_type, payload):
             captured.update(run_type=run_type, payload=payload)
-            return RunCreateResponse(run_id=payload.run_id, message_id=payload.message_id)
+            return RunCreateResponse(message_id=payload.message_id)
 
     assert submission_recovery.recover_submission(TENANT, USER, MESSAGE, client=Agent())
     payload = captured["payload"]
     assert captured["run_type"] == "chat"
     assert payload.request_id == REQUEST
-    assert payload.run_id == RUN
+    assert payload.creation_reason == "new_turn"
     assert payload.message_id == MESSAGE
     assert payload.conversation_id == CONV
     assert payload.question == "原问题"
+    assert "run_id" not in payload.model_dump()
     assert db.assistant.submission_status == "delivered"
+
+
+def test_recovery_infers_user_retry_for_legacy_message(monkeypatch):
+    db = _recovery_db()
+    db.assistant.meta["retry_count"] = 1
+    monkeypatch.setattr(submission_recovery, "tenant_scope", _scope(db))
+    captured = {}
+
+    class Agent:
+        def create_run(self, run_type, payload):
+            captured["payload"] = payload
+            return RunCreateResponse(message_id=MESSAGE, idempotent=True)
+
+    assert submission_recovery.recover_submission(TENANT, USER, MESSAGE, client=Agent())
+    assert captured["payload"].creation_reason == "user_retry"
 
 
 def test_recovery_unavailable_keeps_unknown_and_backs_off(monkeypatch):
@@ -322,7 +321,7 @@ def test_recovery_unavailable_keeps_unknown_and_backs_off(monkeypatch):
     monkeypatch.setattr(submission_recovery, "tenant_scope", _scope(db))
 
     class Agent:
-        def get_run(self, *_args):
+        def create_run(self, *_args):
             raise AgentServiceUnavailable("down")
 
     assert submission_recovery.recover_submission(TENANT, USER, MESSAGE, client=Agent()) is False
@@ -374,7 +373,7 @@ def test_duplicate_unknown_submission_attempts_recovery(monkeypatch):
 
     assert calls == [(TENANT, USER, MESSAGE)]
     assert prepared.idempotent is True
-    assert prepared.run_id == RUN
+    assert not hasattr(prepared, "run_id")
 
 
 def test_recovery_reconciles_terminal_run_result(monkeypatch):
@@ -383,8 +382,10 @@ def test_recovery_reconciles_terminal_run_result(monkeypatch):
     calls = []
 
     class Agent:
-        def get_run(self, *_args):
-            return _run_info("done")
+        def create_run(self, run_type, payload):
+            assert run_type == "chat"
+            assert payload.request_id == REQUEST
+            return RunCreateResponse(message_id=MESSAGE, status="done", idempotent=True)
 
     monkeypatch.setattr(
         "api_service.application.services.result_reconciliation.reconcile_message",
@@ -402,21 +403,23 @@ def test_retry_failed_message_reuses_rows_and_rotates_execution_ids():
     db.assistant.submission_status = "delivered"
     db.assistant.meta["turn"] = 3
     principal = SimpleNamespace(tenant_id=TENANT, user_id=USER)
-    request_id, run_id = uuid.uuid4(), uuid.uuid4()
+    request_id = uuid.uuid4()
 
-    prepared, payload = chat._prepare_retry(db, principal, MESSAGE, request_id, run_id)
+    prepared, payload = chat._prepare_retry(db, principal, MESSAGE, request_id)
 
     assert prepared.message_id == MESSAGE
     assert prepared.user_message_id == USER_MESSAGE
     assert prepared.conversation_id == CONV
-    assert prepared.run_id == run_id
+    assert not hasattr(prepared, "run_id")
     assert payload.request_id == request_id
+    assert payload.creation_reason == "user_retry"
     assert payload.message_id == MESSAGE
     assert payload.question == "原问题"
     assert db.assistant.request_id == request_id
     assert db.assistant.status == "queued"
     assert db.assistant.submission_status == "pending"
-    assert db.assistant.meta["previous_run_id"] == str(RUN)
+    assert "run_id" not in db.assistant.meta
+    assert "previous_run_id" not in db.assistant.meta
     assert db.user.client_request_id == "client-1"
     assert db.added == []
 
@@ -432,7 +435,6 @@ def test_retry_active_message_returns_conflict():
             db,
             SimpleNamespace(tenant_id=TENANT, user_id=USER),
             MESSAGE,
-            uuid.uuid4(),
             uuid.uuid4(),
         )
 
@@ -469,14 +471,24 @@ def test_frontend_retry_uses_original_message_endpoint():
     assert "async function sendQuestion(rawQuestion)" in source
 
 
+def test_worker_lease_failure_copy_points_to_in_place_retry():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "services/agent-service/agent_service/infrastructure/queue/run_queue.py").read_text(encoding="utf-8")
+    assert "回答生成中断，可在原位置重试。" in source
+    assert "执行中断，可在原位置重试。" in source
+    assert "请重新提问" not in source
+
+
 @pytest.mark.asyncio
 async def test_watch_unknown_submission_reports_retryable_error(monkeypatch):
     monkeypatch.setattr(chat, "recover_submission", lambda *_args: False)
     prepared = chat.PreparedTurn(
         conversation_id=CONV,
         message_id=MESSAGE,
+        request_id=REQUEST,
         turn=1,
-        run_id=RUN,
         submission_status="unknown",
     )
 
