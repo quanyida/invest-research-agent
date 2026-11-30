@@ -35,19 +35,20 @@ Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/
 - 连接账号：`invest_agent`（只能连 `invest_agent`）
 - Engine / Session：`agent_service/infrastructure/database/session.py::agent_engine` / `AgentSessionLocal`
 - ORM Base：`agent_service/infrastructure/database/models.py::AgentBase`
-- 迁移：`infra/sql/agent/001…011`（010 为 `run_events` 通知触发器，011 为按消息查最新 run 的索引）
+- 迁移：`infra/sql/agent/001…012`（010 为 `run_events` 通知触发器，011 为按消息查最新 run 的索引，012 为结构化记忆条目表）
 
 | 表 | 说明 | 实现 | RLS |
 |---|---|---|---|
 | `chat_runs` | Run + 队列（lease/attempt/worker_id/run_type/request_id/`question`/`turn`） | 原生 SQL（`run_queue.py`） | 无（查询必须显式带 `tenant_id`） |
 | `session_events` | 执行事件（delta/snapshot/tool/evidence/verify/usage/done/error，含 `expires_at`）；插入提交时触发器 `pg_notify('run_events', run_id)` | 原生 SQL | FORCE |
 | `conversation_memories` | 会话记忆 / AgentState（`agent_state`、版本、`last_processed_message_id`） | 原生 SQL（`agent_state_store.py`） | FORCE |
+| `conversation_memory_items` | 结构化长期记忆条目（hypothesis/conclusion/scope/open_question/decision，含状态、来源锚点与 `dedupe_key`） | 原生 SQL（`memory_items.py`） | FORCE |
 | `run_results` | 终态最终结果（answer / usage / meta / turn / artifact_id） | 原生 SQL（`persist.py`） | FORCE |
 | `evidence` | 证据 | ORM / 原生写入 | FORCE |
 | `tool_calls` | 工具调用审计 | ORM | FORCE |
 | `llm_calls` | LLM 调用审计 | ORM | FORCE |
 
-Agent DB 的 7 张表**没有任何外键**：`conversation_id` / `message_id` 只是业务关联 ID，
+Agent DB 的 8 张表**没有任何外键**：`conversation_id` / `message_id` 只是业务关联 ID，
 完整性由写入方保证。Research Plan / Report / Artifact 目前存于 evidence/state，尚未单独建表。
 
 ### 混放问题的解决状态（阶段 5）
