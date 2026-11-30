@@ -158,19 +158,20 @@ def _write_memory_items(
     question: str,
     answer: str,
     status: str,
+    attempt: int,
 ) -> int:
     """Best-effort structured memory write; never break the turn transaction."""
     if status not in {"done", "degraded"} or not (answer or "").strip():
         return 0
-    drafts = extract_memory_items(
-        question,
-        answer,
-        run_id=run_id,
-        message_id=message_id,
-    )
-    if not drafts:
-        return 0
     try:
+        drafts = extract_memory_items(
+            question,
+            answer,
+            run_id=run_id,
+            message_id=message_id,
+        )
+        if not drafts:
+            return 0
         with db.begin_nested():
             return upsert_items(
                 db,
@@ -182,7 +183,10 @@ def _write_memory_items(
             )
     except Exception:
         logger.exception(
-            "structured memory write failed for conversation %s", conversation_id
+            "structured memory write failed for conversation %s run=%s attempt=%s",
+            conversation_id,
+            run_id,
+            attempt,
         )
         return 0
 
@@ -346,6 +350,7 @@ def persist_turn(
                     question=question,
                     answer=answer,
                     status=status,
+                    attempt=attempt,
                 )
             if not run_finalized:
                 raise RunFenced(

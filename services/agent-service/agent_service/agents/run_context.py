@@ -24,6 +24,7 @@ class RunContext:
     collector: EvidenceCollector
     prefetch_block: str = ""
     prefetch_info: dict[str, Any] | None = None
+    memory_items_block: str = ""
 
 def build_run_context(run: Any, settings: Settings, gateway: IfindGateway) -> RunContext:
     plan = Plan(

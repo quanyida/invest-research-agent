@@ -44,6 +44,8 @@ class Settings:
     history_turns: int
     memory_summary_trigger_turns: int
     memory_summary_max_chars: int
+    memory_items_max_items: int
+    memory_items_max_chars: int
     ifind_raw_passthrough: bool
     tool_result_limit: int
     run_queue_poll_seconds: float
@@ -120,6 +122,8 @@ def get_settings() -> Settings:
         memory_summary_max_chars=max(
             1000, env_int("MEMORY_SUMMARY_MAX_CHARS", 4000)
         ),
+        memory_items_max_items=max(0, env_int("MEMORY_ITEMS_MAX_ITEMS", 20)),
+        memory_items_max_chars=max(0, env_int("MEMORY_ITEMS_MAX_CHARS", 1500)),
         ifind_raw_passthrough=env_bool("IFIND_RAW_PASSTHROUGH", True),
         tool_result_limit=env_int("TOOL_RESULT_LIMIT", 32000),
         run_queue_poll_seconds=env_float("RUN_QUEUE_POLL_SECONDS", 0.05),

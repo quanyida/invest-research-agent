@@ -302,3 +302,127 @@ def invalidate_summary_items(
         " and source_summary_version <= :through_turn",
         {"through_turn": int(through_turn)},
     )
+# ---------------------------------------------------------------------------
+# Phase 4d：上下文组装（只渲染 ACTIVE 条目，受条目数和字符预算限制）
+# ---------------------------------------------------------------------------
+
+KIND_ORDER = (
+    KIND_SCOPE,
+    KIND_CONCLUSION,
+    KIND_HYPOTHESIS,
+    KIND_DECISION,
+    KIND_OPEN_QUESTION,
+)
+
+KIND_LABELS = {
+    KIND_SCOPE: "研究口径",
+    KIND_CONCLUSION: "重要结论",
+    KIND_HYPOTHESIS: "研究假设",
+    KIND_DECISION: "决策/建议",
+    KIND_OPEN_QUESTION: "未决问题",
+}
+
+DEFAULT_INJECT_MAX_ITEMS = 20
+DEFAULT_INJECT_MAX_CHARS = 1500
+MAX_INJECT_ITEM_CHARS = 400
+MEMORY_BLOCK_HEADER = "【结构化记忆（仅 ACTIVE，带来源锚点）】"
+
+def _clip_injected(text: str, limit: int) -> str:
+    text = _normalize_content(text)
+    if len(text) <= limit:
+        return text
+    window = text[:limit]
+    cut = max(
+        (match.end() for match in re.finditer(r"[。！？!?；;]", window)),
+        default=0,
+    )
+    if cut >= limit // 2:
+        return window[:cut].strip()
+    return window.rstrip() + "…"
+
+def render_memory_block(
+    items: Iterable[dict[str, Any]],
+    *,
+    max_items: int = DEFAULT_INJECT_MAX_ITEMS,
+    max_chars: int = DEFAULT_INJECT_MAX_CHARS,
+    include_summary_derived: bool = True,
+) -> tuple[str, dict[str, Any]]:
+    """把 ACTIVE 条目渲染成系统提示里的结构化记忆块。
+
+    只做确定性截断：按 kind 分组、按去重键去重、受条目数和字符预算限制。
+    返回 ``(block, stats)``，``stats`` 可直接写入 run meta 做观测。
+    """
+    max_items = max(0, int(max_items))
+    max_chars = max(0, int(max_chars))
+    stats: dict[str, Any] = {
+        "active_count": 0,
+        "injected_count": 0,
+        "chars": 0,
+        "skipped_summary_derived": 0,
+        "truncated": False,
+    }
+    if max_items == 0 or max_chars == 0:
+        return "", stats
+
+    selected: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for item in items or []:
+        status = str(item.get("status") or STATUS_ACTIVE).upper()
+        if status != STATUS_ACTIVE:
+            continue
+        stats["active_count"] += 1
+        if not include_summary_derived and item.get("source_summary_version") is not None:
+            stats["skipped_summary_derived"] += 1
+            continue
+        kind = str(item.get("kind") or "")
+        if kind not in MEMORY_ITEM_KINDS:
+            continue
+        content = _clip_injected(str(item.get("content") or ""), MAX_INJECT_ITEM_CHARS)
+        if not content:
+            continue
+        key = str(item.get("dedupe_key") or dedupe_key(kind, content))
+        if key in seen:
+            continue
+        seen.add(key)
+        selected.append((kind, content))
+
+    if not selected:
+        return "", stats
+
+    grouped: dict[str, list[str]] = {kind: [] for kind in KIND_ORDER}
+    for kind, content in selected:
+        grouped[kind].append(content)
+
+    lines = [MEMORY_BLOCK_HEADER]
+    injected = 0
+    for kind in KIND_ORDER:
+        contents = grouped.get(kind) or []
+        if not contents:
+            continue
+        lines.append(f"- {KIND_LABELS[kind]}：")
+        for content in contents:
+            if injected >= max_items:
+                stats["truncated"] = True
+                break
+            candidate = f"  - {content}"
+            joined = "\n".join([*lines, candidate])
+            if len(joined) > max_chars:
+                prefix = "\n".join(lines)
+                overhead = len("\n  - ") + 1
+                remaining = max_chars - len(prefix) - overhead
+                if remaining > 8:
+                    lines.append(f"  - {content[:remaining].rstrip()}…")
+                    injected += 1
+                stats["truncated"] = True
+                break
+            lines.append(candidate)
+            injected += 1
+        if injected >= max_items:
+            break
+
+    if injected == 0:
+        return "", stats
+    block = "\n".join(lines)
+    stats["injected_count"] = injected
+    stats["chars"] = len(block)
+    return block, stats

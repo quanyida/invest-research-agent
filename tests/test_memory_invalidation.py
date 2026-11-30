@@ -267,6 +267,12 @@ def test_invalidate_endpoint_marks_dirty(monkeypatch):
             return True
 
     monkeypatch.setattr(internal_api, "AgentStateStore", Store)
+
+    def _items(tenant_id, user_id, conversation_id, reason):
+        captured["items"] = (tenant_id, user_id, conversation_id, reason)
+        return 2
+
+    monkeypatch.setattr(internal_api, "_invalidate_structured_memory_items", _items)
     request = SimpleNamespace(
         headers={
             "x-internal-token": TOKEN,
@@ -282,12 +288,11 @@ def test_invalidate_endpoint_marks_dirty(monkeypatch):
     )
 
     assert result.invalidated is True
-    assert captured == {
-        "tenant": TENANT,
-        "user": USER,
-        "conversation": CONV,
-        "reason": "conversation_deleted",
-    }
+    assert captured["tenant"] == TENANT
+    assert captured["user"] == USER
+    assert captured["conversation"] == CONV
+    assert captured["reason"] == "conversation_deleted"
+    assert captured["items"] == (TENANT, USER, CONV, "conversation_deleted")
 
 
 def test_agent_client_invalidate_memory_request():
@@ -416,3 +421,76 @@ def test_new_turn_does_not_invalidate_existing_memory(monkeypatch):
     response = internal_api._create_run(request, payload, "chat")
 
     assert response.idempotent is False
+class _ItemSession:
+    def __init__(self, rowcount: int = 3) -> None:
+        self.rowcount = rowcount
+        self.calls: list[tuple[str, dict]] = []
+
+    def execute(self, stmt, params=None):
+        self.calls.append((str(stmt), dict(params or {})))
+        return SimpleNamespace(rowcount=self.rowcount)
+
+def _item_scope(fake):
+    @contextmanager
+    def scope(_tenant_id, _user_id):
+        yield fake
+
+    return scope
+
+def test_invalidate_structured_memory_items_marks_active_items(monkeypatch):
+    fake = _ItemSession(rowcount=3)
+    monkeypatch.setattr(internal_api, "tenant_scope", _item_scope(fake))
+
+    count = internal_api._invalidate_structured_memory_items(
+        TENANT, USER, CONV, "conversation_deleted"
+    )
+
+    assert count == 3
+    sql, params = fake.calls[0]
+    assert "update conversation_memory_items" in sql.lower()
+    assert "status = 'INVALIDATED'" in sql
+    assert params["conversation_id"] == str(CONV)
+    assert params["reason"] == "conversation_deleted"
+
+def test_invalidate_structured_memory_items_is_best_effort(monkeypatch):
+    @contextmanager
+    def broken(_tenant_id, _user_id):
+        raise RuntimeError("agent db down")
+        yield
+
+    monkeypatch.setattr(internal_api, "tenant_scope", broken)
+
+    assert internal_api._invalidate_structured_memory_items(
+        TENANT, USER, CONV, "conversation_deleted"
+    ) == 0
+
+def test_summary_rebuild_invalidates_summary_derived_items(monkeypatch):
+    fake = _ItemSession(rowcount=4)
+    monkeypatch.setattr(
+        agentscope_runtime, "agent_tenant_scope", _item_scope(fake)
+    )
+
+    count = agentscope_runtime._invalidate_summary_derived_memory(
+        TENANT, USER, CONV, 7
+    )
+
+    assert count == 4
+    sql, params = fake.calls[0]
+    assert "conversation_memory_items" in sql
+    assert "source_summary_version <= :through_turn" in sql
+    assert params["through_turn"] == 7
+    assert params["reason"] == "memory_rebuild"
+
+def test_summary_rebuild_without_cursor_is_noop(monkeypatch):
+    @contextmanager
+    def unexpected(_tenant_id, _user_id):
+        pytest.fail("no session expected for through_turn=0")
+        yield
+
+    monkeypatch.setattr(
+        agentscope_runtime, "agent_tenant_scope", unexpected
+    )
+
+    assert agentscope_runtime._invalidate_summary_derived_memory(
+        TENANT, USER, CONV, 0
+    ) == 0

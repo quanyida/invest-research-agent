@@ -19,6 +19,15 @@ from agent_service.agents.context_pruning import ContextPruningMiddleware
 from agent_service.agents.context_probe import ContextProbeMiddleware
 from agent_service.agents.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
 from agent_service.clients.history_client import load_history_turns
+from agent_service.memory.memory_items import (
+    DEFAULT_INJECT_MAX_CHARS,
+    DEFAULT_INJECT_MAX_ITEMS,
+    MAX_LIST_LIMIT,
+    invalidate_summary_items,
+    list_active_items,
+    render_memory_block,
+)
+from agent_service.infrastructure.database.session import agent_tenant_scope
 from agent_service.memory.history_context import (
     SUMMARY_MERGE_SYSTEM_PROMPT,
     SUMMARY_SYSTEM_PROMPT,
@@ -48,6 +57,7 @@ from agent_service.memory.agent_state_store import (
     mark_rebuild_pending,
     mark_summary_failure,
     memory_status,
+    memory_usable,
     rebuild_pending,
     record_saved_turn,
     reset_turn_marks,
@@ -163,6 +173,80 @@ def _timeout_fallback(
     return digest_answer(evidences, reason), "timeout", "TIMEOUT"
 
 
+
+def _invalidate_summary_derived_memory(
+    tenant_id: Any,
+    user_id: Any,
+    conversation_id: Any,
+    through_turn: int,
+    reason: str = "memory_rebuild",
+) -> int:
+    """旧摘要被重建后，使引用旧摘要版本的条目不生效。"""
+    through = int(through_turn or 0)
+    if through <= 0:
+        return 0
+    try:
+        with agent_tenant_scope(tenant_id, user_id) as db:
+            return invalidate_summary_items(
+                db, conversation_id, through, reason
+            )
+    except Exception:
+        logger.exception(
+            "summary-derived memory invalidation failed for conversation %s",
+            conversation_id,
+        )
+        return 0
+
+def _load_structured_memory(
+    settings: Any,
+    tenant_id: Any,
+    user_id: Any,
+    conversation_id: Any,
+    include_summary_derived: bool,
+) -> dict[str, Any]:
+    """读取 ACTIVE 条目并渲染上下文块；失败不阻塞本轮执行。"""
+    max_items = max(
+        0,
+        int(getattr(settings, "memory_items_max_items", DEFAULT_INJECT_MAX_ITEMS)),
+    )
+    max_chars = max(
+        0,
+        int(getattr(settings, "memory_items_max_chars", DEFAULT_INJECT_MAX_CHARS)),
+    )
+    info: dict[str, Any] = {
+        "status": "ok",
+        "active_count": 0,
+        "injected_count": 0,
+        "chars": 0,
+        "skipped_summary_derived": 0,
+        "truncated": False,
+    }
+    if max_items <= 0 or max_chars <= 0:
+        info["status"] = "disabled"
+        return info
+    try:
+        with agent_tenant_scope(tenant_id, user_id) as db:
+            rows = list_active_items(
+                db,
+                conversation_id,
+                limit=min(MAX_LIST_LIMIT, max(1, max_items * 4)),
+            )
+    except Exception:
+        logger.exception(
+            "structured memory load failed for conversation %s",
+            conversation_id,
+        )
+        info["status"] = "unavailable"
+        return info
+    block, stats = render_memory_block(
+        rows,
+        max_items=max_items,
+        max_chars=max_chars,
+        include_summary_derived=include_summary_derived,
+    )
+    info.update(stats)
+    info["block"] = block
+    return info
 
 class AgentScopeRunner:
     """Single AgentScope runtime for one chat turn."""
@@ -857,6 +941,9 @@ class AgentScopeRunner:
             run.user_id,
             run.conversation_id,
         )
+        previous_summary_through = (
+            summary_through(state) if state is not None else 0
+        )
         state_rebuilt = state is None
         rebuild_reason = "state_missing" if state_rebuilt else ""
         loaded_released = 0
@@ -951,6 +1038,31 @@ class AgentScopeRunner:
         else:
             mark_gap(state, gap_turns)
 
+        summary_items_invalidated = 0
+        if state_rebuilt:
+            through_turn = previous_summary_through
+            if through_turn <= 0:
+                through_turn = max(0, ctx.turn - 1)
+            if through_turn > 0:
+                summary_items_invalidated = await asyncio.to_thread(
+                    _invalidate_summary_derived_memory,
+                    run.tenant_id,
+                    run.user_id,
+                    run.conversation_id,
+                    through_turn,
+                )
+        structured_memory = await asyncio.to_thread(
+            _load_structured_memory,
+            self.settings,
+            run.tenant_id,
+            run.user_id,
+            run.conversation_id,
+            memory_usable(state),
+        )
+        ctx.memory_items_block = str(
+            structured_memory.pop("block", "") or ""
+        )
+
         meta: dict[str, Any] = {
             "engine": "agentscope",
             "conversation_id": str(run.conversation_id),
@@ -988,6 +1100,8 @@ class AgentScopeRunner:
             "agent_state_summary_through_turn": summary_through(state),
             "agent_state_context_turns": rebuild_info.get("recent_turns", []),
             "agent_state_loaded_released_blocks": loaded_released,
+            "memory_items": structured_memory,
+            "memory_items_invalidated": summary_items_invalidated,
             "stream_mode": self.settings.answer_stream_mode,
             "context": {
                 "size": self.settings.llm_context_size,

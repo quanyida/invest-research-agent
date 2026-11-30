@@ -316,6 +316,16 @@ def build_agent_system_prompt(ctx: Any) -> str:
     ) or "（本轮无可用工具）"
     raw_mode = bool(getattr(getattr(ctx, "settings", None), "ifind_raw_passthrough", False))
     prefetch_block = str(getattr(ctx, "prefetch_block", "") or "").strip()
+    memory_block = str(getattr(ctx, "memory_items_block", "") or "").strip()
+    memory_section = ""
+    if memory_block:
+        memory_section = (
+            "\n\n【结构化记忆】\n"
+            + memory_block
+            + "\n- 以上条目来自本会话此前的明确结论、假设、研究口径和未决问题；"
+            "与近期原文或本轮新证据冲突时，以近期原文/新证据为准；"
+            "它们只用于理解上下文，不是本轮事实来源。"
+        )
     prefetch_section = ""
     if prefetch_block:
         prefetch_section = (
@@ -334,6 +344,7 @@ def build_agent_system_prompt(ctx: Any) -> str:
             + "\n\n"
             + header
             + prefetch_section
+            + memory_section
             + RAW_AGENT_REACT_RULES.format(turn=turn)
             + AGENT_TOOL_RULES
         )
@@ -347,6 +358,7 @@ def build_agent_system_prompt(ctx: Any) -> str:
         + "\n\n"
         + header
         + prefetch_section
+        + memory_section
         + AGENT_REACT_RULES.format(turn=turn)
         + AGENT_TOOL_RULES
     )

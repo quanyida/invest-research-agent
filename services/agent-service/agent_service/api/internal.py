@@ -6,6 +6,7 @@ API Service 只能通过这里创建 run、查询状态/结果、订阅事件，
 from __future__ import annotations
 
 import asyncio
+import logging
 import secrets
 import uuid
 from typing import Any
@@ -16,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 
 from agent_service.infrastructure.queue import run_queue
 from agent_service.memory.agent_state_store import AgentStateStore
+from agent_service.memory.memory_items import invalidate_conversation_items
 from agent_service.sse.gateway import _replay_run, _resolve_cursor
 from agent_service.core.config import get_settings
 from agent_service.infrastructure.database.session import agent_tenant_scope as tenant_scope
@@ -31,6 +33,8 @@ from packages.contracts import (
 )
 
 router = APIRouter(prefix="/internal/v1", tags=["internal"])
+
+logger = logging.getLogger(__name__)
 
 _SSE_HEADERS = {
     "Cache-Control": "no-cache, no-transform",
@@ -186,6 +190,23 @@ def create_chat_run(payload: RunCreateRequest, request: Request) -> RunCreateRes
 def create_research_run(payload: RunCreateRequest, request: Request) -> RunCreateResponse:
     return _create_run(request, payload, "research")
 
+def _invalidate_structured_memory_items(
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    conversation_id: uuid.UUID,
+    reason: str,
+) -> int:
+    """会话删除时同步失效结构化条目；失败只记日志，不阻塞删除。"""
+    try:
+        with tenant_scope(tenant_id, user_id) as db:
+            return invalidate_conversation_items(db, conversation_id, reason)
+    except Exception:
+        logger.exception(
+            "structured memory invalidation failed for conversation %s",
+            conversation_id,
+        )
+        return 0
+
 @router.post(
     "/conversations/{conversation_id}/memory/invalidate",
     response_model=MemoryInvalidateResponse,
@@ -195,10 +216,16 @@ def invalidate_conversation_memory(
     payload: MemoryInvalidateRequest,
     request: Request,
 ) -> MemoryInvalidateResponse:
-    """?????? Agent ?????????????????????"""
+    """将 AgentState 与结构化条目一并标记失效。"""
     tenant_id, user_id = _scope(request)
     store = AgentStateStore(get_settings())
     invalidated = store.mark_dirty(
+        tenant_id,
+        user_id,
+        conversation_id,
+        payload.reason,
+    )
+    _invalidate_structured_memory_items(
         tenant_id,
         user_id,
         conversation_id,
