@@ -11,6 +11,7 @@ import httpx
 from api_service.core.config import get_settings
 from packages.contracts import (
     EvidenceList,
+    MemoryInvalidateResponse,
     RunCreateRequest,
     RunCreateResponse,
     RunInfo,
@@ -133,6 +134,24 @@ class AgentClient:
             json_body=payload.model_dump(mode="json"),
         )
         return RunCreateResponse.model_validate(response.json())
+
+    def invalidate_memory(
+        self,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
+        conversation_id: uuid.UUID,
+        *,
+        reason: str,
+    ) -> bool:
+        """??????? Agent ?????????????????????"""
+        response = self._request(
+            "POST",
+            f"/internal/v1/conversations/{conversation_id}/memory/invalidate",
+            headers=self._scope_headers(tenant_id, user_id),
+            json_body={"reason": reason},
+        )
+        payload = MemoryInvalidateResponse.model_validate(response.json())
+        return payload.invalidated
 
     def get_result_by_message(
         self,

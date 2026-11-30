@@ -271,4 +271,17 @@ def delete_conversation(conversation_id: uuid.UUID, request: Request) -> dict:
             raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "会话不存在"})
         conversation.deleted_at = datetime.now(timezone.utc)
         conversation.updated_at = conversation.deleted_at
+    try:
+        get_agent_client().invalidate_memory(
+            principal.tenant_id,
+            principal.user_id,
+            conversation_id,
+            reason="conversation_deleted",
+        )
+    except AgentServiceError:
+        logger.warning(
+            "agent memory invalidation failed for deleted conversation %s",
+            conversation_id,
+            exc_info=True,
+        )
     return {"ok": True}

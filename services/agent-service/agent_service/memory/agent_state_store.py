@@ -209,6 +209,73 @@ class AgentStateStore:
         except Exception:
             logger.exception("agent state save failed for conversation %s", conversation_id)
             return False
+
+    def mark_dirty(
+        self,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
+        conversation_id: uuid.UUID,
+        reason: str,
+    ) -> bool:
+        """Mark an existing memory DIRTY while holding the row lock.
+
+        Bumping ``agent_state_version`` under ``FOR UPDATE`` makes an in-flight
+        Worker's optimistic save fail, so a stale ACTIVE state cannot overwrite
+        the invalidation. Missing or unreadable memory is already rebuilt on the
+        next use, so it counts as successfully invalidated.
+        """
+        try:
+            with tenant_scope(tenant_id, user_id) as db:
+                row = db.execute(
+                    text(
+                        "select agent_state, agent_state_version "
+                        "from conversation_memories "
+                        "where conversation_id = :id for update"
+                    ),
+                    {"id": str(conversation_id)},
+                ).mappings().first()
+                if not row:
+                    return True
+                version = int(row.get("agent_state_version") or 0)
+                payload = row.get("agent_state") or {}
+                if (
+                    not isinstance(payload, dict)
+                    or not payload
+                    or int(payload.get("schema_version") or 0) != SCHEMA_VERSION
+                ):
+                    return True
+                raw_state = payload.get("state")
+                if not isinstance(raw_state, dict) or not raw_state:
+                    return True
+                try:
+                    state = AgentState.model_validate(raw_state)
+                except Exception:
+                    logger.exception(
+                        "agent state validate failed during invalidation for %s",
+                        conversation_id,
+                    )
+                    return True
+                if memory_status(state) == MEMORY_DIRTY:
+                    return True
+                mark_memory_dirty(state, reason)
+                new_payload = {
+                    "schema_version": SCHEMA_VERSION,
+                    "state": state.model_dump(mode="json"),
+                }
+                return save_state_in_session(
+                    db,
+                    tenant_id,
+                    user_id,
+                    conversation_id,
+                    new_payload,
+                    version,
+                )
+        except Exception:
+            logger.exception(
+                "agent state invalidation failed for conversation %s",
+                conversation_id,
+            )
+            return False
 TURNS_KEY = "agent_state_saved_turns"
 BASE_TURN_KEY = "agent_state_base_turn"
 TRACKING_KEY = "agent_state_turn_tracking"
@@ -221,6 +288,48 @@ SUMMARY_ERROR_KEY = "agent_state_summary_last_error"
 # turns advance the cursor and leave this list empty; a large backlog means an
 # unresolved gap already exists and a rebuild is the correct recovery.
 TRACK_BACKLOG_LIMIT = 1000
+
+MEMORY_STATUS_KEY = "agent_memory_status"
+MEMORY_REASON_KEY = "agent_memory_status_reason"
+MEMORY_ACTIVE = "ACTIVE"
+MEMORY_DIRTY = "DIRTY"
+MEMORY_REBUILDING = "REBUILDING"
+MEMORY_DEGRADED = "DEGRADED"
+MEMORY_FAILED = "FAILED"
+MEMORY_STATUSES = {
+    MEMORY_ACTIVE,
+    MEMORY_DIRTY,
+    MEMORY_REBUILDING,
+    MEMORY_DEGRADED,
+    MEMORY_FAILED,
+}
+
+def memory_status(state: AgentState) -> str:
+    """Return the memory usability state; legacy states without it are ACTIVE."""
+    value = str(state.middle_context.get(MEMORY_STATUS_KEY) or "").strip().upper()
+    return value if value in MEMORY_STATUSES else MEMORY_ACTIVE
+
+def memory_usable(state: AgentState) -> bool:
+    return memory_status(state) == MEMORY_ACTIVE
+
+def set_memory_status(
+    state: AgentState,
+    status: str,
+    *,
+    reason: str | None = None,
+) -> str:
+    value = str(status or "").strip().upper()
+    if value not in MEMORY_STATUSES:
+        raise ValueError(f"unknown memory status: {status!r}")
+    state.middle_context[MEMORY_STATUS_KEY] = value
+    if value == MEMORY_ACTIVE:
+        state.middle_context.pop(MEMORY_REASON_KEY, None)
+    elif reason:
+        state.middle_context[MEMORY_REASON_KEY] = str(reason)[:200]
+    return value
+
+def mark_memory_dirty(state: AgentState, reason: str) -> str:
+    return set_memory_status(state, MEMORY_DIRTY, reason=reason)
 
 def _saved_turns(context: dict[str, Any]) -> set[int]:
     saved: set[int] = set()

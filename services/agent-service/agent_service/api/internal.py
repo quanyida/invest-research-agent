@@ -15,12 +15,15 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.exc import IntegrityError
 
 from agent_service.infrastructure.queue import run_queue
+from agent_service.memory.agent_state_store import AgentStateStore
 from agent_service.sse.gateway import _replay_run, _resolve_cursor
 from agent_service.core.config import get_settings
 from agent_service.infrastructure.database.session import agent_tenant_scope as tenant_scope
 from packages.contracts import (
     EvidenceList,
     EvidenceRecord,
+    MemoryInvalidateRequest,
+    MemoryInvalidateResponse,
     RunCreateRequest,
     RunCreateResponse,
     RunInfo,
@@ -182,6 +185,26 @@ def create_chat_run(payload: RunCreateRequest, request: Request) -> RunCreateRes
 @router.post("/research-runs", response_model=RunCreateResponse)
 def create_research_run(payload: RunCreateRequest, request: Request) -> RunCreateResponse:
     return _create_run(request, payload, "research")
+
+@router.post(
+    "/conversations/{conversation_id}/memory/invalidate",
+    response_model=MemoryInvalidateResponse,
+)
+def invalidate_conversation_memory(
+    conversation_id: uuid.UUID,
+    payload: MemoryInvalidateRequest,
+    request: Request,
+) -> MemoryInvalidateResponse:
+    """?????? Agent ?????????????????????"""
+    tenant_id, user_id = _scope(request)
+    store = AgentStateStore(get_settings())
+    invalidated = store.mark_dirty(
+        tenant_id,
+        user_id,
+        conversation_id,
+        payload.reason,
+    )
+    return MemoryInvalidateResponse(invalidated=invalidated)
 
 @router.get("/evidence", response_model=EvidenceList)
 def list_evidence(request: Request, message_ids: str = Query(default="")) -> EvidenceList:

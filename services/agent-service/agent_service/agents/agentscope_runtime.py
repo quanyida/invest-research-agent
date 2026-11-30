@@ -35,6 +35,8 @@ from agent_service.memory.history_context import (
     wrap_summary,
 )
 from agent_service.memory.agent_state_store import (
+    MEMORY_ACTIVE,
+    MEMORY_DEGRADED,
     AgentStateStore,
     AgentStateTooLarge,
     clear_summary_failure,
@@ -45,9 +47,11 @@ from agent_service.memory.agent_state_store import (
     mark_gap,
     mark_rebuild_pending,
     mark_summary_failure,
+    memory_status,
     rebuild_pending,
     record_saved_turn,
     reset_turn_marks,
+    set_memory_status,
     set_summary_through,
     state_summary_text,
     state_was_truncated,
@@ -770,6 +774,8 @@ class AgentScopeRunner:
             skip_reason = "agent_unavailable"
         else:
             record_saved_turn(agent.state, ctx.turn)
+            if not meta.get("agent_state_rebuild_failed"):
+                set_memory_status(agent.state, MEMORY_ACTIVE)
             roll_info, roll_audits = await self._roll_summary(
                 run,
                 ctx,
@@ -855,6 +861,16 @@ class AgentScopeRunner:
         rebuild_reason = "state_missing" if state_rebuilt else ""
         loaded_released = 0
         gap_turns: list[int] = []
+        loaded_status = memory_status(state) if state is not None else MEMORY_ACTIVE
+        if state is not None and loaded_status != MEMORY_ACTIVE:
+            logger.warning(
+                "agent state for conversation %s is %s; rebuilding before use",
+                run.conversation_id,
+                loaded_status,
+            )
+            state = None
+            state_rebuilt = True
+            rebuild_reason = f"memory_{loaded_status.lower()}"
         if state is not None and rebuild_pending(state):
             logger.warning(
                 "agent state for conversation %s has a pending rebuild; retrying",
@@ -904,8 +920,17 @@ class AgentScopeRunner:
                 state.summary = summary
             if rebuild_info.get("rebuild_failed"):
                 mark_rebuild_pending(state, ctx.turn)
+                set_memory_status(
+                    state,
+                    MEMORY_DEGRADED,
+                    reason=";".join(
+                        str(item) for item in rebuild_info.get("rebuild_errors") or []
+                    )
+                    or "rebuild_failed",
+                )
             else:
                 reset_turn_marks(state, ctx.turn)
+                set_memory_status(state, MEMORY_ACTIVE)
                 summary_turns = [
                     int(item) for item in rebuild_info.get("summary_turns") or []
                 ]
