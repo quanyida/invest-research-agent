@@ -42,6 +42,8 @@ class Settings:
     agent_state_save: bool
     agent_state_max_kb: int
     history_turns: int
+    memory_summary_trigger_turns: int
+    memory_summary_max_chars: int
     ifind_raw_passthrough: bool
     tool_result_limit: int
     run_queue_poll_seconds: float
@@ -112,6 +114,12 @@ def get_settings() -> Settings:
         agent_state_save=env_bool("AGENT_STATE_SAVE", True),
         agent_state_max_kb=env_int("AGENT_STATE_MAX_KB", 512),
         history_turns=max(1, env_int("HISTORY_TURNS", 3)),
+        memory_summary_trigger_turns=max(
+            1, env_int("MEMORY_SUMMARY_TRIGGER_TURNS", 10)
+        ),
+        memory_summary_max_chars=max(
+            1000, env_int("MEMORY_SUMMARY_MAX_CHARS", 4000)
+        ),
         ifind_raw_passthrough=env_bool("IFIND_RAW_PASSTHROUGH", True),
         tool_result_limit=env_int("TOOL_RESULT_LIMIT", 32000),
         run_queue_poll_seconds=env_float("RUN_QUEUE_POLL_SECONDS", 0.05),
