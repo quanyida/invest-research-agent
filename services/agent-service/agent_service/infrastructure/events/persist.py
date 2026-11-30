@@ -10,6 +10,8 @@ from typing import Any
 from sqlalchemy import text
 
 from agent_service.memory.agent_state_store import save_state_in_session
+from agent_service.memory.item_extraction import extract_memory_items
+from agent_service.memory.memory_items import upsert_items
 from agent_service.infrastructure.database.session import agent_tenant_scope as tenant_scope
 from agent_service.infrastructure.database.models import Evidence, LlmCall, ToolCall
 from packages.tool_meta.channels import resolve_channel
@@ -145,6 +147,46 @@ def _tool_rows(
         )
     return rows
 
+def _write_memory_items(
+    db,
+    *,
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    conversation_id: uuid.UUID,
+    message_id: uuid.UUID,
+    run_id: uuid.UUID,
+    question: str,
+    answer: str,
+    status: str,
+) -> int:
+    """Best-effort structured memory write; never break the turn transaction."""
+    if status not in {"done", "degraded"} or not (answer or "").strip():
+        return 0
+    drafts = extract_memory_items(
+        question,
+        answer,
+        run_id=run_id,
+        message_id=message_id,
+    )
+    if not drafts:
+        return 0
+    try:
+        with db.begin_nested():
+            return upsert_items(
+                db,
+                tenant_id,
+                user_id,
+                conversation_id,
+                drafts,
+                run_id=run_id,
+            )
+    except Exception:
+        logger.exception(
+            "structured memory write failed for conversation %s", conversation_id
+        )
+        return 0
+
+
 def persist_turn(
     *,
     tenant_id: uuid.UUID,
@@ -171,9 +213,8 @@ def persist_turn(
 
     阶段 3 起不再写 API 侧的 ``messages`` / ``conversations`` / ``usage_daily``：
     最终回答落进 ``run_results``，由 API Service 按 run_id 幂等回填。
-    ``question`` 仅为保持调用方签名一致而保留。
+    ``question`` 仅用于结构化记忆抽取（如研究口径），不写入 run_results。
     """
-    del question
     token_prompt = sum(int(item.get("prompt_tokens") or 0) for item in llm_audits)
     token_completion = sum(int(item.get("completion_tokens") or 0) for item in llm_audits)
     usage_payload = {
@@ -294,6 +335,17 @@ def persist_turn(
                         "usage": json.dumps(usage_payload, ensure_ascii=False),
                         "meta": json.dumps(json_safe(meta or {}), ensure_ascii=False),
                     },
+                )
+                _write_memory_items(
+                    db,
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    conversation_id=conversation_id,
+                    message_id=message_id,
+                    run_id=run_id,
+                    question=question,
+                    answer=answer,
+                    status=status,
                 )
             if not run_finalized:
                 raise RunFenced(
