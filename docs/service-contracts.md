@@ -62,6 +62,25 @@
 `GET /internal/v1/runs/by-message/{message_id}` —— 返回最新一次尝试；不存在时 404。
 API 会话列表用它判断 pending 消息是否还有对应任务。
 
+### 失效会话记忆
+
+`POST /internal/v1/conversations/{conversation_id}/memory/invalidate`
+
+API Service 在软删除会话并提交后调用，将对应 `conversation_memories` 标记为 DIRTY；
+记忆不存在或不可解析时直接返回成功（下一次使用本来就会重建）。
+
+```json
+{"reason": "conversation_deleted"}
+```
+
+返回：
+
+```json
+{"invalidated": true}
+```
+
+- 行存在时在 `FOR UPDATE` 下写回 DIRTY 并递增 `agent_state_version`，使在途 Worker 的乐观保存失败，避免旧 ACTIVE 状态覆盖失效标记。
+- 通知失败不阻塞删除；下一次使用该会话时 `AgentScopeRunner.stream()` 会因非 ACTIVE 状态触发重建。
 ### 批量查询证据
 
 `GET /internal/v1/evidence?message_ids=<uuid,uuid,...>`
