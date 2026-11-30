@@ -298,7 +298,6 @@ def test_watch_run_emits_detach_marker(monkeypatch):
             yield SseEvent(id=1, event="delta", data={"text": "a"})
 
     monkeypatch.setattr(chat, "get_agent_client", lambda: _Agent())
-    monkeypatch.setattr(chat, "reconcile_message", lambda *a, **k: False)
     principal = SimpleNamespace(tenant_id=TENANT, user_id=USER)
     prepared = PreparedTurn(
         conversation_id=CONV,

@@ -15,7 +15,8 @@ def require_principal(request: Request) -> Principal:
         principal = resolve_session(db, token)
         if principal is None:
             raise HTTPException(status_code=401, detail={"code": "UNAUTHORIZED", "message": "登录已过期"})
-        touch_session(db, token)
+        if request.method.upper() not in {"GET", "HEAD", "OPTIONS"}:
+            touch_session(db, token)
     return principal
 
 

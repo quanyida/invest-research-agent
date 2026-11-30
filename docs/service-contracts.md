@@ -164,9 +164,13 @@ Agent 只在记忆初始化、损坏或缺口重建时调用；正常对话不�
 - 失败态：`failed` / `error` / `cancelled` 走统一失败 payload，保留 `run_type` 等展示元数据；
   公开输出过滤历史 Run ID，用户可从消息级 SSE 回放已生成的部分。
 - 对账补偿：API 启动 `_reconcile_loop()`，默认每 30s 调用 **API DB 本地函数**
-  `pending_reconcile_messages()`（`infra/sql/api/007_reconcile.sql`，owner `invest_auth`，
-  仅授予 `invest_api`）扫出仍停在 `queued` / `running` 的消息；Agent 不可用时跳过，不误删用户消息。
-  拆库后该函数仍留在 API 库，Agent 不参与跨租户扫描，也不再跨库调用。
+  `pending_reconcile_messages()`（`infra/sql/api/007_reconcile.sql`）扫描未终态消息，再通过
+  `pending_orphan_messages()`（`infra/sql/api/010_orphan_reconcile.sql`）检查超时 running 消息。
+  两个函数 owner 均为 `invest_auth`，仅授予 `invest_api`；Agent 不可用或 Run 仍存在时跳过，
+  只有 Agent 确认 Run 不存在才标记 `CHAT_ORPHANED`。GET 与 SSE 读路径不触发对账。
+- 状态写入：助手 Message 的 `status` / `submission_status` 统一经
+  `application/services/message_state.py` 应用，`domain/message_status.py` 只做纯状态转换；
+  所有异步写回都校验 `request_id`，旧 attempt 的迟到事件不能覆盖新 attempt。
 
 ## 四、边界规则
 

@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 
 from api_service.api.routes import chat
-from api_service.application.services import submission_recovery
+from api_service.application.services import message_state, submission_recovery
 from api_service.clients.agent_client import AgentServiceError, AgentServiceUnavailable
 from packages.contracts import RunCreateResponse
 
@@ -71,6 +71,8 @@ class _DB:
             return 0
         if "from messages" in sql:
             self.message_reads += 1
+            if "for update" in sql:
+                return self.assistant
             if self.existing:
                 if self.recovery:
                     return self.assistant if self.message_reads % 2 else self.user
@@ -90,6 +92,15 @@ def _scope(db):
         yield db
 
     return fake
+
+
+@pytest.fixture(autouse=True)
+def state_scope_uses_active_chat_scope(monkeypatch):
+    monkeypatch.setattr(
+        message_state,
+        "tenant_scope",
+        lambda *args, **kwargs: submission_recovery.tenant_scope(*args, **kwargs),
+    )
 
 
 def test_duplicate_client_request_returns_original_turn_without_writes(monkeypatch):

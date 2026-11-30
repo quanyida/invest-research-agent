@@ -10,11 +10,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import case, select, text
 
 from api_service.clients.agent_client import AgentServiceError, get_agent_client
-from api_service.application.services.result_reconciliation import reconcile_message
 from packages.citations import build_citation_support
-from api_service.domain.message_status import apply_failed_status
 from api_service.api.dependencies import check_origin, require_principal
-from api_service.core.config import get_settings
 from api_service.infrastructure.database.session import api_tenant_scope as tenant_scope
 from api_service.infrastructure.database.models import Conversation, Message
 from packages.tool_meta.channels import resolve_channel
@@ -65,48 +62,6 @@ def _last_message_payload(row: Any) -> dict | None:
         "meta": meta,
     }
 
-
-def _mark_orphan_messages(db: Any, rows: list[Message]) -> int:
-    """超时的 running 消息先按 message_id 回填结果，确认没有任务才标失败。
-
-    Agent Service 不可用时跳过本轮，宁可暂时保留 running，也不能把仍在
-    执行的任务误杀。回填走独立事务，所以成功后要让本会话重新读取该行。
-    """
-    threshold = max(0.0, float(get_settings().orphan_threshold_seconds))
-    now = datetime.now(timezone.utc)
-    marked = 0
-    for row in rows:
-        if row.status != "running" or row.updated_at is None:
-            continue
-        if (now - row.updated_at).total_seconds() <= threshold:
-            continue
-        try:
-            if reconcile_message(row.tenant_id, row.user_id, row.id):
-                db.expire(row)
-                marked += 1
-                continue
-            run = get_agent_client().run_for_message(
-                row.tenant_id,
-                row.user_id,
-                row.id,
-            )
-        except AgentServiceError:
-            logger.warning(
-                "agent service unavailable; skip orphan check for %s",
-                row.id,
-                exc_info=True,
-            )
-            continue
-        if run is not None:
-            continue
-        if apply_failed_status(
-            row,
-            "failed",
-            "CHAT_ORPHANED",
-            "执行中断，请重试。",
-        ):
-            marked += 1
-    return marked
 
 def _message_turn(row: Message) -> int | None:
     meta = row.meta if isinstance(row.meta, dict) else {}
@@ -278,7 +233,6 @@ def list_messages(conversation_id: uuid.UUID, request: Request) -> dict:
             .where(Message.conversation_id == conversation_id)
             .order_by(Message.created_at, role_order, Message.id)
         ).all()
-        _mark_orphan_messages(db, list(messages))
         by_message: dict[uuid.UUID, list[dict]] = {}
         message_ids = [item.id for item in messages]
         if message_ids:

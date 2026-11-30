@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from api_service.api.dependencies import check_origin, require_principal
-from api_service.application.services.result_reconciliation import reconcile_message
+from api_service.application.services import message_state
 from api_service.application.services.submission_recovery import (
     mark_submission_delivered,
     mark_submission_unknown,
@@ -31,7 +31,6 @@ from api_service.clients.agent_client import (
 from api_service.core.config import get_settings
 from api_service.infrastructure.database.session import api_tenant_scope as tenant_scope
 from api_service.infrastructure.database.models import Conversation, Message, UsageDaily
-from api_service.domain.message_status import apply_failed_status
 from packages.contracts import RunCreateRequest, format_sse
 
 logger = logging.getLogger(__name__)
@@ -249,26 +248,19 @@ def _prepare_turn(
             created_at=created_at,
         )
     )
-    assistant_message = Message(
-        id=message_id,
-        tenant_id=principal.tenant_id,
-        user_id=principal.user_id,
-        conversation_id=conversation.id,
-        request_id=request_id,
-        client_request_id=None,
-        role="assistant",
-        content="",
-        status="queued",
-        submission_status="pending",
-        meta={
-            "run_type": run_type,
-            "run_creation_reason": "new_turn",
-            "queued": True,
-            "user_message_id": str(user_message_id),
-        },
-        created_at=created_at + timedelta(microseconds=1),
+    db.add(
+        message_state.build_assistant_message(
+            tenant_id=principal.tenant_id,
+            user_id=principal.user_id,
+            conversation_id=conversation.id,
+            message_id=message_id,
+            request_id=request_id,
+            run_type=run_type,
+            turn=turn,
+            user_message_id=user_message_id,
+            created_at=created_at + timedelta(microseconds=1),
+        )
     )
-    db.add(assistant_message)
     conversation.updated_at = created_at
     db.flush()
     return PreparedTurn(
@@ -284,15 +276,22 @@ def _prepare_turn(
 def _mark_failed(
     principal: Any,
     message_id: uuid.UUID,
+    request_id: uuid.UUID,
     status: str,
     code: str,
     message: str,
 ) -> None:
     """Best-effort: Agent 不可用时也要让本地消息停在一个确定状态。"""
     try:
-        with tenant_scope(principal.tenant_id, principal.user_id) as db:
-            row = db.scalar(select(Message).where(Message.id == message_id))
-            apply_failed_status(row, status, code, message)
+        message_state.mark_failed(
+            principal.tenant_id,
+            principal.user_id,
+            message_id,
+            request_id,
+            status,
+            code,
+            message,
+        )
     except Exception:
         logger.exception("failed to mark message %s as %s", message_id, code)
 
@@ -369,6 +368,7 @@ def _deliver_turn(
             principal.tenant_id,
             principal.user_id,
             prepared.message_id,
+            payload.request_id,
             exc.message,
         )
         return prepared
@@ -379,6 +379,7 @@ def _deliver_turn(
                 principal.tenant_id,
                 principal.user_id,
                 prepared.message_id,
+                payload.request_id,
                 exc.message,
             )
             return prepared
@@ -386,6 +387,7 @@ def _deliver_turn(
             _mark_failed(
                 principal,
                 prepared.message_id,
+                payload.request_id,
                 "failed",
                 "CONVERSATION_BUSY",
                 "该会话上一条回答仍在生成，请稍候再问",
@@ -394,6 +396,7 @@ def _deliver_turn(
         _mark_failed(
             principal,
             prepared.message_id,
+            payload.request_id,
             "failed",
             exc.code or "QUEUE_FAILED",
             exc.message or "任务创建失败",
@@ -406,7 +409,13 @@ def _deliver_turn(
 
     prepared.submission_status = "delivered"
     prepared.idempotent = prepared.idempotent or response.idempotent
-    mark_submission_delivered(principal.tenant_id, principal.user_id, prepared.message_id)
+    mark_submission_delivered(
+        principal.tenant_id,
+        principal.user_id,
+        prepared.message_id,
+        payload.request_id,
+        run_status=response.status,
+    )
     return prepared
 
 
@@ -451,23 +460,8 @@ def _prepare_retry(
 
     run_type = str(meta.get("run_type") or "chat")
     turn = int(meta.get("turn") or 1)
-    message.request_id = request_id
-    message.status = "queued"
-    message.content = ""
-    message.submission_status = "pending"
-    message.submission_attempts = 0
-    message.submission_last_error = None
-    message.submission_next_retry_at = None
-    message.meta = {
-        **{key: value for key, value in meta.items() if key not in {"run_id", "previous_run_id"}},
-        "run_type": run_type,
-        "run_creation_reason": "user_retry",
-        "turn": turn,
-        "queued": True,
-        "retry_count": int(meta.get("retry_count") or 0) + 1,
-    }
-    message.meta.pop("error", None)
-    message.updated_at = datetime.now(timezone.utc)
+    if not message_state.reset_for_retry(db, message, request_id):
+        raise HTTPException(status_code=409, detail={"code": "INVALID_STATE", "message": "当前消息不可重试"})
     prepared = PreparedTurn(
         conversation_id=message.conversation_id,
         message_id=message.id,
@@ -522,18 +516,6 @@ async def _replay_run(
         yield _sse("error", {"code": exc.code, "message": exc.message})
 
 
-async def _reconcile_run_result(principal: Any, prepared: PreparedTurn) -> None:
-    """best-effort：回填失败不能让 SSE 转发报错。"""
-    try:
-        await asyncio.to_thread(
-            reconcile_message,
-            principal.tenant_id,
-            principal.user_id,
-            prepared.message_id,
-        )
-    except Exception:
-        logger.exception("failed to reconcile message %s", prepared.message_id)
-
 async def _watch_run(
     principal: Any,
     prepared: PreparedTurn,
@@ -586,8 +568,6 @@ async def _watch_run(
         if time.monotonic() - started > detach_seconds:
             detached = True
             break
-    # 流结束时把 Agent 的结果回填一次；客户端提前断开时由定时对账兜底。
-    await _reconcile_run_result(principal, prepared)
     if detached:
         yield _sse(
             "run_detached",

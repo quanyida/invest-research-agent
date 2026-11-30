@@ -7,7 +7,7 @@
 - 连接账号：`invest_api`（只能连 `invest_api`）
 - Engine / Session：`api_service/infrastructure/database/session.py::api_engine` / `ApiSessionLocal`
 - ORM Base：`api_service/infrastructure/database/models.py::ApiBase`
-- 迁移：`infra/sql/api/001…007`
+- 迁移：`infra/sql/api/001…010`
 
 | 表 | 说明 | RLS |
 |---|---|---|
@@ -19,9 +19,10 @@
 | `feedback` | 用户反馈 | FORCE |
 | `usage_daily` | 每日用量（提问/工具/LLM/token，token 与延迟为 bigint） | FORCE |
 
-另有一个 SQL 函数 `pending_reconcile_messages(p_limit)`：`SECURITY DEFINER`，归
-`invest_auth`（NOLOGIN + BYPASSRLS）所有，只授予 `invest_api` 执行权，用于跨租户扫描仍停在
-`queued/running` 的助手消息。它是 API 库内部实现，不跨库调用。
+另有两个跨租户扫描函数：`pending_reconcile_messages(p_limit)` 与
+`pending_orphan_messages(p_limit, p_threshold_seconds)`。两者均为 `SECURITY DEFINER`，归
+`invest_auth`（NOLOGIN + BYPASSRLS）所有，只授予 `invest_api` 执行权；后者使用
+`FOR UPDATE SKIP LOCKED` 扫描长时间停留且已确认投递的 running 消息。它们是 API 库内部实现，不跨库调用。
 
 用户侧任务展示所需的最小关联（message_id、artifact_id、message status）保存在
 `messages.meta` / `messages.status`；`run_id` 只保存在 Agent DB，公开输出会过滤历史残留。

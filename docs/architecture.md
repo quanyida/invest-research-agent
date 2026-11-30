@@ -21,7 +21,7 @@ Agent API 与 Agent Worker 属于同一个 Agent Service，分进程部署、共
 - `agent_service/infrastructure/database/session.py`：`agent_engine` / `AgentSessionLocal` / `agent_session_scope` / `agent_tenant_scope`。
 - `api_service/infrastructure/database/models.py`：`ApiBase` + `tenants/users/sessions/conversations/messages/feedback/usage_daily`。
 - `agent_service/infrastructure/database/models.py`：`AgentBase` + `evidence/tool_calls/llm_calls`；`chat_runs/session_events/conversation_memories/run_results` 由 `agent_service/infrastructure/queue/run_queue.py` 的原生 SQL 维护。
-- 迁移：`infra/sql/api/001…009`、`infra/sql/agent/001…011`；单库时代脚本归档到 `infra/sql/legacy/`。
+- 迁移：`infra/sql/api/001…010`、`infra/sql/agent/001…011`；单库时代脚本归档到 `infra/sql/legacy/`。
 - 两个服务的连接串互不回落 `DATABASE_URL`；`DATABASE_URL` 只作为 `scripts/migrate_split_db.py` 的迁移源库。
 
 ## 二、服务边界
@@ -62,7 +62,7 @@ services/
     api_service/
       api/routes/          # auth, catalog, chat, conversations, usage, internal_history
       api/dependencies.py
-      application/services/# result_reconciliation
+      application/services/# message_state, submission_recovery, result_reconciliation
       domain/              # message_status, message_text
       infrastructure/database/  # models.py, session.py
       clients/agent_client/     # client.py

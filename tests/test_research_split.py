@@ -11,7 +11,7 @@ from uuid import UUID
 from fastapi.responses import StreamingResponse
 
 from api_service.api.routes import chat
-from api_service.application.services import submission_recovery
+from api_service.application.services import message_state, submission_recovery
 from api_service.clients.agent_client import AgentServiceUnavailable
 from packages.contracts import RunCreateResponse, SseEvent
 
@@ -101,6 +101,7 @@ def _patch_request(monkeypatch) -> _FakeDB:
         yield db
 
     monkeypatch.setattr(chat, "tenant_scope", fake_scope)
+    monkeypatch.setattr(message_state, "tenant_scope", fake_scope)
     monkeypatch.setattr(submission_recovery, "tenant_scope", fake_scope)
     return db
 

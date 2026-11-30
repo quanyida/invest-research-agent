@@ -351,6 +351,14 @@ def _verify_api(conn) -> list[str]:
     if reconcile_owner is None or reconcile_owner[0] != AUTH_ROLE:
         problems.append('API 库 pending_reconcile_messages 未转交 ' + AUTH_ROLE)
 
+    orphan_owner = conn.execute(
+        'select r.rolname from pg_proc p join pg_roles r on r.oid = p.proowner '
+        'where p.proname = %s',
+        ('pending_orphan_messages',),
+    ).fetchone()
+    if orphan_owner is None or orphan_owner[0] != AUTH_ROLE:
+        problems.append('API 库 pending_orphan_messages 未转交 ' + AUTH_ROLE)
+
     forced = conn.execute(
         'select relrowsecurity and relforcerowsecurity from pg_class '
         "where oid = 'public.messages'::regclass"
@@ -365,6 +373,14 @@ def _verify_api(conn) -> list[str]:
     ).fetchone()[0]
     if not can_execute:
         problems.append(API_ROLE + ' 没有 pending_reconcile_messages 的执行权')
+
+    can_scan_orphans = conn.execute(
+        "select has_function_privilege(%s, "
+        "'pending_orphan_messages(integer, double precision)', 'execute')",
+        (API_ROLE,),
+    ).fetchone()[0]
+    if not can_scan_orphans:
+        problems.append(API_ROLE + ' 没有 pending_orphan_messages 的执行权')
 
     can_set_role = conn.execute(
         "select pg_has_role(current_user, %s, 'MEMBER')", (AUTH_ROLE,)

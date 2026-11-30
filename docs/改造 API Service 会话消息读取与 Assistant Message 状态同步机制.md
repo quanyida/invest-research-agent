@@ -492,3 +492,48 @@ API DB 仍然是产品层面消息历史的权威数据源。
 不要只输出伪代码、设计文档或修改建议。必须实际修改项目代码并运行相关测试。
 
 **最终验收标准：任何 GET 读取接口都不会产生数据库写入副作用；即使用户从未重新打开会话，Agent 已经完成的结果也能通过 API Service 后台机制最终回写到 API DB。**
+
+---
+
+## 十一、实现结果（2026-11-30）
+
+### 读取路径
+
+- `GET /api/v1/conversations/{conversation_id}/messages` 已删除 `_mark_orphan_messages()` 调用，
+  不再查询 Run 状态、不再触发 reconciliation，也不修改 Message / Conversation / Usage。
+- 该接口仍可按现有证据协议调用 Agent 的只读 `list_evidence`；失败时仅省略证据，不影响消息读取。
+- `_watch_run()` 已删除流结束后的 `_reconcile_run_result()`，SSE 只做投递恢复、Run 读取、事件转发和 detach 通知。
+- `require_principal()` 对 GET / HEAD / OPTIONS 只验证会话，不调用 `touch_session()`，避免读取时刷新登录活跃时间。
+
+### 状态收拢
+
+- `domain/message_status.py`：纯状态机，覆盖投递 unknown/delivered、结果回填、失败、用户重试和孤儿标记。
+- `application/services/message_state.py`：助手 Message 生命周期字段的唯一数据库写入入口；统一加锁读取、
+  `request_id` fencing、会话摘要与 usage 投影更新。
+- 新问题、投递事件、结果对账、用户主动重试和后台孤儿处理均通过该服务写入。
+- `request_id` 是 attempt 隔离键：旧投递完成事件、旧结果、旧孤儿候选都不能覆盖新一轮请求。
+
+### 后台编排
+
+现有 API lifespan 中的 `_reconcile_loop()` 继续负责启动、取消和优雅关闭，每轮顺序执行：
+
+1. `recover_pending_submissions()`：恢复 pending/unknown 投递。
+2. `pending_reconcile_messages()` + `reconcile_message()`：补偿 Agent 已完成的结果。
+3. `pending_orphan_messages()` + `reconcile_orphans()`：检查超时 running 消息。
+
+孤儿判定先尝试结果对账，再查询 Run；只有 Agent 明确返回 Run 不存在才标记 `CHAT_ORPHANED`。
+Agent 不可用、结果暂未就绪或 Run 仍存在时保持原状态。网络调用均在数据库事务外执行。
+
+### 数据库与接口
+
+- 新增 `infra/sql/api/010_orphan_reconcile.sql`，只新增跨租户扫描函数，不新增 Message 字段。
+- 函数为 `SECURITY DEFINER`，固定 `search_path`，owner 转交 `invest_auth`，仅授予 `invest_api` EXECUTE，
+  并使用 `FOR UPDATE SKIP LOCKED`；bootstrap 已增加 owner 与执行权限校验。
+- 未新增或修改公开 HTTP API；前端消息加载、异常卡片、原地重试和 SSE 回放协议保持不变。
+
+### 验证与限制
+
+- 新增状态边界测试覆盖 GET 无写入、SSE 不回写、旧 attempt 隔离、后台顺序、孤儿判定和迁移权限。
+- 完整 Python 回归通过；真实 API DB 验证 GET 前后快照一致、确认缺失时标异常、Agent 不可用时保持 running。
+- API Message 仍是最终一致性投影，Agent 完成到后台回填之间存在短暂窗口。
+- 多实例下结果回填依靠行锁、终态守卫和 `request_id` fencing 保证幂等；当前未新增独立的对账 lease 字段。

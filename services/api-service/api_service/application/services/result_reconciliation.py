@@ -8,126 +8,34 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy import select, text
 
+from api_service.application.services import message_state
 from api_service.clients.agent_client import AgentServiceError, get_agent_client
-from api_service.infrastructure.database.session import api_session_scope as session_scope, api_tenant_scope as tenant_scope
+from api_service.core.config import get_settings
 from api_service.infrastructure.database.models import Message
-from api_service.domain.message_status import apply_failed_status
-from api_service.domain.message_text import message_preview
+from api_service.infrastructure.database.session import (
+    api_session_scope as session_scope,
+    api_tenant_scope as tenant_scope,
+)
 from packages.contracts import RunResult
 
 logger = logging.getLogger(__name__)
 
-SUCCESS_STATUSES = {"done", "degraded"}
-FAILURE_STATUSES = {"failed", "error", "cancelled"}
-PENDING_STATUSES = {"queued", "running"}
+SUCCESS_STATUSES = message_state.SUCCESS_STATUSES
+FAILURE_STATUSES = message_state.FAILURE_STATUSES
+PENDING_STATUSES = message_state.PENDING_STATUSES
 
-def _usage_counts(result: RunResult) -> dict[str, int]:
-    usage = result.usage if isinstance(result.usage, dict) else {}
-    return {
-        "tool_calls": int(usage.get("tool_calls") or 0),
-        "llm_calls": int(usage.get("llm_calls") or 0),
-        "prompt_tokens": int(usage.get("prompt_tokens") or 0),
-        "completion_tokens": int(usage.get("completion_tokens") or 0),
-        "elapsed_ms": int(usage.get("elapsed_ms") or 0),
-    }
 
 def _merge_meta(message: Message, result: RunResult) -> dict[str, Any]:
-    previous = message.meta if isinstance(message.meta, dict) else {}
-    merged = {**previous, **(result.meta or {})}
-    merged.pop("queued", None)
-    merged.pop("run_id", None)
-    merged.pop("previous_run_id", None)
-    merged["run_type"] = result.run_type
-    if result.turn is not None:
-        merged["turn"] = int(result.turn)
-    return merged
-def _touch_conversation(db: Any, message: Message, preview: str) -> None:
-    """会话列表的摘要列没有 ORM 映射（008 才加的列），只能走原生 SQL。"""
-    db.execute(
-        text(
-            "update conversations "
-            "set updated_at = now(), "
-            "    last_message_preview = coalesce(nullif(:preview, ''), last_message_preview), "
-            "    message_count = (select count(*) from messages where conversation_id = :id) "
-            "where id = :id"
-        ),
-        {"preview": preview, "id": str(message.conversation_id)},
-    )
+    return message_state.merge_meta(message, result)
 
-def _touch_usage(db: Any, message: Message, result: RunResult, failed: bool) -> None:
-    counts = _usage_counts(result)
-    db.execute(
-        text(
-            "insert into usage_daily (tenant_id, user_id, day, questions, tool_calls, llm_calls, failed, prompt_tokens, completion_tokens, total_latency_ms) "
-            "values (:tenant_id, :user_id, current_date, 1, :tool_calls, :llm_calls, :failed, :prompt_tokens, :completion_tokens, :total_latency_ms) "
-            "on conflict (tenant_id, user_id, day) do update set "
-            "questions = usage_daily.questions + 1, "
-            "tool_calls = usage_daily.tool_calls + excluded.tool_calls, "
-            "llm_calls = usage_daily.llm_calls + excluded.llm_calls, "
-            "failed = usage_daily.failed + excluded.failed, "
-            "prompt_tokens = usage_daily.prompt_tokens + excluded.prompt_tokens, "
-            "completion_tokens = usage_daily.completion_tokens + excluded.completion_tokens, "
-            "total_latency_ms = usage_daily.total_latency_ms + excluded.total_latency_ms"
-        ),
-        {
-            "tenant_id": str(message.tenant_id),
-            "user_id": str(message.user_id),
-            "tool_calls": counts["tool_calls"],
-            "llm_calls": counts["llm_calls"],
-            "failed": 1 if failed else 0,
-            "prompt_tokens": counts["prompt_tokens"],
-            "completion_tokens": counts["completion_tokens"],
-            "total_latency_ms": counts["elapsed_ms"],
-        },
-    )
+
 def apply_run_result(db: Any, message: Message | None, result: RunResult) -> bool:
-    """在调用方事务内把一条终态结果写进消息；已终态的消息不动。
+    return message_state.apply_run_result(db, message, result)
 
-    返回 True 表示消息状态确实推进了（调用方据此累加补偿计数）。
-    """
-    if message is None or message.status not in PENDING_STATUSES:
-        return False
-    if str(result.request_id) != str(message.request_id):
-        return False
-
-    if result.status in SUCCESS_STATUSES and not result.result_ready:
-        # run 已终态但 run_results 还没写：只推进排队态，不能把空 answer 当完成。
-        if message.status == "queued":
-            message.status = "running"
-            message.updated_at = datetime.now(timezone.utc)
-            return True
-        return False
-
-    if result.status in FAILURE_STATUSES:
-        error = result.error or {}
-        code = str(error.get("code") or "RUN_FAILED")
-        detail = str(error.get("message") or "回答生成失败，请重试。")
-        if not apply_failed_status(message, result.status, code, detail):
-            return False
-        message.meta = _merge_meta(message, result)
-        failed = True
-    elif result.status in SUCCESS_STATUSES:
-        message.content = result.answer
-        message.status = result.status
-        message.meta = _merge_meta(message, result)
-        message.updated_at = datetime.now(timezone.utc)
-        failed = result.status != "done"
-    else:
-        # 仍在执行，或已终态但结果行没写成：只能把排队态推进到 running。
-        if message.status == "queued":
-            message.status = "running"
-            message.updated_at = datetime.now(timezone.utc)
-            return True
-        return False
-
-    _touch_conversation(db, message, message_preview(message.content))
-    _touch_usage(db, message, result, failed)
-    return True
 
 def _fetch_result(
     agent: Any,
@@ -177,8 +85,63 @@ def pending_reconcile_messages(limit: int = 50) -> list[dict[str, Any]]:
         ).mappings().all()
     return [dict(row) for row in rows]
 
-def reconcile_pending_results(limit: int = 50) -> int:
-    """先恢复投递，再补偿结果；返回本轮真正推进状态的消息条数。"""
+def pending_orphan_messages(
+    limit: int = 50,
+    threshold_seconds: float = 90,
+) -> list[dict[str, Any]]:
+    with session_scope() as db:
+        rows = db.execute(
+            text(
+                "select tenant_id, user_id, message_id, request_id"
+                "  from pending_orphan_messages(:limit, :threshold)"
+            ),
+            {
+                "limit": max(1, int(limit)),
+                "threshold": max(0.0, float(threshold_seconds)),
+            },
+        ).mappings().all()
+    return [dict(row) for row in rows]
+
+
+def reconcile_orphans(limit: int = 50, threshold_seconds: float = 90) -> int:
+    """只把 Agent 确认不存在的超时 running 消息标为异常。"""
+    agent = get_agent_client()
+    marked = 0
+    for row in pending_orphan_messages(limit, threshold_seconds):
+        try:
+            if reconcile_message(
+                row["tenant_id"], row["user_id"], row["message_id"], client=agent
+            ):
+                continue
+            run = agent.run_for_message(
+                row["tenant_id"], row["user_id"], row["message_id"]
+            )
+            if run is not None:
+                continue
+            if message_state.mark_orphaned(
+                row["tenant_id"],
+                row["user_id"],
+                row["message_id"],
+                row["request_id"],
+            ):
+                marked += 1
+        except AgentServiceError:
+            logger.warning(
+                "agent service unavailable; skip orphan check for %s",
+                row["message_id"],
+                exc_info=True,
+            )
+        except Exception:
+            logger.exception("orphan reconcile failed for %s", row["message_id"])
+    return marked
+
+
+def reconcile_pending_results(
+    limit: int = 50,
+    *,
+    orphan_threshold_seconds: float | None = None,
+) -> int:
+    """先恢复投递，再补偿结果，最后确认并处理孤儿消息。"""
     from api_service.application.services.submission_recovery import recover_pending_submissions
 
     reconciled = recover_pending_submissions(limit)
@@ -188,4 +151,10 @@ def reconcile_pending_results(limit: int = 50) -> int:
                 reconciled += 1
         except Exception:
             logger.exception("reconcile message %s failed", row["message_id"])
+    threshold = (
+        float(get_settings().orphan_threshold_seconds)
+        if orphan_threshold_seconds is None
+        else float(orphan_threshold_seconds)
+    )
+    reconciled += reconcile_orphans(limit, threshold)
     return reconciled

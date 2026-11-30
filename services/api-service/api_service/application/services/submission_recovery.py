@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 
 from sqlalchemy import select, text
 
+from api_service.application.services import message_state
 from api_service.clients.agent_client import AgentServiceError, get_agent_client
 from api_service.infrastructure.database.models import Message
 from api_service.infrastructure.database.session import (
@@ -18,39 +19,36 @@ logger = logging.getLogger(__name__)
 
 
 def retry_at(attempts: int) -> datetime:
-    return datetime.now(timezone.utc) + timedelta(seconds=min(300, 2 ** min(max(1, attempts), 8)))
+    return message_state.retry_at(attempts)
 
 
 def mark_submission_unknown(
     tenant_id: uuid.UUID,
     user_id: uuid.UUID,
     message_id: uuid.UUID,
+    request_id: uuid.UUID,
     error: str,
-) -> None:
-    with tenant_scope(tenant_id, user_id) as db:
-        message = db.scalar(select(Message).where(Message.id == message_id))
-        if message is None or message.submission_status == "delivered":
-            return
-        message.submission_status = "unknown"
-        message.submission_attempts = int(message.submission_attempts or 0) + 1
-        message.submission_last_error = error[:500]
-        message.submission_next_retry_at = retry_at(message.submission_attempts)
+) -> bool:
+    return message_state.mark_submission_unknown(
+        tenant_id, user_id, message_id, request_id, error
+    )
 
 
 def mark_submission_delivered(
     tenant_id: uuid.UUID,
     user_id: uuid.UUID,
     message_id: uuid.UUID,
-) -> None:
-    with tenant_scope(tenant_id, user_id) as db:
-        message = db.scalar(select(Message).where(Message.id == message_id))
-        if message is None:
-            return
-        message.submission_status = "delivered"
-        message.submission_last_error = None
-        message.submission_next_retry_at = None
-        message.submission_lease_until = None
-        message.submission_lease_owner = None
+    request_id: uuid.UUID,
+    *,
+    run_status: str | None = None,
+) -> bool:
+    return message_state.mark_submission_delivered(
+        tenant_id,
+        user_id,
+        message_id,
+        request_id,
+        run_status=run_status,
+    )
 
 
 def _submission_payload(db, tenant_id, user_id, message):
@@ -105,20 +103,19 @@ def recover_submission(
     try:
         run = agent.create_run(run_type, payload)
     except AgentServiceError as exc:
-        mark_submission_unknown(tenant_id, user_id, message_id, exc.message)
+        message_state.mark_submission_unknown(
+            tenant_id, user_id, message_id, payload.request_id, exc.message
+        )
         return False
 
-    with tenant_scope(tenant_id, user_id) as db:
-        message = db.scalar(select(Message).where(Message.id == message_id).with_for_update())
-        if message is None:
-            return False
-        message.submission_status = "delivered"
-        message.submission_last_error = None
-        message.submission_next_retry_at = None
-        message.submission_lease_until = None
-        message.submission_lease_owner = None
-        if run is not None and message.status == "queued":
-            message.status = "running" if run.status == "running" else message.status
+    if not message_state.mark_submission_delivered(
+        tenant_id,
+        user_id,
+        message_id,
+        payload.request_id,
+        run_status=run.status if run is not None else None,
+    ):
+        return False
     if run is not None and run.status in {"done", "degraded", "failed", "error", "cancelled"}:
         from api_service.application.services.result_reconciliation import reconcile_message
 

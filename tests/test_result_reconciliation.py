@@ -220,6 +220,7 @@ def test_reconcile_pending_results_also_recovers_unknown_submissions(monkeypatch
         lambda limit: calls.append(("submission", limit)) or 2,
     )
 
+    monkeypatch.setattr(rr, "reconcile_orphans", lambda *_args, **_kwargs: 0)
     assert rr.reconcile_pending_results(7) == 2
     assert calls == [("submission", 7)]
 
@@ -232,6 +233,8 @@ def test_reconcile_pending_results_reports_result_count(monkeypatch):
         "api_service.application.services.submission_recovery.recover_pending_submissions",
         lambda limit: 0,
     )
+
+    monkeypatch.setattr(rr, "reconcile_orphans", lambda *_args, **_kwargs: 0)
 
     assert rr.reconcile_pending_results(7) == 1
     assert calls == [(TENANT, USER, MESSAGE)]
