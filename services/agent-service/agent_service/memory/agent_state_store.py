@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from agentscope.state import AgentState
 
 from agent_service.agents.verify import strip_citations
+from agent_service.memory.history_context import summary_covered_turn
 from agent_service.core.config import Settings
 from agent_service.infrastructure.database.session import agent_tenant_scope as tenant_scope
 
@@ -213,6 +214,9 @@ BASE_TURN_KEY = "agent_state_base_turn"
 TRACKING_KEY = "agent_state_turn_tracking"
 GAP_KEY = "agent_state_gap_turns"
 REBUILD_PENDING_KEY = "agent_state_rebuild_pending"
+SUMMARY_THROUGH_KEY = "agent_state_summary_through_turn"
+SUMMARY_FAILED_KEY = "agent_state_summary_failed_turns"
+SUMMARY_ERROR_KEY = "agent_state_summary_last_error"
 # Safety bound for out-of-order turns above the contiguous cursor. Sequential
 # turns advance the cursor and leave this list empty; a large backlog means an
 # unresolved gap already exists and a rebuild is the correct recovery.
@@ -329,3 +333,74 @@ def covered_through(state: AgentState) -> int:
 
 def mark_gap(state: AgentState, gap_turns: list[int]) -> None:
     state.middle_context[GAP_KEY] = [int(item) for item in gap_turns]
+
+def state_summary_text(state: AgentState) -> str:
+    summary = state.summary
+    if isinstance(summary, str):
+        return summary
+    return "\n".join(
+        str(getattr(block, "text", "") or "")
+        for block in summary or []
+        if getattr(block, "type", "") == "text"
+    ).strip()
+
+
+def summary_through(state: AgentState) -> int:
+    """Last turn covered by the rolling summary cursor."""
+    try:
+        return max(0, int(state.middle_context.get(SUMMARY_THROUGH_KEY) or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_summary_through(state: AgentState, turn: int) -> int:
+    """Advance the rolling summary cursor; it never moves backwards."""
+    value = max(0, int(turn))
+    current = summary_through(state)
+    if value > current:
+        state.middle_context[SUMMARY_THROUGH_KEY] = value
+        return value
+    state.middle_context[SUMMARY_THROUGH_KEY] = current
+    return current
+
+
+def ensure_summary_cursor(
+    state: AgentState,
+    current_turn: int = 0,
+    *,
+    oldest_context_turn: int | None = None,
+) -> int:
+    """Initialize the rolling summary cursor for legacy AgentState values.
+
+    Existing summaries produced before this feature carry a ``第X-Y轮`` header.
+    If the summary has no header, the oldest retained context turn is treated as
+    the first unsummarized turn, which matches AgentScope compression semantics.
+    """
+    context = state.middle_context
+    if SUMMARY_THROUGH_KEY in context:
+        return summary_through(state)
+    text = state_summary_text(state)
+    covered = summary_covered_turn(text)
+    if covered <= 0 and text and oldest_context_turn is not None:
+        covered = max(0, int(oldest_context_turn) - 1)
+    if current_turn > 0:
+        covered = min(covered, max(0, int(current_turn)))
+    context[SUMMARY_THROUGH_KEY] = max(0, int(covered))
+    return int(context[SUMMARY_THROUGH_KEY])
+
+
+def mark_summary_failure(
+    state: AgentState,
+    turns: list[int] | set[int],
+    error: str,
+) -> None:
+    """Record a failed rolling-summary attempt without advancing the cursor."""
+    failed = sorted({max(1, int(item)) for item in turns})
+    state.middle_context[SUMMARY_FAILED_KEY] = failed[:1000]
+    state.middle_context[SUMMARY_ERROR_KEY] = str(error or "")[:500]
+
+
+def clear_summary_failure(state: AgentState) -> None:
+    state.middle_context.pop(SUMMARY_FAILED_KEY, None)
+    state.middle_context.pop(SUMMARY_ERROR_KEY, None)
+

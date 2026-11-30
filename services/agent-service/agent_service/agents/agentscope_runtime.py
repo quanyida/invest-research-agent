@@ -20,10 +20,16 @@ from agent_service.agents.context_probe import ContextProbeMiddleware
 from agent_service.agents.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
 from agent_service.clients.history_client import load_history_turns
 from agent_service.memory.history_context import (
+    SUMMARY_MERGE_SYSTEM_PROMPT,
     SUMMARY_SYSTEM_PROMPT,
     chunk_turns,
+    merge_summary_texts,
     render_summary_input,
     split_history,
+    summary_body,
+    summary_range,
+    trim_to_recent_turns,
+    turns_from_context,
     turns_from_history,
     turns_to_messages,
     wrap_summary,
@@ -31,15 +37,21 @@ from agent_service.memory.history_context import (
 from agent_service.memory.agent_state_store import (
     AgentStateStore,
     AgentStateTooLarge,
+    clear_summary_failure,
     compact_agent_state,
     detect_gap,
+    ensure_summary_cursor,
     ensure_turn_marks,
     mark_gap,
     mark_rebuild_pending,
+    mark_summary_failure,
     rebuild_pending,
     record_saved_turn,
     reset_turn_marks,
+    set_summary_through,
+    state_summary_text,
     state_was_truncated,
+    summary_through,
 )
 from agent_service.agents.answer_format import answer_is_complete
 from agent_service.agents.answer_guard import (
@@ -332,6 +344,281 @@ class AgentScopeRunner:
         ordered = [{"turn": item} for item in sorted(set(covered))]
         return wrap_summary("\n".join(parts), ordered), audit
 
+    async def _compress_summary(
+        self,
+        text: str,
+        ctx: Any,
+        first_turn: int,
+        last_turn: int,
+    ) -> tuple[str, dict[str, Any] | None]:
+        """Compress an old and a new rolling summary into one bounded body."""
+        started = time.monotonic()
+        remaining_fn = getattr(ctx.budget, "remaining", None)
+        remaining = (
+            float(remaining_fn())
+            if callable(remaining_fn)
+            else SUMMARY_TIMEOUT_SECONDS
+        )
+        remaining = min(SUMMARY_TOTAL_TIMEOUT_SECONDS, remaining)
+        if remaining <= 1.0:
+            return "", None
+        model = self._model(
+            max_tokens=SUMMARY_MAX_TOKENS,
+            temperature=0.1,
+            timeout=min(SUMMARY_TIMEOUT_SECONDS, remaining),
+            stream=False,
+        )
+        ctx.budget.take_model()
+        prompt_tokens = 0
+        completion_tokens = 0
+        finish_reason = ""
+        status = "ok"
+        try:
+            response = await model(
+                [
+                    SystemMsg(
+                        name="system",
+                        content=SUMMARY_MERGE_SYSTEM_PROMPT,
+                    ),
+                    UserMsg(name="user", content=str(text or "")),
+                ]
+            )
+        except Exception:
+            logger.exception("rolling summary compression failed")
+            status = "error"
+        else:
+            body = summary_body(self._response_text(response))
+            usage = getattr(response, "usage", None)
+            prompt_tokens = int(getattr(usage, "input_tokens", 0) or 0)
+            completion_tokens = int(getattr(usage, "output_tokens", 0) or 0)
+            finish_reason = str(getattr(response, "finished_reason", "") or "")
+            if not body:
+                logger.warning("rolling summary compression returned no text")
+                status = "empty"
+            else:
+                audit = {
+                    "kind": "llm",
+                    "purpose": "rolling_summary_compression",
+                    "model": self.settings.llm_model,
+                    "temperature": 0.1,
+                    "max_tokens": SUMMARY_MAX_TOKENS,
+                    "prompt_tokens": prompt_tokens,
+                    "completion_tokens": completion_tokens,
+                    "reasoning_tokens": 0,
+                    "finish_reason": finish_reason,
+                    "latency_ms": int((time.monotonic() - started) * 1000),
+                    "status": status,
+                    "attempts": 1,
+                    "calls": 1,
+                    "covered_turns": [int(first_turn), int(last_turn)],
+                    "failed_turns": [],
+                    "complete": True,
+                }
+                return (
+                    wrap_summary(
+                        body,
+                        [{"turn": int(first_turn)}, {"turn": int(last_turn)}],
+                    ),
+                    audit,
+                )
+        return "", {
+            "kind": "llm",
+            "purpose": "rolling_summary_compression",
+            "model": self.settings.llm_model,
+            "temperature": 0.1,
+            "max_tokens": SUMMARY_MAX_TOKENS,
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "reasoning_tokens": 0,
+            "finish_reason": finish_reason,
+            "latency_ms": int((time.monotonic() - started) * 1000),
+            "status": status,
+            "attempts": 1,
+            "calls": 1,
+            "covered_turns": [],
+            "failed_turns": [int(first_turn), int(last_turn)],
+            "complete": False,
+        }
+
+    async def _roll_summary(
+        self,
+        run: Any,
+        ctx: Any,
+        agent: Agent,
+        *,
+        answer: str,
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        """Incrementally summarize completed turns outside the recent window.
+
+        Only a contiguous prefix after the persisted cursor is eligible. The
+        cursor and context are updated only after every summary chunk succeeds
+        and any required summary re-compression also succeeds.
+        """
+        state = agent.state
+        recent = max(1, int(getattr(self.settings, "history_turns", 3)))
+        trigger = max(
+            1,
+            int(getattr(self.settings, "memory_summary_trigger_turns", 10)),
+        )
+        max_chars = max(
+            1000,
+            int(getattr(self.settings, "memory_summary_max_chars", 4000)),
+        )
+        turns = turns_from_context(state.context, current_turn=ctx.turn)
+        current_turn = int(ctx.turn)
+        if answer and not any(int(item["turn"]) == current_turn for item in turns):
+            turns.append(
+                {
+                    "turn": current_turn,
+                    "question": str(getattr(run, "question", "") or ""),
+                    "answer": str(answer),
+                }
+            )
+            turns.sort(key=lambda item: int(item["turn"]))
+        oldest = int(turns[0]["turn"]) if turns else None
+        through = ensure_summary_cursor(
+            state,
+            current_turn,
+            oldest_context_turn=oldest,
+        )
+        cutoff = current_turn - recent
+        by_turn = {int(item["turn"]): item for item in turns}
+        candidates: list[dict[str, Any]] = []
+        turn = through + 1
+        while turn <= cutoff:
+            item = by_turn.get(turn)
+            if item is None:
+                break
+            candidates.append(item)
+            turn += 1
+        info: dict[str, Any] = {
+            "triggered": False,
+            "reason": "below_threshold",
+            "through_turn": through,
+            "candidate_count": len(candidates),
+            "candidate_from": (
+                int(candidates[0]["turn"]) if candidates else None
+            ),
+            "candidate_to": int(candidates[-1]["turn"]) if candidates else None,
+            "calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "compressed": False,
+            "trimmed_messages": 0,
+            "failed_turns": [],
+            "error": "",
+        }
+        if len(candidates) < trigger:
+            return info, []
+        expected = [int(item["turn"]) for item in candidates]
+        expired = getattr(ctx.budget, "expired", None)
+        if callable(expired) and expired():
+            mark_summary_failure(state, expected, "budget_expired")
+            info.update(reason="budget", error="budget_expired")
+            return info, []
+        remaining_fn = getattr(ctx.budget, "remaining", None)
+        remaining = (
+            float(remaining_fn())
+            if callable(remaining_fn)
+            else SUMMARY_TIMEOUT_SECONDS
+        )
+        if remaining <= 1.0:
+            mark_summary_failure(state, expected, "budget_exhausted")
+            info.update(reason="budget", error="budget_exhausted")
+            return info, []
+
+        info["triggered"] = True
+        try:
+            summary, audit = await self._summarize_history(candidates, ctx)
+        except Exception as exc:
+            logger.exception(
+                "rolling summary failed for conversation %s",
+                getattr(run, "conversation_id", ""),
+            )
+            mark_summary_failure(state, expected, type(exc).__name__)
+            info.update(reason="summary_error", error=type(exc).__name__)
+            return info, []
+        audits = [audit] if isinstance(audit, dict) else []
+        covered = [
+            int(item) for item in (audit or {}).get("covered_turns") or []
+        ]
+        failed = [
+            int(item) for item in (audit or {}).get("failed_turns") or []
+        ]
+        complete = bool((audit or {}).get("complete"))
+        if not summary or failed or covered != expected or not complete:
+            error = (
+                f"covered={covered} failed={failed} "
+                f"expected={expected}"
+            )
+            logger.warning(
+                "rolling summary incomplete for turns %s: %s",
+                expected,
+                error,
+            )
+            mark_summary_failure(state, expected, error)
+            info.update(
+                reason="summary_incomplete",
+                failed_turns=failed,
+                error=error,
+            )
+            return info, audits
+
+        old = state_summary_text(state)
+        merged = merge_summary_texts(old, summary)
+        merged_range = summary_range(merged)
+        first_turn = merged_range[0] if merged_range else expected[0]
+        last_turn = merged_range[1] if merged_range else expected[-1]
+        if len(merged) > max_chars:
+            merged, merge_audit = await self._compress_summary(
+                merged,
+                ctx,
+                first_turn,
+                last_turn,
+            )
+            if isinstance(merge_audit, dict):
+                audits.append(merge_audit)
+            if not merged:
+                mark_summary_failure(state, expected, "compression_failed")
+                info.update(
+                    reason="compression_failed",
+                    error="compression_failed",
+                )
+                return info, audits
+            if len(summary_body(merged)) > max_chars:
+                mark_summary_failure(state, expected, "compression_too_large")
+                info.update(
+                    reason="compression_failed",
+                    error="compression_too_large",
+                )
+                return info, audits
+            info["compressed"] = True
+
+        state.summary = merged
+        set_summary_through(state, last_turn)
+        info["trimmed_messages"] = trim_to_recent_turns(
+            state.context,
+            recent,
+        )
+        clear_summary_failure(state)
+        info.update(
+            reason="ok",
+            through_turn=last_turn,
+            summary_chars=len(merged),
+            failed_turns=[],
+            error="",
+        )
+        info["calls"] = sum(
+            int(item.get("calls") or 0) for item in audits
+        )
+        info["prompt_tokens"] = sum(
+            int(item.get("prompt_tokens") or 0) for item in audits
+        )
+        info["completion_tokens"] = sum(
+            int(item.get("completion_tokens") or 0) for item in audits
+        )
+        return info, audits
+
     async def _rebuild_state(
         self,
         run: Any,
@@ -467,7 +754,7 @@ class AgentScopeRunner:
         agent: Agent | None,
         state_version: int,
         state_store: AgentStateStore,
-    ) -> tuple[bool | None, bool]:
+    ) -> tuple[bool | None, bool, bool]:
         state_payload: dict[str, Any] | None = None
         state_skipped = False
         skip_reason: str | None = None
@@ -483,6 +770,29 @@ class AgentScopeRunner:
             skip_reason = "agent_unavailable"
         else:
             record_saved_turn(agent.state, ctx.turn)
+            roll_info, roll_audits = await self._roll_summary(
+                run,
+                ctx,
+                agent,
+                answer=answer,
+            )
+            if roll_audits:
+                llm_audits.extend(roll_audits)
+            meta["agent_state_rolling_summary"] = roll_info
+            meta["agent_state_summary_through_turn"] = int(
+                roll_info.get("through_turn") or 0
+            )
+            if roll_audits:
+                usage["rolling_summary_calls"] = sum(
+                    int(item.get("calls") or 0) for item in roll_audits
+                )
+                usage["rolling_summary_prompt_tokens"] = sum(
+                    int(item.get("prompt_tokens") or 0) for item in roll_audits
+                )
+                usage["rolling_summary_completion_tokens"] = sum(
+                    int(item.get("completion_tokens") or 0) for item in roll_audits
+                )
+                meta["llm_runs"] = len(llm_audits)
             released = compact_agent_state(agent.state)
             meta["agent_state_released_blocks"] = released
             try:
@@ -565,6 +875,14 @@ class AgentScopeRunner:
         if state is not None:
             loaded_released = compact_agent_state(state)
             ensure_turn_marks(state, ctx.turn)
+            context_turns = turns_from_context(state.context, current_turn=ctx.turn)
+            ensure_summary_cursor(
+                state,
+                ctx.turn,
+                oldest_context_turn=(
+                    int(context_turns[0]["turn"]) if context_turns else None
+                ),
+            )
             gap_turns = detect_gap(state, ctx.turn)
             if len(gap_turns) >= GAP_REBUILD_TURNS:
                 logger.warning(
@@ -588,6 +906,22 @@ class AgentScopeRunner:
                 mark_rebuild_pending(state, ctx.turn)
             else:
                 reset_turn_marks(state, ctx.turn)
+                summary_turns = [
+                    int(item) for item in rebuild_info.get("summary_turns") or []
+                ]
+                if summary and rebuild_info.get("summary_complete") and summary_turns:
+                    set_summary_through(state, max(summary_turns))
+                context_turns = turns_from_context(
+                    state.context,
+                    current_turn=ctx.turn,
+                )
+                ensure_summary_cursor(
+                    state,
+                    ctx.turn,
+                    oldest_context_turn=(
+                        int(context_turns[0]["turn"]) if context_turns else None
+                    ),
+                )
             mark_gap(state, gap_turns)
         else:
             mark_gap(state, gap_turns)
@@ -626,6 +960,7 @@ class AgentScopeRunner:
             "agent_state_summary_dropped_turns": rebuild_info.get(
                 "summary_dropped_turns", []
             ),
+            "agent_state_summary_through_turn": summary_through(state),
             "agent_state_context_turns": rebuild_info.get("recent_turns", []),
             "agent_state_loaded_released_blocks": loaded_released,
             "stream_mode": self.settings.answer_stream_mode,
@@ -689,12 +1024,14 @@ class AgentScopeRunner:
                 await agent.observe(recent_messages)
 
             async def drive(
-                target: Agent, content: str
+                target: Agent,
+                content: str,
+                metadata: dict[str, Any] | None = None,
             ) -> AsyncIterator[tuple[str, Any]]:
                 final_msg: Msg | None = None
                 finished_reason: str | None = None
                 async for item in target.reply_stream(
-                    UserMsg(name="user", content=content),
+                    UserMsg(name="user", content=content, metadata=metadata),
                     yield_final_msg=True,
                 ):
                     if isinstance(item, Msg):
@@ -720,7 +1057,11 @@ class AgentScopeRunner:
             try:
                 async with asyncio.timeout(ctx.budget.timeout_seconds):
                     final_msg = None
-                    async for event_name, data in drive(agent, run.question):
+                    async for event_name, data in drive(
+                        agent,
+                        run.question,
+                        metadata={"turn": int(ctx.turn)},
+                    ):
                         if event_name == "_final_msg":
                             final_msg = data
                         else:
@@ -803,7 +1144,11 @@ class AgentScopeRunner:
                                 guard.answer, guard.verify.issues
                             )
                         revision_msg = None
-                        async for event_name, data in drive(revision_agent, revision_text):
+                        async for event_name, data in drive(
+                            revision_agent,
+                            revision_text,
+                            metadata={"turn": int(ctx.turn), "revision": True},
+                        ):
                             if event_name == "_final_msg":
                                 text = data.get_text_content() or ""
                                 if text and "maximum reasoning-acting iterations" not in text:
