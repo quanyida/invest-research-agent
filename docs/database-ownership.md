@@ -7,7 +7,7 @@
 - 连接账号：`invest_api`（只能连 `invest_api`）
 - Engine / Session：`api_service/infrastructure/database/session.py::api_engine` / `ApiSessionLocal`
 - ORM Base：`api_service/infrastructure/database/models.py::ApiBase`
-- 迁移：`infra/sql/api/001…010`
+- 迁移：`infra/sql/api/001…011`（011 移除已废弃的 `conversations.deleted_at`）
 
 | 表 | 说明 | RLS |
 |---|---|---|
@@ -35,20 +35,22 @@ Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/
 - 连接账号：`invest_agent`（只能连 `invest_agent`）
 - Engine / Session：`agent_service/infrastructure/database/session.py::agent_engine` / `AgentSessionLocal`
 - ORM Base：`agent_service/infrastructure/database/models.py::AgentBase`
-- 迁移：`infra/sql/agent/001…012`（010 为 `run_events` 通知触发器，011 为按消息查最新 run 的索引，012 为结构化记忆条目表）
+- 迁移：`infra/sql/agent/001…015`（010 为 `run_events` 通知触发器，011 为按消息查最新 run 的索引，012 为结构化记忆条目表，013 为阶段摘要 L1，014 为记忆条目 `importance`，015 为主题阶段摘要 L2）
 
 | 表 | 说明 | 实现 | RLS |
 |---|---|---|---|
 | `chat_runs` | Run + 队列（lease/attempt/worker_id/run_type/request_id/`question`/`turn`） | 原生 SQL（`run_queue.py`） | 无（查询必须显式带 `tenant_id`） |
 | `session_events` | 执行事件（delta/snapshot/tool/evidence/verify/usage/done/error，含 `expires_at`）；插入提交时触发器 `pg_notify('run_events', run_id)` | 原生 SQL | FORCE |
 | `conversation_memories` | 会话记忆 / AgentState（`agent_state`、版本、`last_processed_message_id`） | 原生 SQL（`agent_state_store.py`） | FORCE |
+| `conversation_summary_segments` | L1 阶段摘要（`segment_index`、轮次范围、`summary_version`、来源消息/run） | 原生 SQL（`summary_segments.py`） | FORCE |
 | `conversation_memory_items` | 结构化长期记忆条目（hypothesis/conclusion/scope/open_question/decision，含状态、来源锚点与 `dedupe_key`） | 原生 SQL（`memory_items.py`） | FORCE |
+| `conversation_topic_summaries` | L2 主题阶段摘要（`topic_index`、L1 范围、来源版本、`needs_rebuild`） | 原生 SQL（`topic_summaries.py`） | FORCE |
 | `run_results` | 终态最终结果（answer / usage / meta / turn / artifact_id） | 原生 SQL（`persist.py`） | FORCE |
 | `evidence` | 证据 | ORM / 原生写入 | FORCE |
 | `tool_calls` | 工具调用审计 | ORM | FORCE |
 | `llm_calls` | LLM 调用审计 | ORM | FORCE |
 
-Agent DB 的 8 张表**没有任何外键**：`conversation_id` / `message_id` 只是业务关联 ID，
+Agent DB 的 10 张业务表**没有任何外键**：`conversation_id` / `message_id` 只是业务关联 ID，
 完整性由写入方保证。Research Plan / Report / Artifact 目前存于 evidence/state，尚未单独建表。
 
 ### 混放问题的解决状态（阶段 5）
@@ -71,6 +73,7 @@ Agent DB 的 8 张表**没有任何外键**：`conversation_id` / `message_id` �
 3. 同一 `conversation_id` 并发执行时按版本乐观提交：先提交者生效，冲突方返回 `agent_state_conflict`，
    其轮次由 `detect_gap` 在后续轮次触发重建。第一版不引入会话级分布式锁。
 4. 任务终态、证据与记忆写入在同一事务；旧 attempt 被 fencing 拒绝时整体回滚，包括记忆更新。
+5. 三级摘要 v3：L1 按窗口独立落库；L2 以 `(conversation_id, topic_index)` 唯一约束幂等 upsert；L1 修订与受影响 L2 的 `needs_rebuild` 标记在同一 SAVEPOINT；L2 重建只覆盖正文，不删除子摘要；L2 失败不推进 `agent_state_topic_through_segment`。
 
 ### 结果交付与回填（阶段 3）
 

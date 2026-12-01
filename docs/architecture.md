@@ -125,17 +125,20 @@ SSE 追尾路径：
   在途任务收尾；超时才取消，未完成的 run 继续由 lease/sweep/fencing 安全接管。
   Compose 的 agent-worker.stop_grace_period 设为 30s，大于默认宽限期，避免容器先 SIGKILL。
 
-## 七、会话记忆（两级摘要 + LLM 结构化记忆）
+## 七、会话记忆（三级摘要 + 动态上下文预算）
 
-记忆状态与产物全部归 Agent DB，API Service 不参与摘要生成或上下文组装。
+记忆状态与产物全部归 Agent DB；API Service 不参与摘要生成、AgentState 管理或上下文组装。
 
 - 近期原文：`AgentState.context` 保留最近 `HISTORY_TURNS` 轮。
-- 阶段摘要：每 `MEMORY_SEGMENT_TURNS`（默认 10）轮生成一段，存 `conversation_summary_segments`（迁移 013），游标 `agent_state_segment_through_turn`，失败不推进游标。
-- 总览摘要：随新阶段增量刷新，存 `AgentState.summary`，版本 `agent_state_overview_version`；旧 Rolling Summary 作为 legacy 总览，首次新总览成功后被替换。
+- L1 阶段摘要：每 `MEMORY_SEGMENT_TURNS`（默认 10）轮生成一段，存 `conversation_summary_segments`（迁移 013），游标 `agent_state_segment_through_turn`，失败不推进游标。
+- L2 主题阶段摘要：每 `MEMORY_TOPIC_SEGMENTS`（默认 5）份 L1 归纳一份，约 50 轮，存 `conversation_topic_summaries`（迁移 015）。`(conversation_id, topic_index)` 唯一；`source_segment_versions` 记录生成时的 L1 版本；L1 修订只把受影响 L2 标记为 `needs_rebuild`，不删除子摘要或 L2 正文。
+- L3 总览摘要：随新增 L1/L2 增量刷新，存 `AgentState.summary`，版本 `agent_state_overview_version`；有 L2 时只并入其后的尾部 L1，避免重复。
+- Memory Context Builder：`memory/context_builder.py` 按当前问题选择相关 L2，再只加载被选中主题覆盖的 L1；按 overview / items / topics / segments / recent 独立 Token 预算裁剪，超出预算的条目进入 `stats` 并触发按需历史召回，不整串截断，也不全量扫描历史摘要。
 - 结构化记忆：`conversation_memory_items`（迁移 012 + 014 增加 `importance`），由 `memory/llm_extraction.py` 做 LLM 语义抽取、规则抽取兜底；含 `fact/hypothesis/conclusion/scope/decision/open_question`，按 `importance` 优先注入，保留结论演变历史。
-- 可靠性：摘要/抽取失败只记录、不阻塞最终回答；DB 写入用 SAVEPOINT；重复 attempt 幂等。
+- 可靠性：L1、L2、结构化记忆分三段 SAVEPOINT 写入；L1 修订在写 L1 的同一 SAVEPOINT 内标记 L2 失效；L2 失败只记录失败游标，不推进主题游标、不影响本轮回答；重复 attempt 幂等。
 
-详细交付见 `docs/记忆升级-v2-实施报告.md`，需求见 `docs/记忆升级-v2.md`。
+详细交付见 `docs/记忆管理优化-v3-实施报告.md`；v2 交付见 `docs/记忆升级-v2-实施报告.md`。
+
 ## 六、阶段状态
 
 - [x] 阶段 0：源码分析、表归属、服务契约、迁移计划。

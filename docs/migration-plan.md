@@ -3,6 +3,7 @@
 > 基线：271 passed；阶段 1 后 280；阶段 2 增量 A/B/C 后 285 → 304 → 311；阶段 3 后 321；
 > 阶段 4 后 329（新增 8 个架构边界测试）；阶段 5 后 332（目录拆分 + 三进程）；
 > 阶段 6 后 367（真实库 bootstrap / 隔离 / 迁移幂等验证）。
+> 记忆 v2 后 578；记忆 v3 后 626（三级摘要 + 动态上下文预算）。
 > 原则：不丢 fencing / lease / RLS / SSE 续传；不一次性删旧表；不做无迁移的破坏性改动。
 
 ## 阶段 0：工作区确认与设计文档（已完成）
@@ -170,6 +171,32 @@
      `done` 1），`id` 严格递增且唯一，无 `error`；4 条 delta 合计 563 字符，
      与 API DB 最终 assistant message 完全一致。
 9. 测试：`tests/test_db_scripts.py` 11 项；全量 367 passed。
+
+## 记忆管理 v3：三级摘要与上下文预算（2026-12-01，已完成）
+
+基线 578 -> 626 passed（+48）。
+
+1. `infra/sql/agent/015_conversation_topic_summaries.sql`：L2 主题阶段摘要表，
+   `(conversation_id, topic_index)` 唯一；记录来源 L1 下标与版本、`needs_rebuild`；FORCE RLS。
+2. `memory/topic_summaries.py`：固定窗口映射（默认 5 份 L1 -> 1 份 L2，约 50 轮）、幂等 upsert、
+   覆盖度查询、按 L1 版本标记上层失效、重建候选查询。
+3. `memory/context_builder.py`：按当前问题选择相关 L2、只加载被选中主题覆盖的 L1，
+   按 overview/items/topics/segments/recent 独立 Token 预算裁剪；超预算项进入统计并按需历史召回。
+4. `agentscope_runtime.py`：L2 滚动（主题组完整才生成，失败不推进游标）、L2 重建（每轮最多 2 个）、
+   L3 总览增量合并、Context Builder 接线、meta/usage 统计。
+5. `persist.py`：`_write_topics`；L1 写入与 `mark_topics_stale_for_segments` 同一 SAVEPOINT；
+   L1/L2/items 三段独立 SAVEPOINT，L2 失败不影响本轮落库。
+6. 配置：`MEMORY_TOPICS_*` 4 项 + `MEMORY_CONTEXT_*` 11 项，已加入 `.env.example` 与
+   `deploy/env/agent.env.example`；读取点均带默认值，旧环境变量缺失可启动。
+7. 验收：
+   - 全量 626 passed；v3 重点 6 个测试文件 73 passed；
+   - 50 份 L1 -> 10 份 L2 无重叠；500 轮上下文每轮 L2<=2、L1<=2、总 Token 受控；
+   - 只加载选中主题的 L1，不全量扫描；不相关历史不进入上下文；无命中回退最新主题；
+   - L1 修订标记 L2 `needs_rebuild`，重建不删除子摘要；
+   - 真实 PostgreSQL 16.10 已应用 015（`schema_migrations` 含 015，RLS true/true）；
+   - `verify_db_isolation.py` 13/13 通过，跨库连接均 `permission denied for database`。
+8. 已知限制：L2 为固定窗口而非语义聚类；每轮最多滚动 1 份 L2、重建 2 个主题；候选主题上限默认 40；
+   Token 为无 tokenizer 近似；真实 LLM 长对话生成未纳入自动化。
 
 ## 回滚策略
 - 每阶段独立 commit；物理拆库前保留旧库快照。
