@@ -172,6 +172,51 @@ def list_segments(
     return [dict(row) for row in rows]
 
 
+def get_segments(
+    db: Session,
+    conversation_id: uuid.UUID,
+    *,
+    indexes: Iterable[int] | None = None,
+    start_index: int | None = None,
+    end_index: int | None = None,
+    status: str | None = SEGMENT_STATUS_ACTIVE,
+    limit: int = MAX_SEGMENT_LIST_LIMIT,
+) -> list[dict[str, Any]]:
+    """按段号或连续范围读取阶段摘要（有界查询，供 L2 重建/上下文组装）。"""
+    limit = max(1, min(int(limit), MAX_SEGMENT_LIST_LIMIT))
+    params: dict[str, Any] = {
+        "conversation_id": str(conversation_id),
+        "limit": limit,
+    }
+    where = " where conversation_id = :conversation_id"
+    values = sorted({max(1, int(item)) for item in indexes or []})
+    if values:
+        where += " and segment_index = any(:indexes)"
+        params["indexes"] = values
+    if start_index is not None:
+        where += " and segment_index >= :start_index"
+        params["start_index"] = max(1, int(start_index))
+    if end_index is not None:
+        where += " and segment_index <= :end_index"
+        params["end_index"] = max(1, int(end_index))
+    if status:
+        value = str(status).strip().upper()
+        if value not in SEGMENT_STATUSES:
+            raise ValueError(f"unknown summary segment status: {status!r}")
+        where += " and status = :status"
+        params["status"] = value
+    rows = db.execute(
+        text(
+            f"select {_SELECT_COLUMNS}"
+            " from conversation_summary_segments"
+            + where
+            + " order by segment_index asc"
+            " limit :limit"
+        ),
+        params,
+    ).mappings().all()
+    return [dict(row) for row in rows]
+
 def latest_segment(
     db: Session,
     conversation_id: uuid.UUID,

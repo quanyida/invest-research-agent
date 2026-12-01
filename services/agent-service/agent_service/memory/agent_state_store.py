@@ -223,6 +223,10 @@ SEGMENT_ERROR_KEY = "agent_state_segment_last_error"
 OVERVIEW_VERSION_KEY = "agent_state_overview_version"
 OVERVIEW_FAILED_KEY = "agent_state_overview_failed_turns"
 OVERVIEW_ERROR_KEY = "agent_state_overview_last_error"
+TOPIC_THROUGH_KEY = "agent_state_topic_through_segment"
+TOPIC_FAILED_KEY = "agent_state_topic_failed_segments"
+TOPIC_ERROR_KEY = "agent_state_topic_last_error"
+TOPIC_REBUILD_KEY = "agent_state_topic_rebuild_pending"
 # Safety bound for out-of-order turns above the contiguous cursor. Sequential
 # turns advance the cursor and leave this list empty; a large backlog means an
 # unresolved gap already exists and a rebuild is the correct recovery.
@@ -533,3 +537,56 @@ def mark_overview_failure(
 def clear_overview_failure(state: AgentState) -> None:
     state.middle_context.pop(OVERVIEW_FAILED_KEY, None)
     state.middle_context.pop(OVERVIEW_ERROR_KEY, None)
+
+def topic_through(state: AgentState) -> int:
+    """Last L1 segment index covered by a valid topic summary."""
+    try:
+        return max(0, int(state.middle_context.get(TOPIC_THROUGH_KEY) or 0))
+    except (TypeError, ValueError):
+        return 0
+
+def set_topic_through(state: AgentState, segment_index: int) -> int:
+    """Advance the topic cursor; it never moves backwards."""
+    value = max(0, int(segment_index))
+    current = topic_through(state)
+    if value > current:
+        state.middle_context[TOPIC_THROUGH_KEY] = value
+        return value
+    state.middle_context[TOPIC_THROUGH_KEY] = current
+    return current
+
+def ensure_topic_cursor(
+    state: AgentState,
+    *,
+    covered_floor: int | None = None,
+) -> int:
+    """Initialize the topic cursor for legacy states or a rebuilt state."""
+    context = state.middle_context
+    if TOPIC_THROUGH_KEY in context:
+        return topic_through(state)
+    floor = max(0, int(covered_floor or 0))
+    context[TOPIC_THROUGH_KEY] = floor
+    return floor
+
+def mark_topic_failure(
+    state: AgentState,
+    segments: list[int] | set[int],
+    error: str,
+) -> None:
+    """Record a failed topic attempt without advancing the cursor."""
+    failed = sorted({max(1, int(item)) for item in segments})
+    state.middle_context[TOPIC_FAILED_KEY] = failed[:1000]
+    state.middle_context[TOPIC_ERROR_KEY] = str(error or "")[:500]
+
+def clear_topic_failure(state: AgentState) -> None:
+    state.middle_context.pop(TOPIC_FAILED_KEY, None)
+    state.middle_context.pop(TOPIC_ERROR_KEY, None)
+
+def topic_rebuild_pending(state: AgentState) -> bool:
+    return bool(state.middle_context.get(TOPIC_REBUILD_KEY))
+
+def mark_topic_rebuild_pending(state: AgentState, *, reason: str = "") -> None:
+    state.middle_context[TOPIC_REBUILD_KEY] = str(reason or "topic_needs_rebuild")[:200]
+
+def clear_topic_rebuild_pending(state: AgentState) -> None:
+    state.middle_context.pop(TOPIC_REBUILD_KEY, None)
