@@ -17,6 +17,7 @@ from sqlalchemy import select
 
 from agent_service.agents.budget import Budget
 from agent_service.infrastructure.events.persist import RunFenced, persist_turn
+from agent_service.memory.agent_state_store import AgentStateStore, memory_usable
 from agent_service.agents.evidence_collector import public_evidence_payload
 from agent_service.agents.context import (
     build_compose_messages,
@@ -51,6 +52,7 @@ class ChatRun:
     attempt: int | None = None
     timeout_seconds: float | None = None
     convergence_seconds: float | None = None
+    memory_epoch: int = 0
 
 def _json_safe(value: Any) -> Any:
     if isinstance(value, dict):
@@ -128,6 +130,13 @@ class AgentLoop:
             "verify": {},
         }
         audits: list[dict[str, Any]] = []
+        loaded_state, _, run.memory_epoch = AgentStateStore(self.settings).load(
+            run.tenant_id,
+            run.user_id,
+            run.conversation_id,
+        )
+        if loaded_state is not None and not memory_usable(loaded_state):
+            run.memory_epoch = -1
 
         plan_started = time.monotonic()
         plan = route_question(run.question, run.history)
@@ -682,6 +691,7 @@ class AgentLoop:
                 run_id=run.run_id,
                 worker_id=run.worker_id,
                 attempt=run.attempt,
+                memory_epoch=run.memory_epoch,
             )
         except RunFenced:
             raise

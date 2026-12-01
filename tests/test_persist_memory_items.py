@@ -2,6 +2,7 @@
 """Phase 4b：本轮完成时把结构化记忆幂等写入 Agent DB。"""
 from __future__ import annotations
 
+import json
 import uuid
 from contextlib import contextmanager
 
@@ -22,6 +23,9 @@ class _Result:
     def __init__(self, rowcount: int = 1) -> None:
         self.rowcount = rowcount
 
+    def first(self):
+        return (1,) if self.rowcount else None
+
 
 class _Nested:
     def __init__(self, fake: "_FakeSession") -> None:
@@ -38,8 +42,9 @@ class _Nested:
 
 
 class _FakeSession:
-    def __init__(self, run_rowcount: int = 1) -> None:
+    def __init__(self, run_rowcount: int = 1, fence_ok: bool = True) -> None:
         self.run_rowcount = run_rowcount
+        self.fence_ok = fence_ok
         self.executed: list[tuple[str, dict]] = []
         self.added: list[object] = []
         self.savepoints = 0
@@ -54,6 +59,8 @@ class _FakeSession:
     def execute(self, stmt, params=None):
         sql = str(stmt)
         self.executed.append((sql, dict(params or {})))
+        if "for share" in sql.lower():
+            return _Result(1 if self.fence_ok else 0)
         if "update chat_runs" in sql:
             return _Result(self.run_rowcount)
         return _Result(1)
@@ -86,6 +93,7 @@ def _persist(fake, **over):
         run_id=RUN,
         worker_id="worker-a",
         attempt=1,
+        memory_epoch=0,
     )
     kwargs.update(over)
     return persist.persist_turn(**kwargs)
@@ -187,3 +195,21 @@ def test_memory_failure_does_not_break_turn(monkeypatch):
     assert finalized is True
     assert any("insert into run_results" in sql for sql, _ in fake.executed)
     assert fake.nested_errors == 1
+
+def test_epoch_mismatch_skips_memory_items_and_records_reason(monkeypatch):
+    fake = _FakeSession(fence_ok=False)
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+
+    _state, finalized = _persist(fake, answer="## 结论\n毛利率改善\n")
+
+    assert finalized is True
+    assert _memory_inserts(fake) == []
+    assert fake.savepoints == 0
+    patches = [
+        params
+        for sql, params in fake.executed
+        if "update run_results" in sql and "cast(:patch as jsonb)" in sql
+    ]
+    assert len(patches) == 1
+    patch = json.loads(patches[0]["patch"])
+    assert patch["memory_items_skipped_reason"] == "epoch_mismatch"

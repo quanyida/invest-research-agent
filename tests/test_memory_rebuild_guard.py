@@ -73,6 +73,7 @@ def _persist(runner, agent, store, *, meta, state_version):
             agent=agent,
             state_version=state_version,
             state_store=store,
+            memory_epoch=0,
         )
     )
 

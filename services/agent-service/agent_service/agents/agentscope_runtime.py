@@ -842,6 +842,7 @@ class AgentScopeRunner:
         agent: Agent | None,
         state_version: int,
         state_store: AgentStateStore,
+        memory_epoch: int,
     ) -> tuple[bool | None, bool, bool]:
         state_payload: dict[str, Any] | None = None
         state_skipped = False
@@ -924,6 +925,7 @@ class AgentScopeRunner:
                 run_id=run.run_id,
                 worker_id=getattr(run, "worker_id", None),
                 attempt=getattr(run, "attempt", None),
+                memory_epoch=memory_epoch,
             )
         )
         # The turn is already produced; a cancellation (timeout, disconnect)
@@ -935,12 +937,18 @@ class AgentScopeRunner:
         started = time.monotonic()
         ctx = build_run_context(run, self.settings, self.gateway)
         state_store = AgentStateStore(self.settings)
-        state, state_version = await asyncio.to_thread(
+        state, state_version, memory_epoch = await asyncio.to_thread(
             state_store.load,
             run.tenant_id,
             run.user_id,
             run.conversation_id,
         )
+        # The epoch is captured at run start and never re-read at persist time.
+        # A non-ACTIVE loaded state is fenced out for this whole turn (epoch -1),
+        # even if the rebuild later flips it back to ACTIVE.
+        items_epoch = memory_epoch
+        if state is not None and not memory_usable(state):
+            items_epoch = -1
         previous_summary_through = (
             summary_through(state) if state is not None else 0
         )
@@ -1071,6 +1079,7 @@ class AgentScopeRunner:
             "timeout_seconds": ctx.budget.timeout_seconds,
             "turn": ctx.turn,
             "agent_state_version": state_version,
+            "agent_state_memory_epoch": items_epoch,
             "agent_state_rebuilt": state_rebuilt,
             "agent_state_rebuild_reason": rebuild_reason,
             "agent_state_rebuild_failed": bool(rebuild_info.get("rebuild_failed")),
@@ -1439,6 +1448,7 @@ class AgentScopeRunner:
                 agent=agent,
                 state_version=state_version,
                 state_store=state_store,
+                memory_epoch=items_epoch,
             )
 
         usage["agent_state_saved"] = saved

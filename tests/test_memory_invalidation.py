@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from fastapi import HTTPException
 from agentscope.state import AgentState
 
 from agent_service.agents import agentscope_runtime
@@ -130,7 +131,7 @@ def test_mark_dirty_bumps_version_and_sets_status(monkeypatch):
 
     assert _store().mark_dirty(TENANT, USER, CONV, "conversation_deleted") is True
 
-    assert len(fake.calls) == 2
+    assert len(fake.calls) == 3
     select_sql = fake.calls[0][0].lower()
     assert "from conversation_memories" in select_sql
     assert "for update" in select_sql
@@ -142,29 +143,45 @@ def test_mark_dirty_bumps_version_and_sets_status(monkeypatch):
     stored = json.loads(params["state"])
     assert stored["state"]["middle_context"]["agent_memory_status"] == MEMORY_DIRTY
 
+    epoch_sql, epoch_params = fake.calls[2]
+    assert "update conversation_memories" in epoch_sql.lower()
+    assert "memory_epoch = memory_epoch + 1" in epoch_sql
+    assert epoch_params["id"] == str(CONV)
 
-def test_mark_dirty_missing_row_counts_as_invalidated(monkeypatch):
+
+def test_mark_dirty_missing_row_creates_dirty_tombstone(monkeypatch):
     fake = _Session(None)
     monkeypatch.setattr(store_mod, "tenant_scope", _scope(fake))
 
     assert _store().mark_dirty(TENANT, USER, CONV, "deleted") is True
-    assert len(fake.calls) == 1
+
+    # select -> insert DIRTY tombstone -> bump memory_epoch
+    assert len(fake.calls) == 3
+    insert_sql, insert_params = fake.calls[1]
+    assert "insert into conversation_memories" in insert_sql.lower()
+    stored = json.loads(insert_params["state"])
+    assert stored["state"]["middle_context"]["agent_memory_status"] == MEMORY_DIRTY
+    epoch_sql, epoch_params = fake.calls[2]
+    assert "memory_epoch = memory_epoch + 1" in epoch_sql
+    assert epoch_params["id"] == str(CONV)
 
 
-def test_mark_dirty_already_dirty_is_noop(monkeypatch):
+def test_mark_dirty_already_dirty_still_advances_epoch(monkeypatch):
     fake = _Session({"agent_state": _payload(MEMORY_DIRTY), "agent_state_version": 2})
     monkeypatch.setattr(store_mod, "tenant_scope", _scope(fake))
 
     assert _store().mark_dirty(TENANT, USER, CONV, "deleted") is True
-    assert len(fake.calls) == 1
+    assert len(fake.calls) == 2
+    assert "memory_epoch = memory_epoch + 1" in fake.calls[1][0]
 
 
-def test_mark_dirty_unreadable_state_counts_as_invalidated(monkeypatch):
+def test_mark_dirty_unreadable_state_still_advances_epoch(monkeypatch):
     fake = _Session({"agent_state": {"schema_version": 999}, "agent_state_version": 1})
     monkeypatch.setattr(store_mod, "tenant_scope", _scope(fake))
 
     assert _store().mark_dirty(TENANT, USER, CONV, "deleted") is True
-    assert len(fake.calls) == 1
+    assert len(fake.calls) == 2
+    assert "memory_epoch = memory_epoch + 1" in fake.calls[1][0]
 
 
 class _Store:
@@ -198,7 +215,7 @@ def _ctx(turn: int = 3) -> SimpleNamespace:
     )
 
 
-def _persist(state, *, rebuild_failed, state_version):
+def _persist(state, *, rebuild_failed, state_version, memory_epoch=0):
     runner = object.__new__(agentscope_runtime.AgentScopeRunner)
     runner.settings = SimpleNamespace(agent_state_save=True, history_turns=1)
 
@@ -221,6 +238,7 @@ def _persist(state, *, rebuild_failed, state_version):
             agent=agent,
             state_version=state_version,
             state_store=_Store(),
+            memory_epoch=memory_epoch,
         )
     )
 
@@ -250,29 +268,55 @@ def test_rebuild_failed_persist_stays_non_active(monkeypatch):
     assert memory_status(state) != MEMORY_ACTIVE
 
 
-def test_invalidate_endpoint_marks_dirty(monkeypatch):
+def test_persist_forwards_memory_epoch(monkeypatch):
+    seen = {}
+
+    def fake_persist(**kwargs):
+        seen.update(kwargs)
+        return True, False
+
+    monkeypatch.setattr(agentscope_runtime, "persist_turn", fake_persist)
+    state = _state(MEMORY_ACTIVE)
+
+    _persist(
+        state,
+        rebuild_failed=False,
+        state_version=2,
+        memory_epoch=7,
+    )
+
+    assert seen["memory_epoch"] == 7
+
+
+def test_memory_invalidate_response_defaults_items_to_zero():
+    from packages.contracts import MemoryInvalidateResponse
+
+    response = MemoryInvalidateResponse(agent_state_invalidated=True)
+
+    assert response.agent_state_invalidated is True
+    assert response.items_invalidated == 0
+
+
+def test_invalidate_endpoint_uses_one_transaction(monkeypatch):
     captured = {}
+    fake_db = SimpleNamespace(name="agent-db")
 
-    class Store:
-        def __init__(self, settings):
-            pass
+    @contextmanager
+    def scope(tenant_id, user_id):
+        captured["scope"] = (tenant_id, user_id, fake_db)
+        yield fake_db
 
-        def mark_dirty(self, tenant_id, user_id, conversation_id, reason):
-            captured.update(
-                tenant=tenant_id,
-                user=user_id,
-                conversation=conversation_id,
-                reason=reason,
-            )
-            return True
+    def _mark(db, tenant_id, user_id, conversation_id, reason):
+        captured["mark"] = (db, tenant_id, user_id, conversation_id, reason)
+        return True
 
-    monkeypatch.setattr(internal_api, "AgentStateStore", Store)
-
-    def _items(tenant_id, user_id, conversation_id, reason):
-        captured["items"] = (tenant_id, user_id, conversation_id, reason)
+    def _items(db, conversation_id, reason):
+        captured["items"] = (db, conversation_id, reason)
         return 2
 
-    monkeypatch.setattr(internal_api, "_invalidate_structured_memory_items", _items)
+    monkeypatch.setattr(internal_api, "tenant_scope", scope)
+    monkeypatch.setattr(internal_api, "mark_dirty_in_session", _mark)
+    monkeypatch.setattr(internal_api, "invalidate_conversation_items", _items)
     request = SimpleNamespace(
         headers={
             "x-internal-token": TOKEN,
@@ -287,12 +331,46 @@ def test_invalidate_endpoint_marks_dirty(monkeypatch):
         request,
     )
 
-    assert result.invalidated is True
-    assert captured["tenant"] == TENANT
-    assert captured["user"] == USER
-    assert captured["conversation"] == CONV
-    assert captured["reason"] == "conversation_deleted"
-    assert captured["items"] == (TENANT, USER, CONV, "conversation_deleted")
+    assert result.agent_state_invalidated is True
+    assert result.items_invalidated == 2
+    assert captured["scope"] == (TENANT, USER, fake_db)
+    # Both writes must share the same session so tenant_scope commits or
+    # rolls back them together.
+    assert captured["mark"] == (fake_db, TENANT, USER, CONV, "conversation_deleted")
+    assert captured["items"] == (fake_db, CONV, "conversation_deleted")
+
+
+def test_invalidate_endpoint_fails_when_items_write_fails(monkeypatch):
+    fake_db = SimpleNamespace(name="agent-db")
+
+    @contextmanager
+    def scope(tenant_id, user_id):
+        yield fake_db
+
+    monkeypatch.setattr(internal_api, "tenant_scope", scope)
+    monkeypatch.setattr(internal_api, "mark_dirty_in_session", lambda *a, **k: True)
+
+    def _items(*_args, **_kwargs):
+        raise RuntimeError("items write failed")
+
+    monkeypatch.setattr(internal_api, "invalidate_conversation_items", _items)
+    request = SimpleNamespace(
+        headers={
+            "x-internal-token": TOKEN,
+            "x-tenant-id": str(TENANT),
+            "x-user-id": str(USER),
+        }
+    )
+
+    with pytest.raises(HTTPException) as excinfo:
+        internal_api.invalidate_conversation_memory(
+            CONV,
+            MemoryInvalidateRequest(reason="conversation_deleted"),
+            request,
+        )
+
+    assert excinfo.value.status_code == 500
+    assert excinfo.value.detail["code"] == "MEMORY_INVALIDATION_FAILED"
 
 
 def test_agent_client_invalidate_memory_request():
@@ -305,7 +383,10 @@ def test_agent_client_invalidate_memory_request():
         seen["user"] = request.headers.get("x-user-id")
         seen["token"] = request.headers.get("x-internal-token")
         seen["body"] = json.loads(request.content or b"{}")
-        return httpx.Response(200, json={"invalidated": True})
+        return httpx.Response(
+            200,
+            json={"agent_state_invalidated": True, "items_invalidated": 2},
+        )
 
     http = httpx.Client(
         base_url="http://agent",
@@ -314,9 +395,12 @@ def test_agent_client_invalidate_memory_request():
     )
     client = AgentClient("http://agent", TOKEN, client=http)
 
-    assert client.invalidate_memory(
+    result = client.invalidate_memory(
         TENANT, USER, CONV, reason="conversation_deleted"
-    ) is True
+    )
+
+    assert result.agent_state_invalidated is True
+    assert result.items_invalidated == 2
 
     assert seen["method"] == "POST"
     assert seen["url"].endswith(
@@ -396,8 +480,8 @@ def test_new_turn_does_not_invalidate_existing_memory(monkeypatch):
 
     monkeypatch.setattr(internal_api, "tenant_scope", scope)
     monkeypatch.setattr(
-        internal_api.AgentStateStore,
-        "mark_dirty",
+        internal_api,
+        "mark_dirty_in_session",
         lambda *_a, **_k: pytest.fail("new turn must not invalidate memory"),
     )
 
@@ -436,33 +520,6 @@ def _item_scope(fake):
         yield fake
 
     return scope
-
-def test_invalidate_structured_memory_items_marks_active_items(monkeypatch):
-    fake = _ItemSession(rowcount=3)
-    monkeypatch.setattr(internal_api, "tenant_scope", _item_scope(fake))
-
-    count = internal_api._invalidate_structured_memory_items(
-        TENANT, USER, CONV, "conversation_deleted"
-    )
-
-    assert count == 3
-    sql, params = fake.calls[0]
-    assert "update conversation_memory_items" in sql.lower()
-    assert "status = 'INVALIDATED'" in sql
-    assert params["conversation_id"] == str(CONV)
-    assert params["reason"] == "conversation_deleted"
-
-def test_invalidate_structured_memory_items_is_best_effort(monkeypatch):
-    @contextmanager
-    def broken(_tenant_id, _user_id):
-        raise RuntimeError("agent db down")
-        yield
-
-    monkeypatch.setattr(internal_api, "tenant_scope", broken)
-
-    assert internal_api._invalidate_structured_memory_items(
-        TENANT, USER, CONV, "conversation_deleted"
-    ) == 0
 
 def test_summary_rebuild_invalidates_summary_derived_items(monkeypatch):
     fake = _ItemSession(rowcount=4)

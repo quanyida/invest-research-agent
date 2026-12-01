@@ -133,6 +133,33 @@ def validate_draft(
         raise ValueError("memory item requires a source anchor")
 
 
+def epoch_matches(
+    db: Session,
+    conversation_id: uuid.UUID,
+    expected_epoch: int,
+) -> bool:
+    """Check the memory fence inside the caller's transaction.
+
+    ``FOR SHARE`` serializes this check against an invalidation transaction's
+    ``FOR UPDATE`` on the same ``conversation_memories`` row: whichever gets the
+    lock first decides the winner, and the loser sees the committed epoch.
+    """
+    if int(expected_epoch) < 0:
+        return False
+    row = db.execute(
+        text(
+            "select 1 from conversation_memories"
+            " where conversation_id = :conversation_id"
+            "   and memory_epoch = :expected_epoch"
+            " for share"
+        ),
+        {
+            "conversation_id": str(conversation_id),
+            "expected_epoch": int(expected_epoch),
+        },
+    ).first()
+    return row is not None
+
 def upsert_items(
     db: Session,
     tenant_id: uuid.UUID,
@@ -140,6 +167,7 @@ def upsert_items(
     conversation_id: uuid.UUID,
     drafts: Iterable[MemoryItemDraft],
     *,
+    expected_epoch: int,
     run_id: uuid.UUID | None = None,
     turn: int | None = None,
 ) -> int:
@@ -148,10 +176,20 @@ def upsert_items(
     ``(conversation_id, dedupe_key)`` 唯一；冲突时只更新来源和置信度，
     不复活已经 INVALIDATED / SUPERSEDED 的条目。``supersedes_id`` 指向的
     旧条目会在同一事务内标记为 SUPERSEDED。
+
+    ``expected_epoch`` 是 run 开始时从 ``conversation_memories.memory_epoch``
+    读到的围栏版本。写入前用 ``SELECT ... FOR SHARE`` 与失效事务串行化：
+    epoch 不匹配（或会话记忆行不存在）时整批不写并返回 0，不抛异常。
     """
-    written = 0
-    for draft in drafts:
+    items = list(drafts)
+    for draft in items:
         validate_draft(draft, run_id=run_id, turn=turn)
+    if not items:
+        return 0
+    if not epoch_matches(db, conversation_id, expected_epoch):
+        return 0
+    written = 0
+    for draft in items:
         item_id = uuid.uuid4()
         source_run_id = draft.source_run_id or run_id
         source_turn = draft.source_turn if draft.source_turn is not None else turn
@@ -185,8 +223,9 @@ def upsert_items(
                 "schema_version": ITEM_SCHEMA_VERSION,
             },
         )
-        written += int(result.rowcount or 0)
-        if draft.supersedes_id is not None:
+        item_written = int(result.rowcount or 0)
+        written += item_written
+        if item_written and draft.supersedes_id is not None:
             db.execute(
                 _SUPERSEDE_SQL,
                 {
@@ -195,8 +234,6 @@ def upsert_items(
                 },
             )
     return written
-
-
 def list_active_items(
     db: Session,
     conversation_id: uuid.UUID,

@@ -98,6 +98,7 @@ def test_persist_rolls_back_when_worker_is_fenced(monkeypatch):
             run_id=RUN,
             worker_id="worker-a",
             attempt=1,
+            memory_epoch=0,
         )
 
     assert state["committed"] is False
@@ -163,6 +164,7 @@ def test_fenced_persist_rolls_back_state_write(monkeypatch):
             run_id=RUN,
             worker_id="worker-a",
             attempt=1,
+            memory_epoch=0,
         )
 
     assert outcome["committed"] is False

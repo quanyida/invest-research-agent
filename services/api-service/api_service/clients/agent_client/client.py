@@ -142,16 +142,15 @@ class AgentClient:
         conversation_id: uuid.UUID,
         *,
         reason: str,
-    ) -> bool:
-        """??????? Agent ?????????????????????"""
+    ) -> MemoryInvalidateResponse:
+        """将 AgentState 与结构化条目一并标记失效，返回两类失效结果。"""
         response = self._request(
             "POST",
             f"/internal/v1/conversations/{conversation_id}/memory/invalidate",
             headers=self._scope_headers(tenant_id, user_id),
             json_body={"reason": reason},
         )
-        payload = MemoryInvalidateResponse.model_validate(response.json())
-        return payload.invalidated
+        return MemoryInvalidateResponse.model_validate(response.json())
 
     def get_result_by_message(
         self,

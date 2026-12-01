@@ -59,16 +59,24 @@ def _scope(fake: _FakeSession):
 
 
 def test_load_reads_conversation_memories(monkeypatch):
-    fake = _FakeSession(row={"agent_state": _payload(), "agent_state_version": 4})
+    fake = _FakeSession(
+        row={
+            "agent_state": _payload(),
+            "agent_state_version": 4,
+            "memory_epoch": 7,
+        }
+    )
     monkeypatch.setattr(store_mod, "tenant_scope", _scope(fake))
 
-    state, version = _store().load(TENANT, USER, CONV)
+    state, version, epoch = _store().load(TENANT, USER, CONV)
 
     assert version == 4
+    assert epoch == 7
     assert state is not None
     assert state.session_id == str(CONV)
     sql = fake.calls[0][0].lower()
     assert "from conversation_memories" in sql
+    assert "memory_epoch" in sql
     assert "from conversations " not in sql
 
 
@@ -76,7 +84,24 @@ def test_load_returns_none_when_missing(monkeypatch):
     fake = _FakeSession(row=None)
     monkeypatch.setattr(store_mod, "tenant_scope", _scope(fake))
 
-    assert _store().load(TENANT, USER, CONV) == (None, 0)
+    assert _store().load(TENANT, USER, CONV) == (None, 0, 0)
+
+
+def test_load_unreadable_state_fails_closed(monkeypatch):
+    fake = _FakeSession(
+        row={
+            "agent_state": {"schema_version": 999},
+            "agent_state_version": 1,
+            "memory_epoch": 3,
+        }
+    )
+    monkeypatch.setattr(store_mod, "tenant_scope", _scope(fake))
+
+    state, version, epoch = _store().load(TENANT, USER, CONV)
+
+    assert state is None
+    assert version == 1
+    assert epoch == -1
 
 
 def test_save_upserts_with_version(monkeypatch):

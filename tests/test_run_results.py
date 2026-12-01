@@ -75,6 +75,7 @@ def _persist(fake, **over):
         run_id=RUN,
         worker_id="worker-a",
         attempt=1,
+        memory_epoch=0,
     )
     kwargs.update(over)
     return persist.persist_turn(**kwargs)
