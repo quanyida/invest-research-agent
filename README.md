@@ -11,6 +11,9 @@
 - AgentScope ReAct Agent，单会话串行提问，避免并发覆盖
 - 三级会话记忆：阶段摘要 + 主题阶段摘要 + 总览摘要，按当前问题筛选并受 Token 预算约束；配合 LLM 结构化记忆（事实 / 假设 / 结论演变），失败不阻塞回答
 - iFinD 原始返回直传：不抽 fact、不二次计算业务数字
+- 统一 Tool Runtime：内置 iFinD / Web Search 与外部 MCP 工具共用权限校验、JSON Schema 参数校验、单工具超时、失败兜底和审计
+- Skill 按需加载：扫描 `skills/*/SKILL.md` 元数据，按问题注入短目录，正文由模型通过 `skill_viewer` 读取
+- 五段上下文：System / Memory / Conversation / Skill / Tool 分离；工具 Schema 走 LLM 原生 Tool Calling，支持单轮多工具与多轮连续调用
 - 引用编号校验、无效引用移除与降级标记
 - 工具调用与模型调用全量审计落库
 - PostgreSQL 行级安全（RLS）租户隔离；Redis 可选，不可用时回退进程内缓存
@@ -165,10 +168,34 @@ docker compose -f deploy\docker-compose.yml up -d --build
 - `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`：OpenAI 兼容接口
 - `IFIND_MCP_BASE` / `IFIND_MCP_TOKEN`：iFinD 官方 MCP
 - `WEB_SEARCH_API_KEY`：Tavily，留空则网页搜索工具不可用
+- `TOOL_TIMEOUT_SECONDS`：单工具超时，默认 `30`
+- `TOOL_MAX_CALLS_PER_TURN` / `TOOL_MAX_CALLS_PER_RUN`：工具调用次数上限，默认 `0` 表示不限
+- `TOOL_CONTEXT_MAX_ITEMS`：Tool Context 最多列出的工具数，默认 `24`
+- `SKILL_CONTEXT_ENABLED` / `SKILL_CONTEXT_MAX_CHARS` / `SKILL_CONTEXT_MAX_ITEMS`：Skill 目录注入开关与预算，默认 `true` / `1200` / `3`
+- `MCP_ENABLED` / `MCP_SERVERS_JSON` / `MCP_CONNECT_TIMEOUT_SECONDS`：通用 MCP Server 接入，默认关闭；连接超时 `10` 秒
 - `REDIS_URL`：不填或连不上时自动回退进程内缓存
 - `DATABASE_URL`：单库时代的遗留变量，只被 `scripts/migrate_split_db.py` 读取，两个服务都不使用
 
 没有 `IFIND_MCP_TOKEN` 时**没有内置假数据**，iFinD 工具会调用失败；这是预期行为。
+
+`MCP_SERVERS_JSON` 支持对象数组、`{"servers": [...]}` 或 `{name: {...}}` 映射。示例：
+
+```json
+[
+  {
+    "name": "example",
+    "transport": "http",
+    "url": "https://mcp.example.com/mcp",
+    "headers": {"Authorization": "Bearer <token>"},
+    "enabled": true,
+    "timeout_seconds": 30,
+    "enable_tools": [],
+    "disable_tools": []
+  }
+]
+```
+
+凭证只保存在 Agent Service 配置中，不会进入 Prompt、工具定义或日志；外部工具返回内容按不可信数据处理。
 
 ## 测试
 
