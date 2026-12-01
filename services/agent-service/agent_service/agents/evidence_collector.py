@@ -31,6 +31,10 @@ class ToolRecord:
     emitted: bool = False
     upstreams: list[str] = field(default_factory=list)
     channel: str = "unknown"
+    source_type: str = "builtin"
+    tool_id: str = ""
+    source_kind: str = "unknown"
+    source_kind_label: str = "未知来源"
     split_group: str = ""
     is_primary: bool = True
 
@@ -260,10 +264,18 @@ class EvidenceCollector:
         tool: str,
         args: dict[str, Any],
         outcome: ToolOutcome,
+        *,
+        channel: str = "",
+        source_type: str = "builtin",
+        tool_id: str = "",
+        source_kind: str = "",
+        source_kind_label: str = "",
     ) -> ToolRecord:
         key = args_hash(args)
-        channel = _tool_channel(tool)
-        source_kind, source_kind_label = _tool_source_kind(tool)
+        channel = channel or _tool_channel(tool)
+        default_kind, default_label = _tool_source_kind(tool)
+        source_kind = source_kind or default_kind
+        source_kind_label = source_kind_label or default_label
         base = copy.deepcopy(outcome.evidence) if outcome.evidence else None
         evidence_list: list[dict[str, Any] | None] = [None]
         if base is not None:
@@ -299,6 +311,10 @@ class EvidenceCollector:
                 observation="",
                 upstreams=[str(item.get("tool") or "") for item in outcome.upstream_calls],
                 channel=channel,
+                source_type=source_type,
+                tool_id=tool_id,
+                source_kind=source_kind,
+                source_kind_label=source_kind_label,
                 split_group=group if len(evidence_list) > 1 else "",
                 is_primary=index == 0,
             )
@@ -321,10 +337,19 @@ class EvidenceCollector:
         code: str,
         message: str,
         latency_ms: int = 0,
+        *,
+        channel: str = "",
+        source_type: str = "builtin",
+        tool_id: str = "",
+        source_kind: str = "",
+        source_kind_label: str = "",
     ) -> ToolRecord:
         seq = len(self.records) + 1
         key = args_hash(args)
-        channel = _tool_channel(tool)
+        channel = channel or _tool_channel(tool)
+        default_kind, default_label = _tool_source_kind(tool)
+        source_kind = source_kind or default_kind
+        source_kind_label = source_kind_label or default_label
         record = ToolRecord(
             seq=seq,
             tool=tool,
@@ -338,6 +363,10 @@ class EvidenceCollector:
             evidence=None,
             observation="",
             channel=channel,
+            source_type=source_type,
+            tool_id=tool_id,
+            source_kind=source_kind,
+            source_kind_label=source_kind_label,
         )
         record.observation = self._observation(record, message=message)
         self.records.append(record)

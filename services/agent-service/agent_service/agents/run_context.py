@@ -10,7 +10,10 @@ from agent_service.agents.router import Plan
 from agent_service.core.config import Settings
 from agent_service.tools.ifind_gateway import IfindGateway
 from agent_service.tools.runtime import ToolRuntime
-from agent_service.tools.tool_registry import build_builtin_registry
+from agent_service.tools.tool_registry import (
+    build_builtin_registry,
+    register_mcp_definitions,
+)
 
 @dataclass
 class RunContext:
@@ -40,11 +43,25 @@ def build_run_context(run: Any, settings: Settings, gateway: IfindGateway) -> Ru
     )
     entities: list[str] = []
     turn = max(1, int(getattr(run, "turn", 1) or 1))
-    selection = discover_capabilities(str(getattr(run, "question", "") or ""), settings)
     registry = build_builtin_registry(settings)
+    register_mcp_definitions(registry, settings)
+    selection = discover_capabilities(
+        str(getattr(run, "question", "") or ""),
+        settings,
+        registry=registry,
+    )
     timeout = float(getattr(settings, "tool_timeout_seconds", 30.0) or 30.0)
+    limits = [
+        value
+        for value in (
+            int(getattr(settings, "tool_max_calls_per_turn", 0) or 0),
+            int(getattr(settings, "tool_max_calls_per_run", 0) or 0),
+        )
+        if value > 0
+    ]
     budget = Budget(
         timeout_seconds=float(getattr(run, "timeout_seconds", None) or settings.task_timeout_seconds),
+        max_tools=min(limits) if limits else None,
         max_models=max(4, settings.max_steps * 2),
         convergence_seconds=getattr(run, "convergence_seconds", None),
     )

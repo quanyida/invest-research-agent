@@ -36,6 +36,8 @@ class Budget:
     def take_tool(self) -> None:
         if self.expired():
             raise BudgetExceeded("TASK_TIMEOUT")
+        if self.max_tools is not None and self.tools_used >= max(0, int(self.max_tools)):
+            raise BudgetExceeded("TOOL_LIMIT")
         self.tools_used += 1
 
     def take_model(self, attempts: int = 1) -> None:

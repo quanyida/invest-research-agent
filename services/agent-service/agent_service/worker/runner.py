@@ -122,10 +122,32 @@ class RunWorker:
         self.worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
         self._tasks: list[asyncio.Task[None]] = []
         self._stopping = asyncio.Event()
+        self._mcp_manager: Any = None
+
+    async def _start_mcp(self) -> None:
+        try:
+            from agent_service.mcp.manager import get_mcp_manager
+
+            self._mcp_manager = get_mcp_manager(self.settings)
+            await self._mcp_manager.start()
+        except Exception:  # noqa: BLE001 - MCP 不可用不能阻止 Worker 执行
+            logger.exception("mcp manager start failed; continuing without mcp")
+            self._mcp_manager = None
+
+    async def _stop_mcp(self) -> None:
+        manager = getattr(self, "_mcp_manager", None)
+        self._mcp_manager = None
+        if manager is None:
+            return
+        try:
+            await manager.stop()
+        except Exception:  # noqa: BLE001
+            logger.exception("mcp manager stop failed")
 
     async def start(self) -> None:
         if self._tasks:
             return
+        await self._start_mcp()
         chat_n = max(1, int(self.settings.chat_concurrency))
         research_n = max(1, int(self.settings.research_concurrency))
         for i in range(chat_n):
@@ -149,6 +171,7 @@ class RunWorker:
         tasks = list(self._tasks)
         if not tasks:
             self._tasks = []
+            await self._stop_mcp()
             logger.info("run worker stopped: %s", self.worker_id)
             return
 
@@ -177,6 +200,7 @@ class RunWorker:
                 self.worker_id,
             )
         self._tasks = []
+        await self._stop_mcp()
         logger.info("run worker stopped: %s", self.worker_id)
 
     async def _sleep(self, seconds: float) -> None:

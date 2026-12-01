@@ -25,12 +25,34 @@ def _state_label(state: Any) -> str:
     except Exception:
         return str(getattr(state, "name", state) or "").lower()
 
+def _source_fields(registry: Any, name: str) -> dict[str, Any]:
+    if registry is None:
+        return {}
+    try:
+        definition = registry.get(name)
+    except Exception:  # noqa: BLE001 - 事件扩展不能影响主流程
+        return {}
+    if definition is None:
+        return {}
+    return {
+        "source_type": definition.source_type,
+        "tool_id": definition.tool_id,
+        "source_kind": definition.source_kind,
+        "source_kind_label": definition.source_kind_label,
+    }
+
 class EventBridge:
     """Translate AgentScope events into the existing SSE vocabulary."""
 
-    def __init__(self, collector: EvidenceCollector, budget: Budget | None = None) -> None:
+    def __init__(
+        self,
+        collector: EvidenceCollector,
+        budget: Budget | None = None,
+        tool_registry: Any = None,
+    ) -> None:
         self.collector = collector
         self.budget = budget
+        self.tool_registry = tool_registry
         self.tool_names: dict[str, str] = {}
         self.model_starts: dict[str, float] = {}
         self.streamed_replies: set[str] = set()
@@ -58,6 +80,10 @@ class EventBridge:
                 {
                     "tool": pretty_name(record.tool),
                     "tool_call_id": f"bridge-{record.seq}",
+                    "source_type": getattr(record, "source_type", "builtin"),
+                    "tool_id": getattr(record, "tool_id", ""),
+                    "source_kind": getattr(record, "source_kind", "unknown"),
+                    "source_kind_label": getattr(record, "source_kind_label", "未知来源"),
                 },
             )
         ]
@@ -73,6 +99,12 @@ class EventBridge:
                     "latency_ms": record.latency_ms,
                     "cached": record.cached,
                     "error_code": record.error_code,
+                    "duration_ms": record.latency_ms,
+                    "error": record.error_code,
+                    "source_type": getattr(record, "source_type", "builtin"),
+                    "tool_id": getattr(record, "tool_id", ""),
+                    "source_kind": getattr(record, "source_kind", "unknown"),
+                    "source_kind_label": getattr(record, "source_kind_label", "未知来源"),
                 },
             )
         )
@@ -99,6 +131,7 @@ class EventBridge:
                     {
                         "tool": pretty_name(event.tool_call_name),
                         "tool_call_id": event.tool_call_id,
+                        **_source_fields(self.tool_registry, event.tool_call_name),
                     },
                 )
             )
@@ -123,6 +156,12 @@ class EventBridge:
                                 "latency_ms": record.latency_ms,
                                 "cached": record.cached,
                                 "error_code": record.error_code,
+                                "duration_ms": record.latency_ms,
+                                "error": record.error_code,
+                                "source_type": getattr(record, "source_type", "builtin"),
+                                "tool_id": getattr(record, "tool_id", ""),
+                                "source_kind": getattr(record, "source_kind", "unknown"),
+                                "source_kind_label": getattr(record, "source_kind_label", "未知来源"),
                             },
                         )
                     )
@@ -136,6 +175,9 @@ class EventBridge:
                             "latency_ms": 0,
                             "cached": False,
                             "error_code": None,
+                            "duration_ms": 0,
+                            "error": None,
+                            **_source_fields(self.tool_registry, display),
                         },
                     )
                 )

@@ -258,6 +258,37 @@ def _base_for_domain(domain: str) -> list[str]:
         return []
     return STOCK_BASE
 
+def _question_keywords(question: str) -> set[str]:
+    """英文词 + 中文二元组，用于轻量匹配 MCP 工具名和说明。"""
+    text = str(question or "").lower()
+    values = set(re.findall(r"[a-z0-9_]{2,}", text))
+    for run in re.findall(r"[\u4e00-\u9fff]+", text):
+        if len(run) <= 4:
+            values.add(run)
+        values.update(run[index : index + 2] for index in range(len(run) - 1))
+    return {item for item in values if len(item) >= 2}
+
+def _select_mcp_tools(
+    question: str,
+    registry: Any,
+    *,
+    limit: int = 3,
+) -> list[str]:
+    definitions = [item for item in registry.list() if item.source_type == "mcp"]
+    if not definitions:
+        return []
+    keywords = _question_keywords(question)
+    scored: list[tuple[int, str]] = []
+    for definition in definitions:
+        haystack = f"{definition.name} {definition.description}".lower()
+        score = sum(1 for token in keywords if token in haystack)
+        if score:
+            scored.append((score, definition.name))
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    if not scored and len(definitions) <= limit:
+        return [item.name for item in definitions[:limit]]
+    return [name for _, name in scored[:limit]]
+
 def discover_agentscope_tools(
     question: str,
     settings: Any = None,
@@ -278,17 +309,29 @@ def discover_agentscope_tools(
     domain = detect_question_domain(question)
     base = _base_for_domain(domain)
     if not base:
-        return available[:MAX_TOOLS]
-    chosen = _unique([name for name in base if name in available])
-    if len(chosen) < 3:
-        return available
-    return chosen[:MAX_TOOLS]
+        chosen = available
+    else:
+        chosen = _unique([name for name in base if name in available])
+        if len(chosen) < 3:
+            chosen = available
+    mcp_tools = _select_mcp_tools(question, registry)
+    return _unique(mcp_tools + chosen)[:MAX_TOOLS]
 
-def discover_capabilities(question: str, settings: Any = None) -> CapabilitySelection:
-    from agent_service.tools.tool_registry import build_builtin_registry
+def discover_capabilities(
+    question: str,
+    settings: Any = None,
+    *,
+    registry: Any = None,
+) -> CapabilitySelection:
     from agent_service.skills.registry import get_skill_registry
+    from agent_service.tools.tool_registry import (
+        build_builtin_registry,
+        register_mcp_definitions,
+    )
 
-    registry = build_builtin_registry(settings)
+    if registry is None:
+        registry = build_builtin_registry(settings)
+        register_mcp_definitions(registry, settings)
     domain = detect_question_domain(question)
     tools = discover_agentscope_tools(question, settings, registry=registry)
     tool_set = set(tools)

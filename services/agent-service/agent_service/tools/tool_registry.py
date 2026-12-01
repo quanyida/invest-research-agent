@@ -151,4 +151,17 @@ def build_builtin_registry(settings: Any) -> ToolRegistry:
         registry.register(definition_from_spec(spec, default_timeout=timeout))
     return registry
 
+def register_mcp_definitions(registry: ToolRegistry, settings: Any = None) -> int:
+    """把 MCP Manager 已发现的工具并入给定 registry。
+
+    未启用 MCP 或尚未连接时静默返回 0；发现失败不能影响内置工具。
+    """
+    try:
+        from agent_service.mcp.manager import get_mcp_manager
+
+        return get_mcp_manager(settings).register_into(registry)
+    except Exception as exc:  # noqa: BLE001 - MCP 不可用时不阻塞 Agent
+        logger.warning("mcp_registry_merge_failed type=%s", type(exc).__name__)
+        return 0
+
 build_tool_registry = build_builtin_registry

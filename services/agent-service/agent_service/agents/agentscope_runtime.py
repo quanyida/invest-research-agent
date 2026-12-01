@@ -2584,7 +2584,7 @@ class AgentScopeRunner:
 
         trace: list[dict[str, Any]] = []
         agent: Agent | None = None
-        bridge = EventBridge(ctx.collector, ctx.budget)
+        bridge = EventBridge(ctx.collector, ctx.budget, getattr(ctx, "tool_registry", None))
         final_answer = ""
         final_verify = VerifyResult(passed=False, issues=["not_started"])
         status = "degraded"

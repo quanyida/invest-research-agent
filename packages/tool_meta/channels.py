@@ -30,6 +30,12 @@ CHANNELS: dict[str, ChannelSpec] = {
         kind="search",
         kind_label="网页搜索结果",
     ),
+    "mcp": ChannelSpec(
+        key="mcp",
+        label="MCP",
+        kind="external",
+        kind_label="MCP 工具",
+    ),
     "unknown": ChannelSpec(
         key="unknown",
         label="未知来源",

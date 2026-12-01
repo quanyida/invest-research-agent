@@ -16,6 +16,7 @@ from agent_service.api.internal import router as internal_router
 from agent_service.core.config import get_settings
 from agent_service.infrastructure.database.session import agent_session_scope
 from agent_service.core.health import build_health_router
+from agent_service.mcp.manager import get_mcp_manager
 from agent_service.sse.listener import stop_listener
 
 logging.basicConfig(
@@ -25,11 +26,20 @@ logging.basicConfig(
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    manager = get_mcp_manager()
     try:
+        try:
+            await manager.start()
+        except Exception:  # noqa: BLE001 - MCP 不可用不能阻止内部 API 启动
+            logging.getLogger(__name__).exception("mcp manager start failed")
         yield
     finally:
         # LISTEN 线程是 daemon，这里显式收尾，避免测试/热重载残留连接。
         stop_listener()
+        try:
+            await manager.stop()
+        except Exception:  # noqa: BLE001
+            logging.getLogger(__name__).exception("mcp manager stop failed")
 
 app = FastAPI(
     title="投研 Agent Service",
