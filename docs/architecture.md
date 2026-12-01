@@ -77,7 +77,7 @@ services/
       application/dispatchers/
       domain/events.py
       agents/              # agentscope_runtime, loop, context, router, verify ...
-      memory/              # agent_state_store, history_context
+      memory/              # agent_state_store, history_context, summary_segments, llm_extraction, memory_items
       tools/               # ifind_gateway, parser, rewrite, web_search, agentscope_tools
       infrastructure/
         database/          # models.py, session.py
@@ -125,6 +125,17 @@ SSE 追尾路径：
   在途任务收尾；超时才取消，未完成的 run 继续由 lease/sweep/fencing 安全接管。
   Compose 的 agent-worker.stop_grace_period 设为 30s，大于默认宽限期，避免容器先 SIGKILL。
 
+## 七、会话记忆（两级摘要 + LLM 结构化记忆）
+
+记忆状态与产物全部归 Agent DB，API Service 不参与摘要生成或上下文组装。
+
+- 近期原文：`AgentState.context` 保留最近 `HISTORY_TURNS` 轮。
+- 阶段摘要：每 `MEMORY_SEGMENT_TURNS`（默认 10）轮生成一段，存 `conversation_summary_segments`（迁移 013），游标 `agent_state_segment_through_turn`，失败不推进游标。
+- 总览摘要：随新阶段增量刷新，存 `AgentState.summary`，版本 `agent_state_overview_version`；旧 Rolling Summary 作为 legacy 总览，首次新总览成功后被替换。
+- 结构化记忆：`conversation_memory_items`（迁移 012 + 014 增加 `importance`），由 `memory/llm_extraction.py` 做 LLM 语义抽取、规则抽取兜底；含 `fact/hypothesis/conclusion/scope/decision/open_question`，按 `importance` 优先注入，保留结论演变历史。
+- 可靠性：摘要/抽取失败只记录、不阻塞最终回答；DB 写入用 SAVEPOINT；重复 attempt 幂等。
+
+详细交付见 `docs/记忆升级-v2-实施报告.md`，需求见 `docs/记忆升级-v2.md`。
 ## 六、阶段状态
 
 - [x] 阶段 0：源码分析、表归属、服务契约、迁移计划。
@@ -133,6 +144,6 @@ SSE 追尾路径：
 - [x] 阶段 3：Agent 不再写 API 表；`run_results` + API 按 run_id 幂等回填 + 启动定时对账。
 - [x] 阶段 4：物理拆库（`invest_api` / `invest_agent`）、独立账号与权限、独立 ORM / Engine / Session / 迁移。
 - [x] 阶段 5：目录重构进 `services/*`、`packages/*`，独立配置与依赖、Dockerfile、三进程 Compose。
-- [ ] 阶段 6：真实 PostgreSQL 迁移与隔离验证、E2E、恢复与并发验收。
+- [ ] 阶段 6：真实 PostgreSQL 迁移与隔离验证、E2E、恢复与并发验收。（已完成 013/014 迁移与账号隔离实测；真实 LLM E2E 待补）
 
 详见 `docs/migration-plan.md`。
