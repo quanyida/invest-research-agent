@@ -436,25 +436,37 @@ def render_memory_block(
         contents = grouped.get(kind) or []
         if not contents:
             continue
-        lines.append(f"- {KIND_LABELS[kind]}：")
+        # Collect this group's lines first so a group title is only emitted
+        # when the group actually renders at least one item. A group that
+        # cannot fit in the remaining budget must not leave a bare label.
+        group_lines: list[str] = []
+        budget_exhausted = False
+        title = f"- {KIND_LABELS[kind]}："
         for content in contents:
             if injected >= max_items:
                 stats["truncated"] = True
+                budget_exhausted = True
                 break
             candidate = f"  - {content}"
-            joined = "\n".join([*lines, candidate])
-            if len(joined) > max_chars:
-                prefix = "\n".join(lines)
+            proposed = "\n".join([*lines, title, *group_lines, candidate])
+            if len(proposed) > max_chars:
+                prefix = "\n".join([*lines, title, *group_lines])
                 overhead = len("\n  - ") + 1
                 remaining = max_chars - len(prefix) - overhead
                 if remaining > 8:
-                    lines.append(f"  - {content[:remaining].rstrip()}…")
+                    group_lines.append(f"  - {content[:remaining].rstrip()}…")
                     injected += 1
                 stats["truncated"] = True
+                budget_exhausted = True
                 break
-            lines.append(candidate)
+            group_lines.append(candidate)
             injected += 1
-        if injected >= max_items:
+        if group_lines:
+            lines.append(title)
+            lines.extend(group_lines)
+        # Once the character budget is spent, stop rendering later kinds:
+        # continuing would only append empty group titles.
+        if budget_exhausted:
             break
 
     if injected == 0:

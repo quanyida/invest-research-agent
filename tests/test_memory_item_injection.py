@@ -81,6 +81,25 @@ def test_render_respects_char_budget():
     assert len(block) <= 60
 
 
+def test_render_stops_when_char_budget_exhausted_across_kinds():
+    rows = [
+        _item(kind=memory_items.KIND_SCOPE, content="甲" * 40, dedupe_key="s"),
+        _item(kind=memory_items.KIND_CONCLUSION, content="乙" * 40, dedupe_key="c"),
+        _item(kind=memory_items.KIND_HYPOTHESIS, content="丙" * 40, dedupe_key="h"),
+    ]
+
+    block, stats = render_memory_block(rows, max_chars=60)
+
+    assert stats["truncated"] is True
+    assert stats["injected_count"] == 1
+    assert len(block) <= 60
+    scope_label = f"- {memory_items.KIND_LABELS[memory_items.KIND_SCOPE]}："
+    assert scope_label in block
+    # Kinds that did not fit must not leave a bare group label behind.
+    assert f"- {memory_items.KIND_LABELS[memory_items.KIND_CONCLUSION]}：" not in block
+    assert f"- {memory_items.KIND_LABELS[memory_items.KIND_HYPOTHESIS]}：" not in block
+
+
 def test_render_empty_when_no_items():
     block, stats = render_memory_block([])
 
