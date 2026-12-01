@@ -24,7 +24,10 @@ from agent_service.memory.history_context import (
     chunk_turns,
     group_history,
     render_summary_input,
+    segment_summary_body,
+    segment_summary_range,
     split_history,
+    wrap_segment_summary,
     wrap_summary,
 )
 
@@ -323,3 +326,23 @@ def test_summarize_history_covers_all_turns_at_scale(monkeypatch):
         assert audit["complete"] is True
         assert audit["covered_turns"] == list(range(1, count + 1))
         assert audit["failed_turns"] == []
+
+def test_wrap_segment_summary_labels_range_and_extracts_body():
+    wrapped = wrap_segment_summary("阶段正文", 3, 12)
+
+    assert wrapped.startswith("阶段范围：第3-12轮")
+    assert segment_summary_range(wrapped) == (3, 12)
+    assert segment_summary_body(wrapped) == "阶段正文"
+
+def test_wrap_segment_summary_handles_single_turn():
+    wrapped = wrap_segment_summary("单轮正文", 5, 5)
+
+    assert "第5轮" in wrapped
+    assert segment_summary_range(wrapped) == (5, 5)
+
+def test_segment_helpers_accept_unwrapped_text():
+    assert segment_summary_body("无头正文") == "无头正文"
+    assert segment_summary_range("无头正文") is None
+
+def test_wrap_segment_summary_empty_body_returns_empty():
+    assert wrap_segment_summary("   ", 1, 5) == ""

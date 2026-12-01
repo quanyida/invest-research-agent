@@ -29,11 +29,14 @@ from agent_service.memory.memory_items import (
 )
 from agent_service.infrastructure.database.session import agent_tenant_scope
 from agent_service.memory.history_context import (
+    OVERVIEW_SYSTEM_PROMPT,
+    SEGMENT_SYSTEM_PROMPT,
     SUMMARY_MERGE_SYSTEM_PROMPT,
     SUMMARY_SYSTEM_PROMPT,
     chunk_turns,
     merge_summary_texts,
     render_summary_input,
+    segment_summary_body,
     split_history,
     summary_body,
     summary_range,
@@ -41,6 +44,7 @@ from agent_service.memory.history_context import (
     turns_from_context,
     turns_from_history,
     turns_to_messages,
+    wrap_segment_summary,
     wrap_summary,
 )
 from agent_service.memory.agent_state_store import (
@@ -48,20 +52,30 @@ from agent_service.memory.agent_state_store import (
     MEMORY_DEGRADED,
     AgentStateStore,
     AgentStateTooLarge,
+    bump_overview_version,
+    clear_overview_failure,
+    clear_segment_failure,
     clear_summary_failure,
     compact_agent_state,
     detect_gap,
+    ensure_segment_cursor,
     ensure_summary_cursor,
     ensure_turn_marks,
     mark_gap,
+    mark_overview_failure,
     mark_rebuild_pending,
+    mark_segment_failure,
     mark_summary_failure,
     memory_status,
     memory_usable,
+    overview_version,
     rebuild_pending,
     record_saved_turn,
     reset_turn_marks,
+    segment_through,
+    SEGMENT_THROUGH_KEY,
     set_memory_status,
+    set_segment_through,
     set_summary_through,
     state_summary_text,
     state_was_truncated,
@@ -77,6 +91,9 @@ from agent_service.agents.answer_guard import (
 from agent_service.agents.context import build_agent_system_prompt, unsupported_answer
 from agent_service.domain.events import EventBridge
 from agent_service.infrastructure.events.persist import persist_turn
+from agent_service.infrastructure.llm.client import get_llm_client
+from agent_service.memory.llm_extraction import run_llm_extraction
+from agent_service.memory.summary_segments import SummarySegmentDraft, segment_coverage
 from agent_service.agents.run_context import build_run_context, plan_payload
 from agent_service.agents.verify import (
     VerifyResult,
@@ -706,6 +723,588 @@ class AgentScopeRunner:
         )
         return info, audits
 
+    async def _summarize_segment(
+        self,
+        turns: list[dict[str, Any]],
+        ctx: Any,
+        *,
+        start_turn: int,
+        end_turn: int,
+        prior_tail: str = "",
+    ) -> tuple[str, dict[str, Any] | None]:
+        """Generate one independent segment summary.
+
+        A segment is generated from its own contiguous turns only. It is never
+        merged with earlier segments and is never re-compressed when a later
+        segment appears, so early research detail survives long conversations.
+        """
+        chunks = chunk_turns(turns)
+        if not chunks:
+            return "", None
+        expected = sorted({int(item["turn"]) for item in turns})
+        timeout_seconds = max(
+            5.0,
+            float(getattr(self.settings, "memory_segment_timeout_seconds", 45.0)),
+        )
+        max_chars = max(
+            1000,
+            int(getattr(self.settings, "memory_segment_max_chars", 6000)),
+        )
+        max_tokens = min(SUMMARY_MAX_TOKENS, max(512, max_chars))
+        deadline = time.monotonic() + timeout_seconds
+        started = time.monotonic()
+        parts: list[str] = []
+        covered: list[int] = []
+        failed: list[int] = []
+        prompt_tokens = 0
+        completion_tokens = 0
+        calls = 0
+        finish_reason = ""
+        for chunk in chunks:
+            chunk_turn_ids = [int(item["turn"]) for item in chunk]
+            body, included = render_summary_input(chunk)
+            missing = [turn for turn in chunk_turn_ids if turn not in included]
+            if not body:
+                failed.extend(chunk_turn_ids)
+                continue
+            if not parts and prior_tail:
+                body = (
+                    "【上一阶段摘要（仅供对照，不属于本阶段）】\n"
+                    f"{prior_tail}\n\n【本阶段对话】\n{body}"
+                )
+            remaining_fn = getattr(ctx.budget, "remaining", None)
+            remaining = (
+                float(remaining_fn())
+                if callable(remaining_fn)
+                else timeout_seconds
+            )
+            remaining = min(deadline - time.monotonic(), remaining)
+            if remaining <= 1.0:
+                failed.extend(chunk_turn_ids)
+                continue
+            model = self._model(
+                max_tokens=max_tokens,
+                temperature=0.1,
+                timeout=min(timeout_seconds, remaining),
+                stream=False,
+            )
+            take_model = getattr(ctx.budget, "take_model", None)
+            if callable(take_model):
+                take_model()
+            calls += 1
+            try:
+                response = await model(
+                    [
+                        SystemMsg(name="system", content=SEGMENT_SYSTEM_PROMPT),
+                        UserMsg(name="user", content=body),
+                    ]
+                )
+            except Exception:
+                logger.exception(
+                    "segment summary chunk failed for turns %s", chunk_turn_ids
+                )
+                failed.extend(chunk_turn_ids)
+                continue
+            chunk_text = self._response_text(response)
+            usage = getattr(response, "usage", None)
+            prompt_tokens += int(getattr(usage, "input_tokens", 0) or 0)
+            completion_tokens += int(getattr(usage, "output_tokens", 0) or 0)
+            finish_reason = str(getattr(response, "finished_reason", "") or "")
+            if missing:
+                failed.extend(missing)
+            if not chunk_text:
+                logger.warning(
+                    "segment summary chunk returned no text for turns %s",
+                    included,
+                )
+                failed.extend(included)
+                continue
+            parts.append(chunk_text)
+            covered.extend(included)
+        audit = {
+            "kind": "llm",
+            "purpose": "memory_segment_summary",
+            "model": getattr(self.settings, "llm_model", ""),
+            "temperature": 0.1,
+            "max_tokens": max_tokens,
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "reasoning_tokens": 0,
+            "finish_reason": finish_reason,
+            "latency_ms": int((time.monotonic() - started) * 1000),
+            "status": "ok" if parts else "empty",
+            "attempts": calls,
+            "calls": calls,
+            "chunks": len(chunks),
+            "covered_turns": sorted(set(covered)),
+            "failed_turns": sorted(set(failed)),
+            "expected_turns": expected,
+            "segment_start_turn": int(start_turn),
+            "segment_end_turn": int(end_turn),
+            "complete": sorted(set(covered)) == expected and not failed,
+        }
+        if not parts or failed or sorted(set(covered)) != expected:
+            return "", audit
+        body = "\n".join(parts).strip()
+        if len(body) > max_chars:
+            body = body[:max_chars].rstrip() + "…"
+        return wrap_segment_summary(body, start_turn, end_turn), audit
+
+    async def _roll_segments(
+        self,
+        run: Any,
+        ctx: Any,
+        agent: Agent,
+        *,
+        answer: str,
+        include_current: bool = True,
+    ) -> tuple[list[SummarySegmentDraft], dict[str, Any], list[dict[str, Any]]]:
+        """Create the next contiguous segment summary if enough turns exist."""
+        state = agent.state
+        segment_turns = max(
+            1, int(getattr(self.settings, "memory_segment_turns", 10))
+        )
+        recent = max(1, int(getattr(self.settings, "history_turns", 3)))
+        info: dict[str, Any] = {
+            "triggered": False,
+            "reason": "disabled",
+            "through_turn": segment_through(state),
+            "segment_index": None,
+            "start_turn": None,
+            "end_turn": None,
+            "candidate_count": 0,
+            "calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "failed_turns": [],
+            "error": "",
+            "trimmed_messages": 0,
+        }
+        if not getattr(self.settings, "memory_segments_enabled", False):
+            return [], info, []
+        turns = turns_from_context(state.context, current_turn=ctx.turn)
+        current_turn = int(ctx.turn)
+        if (
+            include_current
+            and answer
+            and not any(int(item["turn"]) == current_turn for item in turns)
+        ):
+            turns.append(
+                {
+                    "turn": current_turn,
+                    "question": str(getattr(run, "question", "") or ""),
+                    "answer": str(answer),
+                }
+            )
+            turns.sort(key=lambda item: int(item["turn"]))
+        through = ensure_segment_cursor(
+            state,
+            current_turn,
+            covered_floor=summary_through(state),
+        )
+        info["through_turn"] = through
+        start = through + 1
+        end = through + segment_turns
+        info["start_turn"] = start
+        info["end_turn"] = end
+        if current_turn < end:
+            info["reason"] = "below_threshold"
+            return [], info, []
+        by_turn = {int(item["turn"]): item for item in turns}
+        candidates: list[dict[str, Any]] = []
+        missing: list[int] = []
+        for turn in range(start, end + 1):
+            item = by_turn.get(turn)
+            if item is None:
+                missing.append(turn)
+                continue
+            candidates.append(item)
+        info["candidate_count"] = len(candidates)
+        if missing:
+            mark_segment_failure(state, missing, "missing_turns")
+            info.update(
+                reason="missing_turns",
+                failed_turns=missing,
+                error=f"missing_turns={missing}",
+            )
+            return [], info, []
+        expected = list(range(start, end + 1))
+        expired = getattr(ctx.budget, "expired", None)
+        if callable(expired) and expired():
+            mark_segment_failure(state, expected, "budget_expired")
+            info.update(reason="budget", error="budget_expired")
+            return [], info, []
+        remaining_fn = getattr(ctx.budget, "remaining", None)
+        remaining = (
+            float(remaining_fn())
+            if callable(remaining_fn)
+            else float(
+                getattr(self.settings, "memory_segment_timeout_seconds", 45.0)
+            )
+        )
+        if remaining <= 1.0:
+            mark_segment_failure(state, expected, "budget_exhausted")
+            info.update(reason="budget", error="budget_exhausted")
+            return [], info, []
+        info["triggered"] = True
+        prior_tail = summary_body(state_summary_text(state)).strip()[-800:]
+        try:
+            summary, audit = await self._summarize_segment(
+                candidates,
+                ctx,
+                start_turn=start,
+                end_turn=end,
+                prior_tail=prior_tail,
+            )
+        except Exception as exc:
+            logger.exception(
+                "segment summary failed for conversation %s turns %s-%s",
+                getattr(run, "conversation_id", ""),
+                start,
+                end,
+            )
+            mark_segment_failure(state, expected, type(exc).__name__)
+            info.update(reason="summary_error", error=type(exc).__name__)
+            return [], info, []
+        audits = [audit] if isinstance(audit, dict) else []
+        covered = [
+            int(item) for item in (audit or {}).get("covered_turns") or []
+        ]
+        failed = [
+            int(item) for item in (audit or {}).get("failed_turns") or []
+        ]
+        complete = bool((audit or {}).get("complete"))
+        if not summary or failed or covered != expected or not complete:
+            error = f"covered={covered} failed={failed} expected={expected}"
+            logger.warning(
+                "segment summary incomplete for turns %s: %s", expected, error
+            )
+            mark_segment_failure(state, expected, error)
+            info.update(
+                reason="summary_incomplete",
+                failed_turns=failed,
+                error=error,
+            )
+            return [], info, audits
+        segment_index = (start - 1) // segment_turns + 1
+        draft = SummarySegmentDraft(
+            segment_index=segment_index,
+            start_turn=start,
+            end_turn=end,
+            summary=summary,
+            source_message_ids=[
+                value
+                for value in (getattr(run, "message_id", None),)
+                if value is not None
+            ],
+            source_run_ids=[
+                value
+                for value in (getattr(run, "run_id", None),)
+                if value is not None
+            ],
+        )
+        set_segment_through(state, end)
+        clear_segment_failure(state)
+        info.update(
+            reason="ok",
+            through_turn=end,
+            segment_index=segment_index,
+            start_turn=start,
+            end_turn=end,
+            failed_turns=[],
+            error="",
+            summary_chars=len(summary),
+        )
+        # Keep the raw turns needed by the next segment window plus the recent
+        # context that the model should still see verbatim.
+        info["trimmed_messages"] = trim_to_recent_turns(
+            state.context,
+            segment_turns + recent,
+        )
+        info["calls"] = sum(int(item.get("calls") or 0) for item in audits)
+        info["prompt_tokens"] = sum(
+            int(item.get("prompt_tokens") or 0) for item in audits
+        )
+        info["completion_tokens"] = sum(
+            int(item.get("completion_tokens") or 0) for item in audits
+        )
+        return [draft], info, audits
+
+    async def _refresh_overview(
+        self,
+        run: Any,
+        ctx: Any,
+        agent: Agent,
+        *,
+        new_segments: list[SummarySegmentDraft],
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        """Incrementally merge new segments into the session overview."""
+        state = agent.state
+        info: dict[str, Any] = {
+            "triggered": False,
+            "reason": "no_segments",
+            "through_turn": summary_through(state),
+            "overview_version": overview_version(state),
+            "chars": 0,
+            "calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "error": "",
+        }
+        if not new_segments:
+            return info, []
+        overview_max = max(
+            500,
+            int(getattr(self.settings, "memory_overview_max_chars", 2000)),
+        )
+        timeout_seconds = max(
+            5.0,
+            float(getattr(self.settings, "memory_overview_timeout_seconds", 45.0)),
+        )
+        old_text = state_summary_text(state)
+        old_body = summary_body(old_text).strip()
+        blocks: list[str] = []
+        if old_body:
+            blocks.append("【已有会话总览】\n" + old_body)
+        new_body = "\n\n".join(
+            segment_summary_body(segment.summary)
+            for segment in new_segments
+            if segment.summary
+        )
+        if new_body:
+            blocks.append("【新增阶段摘要】\n" + new_body)
+        if not blocks:
+            info["reason"] = "empty"
+            return info, []
+        remaining_fn = getattr(ctx.budget, "remaining", None)
+        remaining = (
+            float(remaining_fn())
+            if callable(remaining_fn)
+            else timeout_seconds
+        )
+        remaining = min(timeout_seconds, remaining)
+        if remaining <= 1.0:
+            mark_overview_failure(
+                state,
+                [segment.end_turn for segment in new_segments],
+                "budget_exhausted",
+            )
+            info.update(reason="budget", error="budget_exhausted")
+            return info, []
+        info["triggered"] = True
+        started = time.monotonic()
+        max_tokens = min(8192, max(1024, overview_max * 2))
+        model = self._model(
+            max_tokens=max_tokens,
+            temperature=0.1,
+            timeout=remaining,
+            stream=False,
+        )
+        take_model = getattr(ctx.budget, "take_model", None)
+        if callable(take_model):
+            take_model()
+        prompt_tokens = 0
+        completion_tokens = 0
+        finish_reason = ""
+        status = "ok"
+        body = ""
+        try:
+            response = await model(
+                [
+                    SystemMsg(name="system", content=OVERVIEW_SYSTEM_PROMPT),
+                    UserMsg(name="user", content="\n\n".join(blocks)),
+                ]
+            )
+        except Exception:
+            logger.exception(
+                "overview summary failed for conversation %s",
+                getattr(run, "conversation_id", ""),
+            )
+            status = "error"
+        else:
+            body = summary_body(self._response_text(response)).strip()
+            usage = getattr(response, "usage", None)
+            prompt_tokens = int(getattr(usage, "input_tokens", 0) or 0)
+            completion_tokens = int(getattr(usage, "output_tokens", 0) or 0)
+            finish_reason = str(getattr(response, "finished_reason", "") or "")
+            if not body:
+                status = "empty"
+        audit = {
+            "kind": "llm",
+            "purpose": "overview_summary",
+            "model": getattr(self.settings, "llm_model", ""),
+            "temperature": 0.1,
+            "max_tokens": max_tokens,
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "reasoning_tokens": 0,
+            "finish_reason": finish_reason,
+            "latency_ms": int((time.monotonic() - started) * 1000),
+            "status": status,
+            "attempts": 1,
+            "calls": 1,
+            "complete": status == "ok",
+        }
+        if status != "ok" or not body:
+            mark_overview_failure(
+                state,
+                [segment.end_turn for segment in new_segments],
+                status,
+            )
+            info.update(
+                reason="overview_error" if status == "error" else "overview_empty",
+                error=status,
+                calls=1,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+            )
+            return info, [audit]
+        if len(body) > overview_max:
+            body = body[:overview_max].rstrip() + "…"
+        old_range = summary_range(old_text)
+        first_turn = (
+            old_range[0]
+            if old_range
+            else min(segment.start_turn for segment in new_segments)
+        )
+        last_turn = max(segment.end_turn for segment in new_segments)
+        state.summary = wrap_summary(
+            body,
+            [{"turn": first_turn}, {"turn": last_turn}],
+        )
+        set_summary_through(state, last_turn)
+        version = bump_overview_version(state)
+        clear_overview_failure(state)
+        info.update(
+            reason="ok",
+            through_turn=last_turn,
+            overview_version=version,
+            chars=len(body),
+            calls=1,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            error="",
+        )
+        return info, [audit]
+
+    def _segment_floor(
+        self,
+        tenant_id: Any,
+        user_id: Any,
+        conversation_id: Any,
+    ) -> int:
+        with agent_tenant_scope(tenant_id, user_id) as db:
+            return int(segment_coverage(db, conversation_id))
+
+    def _load_active_items(
+        self,
+        tenant_id: Any,
+        user_id: Any,
+        conversation_id: Any,
+        limit: int,
+    ) -> list[dict[str, Any]]:
+        with agent_tenant_scope(tenant_id, user_id) as db:
+            return list_active_items(
+                db,
+                conversation_id,
+                limit=max(1, min(int(limit), MAX_LIST_LIMIT)),
+            )
+
+    async def _extract_memory(
+        self,
+        run: Any,
+        ctx: Any,
+        *,
+        answer: str,
+        status: str,
+        evidences: list[dict[str, Any]],
+    ) -> tuple[
+        list[Any] | None,
+        list[Any],
+        dict[str, Any],
+        dict[str, Any] | None,
+    ]:
+        """LLM semantic extraction; failures never block the final answer."""
+        info: dict[str, Any] = {
+            "status": "skipped",
+            "reason": "disabled",
+            "calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "latency_ms": 0,
+            "active_items": 0,
+            "accepted": 0,
+            "invalidated": 0,
+            "rejected": 0,
+            "error": "",
+        }
+        if not getattr(self.settings, "memory_extraction_enabled", False):
+            return None, [], info, None
+        if status not in {"done", "degraded"} or not (answer or "").strip():
+            info["reason"] = "incomplete_answer"
+            return None, [], info, None
+        remaining_fn = getattr(ctx.budget, "remaining", None)
+        remaining = (
+            float(remaining_fn())
+            if callable(remaining_fn)
+            else float(
+                getattr(self.settings, "memory_extraction_timeout_seconds", 30.0)
+            )
+        )
+        timeout = min(
+            float(getattr(self.settings, "memory_extraction_timeout_seconds", 30.0)),
+            remaining,
+        )
+        if timeout <= 1.0:
+            info["reason"] = "budget"
+            return None, [], info, None
+        max_items = max(
+            1, int(getattr(self.settings, "memory_extraction_max_items", 8))
+        )
+        max_tokens = max(
+            256, int(getattr(self.settings, "memory_extraction_max_tokens", 2000))
+        )
+        active_items: list[dict[str, Any]] = []
+        try:
+            active_items = await asyncio.to_thread(
+                self._load_active_items,
+                run.tenant_id,
+                run.user_id,
+                run.conversation_id,
+                max_items * 4,
+            )
+        except Exception:
+            logger.exception(
+                "memory extraction active item load failed for conversation %s",
+                run.conversation_id,
+            )
+        try:
+            drafts, invalidate_ids, extraction_info, audit = await asyncio.to_thread(
+                run_llm_extraction,
+                get_llm_client(),
+                question=str(getattr(run, "question", "") or ""),
+                answer=str(answer),
+                evidences=evidences,
+                active_items=active_items,
+                run_id=getattr(run, "run_id", None),
+                message_id=getattr(run, "message_id", None),
+                turn=int(ctx.turn),
+                max_items=max_items,
+                max_tokens=max_tokens,
+                timeout=timeout,
+            )
+        except Exception as exc:
+            logger.exception(
+                "memory extraction failed for conversation %s",
+                run.conversation_id,
+            )
+            info.update(status="error", reason="error", error=type(exc).__name__)
+            return None, [], info, None
+        info.update(extraction_info)
+        info["reason"] = "ok" if info.get("status") == "ok" else info.get("status", "")
+        info["active_items"] = len(active_items)
+        return drafts, invalidate_ids, info, audit
+
     async def _rebuild_state(
         self,
         run: Any,
@@ -845,6 +1444,9 @@ class AgentScopeRunner:
         state_payload: dict[str, Any] | None = None
         state_skipped = False
         skip_reason: str | None = None
+        segments: list[SummarySegmentDraft] = []
+        segments_info: dict[str, Any] = {}
+        overview_info: dict[str, Any] = {}
         if not self.settings.agent_state_save:
             state_skipped = True
             skip_reason = "state_disabled"
@@ -859,29 +1461,82 @@ class AgentScopeRunner:
             record_saved_turn(agent.state, ctx.turn)
             if not meta.get("agent_state_rebuild_failed"):
                 set_memory_status(agent.state, MEMORY_ACTIVE)
-            roll_info, roll_audits = await self._roll_summary(
-                run,
-                ctx,
-                agent,
-                answer=answer,
-            )
-            if roll_audits:
-                llm_audits.extend(roll_audits)
-            meta["agent_state_rolling_summary"] = roll_info
+            include_current = status in {"done", "degraded"}
+            if not getattr(self.settings, "memory_segments_enabled", False):
+                # Legacy path: keep the rolling summary working when the new
+                # segmented summaries are disabled by configuration.
+                roll_info, roll_audits = await self._roll_summary(
+                    run,
+                    ctx,
+                    agent,
+                    answer=answer,
+                )
+                if roll_audits:
+                    llm_audits.extend(roll_audits)
+                    usage["rolling_summary_calls"] = sum(
+                        int(item.get("calls") or 0) for item in roll_audits
+                    )
+                    usage["rolling_summary_prompt_tokens"] = sum(
+                        int(item.get("prompt_tokens") or 0)
+                        for item in roll_audits
+                    )
+                    usage["rolling_summary_completion_tokens"] = sum(
+                        int(item.get("completion_tokens") or 0)
+                        for item in roll_audits
+                    )
+                meta["agent_state_rolling_summary"] = roll_info
+            else:
+                segments, segments_info, segment_audits = await self._roll_segments(
+                    run,
+                    ctx,
+                    agent,
+                    answer=answer,
+                    include_current=include_current,
+                )
+                if segment_audits:
+                    llm_audits.extend(segment_audits)
+                    usage["segment_summary_calls"] = sum(
+                        int(item.get("calls") or 0) for item in segment_audits
+                    )
+                    usage["segment_summary_prompt_tokens"] = sum(
+                        int(item.get("prompt_tokens") or 0)
+                        for item in segment_audits
+                    )
+                    usage["segment_summary_completion_tokens"] = sum(
+                        int(item.get("completion_tokens") or 0)
+                        for item in segment_audits
+                    )
+                meta["agent_state_segments"] = segments_info
+                if segments:
+                    overview_info, overview_audits = await self._refresh_overview(
+                        run,
+                        ctx,
+                        agent,
+                        new_segments=segments,
+                    )
+                    meta["agent_state_overview"] = overview_info
+                    if overview_audits:
+                        llm_audits.extend(overview_audits)
+                        usage["overview_summary_calls"] = sum(
+                            int(item.get("calls") or 0) for item in overview_audits
+                        )
+                        usage["overview_summary_prompt_tokens"] = sum(
+                            int(item.get("prompt_tokens") or 0)
+                            for item in overview_audits
+                        )
+                        usage["overview_summary_completion_tokens"] = sum(
+                            int(item.get("completion_tokens") or 0)
+                            for item in overview_audits
+                        )
             meta["agent_state_summary_through_turn"] = int(
-                roll_info.get("through_turn") or 0
+                summary_through(agent.state)
             )
-            if roll_audits:
-                usage["rolling_summary_calls"] = sum(
-                    int(item.get("calls") or 0) for item in roll_audits
-                )
-                usage["rolling_summary_prompt_tokens"] = sum(
-                    int(item.get("prompt_tokens") or 0) for item in roll_audits
-                )
-                usage["rolling_summary_completion_tokens"] = sum(
-                    int(item.get("completion_tokens") or 0) for item in roll_audits
-                )
-                meta["llm_runs"] = len(llm_audits)
+            meta["agent_state_segment_through_turn"] = int(
+                segment_through(agent.state)
+            )
+            meta["agent_state_overview_version"] = int(
+                overview_version(agent.state)
+            )
             released = compact_agent_state(agent.state)
             meta["agent_state_released_blocks"] = released
             try:
@@ -898,6 +1553,35 @@ class AgentScopeRunner:
                 logger.exception("agent state serialization failed")
                 state_skipped = True
                 skip_reason = "serialization_error"
+
+        memory_drafts: list[Any] | None = None
+        memory_invalidate_ids: list[Any] = []
+        if agent is not None:
+            (
+                memory_drafts,
+                memory_invalidate_ids,
+                extraction_info,
+                extraction_audit,
+            ) = await self._extract_memory(
+                run,
+                ctx,
+                answer=answer,
+                status=status,
+                evidences=evidences,
+            )
+            meta["memory_extraction"] = extraction_info
+            if extraction_audit:
+                llm_audits.append(extraction_audit)
+            usage["memory_extraction_calls"] = int(
+                extraction_info.get("calls") or 0
+            )
+            usage["memory_extraction_prompt_tokens"] = int(
+                extraction_info.get("prompt_tokens") or 0
+            )
+            usage["memory_extraction_completion_tokens"] = int(
+                extraction_info.get("completion_tokens") or 0
+            )
+            meta["llm_runs"] = len(llm_audits)
 
         meta["agent_state_skipped"] = state_skipped
         meta["agent_state_skip_reason"] = skip_reason
@@ -923,6 +1607,9 @@ class AgentScopeRunner:
                 run_id=run.run_id,
                 worker_id=getattr(run, "worker_id", None),
                 attempt=getattr(run, "attempt", None),
+                segments=segments or None,
+                memory_drafts=memory_drafts,
+                memory_invalidate_ids=memory_invalidate_ids or None,
             )
         )
         # The turn is already produced; a cancellation (timeout, disconnect)
@@ -1037,6 +1724,31 @@ class AgentScopeRunner:
         else:
             mark_gap(state, gap_turns)
 
+        if getattr(self.settings, "memory_segments_enabled", False):
+            floor = 0
+            # A legacy state has no segment cursor yet; seed it from the
+            # segments already persisted in the Agent DB so covered turns are
+            # not summarized a second time.
+            if state_rebuilt or SEGMENT_THROUGH_KEY not in state.middle_context:
+                try:
+                    floor = await asyncio.to_thread(
+                        self._segment_floor,
+                        run.tenant_id,
+                        run.user_id,
+                        run.conversation_id,
+                    )
+                except Exception:
+                    logger.exception(
+                        "segment coverage load failed for conversation %s",
+                        run.conversation_id,
+                    )
+                    floor = 0
+            ensure_segment_cursor(
+                state,
+                ctx.turn,
+                covered_floor=max(floor, summary_through(state)),
+            )
+
         summary_items_invalidated = 0
         if state_rebuilt:
             through_turn = previous_summary_through
@@ -1097,6 +1809,8 @@ class AgentScopeRunner:
                 "summary_dropped_turns", []
             ),
             "agent_state_summary_through_turn": summary_through(state),
+            "agent_state_segment_through_turn": segment_through(state),
+            "agent_state_overview_version": overview_version(state),
             "agent_state_context_turns": rebuild_info.get("recent_turns", []),
             "agent_state_loaded_released_blocks": loaded_released,
             "memory_items": structured_memory,

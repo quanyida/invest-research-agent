@@ -11,7 +11,16 @@ from sqlalchemy import text
 
 from agent_service.memory.agent_state_store import save_state_in_session
 from agent_service.memory.item_extraction import extract_memory_items
-from agent_service.memory.memory_items import upsert_items
+from agent_service.memory.llm_extraction import merge_drafts
+from agent_service.memory.memory_items import (
+    MemoryItemDraft,
+    invalidate_item_ids,
+    upsert_items,
+)
+from agent_service.memory.summary_segments import (
+    SummarySegmentDraft,
+    upsert_segments,
+)
 from agent_service.infrastructure.database.session import agent_tenant_scope as tenant_scope
 from agent_service.infrastructure.database.models import Evidence, LlmCall, ToolCall
 from packages.tool_meta.channels import resolve_channel
@@ -159,34 +168,84 @@ def _write_memory_items(
     answer: str,
     status: str,
     attempt: int,
+    memory_drafts: list[MemoryItemDraft] | None = None,
+    invalidate_ids: list[uuid.UUID] | None = None,
 ) -> int:
-    """Best-effort structured memory write; never break the turn transaction."""
+    """Best-effort structured memory write; never break the turn transaction.
+
+    ``memory_drafts`` 为 LLM 语义抽取结果；传入时与规则式候选按 dedupe_key
+    合并（LLM 优先），为 ``None`` 时退回纯规则抽取，保证旧调用路径可用。
+    """
     if status not in {"done", "degraded"} or not (answer or "").strip():
         return 0
     try:
-        drafts = extract_memory_items(
+        rule_drafts = extract_memory_items(
             question,
             answer,
             run_id=run_id,
             message_id=message_id,
         )
-        if not drafts:
+        drafts = (
+            rule_drafts
+            if memory_drafts is None
+            else merge_drafts(memory_drafts, rule_drafts)
+        )
+        if not drafts and not invalidate_ids:
             return 0
+        written = 0
         with db.begin_nested():
-            return upsert_items(
-                db,
-                tenant_id,
-                user_id,
-                conversation_id,
-                drafts,
-                run_id=run_id,
-            )
+            if drafts:
+                written += upsert_items(
+                    db,
+                    tenant_id,
+                    user_id,
+                    conversation_id,
+                    drafts,
+                    run_id=run_id,
+                )
+            if invalidate_ids:
+                written += invalidate_item_ids(
+                    db,
+                    conversation_id,
+                    invalidate_ids,
+                    "llm_invalidate",
+                )
+        return written
     except Exception:
         logger.exception(
             "structured memory write failed for conversation %s run=%s attempt=%s",
             conversation_id,
             run_id,
             attempt,
+        )
+        return 0
+
+
+def _write_segments(
+    db,
+    *,
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    conversation_id: uuid.UUID,
+    segments: list[SummarySegmentDraft] | None,
+) -> int:
+    """Best-effort segment summary write; segment failure must not fail the turn."""
+    if not segments:
+        return 0
+    try:
+        with db.begin_nested():
+            return upsert_segments(
+                db,
+                tenant_id,
+                user_id,
+                conversation_id,
+                segments,
+            )
+    except Exception:
+        logger.exception(
+            "summary segment write failed for conversation %s segments=%s",
+            conversation_id,
+            [item.segment_index for item in segments],
         )
         return 0
 
@@ -211,6 +270,9 @@ def persist_turn(
     run_id: uuid.UUID | None = None,
     worker_id: str | None = None,
     attempt: int | None = None,
+    segments: list[SummarySegmentDraft] | None = None,
+    memory_drafts: list[MemoryItemDraft] | None = None,
+    memory_invalidate_ids: list[uuid.UUID] | None = None,
 ) -> tuple[bool | None, bool]:
     """落一轮执行数据，并在同一事务里推进任务终态。
 
@@ -339,6 +401,13 @@ def persist_turn(
                         "meta": json.dumps(json_safe(meta or {}), ensure_ascii=False),
                     },
                 )
+                _write_segments(
+                    db,
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    conversation_id=conversation_id,
+                    segments=segments,
+                )
                 _write_memory_items(
                     db,
                     tenant_id=tenant_id,
@@ -350,6 +419,8 @@ def persist_turn(
                     answer=answer,
                     status=status,
                     attempt=attempt,
+                    memory_drafts=memory_drafts,
+                    invalidate_ids=memory_invalidate_ids,
                 )
             if not run_finalized:
                 raise RunFenced(

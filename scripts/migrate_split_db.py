@@ -144,12 +144,21 @@ OPTIONAL_AGENT_TABLES: list[tuple[str, list[str], str]] = [
         ],
         "run_id",
     ),
+    (
+        "conversation_summary_segments",
+        [
+            "id", "tenant_id", "user_id", "conversation_id", "segment_index",
+            "start_turn", "end_turn", "summary", "summary_version", "status",
+            "source_message_ids", "source_run_ids", "created_at", "updated_at",
+        ],
+        "conversation_id, segment_index",
+    ),
 ]
 
 FORCE_RLS_GUARD = {
     "sessions", "conversations", "messages", "feedback", "usage_daily",
     "session_events", "evidence", "tool_calls", "llm_calls",
-    "conversation_memories", "run_results",
+    "conversation_memories", "run_results", "conversation_summary_segments",
 }
 
 # ---------------------------------------------------------------------------

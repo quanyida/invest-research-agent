@@ -217,6 +217,12 @@ REBUILD_PENDING_KEY = "agent_state_rebuild_pending"
 SUMMARY_THROUGH_KEY = "agent_state_summary_through_turn"
 SUMMARY_FAILED_KEY = "agent_state_summary_failed_turns"
 SUMMARY_ERROR_KEY = "agent_state_summary_last_error"
+SEGMENT_THROUGH_KEY = "agent_state_segment_through_turn"
+SEGMENT_FAILED_KEY = "agent_state_segment_failed_turns"
+SEGMENT_ERROR_KEY = "agent_state_segment_last_error"
+OVERVIEW_VERSION_KEY = "agent_state_overview_version"
+OVERVIEW_FAILED_KEY = "agent_state_overview_failed_turns"
+OVERVIEW_ERROR_KEY = "agent_state_overview_last_error"
 # Safety bound for out-of-order turns above the contiguous cursor. Sequential
 # turns advance the cursor and leave this list empty; a large backlog means an
 # unresolved gap already exists and a rebuild is the correct recovery.
@@ -443,3 +449,87 @@ def clear_summary_failure(state: AgentState) -> None:
     state.middle_context.pop(SUMMARY_FAILED_KEY, None)
     state.middle_context.pop(SUMMARY_ERROR_KEY, None)
 
+
+def segment_through(state: AgentState) -> int:
+    """Last turn covered by an independently generated segment summary."""
+    try:
+        return max(0, int(state.middle_context.get(SEGMENT_THROUGH_KEY) or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_segment_through(state: AgentState, turn: int) -> int:
+    """Advance the segment cursor; it never moves backwards."""
+    value = max(0, int(turn))
+    current = segment_through(state)
+    if value > current:
+        state.middle_context[SEGMENT_THROUGH_KEY] = value
+        return value
+    state.middle_context[SEGMENT_THROUGH_KEY] = current
+    return current
+
+
+def ensure_segment_cursor(
+    state: AgentState,
+    current_turn: int = 0,
+    *,
+    covered_floor: int | None = None,
+) -> int:
+    """Initialize the segment cursor for legacy states or a rebuilt state.
+
+    ``covered_floor`` lets a rebuild seed the cursor from阶段摘要表里已经
+    持久化的覆盖轮次，避免把已生成的阶段重新摘要。
+    """
+    context = state.middle_context
+    if SEGMENT_THROUGH_KEY in context:
+        return segment_through(state)
+    floor = max(0, int(covered_floor or 0))
+    if current_turn > 0:
+        floor = min(floor, max(0, int(current_turn)))
+    context[SEGMENT_THROUGH_KEY] = floor
+    return floor
+
+
+def overview_version(state: AgentState) -> int:
+    try:
+        return max(0, int(state.middle_context.get(OVERVIEW_VERSION_KEY) or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def bump_overview_version(state: AgentState) -> int:
+    value = overview_version(state) + 1
+    state.middle_context[OVERVIEW_VERSION_KEY] = value
+    return value
+
+
+def mark_segment_failure(
+    state: AgentState,
+    turns: list[int] | set[int],
+    error: str,
+) -> None:
+    """Record a failed segment attempt without advancing the cursor."""
+    failed = sorted({max(1, int(item)) for item in turns})
+    state.middle_context[SEGMENT_FAILED_KEY] = failed[:1000]
+    state.middle_context[SEGMENT_ERROR_KEY] = str(error or "")[:500]
+
+
+def clear_segment_failure(state: AgentState) -> None:
+    state.middle_context.pop(SEGMENT_FAILED_KEY, None)
+    state.middle_context.pop(SEGMENT_ERROR_KEY, None)
+
+
+def mark_overview_failure(
+    state: AgentState,
+    turns: list[int] | set[int],
+    error: str,
+) -> None:
+    """Record a failed overview refresh; the previous overview stays valid."""
+    failed = sorted({max(1, int(item)) for item in turns})
+    state.middle_context[OVERVIEW_FAILED_KEY] = failed[:1000]
+    state.middle_context[OVERVIEW_ERROR_KEY] = str(error or "")[:500]
+
+
+def clear_overview_failure(state: AgentState) -> None:
+    state.middle_context.pop(OVERVIEW_FAILED_KEY, None)
+    state.middle_context.pop(OVERVIEW_ERROR_KEY, None)

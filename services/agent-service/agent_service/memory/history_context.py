@@ -23,6 +23,40 @@ SUMMARY_MERGE_SYSTEM_PROMPT = """把下面的两段会话摘要合并压缩成�
 只输出合并后的要点正文，不要分析、不要解释、不要输出思考过程。
 """
 
+SEGMENT_SYSTEM_PROMPT = """你是一名严谨的投研研究助理。请把给定的连续多轮投研对话整理成一个阶段研究摘要，供后续会话长期使用。
+输出 Markdown，按以下结构；没有内容的条目直接省略，不要强行填充：
+一、阶段主题
+二、关键事实（只写对话中确认的数据、指标和客观信息，严格区分事实与预测）
+三、研究假设（本阶段提出或调整的关键假设）
+四、阶段性结论（本阶段形成的重要研究判断）
+五、判断依据（形成上述判断的主要依据和推理逻辑）
+六、结论变化（相较此前阶段，被修正、推翻或更新的观点）
+七、未决事项（本阶段仍待验证或跟踪的问题）
+硬性要求：
+- 不得编造事实、数字或研究结论；不得把假设写成已确认事实；不得把预测写成实际发生的数据。
+- 重要数字尽可能保留原始数值和统计口径。
+- 历史结论与当前结论必须区分，重要结论保留形成原因。
+- 不要为了缩短摘要而删除重要研究依据。
+- 不要输出引用编号、链接、媒体名，不要输出分析或思考过程。"""
+
+OVERVIEW_SYSTEM_PROMPT = """你是一名投研研究主管。请把“已有会话总览”和“新增阶段摘要”融合成一份会话总览，供后续对话快速理解整个研究过程。
+输出 Markdown，严格按以下六节；没有内容的条目直接省略，不要强行填充：
+一、研究对象与目标
+二、用户研究口径（用户明确要求的范围、指标口径和分析约束）
+三、关键事实（跨阶段的重要事实和数据，区分事实与预测）
+四、当前研究结论（只写当前仍然有效的核心研究判断）
+五、重要判断变化（早期判断是什么、后来如何变化、变化原因）
+六、未解决问题
+硬性要求：
+- 总览不是阶段摘要的简单拼接，要突出当前有效结论、关键口径、假设变化、重要风险和未决问题，不要平均分配篇幅。
+- 不得把历史结论写成当前结论；已被替代或修正的判断必须明确标注。
+- 不得编造事实、数字或结论；保留重要数字的原始口径。
+- 只输出总览正文，不要分析、不要解释、不要输出思考过程。"""
+
+SEGMENT_MAX_CHARS = 8000
+OVERVIEW_MAX_CHARS = 2000
+SEGMENT_RANGE_RE = re.compile(r"^阶段范围：第(\d+)(?:-(\d+))?轮\s*$")
+
 def _clean(text: Any, limit: int) -> str:
     value = strip_citations(str(text or ""))
     value = re.sub(r"\s+", " ", value).strip()
@@ -182,6 +216,37 @@ def wrap_summary(text: str, turns: list[dict[str, Any]]) -> str:
     last = int(turns[-1]["turn"])
     label = f"第{first}轮" if first == last else f"第{first}-{last}轮"
     return f"【早期对话摘要（{label}）】\n{body}"
+
+def wrap_segment_summary(text: str, start_turn: int, end_turn: int) -> str:
+    """给阶段摘要正文加上可读的轮次范围头。"""
+    body = str(text or "").strip()
+    if not body:
+        return ""
+    first = max(1, int(start_turn))
+    last = max(first, int(end_turn))
+    label = f"第{first}轮" if first == last else f"第{first}-{last}轮"
+    return f"阶段范围：{label}\n\n{body}"
+
+
+def segment_summary_body(text: str) -> str:
+    """去掉阶段摘要的范围头，返回正文。"""
+    lines = str(text or "").strip().splitlines()
+    if lines and SEGMENT_RANGE_RE.match(lines[0].strip()):
+        return "\n".join(lines[1:]).strip()
+    return str(text or "").strip()
+
+
+def segment_summary_range(text: str) -> tuple[int, int] | None:
+    lines = str(text or "").strip().splitlines()
+    if not lines:
+        return None
+    match = SEGMENT_RANGE_RE.match(lines[0].strip())
+    if match is None:
+        return None
+    first = int(match.group(1))
+    last = int(match.group(2) or first)
+    return min(first, last), max(first, last)
+
 
 def summary_range(text: str) -> tuple[int, int] | None:
     """Return the inclusive turn range encoded in a wrapped summary header."""

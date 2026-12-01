@@ -21,6 +21,7 @@ KIND_CONCLUSION = "conclusion"
 KIND_SCOPE = "scope"
 KIND_OPEN_QUESTION = "open_question"
 KIND_DECISION = "decision"
+KIND_FACT = "fact"
 
 MEMORY_ITEM_KINDS = frozenset(
     {
@@ -29,6 +30,7 @@ MEMORY_ITEM_KINDS = frozenset(
         KIND_SCOPE,
         KIND_OPEN_QUESTION,
         KIND_DECISION,
+        KIND_FACT,
     }
 )
 
@@ -51,12 +53,12 @@ _WHITESPACE = re.compile(r"\s+")
 _UPSERT_ITEM_SQL = text(
     "insert into conversation_memory_items ("
     "    id, tenant_id, user_id, conversation_id, kind, content, status,"
-    "    confidence, source_message_id, source_run_id, source_turn, source_seq,"
+    "    confidence, importance, source_message_id, source_run_id, source_turn, source_seq,"
     "    source_summary_version, source_ref, dedupe_key, supersedes_id,"
     "    schema_version"
     ") values ("
     "    :id, :tenant_id, :user_id, :conversation_id, :kind, :content, 'ACTIVE',"
-    "    :confidence, :source_message_id, :source_run_id, :source_turn, :source_seq,"
+    "    :confidence, :importance, :source_message_id, :source_run_id, :source_turn, :source_seq,"
     "    :source_summary_version, cast(:source_ref as jsonb), :dedupe_key,"
     "    :supersedes_id, :schema_version"
     ") on conflict (conversation_id, dedupe_key) do update set"
@@ -67,6 +69,7 @@ _UPSERT_ITEM_SQL = text(
     "    source_summary_version = excluded.source_summary_version,"
     "    source_ref = excluded.source_ref,"
     "    confidence = coalesce(excluded.confidence, conversation_memory_items.confidence),"
+    "    importance = coalesce(excluded.importance, conversation_memory_items.importance),"
     "    updated_at = now()"
     " where conversation_memory_items.status = 'ACTIVE'"
 )
@@ -100,6 +103,7 @@ class MemoryItemDraft:
     source_summary_version: int | None = None
     source_ref: dict[str, Any] | None = None
     confidence: float | None = None
+    importance: float | None = None
     supersedes_id: uuid.UUID | None = None
 
 
@@ -121,6 +125,8 @@ def validate_draft(
         )
     if draft.confidence is not None and not 0.0 <= float(draft.confidence) <= 1.0:
         raise ValueError(f"memory item confidence out of range: {draft.confidence!r}")
+    if draft.importance is not None and not 0.0 <= float(draft.importance) <= 1.0:
+        raise ValueError(f"memory item importance out of range: {draft.importance!r}")
     has_source = bool(
         draft.source_message_id
         or draft.source_run_id
@@ -174,6 +180,7 @@ def upsert_items(
                 "kind": draft.kind,
                 "content": _normalize_content(draft.content),
                 "confidence": draft.confidence,
+                "importance": draft.importance,
                 "source_message_id": (
                     str(draft.source_message_id) if draft.source_message_id else None
                 ),
@@ -223,7 +230,7 @@ def list_active_items(
         params["kinds"] = selected
     rows = db.execute(
         text(
-            "select id, kind, content, status, confidence,"
+            "select id, kind, content, status, confidence, importance,"
             "       source_message_id, source_run_id, source_turn, source_seq,"
             "       source_summary_version, source_ref, dedupe_key,"
             "       invalidated_reason, created_at, updated_at"
@@ -231,7 +238,7 @@ def list_active_items(
             " where conversation_id = :conversation_id"
             "   and status = 'ACTIVE'"
             + kind_filter
-            + " order by kind, confidence desc nulls last, updated_at desc"
+            + " order by importance desc nulls last, kind, confidence desc nulls last, updated_at desc"
             " limit :limit"
         ),
         params,
@@ -265,6 +272,35 @@ def _invalidate(
     return int(result.rowcount or 0)
 
 
+def invalidate_item_ids(
+    db: Session,
+    conversation_id: uuid.UUID,
+    item_ids: Iterable[uuid.UUID],
+    reason: str,
+) -> int:
+    """按显式 ID 失效条目；不存在的 ID 不会影响其他条目。"""
+    ids = [str(item) for item in item_ids if item]
+    if not ids:
+        return 0
+    result = db.execute(
+        text(
+            "update conversation_memory_items"
+            "   set status = 'INVALIDATED',"
+            "       invalidated_reason = :reason,"
+            "       updated_at = now()"
+            " where conversation_id = :conversation_id"
+            "   and status = 'ACTIVE'"
+            "   and id = any(cast(:ids as uuid[]))"
+        ),
+        {
+            "conversation_id": str(conversation_id),
+            "reason": str(reason or "invalidated")[:MAX_REASON_CHARS],
+            "ids": ids,
+        },
+    )
+    return int(result.rowcount or 0)
+
+
 def invalidate_summary_items(
     db: Session,
     conversation_id: uuid.UUID,
@@ -286,6 +322,7 @@ def invalidate_summary_items(
 
 KIND_ORDER = (
     KIND_SCOPE,
+    KIND_FACT,
     KIND_CONCLUSION,
     KIND_HYPOTHESIS,
     KIND_DECISION,
@@ -294,6 +331,7 @@ KIND_ORDER = (
 
 KIND_LABELS = {
     KIND_SCOPE: "研究口径",
+    KIND_FACT: "关键事实",
     KIND_CONCLUSION: "重要结论",
     KIND_HYPOTHESIS: "研究假设",
     KIND_DECISION: "决策/建议",

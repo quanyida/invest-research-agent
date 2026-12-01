@@ -288,3 +288,61 @@ def test_migration_sql_defines_table_and_rls():
     assert "app.user_id" in sql
     assert "unique index" in sql
     assert "dedupe" in sql
+
+def test_validate_draft_accepts_fact_kind():
+    memory_items.validate_draft(
+        _draft(kind=memory_items.KIND_FACT, importance=0.9),
+        run_id=RUN,
+    )
+    assert memory_items.KIND_FACT in memory_items.MEMORY_ITEM_KINDS
+
+def test_validate_draft_rejects_importance_out_of_range():
+    with pytest.raises(ValueError):
+        memory_items.validate_draft(_draft(importance=1.5), run_id=RUN)
+
+def test_upsert_items_passes_importance_and_preserves_on_null():
+    session = _FakeSession(rowcount=1)
+
+    memory_items.upsert_items(
+        session, TENANT, USER, CONV, [_draft(importance=0.7)], run_id=RUN
+    )
+
+    sql, params = session.calls[0]
+    assert "importance" in sql.lower()
+    assert "coalesce(excluded.importance" in sql.lower()
+    assert params["importance"] == pytest.approx(0.7)
+
+def test_list_active_items_selects_and_orders_by_importance():
+    session = _FakeSession(rows=[])
+
+    memory_items.list_active_items(session, CONV)
+
+    sql = session.calls[0][0]
+    assert "importance" in sql
+    assert "order by importance desc nulls last" in sql
+
+def test_invalidate_item_ids_only_targets_active_rows():
+    session = _FakeSession(rowcount=2)
+
+    count = memory_items.invalidate_item_ids(
+        session, CONV, [OLD], "replaced_by_llm"
+    )
+
+    assert count == 2
+    sql, params = session.calls[0]
+    assert "status = 'ACTIVE'" in sql
+    assert "id = any(cast(:ids as uuid[]))" in sql
+    assert params["ids"] == [str(OLD)]
+    assert params["reason"] == "replaced_by_llm"
+
+def test_invalidate_item_ids_empty_is_noop():
+    session = _FakeSession()
+
+    count = memory_items.invalidate_item_ids(session, CONV, [], "x")
+
+    assert count == 0
+    assert session.calls == []
+
+def test_kind_order_places_fact_after_scope_and_labels_it():
+    assert memory_items.KIND_ORDER.index(memory_items.KIND_FACT) == 1
+    assert memory_items.KIND_LABELS[memory_items.KIND_FACT] == "关键事实"

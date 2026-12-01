@@ -44,6 +44,16 @@ class Settings:
     history_turns: int
     memory_summary_trigger_turns: int
     memory_summary_max_chars: int
+    memory_segments_enabled: bool
+    memory_segment_turns: int
+    memory_segment_max_chars: int
+    memory_overview_max_chars: int
+    memory_segment_timeout_seconds: float
+    memory_overview_timeout_seconds: float
+    memory_extraction_enabled: bool
+    memory_extraction_max_items: int
+    memory_extraction_max_tokens: int
+    memory_extraction_timeout_seconds: float
     memory_items_max_items: int
     memory_items_max_chars: int
     ifind_raw_passthrough: bool
@@ -121,6 +131,30 @@ def get_settings() -> Settings:
         ),
         memory_summary_max_chars=max(
             1000, env_int("MEMORY_SUMMARY_MAX_CHARS", 4000)
+        ),
+        memory_segments_enabled=env_bool("MEMORY_SEGMENTS_ENABLED", True),
+        memory_segment_turns=max(1, env_int("MEMORY_SEGMENT_TURNS", 10)),
+        memory_segment_max_chars=max(
+            1000, env_int("MEMORY_SEGMENT_MAX_CHARS", 6000)
+        ),
+        memory_overview_max_chars=max(
+            500, env_int("MEMORY_OVERVIEW_MAX_CHARS", 2000)
+        ),
+        memory_segment_timeout_seconds=max(
+            5.0, env_float("MEMORY_SEGMENT_TIMEOUT_SECONDS", 45.0)
+        ),
+        memory_overview_timeout_seconds=max(
+            5.0, env_float("MEMORY_OVERVIEW_TIMEOUT_SECONDS", 45.0)
+        ),
+        memory_extraction_enabled=env_bool("MEMORY_EXTRACTION_ENABLED", True),
+        memory_extraction_max_items=max(
+            1, env_int("MEMORY_EXTRACTION_MAX_ITEMS", 8)
+        ),
+        memory_extraction_max_tokens=max(
+            256, env_int("MEMORY_EXTRACTION_MAX_TOKENS", 2000)
+        ),
+        memory_extraction_timeout_seconds=max(
+            5.0, env_float("MEMORY_EXTRACTION_TIMEOUT_SECONDS", 30.0)
         ),
         memory_items_max_items=max(0, env_int("MEMORY_ITEMS_MAX_ITEMS", 20)),
         memory_items_max_chars=max(0, env_int("MEMORY_ITEMS_MAX_CHARS", 1500)),

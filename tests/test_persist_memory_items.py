@@ -10,6 +10,8 @@ import pytest
 
 from agent_service.infrastructure.events import persist
 from agent_service.infrastructure.events.persist import RunFenced
+from agent_service.memory.memory_items import MemoryItemDraft
+from agent_service.memory.summary_segments import SummarySegmentDraft
 
 TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")
 USER = uuid.UUID("22222222-2222-2222-2222-222222222222")
@@ -194,3 +196,128 @@ def test_memory_failure_does_not_break_turn(monkeypatch):
     assert finalized is True
     assert any("insert into run_results" in sql for sql, _ in fake.executed)
     assert fake.nested_errors == 1
+
+def test_segments_are_written_in_their_own_savepoint(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+    segment = SummarySegmentDraft(
+        segment_index=1,
+        start_turn=1,
+        end_turn=10,
+        summary="阶段范围：第1-10轮\n\n阶段正文",
+    )
+
+    _state, finalized = _persist(
+        fake,
+        answer="## 结论\n毛利率改善\n",
+        segments=[segment],
+    )
+
+    assert finalized is True
+    segment_inserts = [
+        params
+        for sql, params in fake.executed
+        if "insert into conversation_summary_segments" in sql
+    ]
+    assert len(segment_inserts) == 1
+    assert segment_inserts[0]["segment_index"] == 1
+    assert segment_inserts[0]["start_turn"] == 1
+    assert segment_inserts[0]["end_turn"] == 10
+    assert fake.savepoints == 2
+
+def test_segment_write_failure_does_not_break_turn(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("segment db down")
+
+    monkeypatch.setattr(persist, "upsert_segments", boom)
+
+    _state, finalized = _persist(
+        fake,
+        answer="## 结论\n毛利率改善\n",
+        segments=[
+            SummarySegmentDraft(
+                segment_index=1,
+                start_turn=1,
+                end_turn=10,
+                summary="阶段正文",
+            )
+        ],
+    )
+
+    assert finalized is True
+    assert fake.nested_errors == 1
+    assert len(_memory_inserts(fake)) == 1
+
+def test_llm_drafts_are_merged_with_rule_drafts(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+    llm_fact = MemoryItemDraft(
+        kind="fact",
+        content="2025年扣非净利润为20亿元",
+        importance=0.9,
+        source_message_id=MESSAGE,
+    )
+
+    _persist(
+        fake,
+        answer="## 结论\n毛利率改善\n",
+        memory_drafts=[llm_fact],
+    )
+
+    inserts = _memory_inserts(fake)
+    kinds = [params["kind"] for params in inserts]
+    assert "fact" in kinds
+    assert "conclusion" in kinds
+    fact_params = next(item for item in inserts if item["kind"] == "fact")
+    assert fact_params["importance"] == pytest.approx(0.9)
+
+def test_llm_draft_dedupes_against_rule_candidate(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+    duplicate = MemoryItemDraft(
+        kind="conclusion",
+        content="毛利率改善",
+        source_message_id=MESSAGE,
+    )
+
+    _persist(
+        fake,
+        answer="## 结论\n毛利率改善\n",
+        memory_drafts=[duplicate],
+    )
+
+    assert len(_memory_inserts(fake)) == 1
+
+def test_invalidate_ids_run_in_same_savepoint(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+    stale = uuid.UUID("77777777-7777-7777-7777-777777777777")
+
+    _persist(
+        fake,
+        answer="## 结论\n毛利率改善\n",
+        memory_invalidate_ids=[stale],
+    )
+
+    invalidates = [
+        params
+        for sql, params in fake.executed
+        if "set status = 'INVALIDATED'" in sql
+    ]
+    assert len(invalidates) == 1
+    assert invalidates[0]["ids"] == [str(stale)]
+    assert fake.savepoints == 1
+
+def test_no_segments_means_no_segment_savepoint(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+
+    _persist(fake, answer="## 结论\n毛利率改善\n", segments=None)
+
+    assert not any(
+        "conversation_summary_segments" in sql for sql, _ in fake.executed
+    )
+    assert fake.savepoints == 1

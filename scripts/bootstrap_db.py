@@ -290,11 +290,11 @@ API_REQUIRED = {
 }
 API_FORBIDDEN = {
     'chat_runs', 'session_events', 'conversation_memories', 'run_results',
-    'evidence', 'tool_calls', 'llm_calls',
+    'conversation_summary_segments', 'evidence', 'tool_calls', 'llm_calls',
 }
 AGENT_REQUIRED = {
     'chat_runs', 'session_events', 'conversation_memories', 'run_results',
-    'evidence', 'tool_calls', 'llm_calls',
+    'conversation_summary_segments', 'evidence', 'tool_calls', 'llm_calls',
 }
 AGENT_FORBIDDEN = {
     'tenants', 'users', 'sessions', 'conversations', 'messages', 'feedback',
@@ -401,7 +401,10 @@ def _verify_agent(conn) -> list[str]:
     if extra:
         problems.append('Agent 库出现了 API 表：' + repr(sorted(extra)))
 
-    for table in ('session_events', 'evidence', 'run_results', 'conversation_memories'):
+    for table in (
+        'session_events', 'evidence', 'run_results', 'conversation_memories',
+        'conversation_summary_segments',
+    ):
         if table not in names:
             continue
         forced = conn.execute(
