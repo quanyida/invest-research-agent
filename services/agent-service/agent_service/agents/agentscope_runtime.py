@@ -328,7 +328,11 @@ class AgentScopeRunner:
         )
 
     def _toolkit(self, ctx: Any) -> Toolkit:
-        skill_paths = [str(SKILLS_DIR)] if SKILLS_DIR.exists() else []
+        selected = getattr(ctx, "skill_paths", None)
+        if selected is None:
+            skill_paths = [str(SKILLS_DIR)] if SKILLS_DIR.exists() else []
+        else:
+            skill_paths = [str(path) for path in selected if str(path).strip()]
         return Toolkit(tools=create_tools(ctx), skills_or_loaders=skill_paths)
 
     def _context_config(self) -> ContextConfig:

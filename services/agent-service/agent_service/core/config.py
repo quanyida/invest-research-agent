@@ -73,6 +73,16 @@ class Settings:
     memory_context_recall_turns: int
     ifind_raw_passthrough: bool
     tool_result_limit: int
+    tool_timeout_seconds: float
+    tool_max_calls_per_turn: int
+    tool_max_calls_per_run: int
+    tool_context_max_items: int
+    skill_context_enabled: bool
+    skill_context_max_chars: int
+    skill_context_max_items: int
+    mcp_enabled: bool
+    mcp_servers_json: str
+    mcp_connect_timeout_seconds: float
     run_queue_poll_seconds: float
     run_lease_seconds: float
     run_max_attempts: int
@@ -214,6 +224,16 @@ def get_settings() -> Settings:
         ),
         ifind_raw_passthrough=env_bool("IFIND_RAW_PASSTHROUGH", True),
         tool_result_limit=env_int("TOOL_RESULT_LIMIT", 32000),
+        tool_timeout_seconds=max(1.0, env_float("TOOL_TIMEOUT_SECONDS", 30.0)),
+        tool_max_calls_per_turn=max(0, env_int("TOOL_MAX_CALLS_PER_TURN", 0)),
+        tool_max_calls_per_run=max(0, env_int("TOOL_MAX_CALLS_PER_RUN", 0)),
+        tool_context_max_items=max(0, env_int("TOOL_CONTEXT_MAX_ITEMS", 24)),
+        skill_context_enabled=env_bool("SKILL_CONTEXT_ENABLED", True),
+        skill_context_max_chars=max(0, env_int("SKILL_CONTEXT_MAX_CHARS", 1200)),
+        skill_context_max_items=max(0, env_int("SKILL_CONTEXT_MAX_ITEMS", 3)),
+        mcp_enabled=env_bool("MCP_ENABLED", False),
+        mcp_servers_json=os.getenv("MCP_SERVERS_JSON", "").strip(),
+        mcp_connect_timeout_seconds=max(1.0, env_float("MCP_CONNECT_TIMEOUT_SECONDS", 10.0)),
         run_queue_poll_seconds=env_float("RUN_QUEUE_POLL_SECONDS", 0.05),
         run_lease_seconds=env_float("RUN_LEASE_SECONDS", 120.0),
         run_max_attempts=env_int("RUN_MAX_ATTEMPTS", 2),

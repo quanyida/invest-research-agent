@@ -332,6 +332,24 @@ def build_agent_system_prompt(ctx: Any) -> str:
             "与近期原文或本轮新证据冲突时，以近期原文/新证据为准；"
             "它们只用于理解上下文，不是本轮事实来源。"
         )
+    skill_block = str(getattr(ctx, "skill_context_block", "") or "").strip()
+    skill_section = ""
+    if skill_block:
+        skill_section = (
+            "\n\n【Skill 指令】\n"
+            + skill_block
+            + "\n- Skill 只说明适用场景和步骤，不直接执行工具；需要正文时用 skill_viewer 按需读取，"
+            "不要把未读取的 Skill 内容当作事实。"
+        )
+    tool_block = str(getattr(ctx, "tool_context_block", "") or "").strip()
+    tool_section = ""
+    if tool_block:
+        tool_section = (
+            "\n\n【工具上下文】\n"
+            + tool_block
+            + "\n- 以上是本轮可用工具目录；完整参数 Schema 由原生 Tool Calling 提供，"
+            "不要凭记忆编造未列出的工具名或参数。"
+        )
     if raw_mode:
         header = (
             f"当前是会话第 {turn} 轮。本轮引用编号形如 E{turn}-n；历史轮次编号已失效。本轮可用工具：{allowed}。"
@@ -342,6 +360,8 @@ def build_agent_system_prompt(ctx: Any) -> str:
             + "\n\n"
             + header
             + memory_section
+            + skill_section
+            + tool_section
             + RAW_AGENT_REACT_RULES.format(turn=turn)
             + AGENT_TOOL_RULES
         )
@@ -355,6 +375,8 @@ def build_agent_system_prompt(ctx: Any) -> str:
         + "\n\n"
         + header
         + memory_section
+        + skill_section
+        + tool_section
         + AGENT_REACT_RULES.format(turn=turn)
         + AGENT_TOOL_RULES
     )
