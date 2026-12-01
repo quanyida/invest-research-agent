@@ -135,88 +135,6 @@ def save_state_in_session(
     return int(result.rowcount or 0) == 1
 
 
-def mark_dirty_in_session(
-    db: Session,
-    tenant_id: uuid.UUID,
-    user_id: uuid.UUID,
-    conversation_id: uuid.UUID,
-    reason: str,
-) -> bool:
-    """Mark a conversation memory DIRTY using the caller's transaction.
-
-    Bumping ``agent_state_version`` fences in-flight AgentState saves; bumping
-    ``memory_epoch`` in the same transaction fences structured-memory writes.
-    The epoch advances whenever a row exists, including already-DIRTY or
-    unreadable rows, so a Worker holding the previous epoch cannot write items
-    back. When no row exists yet, a DIRTY tombstone is created so an in-flight
-    first turn cannot create the row afterwards with the old epoch (0) and slip
-    past the fence. DB errors propagate so the caller can roll back the
-    invalidation atomically.
-    """
-    row = db.execute(
-        text(
-            "select agent_state, agent_state_version "
-            "from conversation_memories "
-            "where conversation_id = :id for update"
-        ),
-        {"id": str(conversation_id)},
-    ).mappings().first()
-    if not row:
-        state = AgentState(session_id=str(conversation_id))
-        mark_memory_dirty(state, reason)
-        tombstone = {
-            "schema_version": SCHEMA_VERSION,
-            "state": state.model_dump(mode="json"),
-        }
-        if not save_state_in_session(
-            db, tenant_id, user_id, conversation_id, tombstone, 0
-        ):
-            return False
-    else:
-        version = int(row.get("agent_state_version") or 0)
-        payload = row.get("agent_state") or {}
-        state: AgentState | None = None
-        if (
-            isinstance(payload, dict)
-            and payload
-            and int(payload.get("schema_version") or 0) == SCHEMA_VERSION
-        ):
-            raw_state = payload.get("state")
-            if isinstance(raw_state, dict) and raw_state:
-                try:
-                    state = AgentState.model_validate(raw_state)
-                except Exception:
-                    logger.exception(
-                        "agent state validate failed during invalidation for %s",
-                        conversation_id,
-                    )
-        if state is not None and memory_status(state) != MEMORY_DIRTY:
-            mark_memory_dirty(state, reason)
-            new_payload = {
-                "schema_version": SCHEMA_VERSION,
-                "state": state.model_dump(mode="json"),
-            }
-            saved = save_state_in_session(
-                db,
-                tenant_id,
-                user_id,
-                conversation_id,
-                new_payload,
-                version,
-            )
-            if not saved:
-                return False
-    # Advance the fence even when the state was already DIRTY or unreadable:
-    # an in-flight Worker holding the previous epoch must not write items back.
-    db.execute(
-        text(
-            "update conversation_memories"
-            "   set memory_epoch = memory_epoch + 1"
-            " where conversation_id = :id"
-        ),
-        {"id": str(conversation_id)},
-    )
-    return True
 class AgentStateStore:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -227,45 +145,38 @@ class AgentStateStore:
         tenant_id: uuid.UUID,
         user_id: uuid.UUID,
         conversation_id: uuid.UUID,
-    ) -> tuple[AgentState | None, int, int]:
-        """Load AgentState, its optimistic-lock version, and the memory epoch.
-
-        The epoch is returned even when the state is unusable so the caller can
-        distinguish a missing row (epoch 0, first turn) from an unreadable or
-        invalidated row (epoch -1, fail closed for structured-memory writes).
-        """
+    ) -> tuple[AgentState | None, int]:
         try:
             with tenant_scope(tenant_id, user_id) as db:
                 row = db.execute(
                     text(
-                        "select agent_state, agent_state_version, memory_epoch "
+                        "select agent_state, agent_state_version "
                         "from conversation_memories where conversation_id = :id"
                     ),
                     {"id": str(conversation_id)},
                 ).mappings().first()
         except Exception:
             logger.exception("agent state load failed for conversation %s", conversation_id)
-            return None, 0, -1
+            return None, 0
         if not row:
-            return None, 0, 0
+            return None, 0
         version = int(row.get("agent_state_version") or 0)
-        epoch = int(row.get("memory_epoch") or 0)
         payload = row.get("agent_state") or {}
         if not isinstance(payload, dict) or not payload:
-            return None, version, -1
+            return None, version
         if int(payload.get("schema_version") or 0) != SCHEMA_VERSION:
             logger.warning("agent state schema mismatch for conversation %s", conversation_id)
-            return None, version, -1
+            return None, version
         raw_state = payload.get("state")
         if not isinstance(raw_state, dict) or not raw_state:
-            return None, version, -1
+            return None, version
         try:
             state = AgentState.model_validate(raw_state)
         except Exception:
             logger.exception("agent state validate failed for conversation %s", conversation_id)
-            return None, version, -1
+            return None, version
         state.session_id = str(conversation_id)
-        return state, version, epoch
+        return state, version
     def serialize(self, state: AgentState) -> dict[str, Any]:
         payload = {
             "schema_version": SCHEMA_VERSION,
@@ -298,29 +209,6 @@ class AgentStateStore:
             logger.exception("agent state save failed for conversation %s", conversation_id)
             return False
 
-    def mark_dirty(
-        self,
-        tenant_id: uuid.UUID,
-        user_id: uuid.UUID,
-        conversation_id: uuid.UUID,
-        reason: str,
-    ) -> bool:
-        """Compatibility wrapper that owns its own transaction."""
-        try:
-            with tenant_scope(tenant_id, user_id) as db:
-                return mark_dirty_in_session(
-                    db,
-                    tenant_id,
-                    user_id,
-                    conversation_id,
-                    reason,
-                )
-        except Exception:
-            logger.exception(
-                "agent state invalidation failed for conversation %s",
-                conversation_id,
-            )
-            return False
 TURNS_KEY = "agent_state_saved_turns"
 BASE_TURN_KEY = "agent_state_base_turn"
 TRACKING_KEY = "agent_state_turn_tracking"
@@ -372,9 +260,6 @@ def set_memory_status(
     elif reason:
         state.middle_context[MEMORY_REASON_KEY] = str(reason)[:200]
     return value
-
-def mark_memory_dirty(state: AgentState, reason: str) -> str:
-    return set_memory_status(state, MEMORY_DIRTY, reason=reason)
 
 def _saved_turns(context: dict[str, Any]) -> set[int]:
     saved: set[int] = set()

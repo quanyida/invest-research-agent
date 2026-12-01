@@ -75,7 +75,7 @@ def test_chat_busy_returns_409(monkeypatch):
         def __init__(self) -> None:
             super().__init__()
             self.answers = iter(
-                [SimpleNamespace(id=CONV, title="标题", deleted_at=None), 0, 1]
+                [SimpleNamespace(id=CONV, title="标题"), 0, 1]
             )
 
         def scalar(self, _statement):

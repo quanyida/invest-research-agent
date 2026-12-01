@@ -49,7 +49,7 @@ API_TABLES: list[tuple[str, list[str], str]] = [
     (
         "conversations",
         [
-            "id", "tenant_id", "user_id", "title", "created_at", "updated_at", "deleted_at",
+            "id", "tenant_id", "user_id", "title", "created_at", "updated_at",
             "last_message_preview", "message_count",
             "agent_state", "agent_state_version", "agent_state_updated_at",
         ],

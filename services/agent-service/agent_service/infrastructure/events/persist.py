@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from agent_service.memory.agent_state_store import save_state_in_session
 from agent_service.memory.item_extraction import extract_memory_items
-from agent_service.memory.memory_items import epoch_matches, upsert_items
+from agent_service.memory.memory_items import upsert_items
 from agent_service.infrastructure.database.session import agent_tenant_scope as tenant_scope
 from agent_service.infrastructure.database.models import Evidence, LlmCall, ToolCall
 from packages.tool_meta.channels import resolve_channel
@@ -159,18 +159,10 @@ def _write_memory_items(
     answer: str,
     status: str,
     attempt: int,
-    expected_epoch: int,
-) -> tuple[int, str | None]:
-    """Best-effort structured memory write; never break the turn transaction.
-
-    ``expected_epoch`` comes from the AgentState loaded at run start. A mismatch
-    means the conversation memory was invalidated while this run was in flight,
-    so the whole batch is skipped and the reason is surfaced in run meta.
-    """
+) -> int:
+    """Best-effort structured memory write; never break the turn transaction."""
     if status not in {"done", "degraded"} or not (answer or "").strip():
-        return 0, None
-    if int(expected_epoch) < 0:
-        return 0, "epoch_mismatch"
+        return 0
     try:
         drafts = extract_memory_items(
             question,
@@ -179,29 +171,24 @@ def _write_memory_items(
             message_id=message_id,
         )
         if not drafts:
-            return 0, None
-        if not epoch_matches(db, conversation_id, expected_epoch):
-            return 0, "epoch_mismatch"
+            return 0
         with db.begin_nested():
-            written = upsert_items(
+            return upsert_items(
                 db,
                 tenant_id,
                 user_id,
                 conversation_id,
                 drafts,
-                expected_epoch=expected_epoch,
                 run_id=run_id,
             )
-        return written, (None if written else "not_written")
     except Exception:
         logger.exception(
-            "structured memory write failed for conversation %s run=%s attempt=%s epoch=%s",
+            "structured memory write failed for conversation %s run=%s attempt=%s",
             conversation_id,
             run_id,
             attempt,
-            expected_epoch,
         )
-        return 0, "write_error"
+        return 0
 
 def persist_turn(
     *,
@@ -224,7 +211,6 @@ def persist_turn(
     run_id: uuid.UUID | None = None,
     worker_id: str | None = None,
     attempt: int | None = None,
-    memory_epoch: int,
 ) -> tuple[bool | None, bool]:
     """落一轮执行数据，并在同一事务里推进任务终态。
 
@@ -353,7 +339,7 @@ def persist_turn(
                         "meta": json.dumps(json_safe(meta or {}), ensure_ascii=False),
                     },
                 )
-                written, memory_skip = _write_memory_items(
+                _write_memory_items(
                     db,
                     tenant_id=tenant_id,
                     user_id=user_id,
@@ -364,24 +350,7 @@ def persist_turn(
                     answer=answer,
                     status=status,
                     attempt=attempt,
-                    expected_epoch=memory_epoch,
                 )
-                if memory_skip:
-                    db.execute(
-                        text(
-                            "update run_results"
-                            "   set meta = coalesce(meta, '{}'::jsonb)"
-                            "            || cast(:patch as jsonb)"
-                            " where run_id = :run_id"
-                        ),
-                        {
-                            "patch": json.dumps(
-                                {"memory_items_skipped_reason": memory_skip},
-                                ensure_ascii=False,
-                            ),
-                            "run_id": str(run_id),
-                        },
-                    )
             if not run_finalized:
                 raise RunFenced(
                     f"run {run_id} is not owned by worker {worker_id} (attempt {attempt})"

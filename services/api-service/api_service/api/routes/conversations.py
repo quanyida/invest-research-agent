@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -173,7 +172,6 @@ def list_conversations(
     with tenant_scope(principal.tenant_id, principal.user_id) as db:
         rows = db.scalars(
             select(Conversation)
-            .where(Conversation.deleted_at.is_(None))
             .order_by(Conversation.updated_at.desc())
             .limit(limit)
         ).all()
@@ -220,10 +218,7 @@ def list_messages(conversation_id: uuid.UUID, request: Request) -> dict:
     principal = require_principal(request)
     with tenant_scope(principal.tenant_id, principal.user_id) as db:
         conversation = db.scalar(
-            select(Conversation).where(
-                Conversation.id == conversation_id,
-                Conversation.deleted_at.is_(None),
-            )
+            select(Conversation).where(Conversation.id == conversation_id)
         )
         if conversation is None:
             raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "会话不存在"})
@@ -254,34 +249,3 @@ def list_messages(conversation_id: uuid.UUID, request: Request) -> dict:
             "conversation": _conversation_payload(conversation),
             "items": [_message_payload(item, by_message.get(item.id, [])) for item in messages],
         }
-
-
-@router.delete("/{conversation_id}")
-def delete_conversation(conversation_id: uuid.UUID, request: Request) -> dict:
-    check_origin(request)
-    principal = require_principal(request)
-    with tenant_scope(principal.tenant_id, principal.user_id) as db:
-        conversation = db.scalar(
-            select(Conversation).where(
-                Conversation.id == conversation_id,
-                Conversation.deleted_at.is_(None),
-            )
-        )
-        if conversation is None:
-            raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "会话不存在"})
-        conversation.deleted_at = datetime.now(timezone.utc)
-        conversation.updated_at = conversation.deleted_at
-    try:
-        get_agent_client().invalidate_memory(
-            principal.tenant_id,
-            principal.user_id,
-            conversation_id,
-            reason="conversation_deleted",
-        )
-    except AgentServiceError:
-        logger.warning(
-            "agent memory invalidation failed for deleted conversation %s",
-            conversation_id,
-            exc_info=True,
-        )
-    return {"ok": True}

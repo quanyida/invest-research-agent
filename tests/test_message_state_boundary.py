@@ -105,7 +105,6 @@ def test_list_messages_never_reconciles_or_marks_orphans(monkeypatch):
             title="会话",
             created_at=message.created_at,
             updated_at=message.updated_at,
-            deleted_at=None,
         ),
         scalars=lambda _statement: SimpleNamespace(all=lambda: [message]),
     )

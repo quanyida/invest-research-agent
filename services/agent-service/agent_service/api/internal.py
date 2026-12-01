@@ -16,16 +16,12 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.exc import IntegrityError
 
 from agent_service.infrastructure.queue import run_queue
-from agent_service.memory.agent_state_store import mark_dirty_in_session
-from agent_service.memory.memory_items import invalidate_conversation_items
 from agent_service.sse.gateway import _replay_run, _resolve_cursor
 from agent_service.core.config import get_settings
 from agent_service.infrastructure.database.session import agent_tenant_scope as tenant_scope
 from packages.contracts import (
     EvidenceList,
     EvidenceRecord,
-    MemoryInvalidateRequest,
-    MemoryInvalidateResponse,
     RunCreateRequest,
     RunCreateResponse,
     RunInfo,
@@ -190,52 +186,6 @@ def create_chat_run(payload: RunCreateRequest, request: Request) -> RunCreateRes
 def create_research_run(payload: RunCreateRequest, request: Request) -> RunCreateResponse:
     return _create_run(request, payload, "research")
 
-@router.post(
-    "/conversations/{conversation_id}/memory/invalidate",
-    response_model=MemoryInvalidateResponse,
-)
-def invalidate_conversation_memory(
-    conversation_id: uuid.UUID,
-    payload: MemoryInvalidateRequest,
-    request: Request,
-) -> MemoryInvalidateResponse:
-    """将 AgentState 与结构化条目在同一事务内标记失效。"""
-    tenant_id, user_id = _scope(request)
-    try:
-        with tenant_scope(tenant_id, user_id) as db:
-            agent_state_invalidated = mark_dirty_in_session(
-                db,
-                tenant_id,
-                user_id,
-                conversation_id,
-                payload.reason,
-            )
-            if not agent_state_invalidated:
-                raise RuntimeError("agent state could not be marked DIRTY")
-            items_invalidated = invalidate_conversation_items(
-                db,
-                conversation_id,
-                payload.reason,
-            )
-    except Exception as exc:
-        logger.error(
-            "memory invalidation failed conversation=%s reason=%s error=%s",
-            conversation_id,
-            payload.reason,
-            type(exc).__name__,
-            exc_info=True,
-        )
-        raise HTTPException(
-            status_code=500,
-            detail={
-                "code": "MEMORY_INVALIDATION_FAILED",
-                "message": "记忆失效失败，请稍后重试",
-            },
-        ) from exc
-    return MemoryInvalidateResponse(
-        agent_state_invalidated=agent_state_invalidated,
-        items_invalidated=items_invalidated,
-    )
 @router.get("/evidence", response_model=EvidenceList)
 def list_evidence(request: Request, message_ids: str = Query(default="")) -> EvidenceList:
     """按 message_id 批量返回证据；message_ids 为逗号分隔的 UUID。"""

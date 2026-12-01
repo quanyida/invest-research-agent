@@ -93,7 +93,6 @@ def _persist(fake, **over):
         run_id=RUN,
         worker_id="worker-a",
         attempt=1,
-        memory_epoch=0,
     )
     kwargs.update(over)
     return persist.persist_turn(**kwargs)
@@ -195,21 +194,3 @@ def test_memory_failure_does_not_break_turn(monkeypatch):
     assert finalized is True
     assert any("insert into run_results" in sql for sql, _ in fake.executed)
     assert fake.nested_errors == 1
-
-def test_epoch_mismatch_skips_memory_items_and_records_reason(monkeypatch):
-    fake = _FakeSession(fence_ok=False)
-    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
-
-    _state, finalized = _persist(fake, answer="## 结论\n毛利率改善\n")
-
-    assert finalized is True
-    assert _memory_inserts(fake) == []
-    assert fake.savepoints == 0
-    patches = [
-        params
-        for sql, params in fake.executed
-        if "update run_results" in sql and "cast(:patch as jsonb)" in sql
-    ]
-    assert len(patches) == 1
-    patch = json.loads(patches[0]["patch"])
-    assert patch["memory_items_skipped_reason"] == "epoch_mismatch"

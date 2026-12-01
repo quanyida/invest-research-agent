@@ -203,10 +203,7 @@ def _prepare_turn(
         db.flush()
     else:
         conversation = db.scalar(
-            select(Conversation).where(
-                Conversation.id == body.conversation_id,
-                Conversation.deleted_at.is_(None),
-            )
+            select(Conversation).where(Conversation.id == body.conversation_id)
         )
         if conversation is None:
             raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "会话不存在"})

@@ -5,10 +5,6 @@ from packages.contracts.history import (
     HistoryMessage,
     HistoryPage,
 )
-from packages.contracts.memory import (
-    MemoryInvalidateRequest,
-    MemoryInvalidateResponse,
-)
 from packages.contracts.runs import (
     RunCreateRequest,
     RunCreateResponse,
@@ -21,8 +17,6 @@ __all__ = [
     "EvidenceRecord",
     "HistoryMessage",
     "HistoryPage",
-    "MemoryInvalidateRequest",
-    "MemoryInvalidateResponse",
     "RunCreateRequest",
     "RunCreateResponse",
     "RunInfo",

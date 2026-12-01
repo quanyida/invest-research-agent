@@ -149,11 +149,11 @@ def test_upsert_items_sql_and_params():
     draft = _draft(confidence=0.8)
 
     written = memory_items.upsert_items(
-        session, TENANT, USER, CONV, [draft], expected_epoch=0, run_id=RUN, turn=3
+        session, TENANT, USER, CONV, [draft], run_id=RUN, turn=3
     )
 
     assert written == 1
-    sql, params = session.calls[1]
+    sql, params = session.calls[0]
     assert "on conflict (conversation_id, dedupe_key)" in sql.lower()
     assert params["tenant_id"] == str(TENANT)
     assert params["user_id"] == str(USER)
@@ -170,10 +170,10 @@ def test_upsert_items_uses_normalized_dedupe():
     draft = _draft(content="  Gross   Margin ")
 
     memory_items.upsert_items(
-        session, TENANT, USER, CONV, [draft], expected_epoch=0, run_id=RUN
+        session, TENANT, USER, CONV, [draft], run_id=RUN
     )
 
-    _, params = session.calls[1]
+    _, params = session.calls[0]
     assert params["dedupe_key"] == memory_items.dedupe_key(
         draft.kind, "Gross Margin"
     )
@@ -184,12 +184,12 @@ def test_upsert_items_supersedes_previous_item():
     draft = _draft(content="新结论", supersedes_id=OLD)
 
     written = memory_items.upsert_items(
-        session, TENANT, USER, CONV, [draft], expected_epoch=0, run_id=RUN
+        session, TENANT, USER, CONV, [draft], run_id=RUN
     )
 
     assert written == 1
-    assert len(session.calls) == 3
-    supersede_sql, supersede_params = session.calls[2]
+    assert len(session.calls) == 2
+    supersede_sql, supersede_params = session.calls[1]
     assert "update conversation_memory_items" in supersede_sql.lower()
     assert "status = 'SUPERSEDED'" in supersede_sql
     assert "status = 'ACTIVE'" in supersede_sql
@@ -206,35 +206,8 @@ def test_upsert_items_rejects_invalid_draft_before_write():
             USER,
             CONV,
             [_draft(kind="bogus")],
-            expected_epoch=0,
             run_id=RUN,
         )
-    assert session.calls == []
-
-
-def test_upsert_items_skips_when_epoch_mismatch():
-    session = _FakeSession(rowcount=1, fence_ok=False)
-    draft = _draft()
-
-    written = memory_items.upsert_items(
-        session, TENANT, USER, CONV, [draft], expected_epoch=0, run_id=RUN
-    )
-
-    assert written == 0
-    assert len(session.calls) == 1
-    assert "for share" in session.calls[0][0].lower()
-    assert session.calls[0][1]["expected_epoch"] == 0
-
-
-def test_upsert_items_rejects_negative_epoch_without_query():
-    session = _FakeSession()
-    draft = _draft()
-
-    written = memory_items.upsert_items(
-        session, TENANT, USER, CONV, [draft], expected_epoch=-1, run_id=RUN
-    )
-
-    assert written == 0
     assert session.calls == []
 
 
@@ -280,37 +253,6 @@ def test_list_active_items_rejects_unknown_kind():
     assert session.calls == []
 
 
-def test_invalidate_conversation_items():
-    session = _FakeSession(rowcount=3)
-
-    count = memory_items.invalidate_conversation_items(
-        session, CONV, "conversation_deleted"
-    )
-
-    assert count == 3
-    sql, params = session.calls[0]
-    assert "update conversation_memory_items" in sql.lower()
-    assert "status = 'INVALIDATED'" in sql
-    assert "status = 'ACTIVE'" in sql
-    assert "source_message_id" not in sql
-    assert params["conversation_id"] == str(CONV)
-    assert params["reason"] == "conversation_deleted"
-
-
-def test_invalidate_message_items():
-    session = _FakeSession(rowcount=2)
-
-    count = memory_items.invalidate_message_items(
-        session, CONV, MESSAGE, "message_deleted"
-    )
-
-    assert count == 2
-    sql, params = session.calls[0]
-    assert "source_message_id = :message_id" in sql
-    assert params["message_id"] == str(MESSAGE)
-    assert params["reason"] == "message_deleted"
-
-
 def test_invalidate_summary_items():
     session = _FakeSession(rowcount=5)
 
@@ -328,8 +270,8 @@ def test_invalidate_summary_items():
 
 def test_invalidate_reason_is_truncated():
     session = _FakeSession(rowcount=0)
-    memory_items.invalidate_conversation_items(
-        session, CONV, "x" * (memory_items.MAX_REASON_CHARS + 50)
+    memory_items.invalidate_summary_items(
+        session, CONV, 3, "x" * (memory_items.MAX_REASON_CHARS + 50)
     )
     assert len(session.calls[0][1]["reason"]) == memory_items.MAX_REASON_CHARS
 
@@ -346,14 +288,3 @@ def test_migration_sql_defines_table_and_rls():
     assert "app.user_id" in sql
     assert "unique index" in sql
     assert "dedupe" in sql
-
-
-def test_migration_013_adds_memory_epoch_idempotently():
-    sql = (
-        ROOT / "infra/sql/agent/013_conversation_memory_epoch.sql"
-    ).read_text(encoding="utf-8").lower()
-
-    assert "conversation_memories" in sql
-    assert "memory_epoch" in sql
-    assert "add column if not exists" in sql
-    assert "not null default 0" in sql

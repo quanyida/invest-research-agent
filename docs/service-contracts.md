@@ -62,9 +62,14 @@
 `GET /internal/v1/runs/by-message/{message_id}` —— 返回最新一次尝试；不存在时 404。
 API 会话列表用它判断 pending 消息是否还有对应任务。
 
-### 失效会话记忆
+### 失效会话记忆（已下架）
 
-`POST /internal/v1/conversations/{conversation_id}/memory/invalidate`
+2026-12-01 起该接口连同会话删除功能一并移除：`POST /internal/v1/conversations/{conversation_id}/memory/invalidate`
+不再存在，`AgentClient.invalidate_memory`、`MemoryInvalidateRequest/Response`、
+`conversation_memories.memory_epoch` 围栏和 `conversations.deleted_at` 均已删除。
+摘要重建期的派生条目失效仍保留在 Agent 内部（`invalidate_summary_items`），不对外暴露。
+
+以下为下架前的契约，仅作历史记录：
 
 API Service 在软删除会话并提交后调用，将对应 `conversation_memories` 标记为 DIRTY；
 记忆不存在或不可解析时直接返回成功（下一次使用本来就会重建）。
