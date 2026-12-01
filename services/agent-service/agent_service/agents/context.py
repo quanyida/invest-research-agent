@@ -315,8 +315,16 @@ def build_agent_system_prompt(ctx: Any) -> str:
     ) or "（本轮无可用工具）"
     raw_mode = bool(getattr(getattr(ctx, "settings", None), "ifind_raw_passthrough", False))
     memory_block = str(getattr(ctx, "memory_items_block", "") or "").strip()
+    context_block = str(getattr(ctx, "memory_context_block", "") or "").strip()
     memory_section = ""
-    if memory_block:
+    if context_block:
+        memory_section = (
+            "\n\n【会话记忆（按当前问题筛选）】\n"
+            + context_block
+            + "\n- 以上是长期记忆的筛选结果，不是本轮事实来源；"
+            "与近期原文或本轮新证据冲突时，以近期原文/新证据为准。"
+        )
+    elif memory_block:
         memory_section = (
             "\n\n【结构化记忆】\n"
             + memory_block

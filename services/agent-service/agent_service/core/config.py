@@ -56,6 +56,21 @@ class Settings:
     memory_extraction_timeout_seconds: float
     memory_items_max_items: int
     memory_items_max_chars: int
+    memory_topics_enabled: bool
+    memory_topic_segments: int
+    memory_topic_max_chars: int
+    memory_topic_timeout_seconds: float
+    memory_context_enabled: bool
+    memory_context_max_tokens: int
+    memory_context_overview_tokens: int
+    memory_context_items_tokens: int
+    memory_context_topic_tokens: int
+    memory_context_segment_tokens: int
+    memory_context_recent_tokens: int
+    memory_context_max_topics: int
+    memory_context_max_segments: int
+    memory_context_topic_candidates: int
+    memory_context_recall_turns: int
     ifind_raw_passthrough: bool
     tool_result_limit: int
     run_queue_poll_seconds: float
@@ -158,6 +173,45 @@ def get_settings() -> Settings:
         ),
         memory_items_max_items=max(0, env_int("MEMORY_ITEMS_MAX_ITEMS", 20)),
         memory_items_max_chars=max(0, env_int("MEMORY_ITEMS_MAX_CHARS", 1500)),
+        memory_topics_enabled=env_bool("MEMORY_TOPICS_ENABLED", True),
+        memory_topic_segments=max(1, env_int("MEMORY_TOPIC_SEGMENTS", 5)),
+        memory_topic_max_chars=max(
+            1000, env_int("MEMORY_TOPIC_MAX_CHARS", 8000)
+        ),
+        memory_topic_timeout_seconds=max(
+            5.0, env_float("MEMORY_TOPIC_TIMEOUT_SECONDS", 60.0)
+        ),
+        memory_context_enabled=env_bool("MEMORY_CONTEXT_ENABLED", True),
+        memory_context_max_tokens=max(
+            500, env_int("MEMORY_CONTEXT_MAX_TOKENS", 3000)
+        ),
+        memory_context_overview_tokens=max(
+            100, env_int("MEMORY_CONTEXT_OVERVIEW_TOKENS", 600)
+        ),
+        memory_context_items_tokens=max(
+            0, env_int("MEMORY_CONTEXT_ITEMS_TOKENS", 900)
+        ),
+        memory_context_topic_tokens=max(
+            0, env_int("MEMORY_CONTEXT_TOPIC_TOKENS", 700)
+        ),
+        memory_context_segment_tokens=max(
+            0, env_int("MEMORY_CONTEXT_SEGMENT_TOKENS", 500)
+        ),
+        memory_context_recent_tokens=max(
+            0, env_int("MEMORY_CONTEXT_RECENT_TOKENS", 1200)
+        ),
+        memory_context_max_topics=max(
+            0, env_int("MEMORY_CONTEXT_MAX_TOPICS", 2)
+        ),
+        memory_context_max_segments=max(
+            0, env_int("MEMORY_CONTEXT_MAX_SEGMENTS", 2)
+        ),
+        memory_context_topic_candidates=max(
+            1, env_int("MEMORY_CONTEXT_TOPIC_CANDIDATES", 40)
+        ),
+        memory_context_recall_turns=max(
+            0, env_int("MEMORY_CONTEXT_RECALL_TURNS", 6)
+        ),
         ifind_raw_passthrough=env_bool("IFIND_RAW_PASSTHROUGH", True),
         tool_result_limit=env_int("TOOL_RESULT_LIMIT", 32000),
         run_queue_poll_seconds=env_float("RUN_QUEUE_POLL_SECONDS", 0.05),

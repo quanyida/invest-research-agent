@@ -218,3 +218,26 @@ def test_load_structured_memory_renders_rows(monkeypatch):
         "truncated",
         "block",
     }
+def test_system_prompt_prefers_memory_context_block():
+    prompt = context.build_agent_system_prompt(
+        _ctx(
+            memory_context_block="【会话总览】\n研究对象：新能源",
+            memory_items_block="【结构化记忆（仅 ACTIVE）】\n- 旧条目",
+        )
+    )
+
+    assert "【会话记忆（按当前问题筛选）】" in prompt
+    assert "研究对象：新能源" in prompt
+    assert "旧条目" not in prompt
+
+def test_system_prompt_falls_back_to_items_block_when_context_empty():
+    prompt = context.build_agent_system_prompt(
+        _ctx(
+            memory_context_block="   ",
+            memory_items_block="【结构化记忆（仅 ACTIVE）】\n- 旧条目",
+        )
+    )
+
+    assert "【结构化记忆】" in prompt
+    assert "旧条目" in prompt
+    assert "【会话记忆（按当前问题筛选）】" not in prompt

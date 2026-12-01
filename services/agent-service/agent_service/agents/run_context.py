@@ -23,6 +23,7 @@ class RunContext:
     budget: Budget
     collector: EvidenceCollector
     memory_items_block: str = ""
+    memory_context_block: str = ""
 
 def build_run_context(run: Any, settings: Settings, gateway: IfindGateway) -> RunContext:
     plan = Plan(

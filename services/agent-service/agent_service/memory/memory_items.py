@@ -92,6 +92,19 @@ def dedupe_key(kind: str, content: str) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def injected_dedupe_key(item: dict[str, Any]) -> str:
+    """Return the key ``render_memory_block`` uses for an item.
+
+    Content is clipped exactly like the renderer before the fallback key is
+    derived, so callers can map injected stats back to their input rows.
+    """
+    kind = str(item.get("kind") or "")
+    content = _clip_injected(str(item.get("content") or ""), MAX_INJECT_ITEM_CHARS)
+    if not content:
+        return ""
+    return str(item.get("dedupe_key") or dedupe_key(kind, content))
+
+
 @dataclass(frozen=True)
 class MemoryItemDraft:
     kind: str
@@ -376,11 +389,12 @@ def render_memory_block(
         "chars": 0,
         "skipped_summary_derived": 0,
         "truncated": False,
+        "injected_keys": [],
     }
     if max_items == 0 or max_chars == 0:
         return "", stats
 
-    selected: list[tuple[str, str]] = []
+    selected: list[tuple[str, str, str]] = []
     seen: set[str] = set()
     for item in items or []:
         status = str(item.get("status") or STATUS_ACTIVE).upper()
@@ -396,18 +410,18 @@ def render_memory_block(
         content = _clip_injected(str(item.get("content") or ""), MAX_INJECT_ITEM_CHARS)
         if not content:
             continue
-        key = str(item.get("dedupe_key") or dedupe_key(kind, content))
+        key = injected_dedupe_key({**item, "kind": kind, "content": content})
         if key in seen:
             continue
         seen.add(key)
-        selected.append((kind, content))
+        selected.append((kind, content, key))
 
     if not selected:
         return "", stats
 
-    grouped: dict[str, list[str]] = {kind: [] for kind in KIND_ORDER}
-    for kind, content in selected:
-        grouped[kind].append(content)
+    grouped: dict[str, list[tuple[str, str]]] = {kind: [] for kind in KIND_ORDER}
+    for kind, content, key in selected:
+        grouped[kind].append((content, key))
 
     lines = [MEMORY_BLOCK_HEADER]
     injected = 0
@@ -421,7 +435,7 @@ def render_memory_block(
         group_lines: list[str] = []
         budget_exhausted = False
         title = f"- {KIND_LABELS[kind]}："
-        for content in contents:
+        for content, key in contents:
             if injected >= max_items:
                 stats["truncated"] = True
                 budget_exhausted = True
@@ -434,11 +448,13 @@ def render_memory_block(
                 remaining = max_chars - len(prefix) - overhead
                 if remaining > 8:
                     group_lines.append(f"  - {content[:remaining].rstrip()}…")
+                    stats["injected_keys"].append(key)
                     injected += 1
                 stats["truncated"] = True
                 budget_exhausted = True
                 break
             group_lines.append(candidate)
+            stats["injected_keys"].append(key)
             injected += 1
         if group_lines:
             lines.append(title)

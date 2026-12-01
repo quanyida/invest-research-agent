@@ -1,0 +1,473 @@
+"""Memory Context Builder：按当前问题与 Token 预算组装注入上下文。
+
+三层摘要 + 结构化记忆的持久化数量不等于每轮注入数量。本模块只做纯函数
+组装：调用方负责从 Agent DB 读取候选（有界分页），并可选提供历史召回
+回调。不得在这里全量扫描 L1 摘要。
+
+Token 预算使用无 tokenizer 依赖的近似估计：CJK 字符约 1 token，ASCII
+约 4 字符 1 token。预算本身以 token 计，不使用固定字符数代替。
+"""
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass, field
+from typing import Any, Callable, Iterable
+
+from agent_service.memory.memory_items import (
+    injected_dedupe_key,
+    KIND_CONCLUSION,
+    KIND_DECISION,
+    KIND_FACT,
+    KIND_HYPOTHESIS,
+    KIND_OPEN_QUESTION,
+    KIND_SCOPE,
+    render_memory_block,
+)
+
+_CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+_WORD_RE = re.compile(r"[A-Za-z0-9_]{2,}")
+_MARKUP_RE = re.compile(r"[#>*`\-\s]+")
+
+@dataclass(frozen=True)
+class MemoryBudget:
+    """按类别配置的 Token 预算。"""
+
+    max_total_tokens: int = 3000
+    overview_tokens: int = 600
+    items_tokens: int = 900
+    topics_tokens: int = 700
+    segments_tokens: int = 500
+    recent_tokens: int = 1200
+    max_topics: int = 2
+    max_segments: int = 2
+    max_items: int = 20
+
+@dataclass
+class BuiltMemoryContext:
+    block: str
+    stats: dict[str, Any] = field(default_factory=dict)
+
+def estimate_tokens(text: Any) -> int:
+    """Estimate LLM tokens without a tokenizer dependency.
+
+    CJK characters are counted as one token each; remaining characters are
+    approximated at four characters per token. This is intentionally
+    conservative for mixed Chinese/English research text.
+    """
+    value = str(text or "")
+    if not value:
+        return 0
+    cjk = len(_CJK_RE.findall(value))
+    other = max(0, len(value) - cjk)
+    return int(cjk + math.ceil(other / 4))
+
+def _clip_to_tokens(text: str, max_tokens: int) -> tuple[str, bool]:
+    value = str(text or "").strip()
+    if max_tokens <= 0:
+        return "", bool(value)
+    if estimate_tokens(value) <= max_tokens:
+        return value, False
+    # Binary search the largest prefix that fits the token budget.
+    low, high = 0, len(value)
+    while low < high:
+        mid = (low + high + 1) // 2
+        if estimate_tokens(value[:mid]) <= max_tokens:
+            low = mid
+        else:
+            high = mid - 1
+    clipped = value[:low].rstrip()
+    if clipped and clipped != value:
+        clipped += "…"
+    return clipped, True
+
+def _keywords(text: Any) -> set[str]:
+    value = _MARKUP_RE.sub(" ", str(text or ""))
+    tokens: set[str] = set()
+    for word in _WORD_RE.findall(value.lower()):
+        tokens.add(word)
+    cjk_chars = _CJK_RE.findall(value)
+    for index in range(len(cjk_chars) - 1):
+        tokens.add(cjk_chars[index] + cjk_chars[index + 1])
+    for char in cjk_chars:
+        tokens.add(char)
+    return tokens
+
+def relevance_score(question: Any, text: Any) -> float:
+    """Keyword/character-bigram overlap, normalized by question size."""
+    query = _keywords(question)
+    if not query:
+        return 0.0
+    document = _keywords(text)
+    if not document:
+        return 0.0
+    overlap = len(query & document)
+    return round(overlap / max(1, len(query)), 4)
+
+def select_topics(
+    topics: Iterable[dict[str, Any]],
+    question: str,
+    *,
+    max_topics: int,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Select relevant topics; always keep the latest valid topic as fallback."""
+    rows = [dict(item) for item in topics or []]
+    if not rows:
+        return [], []
+    scored: list[tuple[float, int, dict[str, Any]]] = []
+    for row in rows:
+        score = relevance_score(question, row.get("summary", ""))
+        scored.append((score, int(row.get("topic_index") or 0), row))
+    scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    selected: list[dict[str, Any]] = []
+    limit = max(0, int(max_topics))
+    for score, _index, row in scored:
+        if len(selected) >= limit:
+            break
+        if score <= 0:
+            continue
+        selected.append({**row, "relevance": score})
+    if not selected and limit > 0:
+        latest = max(rows, key=lambda item: int(item.get("topic_index") or 0))
+        selected.append({**latest, "relevance": 0.0})
+    selected_indexes = {int(item.get("topic_index") or 0) for item in selected}
+    dropped = [
+        {**row, "relevance": score}
+        for score, _index, row in scored
+        if int(row.get("topic_index") or 0) not in selected_indexes
+    ]
+    return selected, dropped
+
+def select_segments(
+    segments: Iterable[dict[str, Any]],
+    question: str,
+    *,
+    max_segments: int,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    rows = [dict(item) for item in segments or []]
+    if not rows:
+        return [], []
+    scored = [
+        (
+            relevance_score(question, row.get("summary", "")),
+            int(row.get("segment_index") or 0),
+            row,
+        )
+        for row in rows
+    ]
+    scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    selected: list[dict[str, Any]] = []
+    for score, _index, row in scored:
+        if len(selected) >= max(0, int(max_segments)):
+            break
+        if score <= 0:
+            continue
+        selected.append({**row, "relevance": score})
+    selected_indexes = {int(item.get("segment_index") or 0) for item in selected}
+    dropped = [
+        {**row, "relevance": score}
+        for score, _index, row in scored
+        if int(row.get("segment_index") or 0) not in selected_indexes
+    ]
+    return selected, dropped
+
+def _render_items(
+    items: list[dict[str, Any]],
+    *,
+    max_items: int,
+    token_budget: int,
+    include_summary_derived: bool,
+) -> tuple[str, dict[str, Any]]:
+    """Render structured items within a token budget."""
+    if token_budget <= 0 or max_items <= 0:
+        return "", {
+            "injected_count": 0,
+            "truncated": bool(items),
+            "dropped": list(items),
+        }
+    # render_memory_block budgets by chars; start from a token-derived char
+    # bound and tighten if the estimate still exceeds the token budget.
+    char_budget = max(1, token_budget * 2)
+    block, stats = render_memory_block(
+        items,
+        max_items=max_items,
+        max_chars=char_budget,
+        include_summary_derived=include_summary_derived,
+    )
+    for _ in range(3):
+        if estimate_tokens(block) <= token_budget:
+            break
+        ratio = token_budget / max(1, estimate_tokens(block))
+        next_chars = max(1, int(char_budget * ratio))
+        if next_chars >= char_budget:
+            break
+        char_budget = next_chars
+        block, stats = render_memory_block(
+            items,
+            max_items=max_items,
+            max_chars=char_budget,
+            include_summary_derived=include_summary_derived,
+        )
+    # The renderer deduplicates by key, so an input key maps to at most one
+    # injected row. Consume keys in order to attribute duplicates as dropped.
+    remaining: dict[str, int] = {}
+    for key in stats.get("injected_keys") or []:
+        remaining[key] = remaining.get(key, 0) + 1
+    dropped: list[dict[str, Any]] = []
+    for item in items:
+        key = injected_dedupe_key(item)
+        if not key or remaining.get(key, 0) <= 0:
+            dropped.append(item)
+            continue
+        remaining[key] -= 1
+    return block, {**stats, "dropped": dropped}
+
+def _render_topic(topic: dict[str, Any]) -> str:
+    start_seg = int(topic.get("start_segment") or 0)
+    end_seg = int(topic.get("end_segment") or 0)
+    start_turn = int(topic.get("start_turn") or 0)
+    end_turn = int(topic.get("end_turn") or 0)
+    header = f"### 阶段{start_seg}-{end_seg}（第{start_turn}-{end_turn}轮）"
+    return header + "\n" + str(topic.get("summary") or "").strip()
+
+def _render_segment(segment: dict[str, Any]) -> str:
+    index = int(segment.get("segment_index") or 0)
+    start_turn = int(segment.get("start_turn") or 0)
+    end_turn = int(segment.get("end_turn") or 0)
+    header = f"### 阶段{index}（第{start_turn}-{end_turn}轮）"
+    return header + "\n" + str(segment.get("summary") or "").strip()
+
+def _item_brief(item: dict[str, Any]) -> dict[str, Any]:
+    content = str(item.get("content") or "")
+    return {
+        "kind": str(item.get("kind") or ""),
+        "content": content[:120],
+        "source_turn": item.get("source_turn"),
+    }
+
+def build_memory_context(
+    *,
+    question: str,
+    overview: str,
+    items: Iterable[dict[str, Any]] = (),
+    topics: Iterable[dict[str, Any]] = (),
+    segments: Iterable[dict[str, Any]] = (),
+    recent_text: str = "",
+    budget: MemoryBudget | None = None,
+    include_summary_derived: bool = True,
+    segment_loader: Callable[[list[dict[str, Any]]], Iterable[dict[str, Any]]] | None = None,
+    history_recall: Callable[[dict[str, Any]], str] | None = None,
+) -> BuiltMemoryContext:
+    """Assemble the memory block under per-category and total token budgets.
+
+    ``segment_loader`` is called only for selected topics and must return a
+    bounded set of L1 rows (for example, only the segment indexes covered by
+    those topics). ``history_recall`` is invoked only when key structured
+    memory cannot fit; failures are recorded, never raised.
+    """
+    limits = budget or MemoryBudget()
+    stats: dict[str, Any] = {
+        "status": "ok",
+        "budget": {
+            "max_total_tokens": limits.max_total_tokens,
+            "overview_tokens": limits.overview_tokens,
+            "items_tokens": limits.items_tokens,
+            "topics_tokens": limits.topics_tokens,
+            "segments_tokens": limits.segments_tokens,
+            "recent_tokens": limits.recent_tokens,
+        },
+        "estimated_tokens": 0,
+        "overview_tokens": 0,
+        "items_tokens": 0,
+        "topics_tokens": 0,
+        "segments_tokens": 0,
+        "recent_tokens": 0,
+        "injected_topics": [],
+        "injected_segments": [],
+        "injected_items": 0,
+        "truncated_by_budget": False,
+        "dropped_items": [],
+        "dropped_topics": [],
+        "dropped_segments": [],
+        "needs_history_recall": False,
+        "history_recall_status": "skipped",
+        "recent_turns_in_context": 0,
+    }
+    remaining = max(0, int(limits.max_total_tokens))
+    sections: list[str] = []
+
+    overview_body = str(overview or "").strip()
+    if overview_body and remaining > 0:
+        text, clipped = _clip_to_tokens(
+            overview_body, min(int(limits.overview_tokens), remaining)
+        )
+        if text:
+            sections.append("【会话总览】\n" + text)
+            used = estimate_tokens(text)
+            stats["overview_tokens"] = used
+            remaining -= used
+            if clipped:
+                stats["truncated_by_budget"] = True
+                stats["overview_clipped"] = True
+
+    item_rows = [dict(item) for item in items or []]
+    if item_rows and remaining > 0:
+        item_limit = min(int(limits.items_tokens), remaining)
+        block, item_stats = _render_items(
+            item_rows,
+            max_items=int(limits.max_items),
+            token_budget=item_limit,
+            include_summary_derived=include_summary_derived,
+        )
+        if block:
+            used = estimate_tokens(block)
+            sections.append("【结构化记忆（仅 ACTIVE）】\n" + block)
+            stats["items_tokens"] = used
+            stats["injected_items"] = int(item_stats.get("injected_count") or 0)
+            remaining -= used
+        dropped = list(item_stats.get("dropped") or [])
+        stats["dropped_items"] = [_item_brief(item) for item in dropped]
+        if dropped and any(
+            str(item.get("kind") or "") in {
+                KIND_SCOPE, KIND_FACT, KIND_HYPOTHESIS, KIND_CONCLUSION, KIND_DECISION,
+                KIND_OPEN_QUESTION,
+            }
+            for item in dropped
+        ):
+            stats["needs_history_recall"] = True
+        if item_stats.get("truncated"):
+            stats["truncated_by_budget"] = True
+            stats["items_truncated"] = True
+
+    # Recent raw dialogue already lives in AgentState.context and is sent to
+    # the model verbatim. Account for it so summaries do not crowd it out.
+    recent_tokens = estimate_tokens(recent_text)
+    if recent_text:
+        reserved = min(int(limits.recent_tokens), remaining)
+        stats["recent_tokens"] = min(recent_tokens, reserved)
+        stats["recent_turns_in_context"] = int(
+            str(recent_text).count("\n【第") or 0
+        )
+        remaining -= reserved if recent_tokens >= reserved else recent_tokens
+        if recent_tokens > reserved:
+            stats["truncated_by_budget"] = True
+            stats["recent_clipped"] = True
+
+    selected_topics, dropped_topics = select_topics(
+        topics, question, max_topics=int(limits.max_topics)
+    )
+    topic_rows: list[str] = []
+    topic_budget = min(int(limits.topics_tokens), remaining)
+    topic_used = 0
+    selected_topic_rows: list[dict[str, Any]] = []
+    for topic in selected_topics:
+        rendered = _render_topic(topic)
+        cost = estimate_tokens(rendered)
+        if topic_used + cost > topic_budget:
+            dropped_topics.append({**topic, "relevance": topic.get("relevance", 0)})
+            continue
+        topic_rows.append(rendered)
+        topic_used += cost
+        selected_topic_rows.append(topic)
+        stats["injected_topics"].append(
+            {
+                "topic_index": topic.get("topic_index"),
+                "start_turn": topic.get("start_turn"),
+                "end_turn": topic.get("end_turn"),
+                "relevance": topic.get("relevance"),
+            }
+        )
+    if topic_rows:
+        sections.append("【相关主题摘要】\n" + "\n\n".join(topic_rows))
+        stats["topics_tokens"] = topic_used
+        remaining -= topic_used
+    stats["dropped_topics"] = [
+        {
+            "topic_index": item.get("topic_index"),
+            "relevance": item.get("relevance"),
+        }
+        for item in dropped_topics[:20]
+    ]
+    if len(dropped_topics) > len(stats["dropped_topics"]):
+        stats["truncated_by_budget"] = True
+
+    segment_rows: list[dict[str, Any]] = []
+    if selected_topic_rows and segment_loader is not None:
+        try:
+            loaded = list(segment_loader(selected_topic_rows) or [])
+        except Exception as exc:
+            stats["segment_loader_error"] = type(exc).__name__
+            loaded = []
+        segment_rows.extend(loaded)
+    segment_rows.extend(dict(item) for item in segments or [])
+    selected_segments, dropped_segments = select_segments(
+        segment_rows, question, max_segments=int(limits.max_segments)
+    )
+    segment_budget = min(int(limits.segments_tokens), remaining)
+    segment_used = 0
+    rendered_segments: list[str] = []
+    for segment in selected_segments:
+        rendered = _render_segment(segment)
+        cost = estimate_tokens(rendered)
+        if segment_used + cost > segment_budget:
+            dropped_segments.append({**segment, "relevance": segment.get("relevance", 0)})
+            continue
+        rendered_segments.append(rendered)
+        segment_used += cost
+        stats["injected_segments"].append(
+            {
+                "segment_index": segment.get("segment_index"),
+                "start_turn": segment.get("start_turn"),
+                "end_turn": segment.get("end_turn"),
+                "relevance": segment.get("relevance"),
+            }
+        )
+    if rendered_segments:
+        sections.append("【相关阶段摘要】\n" + "\n\n".join(rendered_segments))
+        stats["segments_tokens"] = segment_used
+        remaining -= segment_used
+    stats["dropped_segments"] = [
+        {
+            "segment_index": item.get("segment_index"),
+            "relevance": item.get("relevance"),
+        }
+        for item in dropped_segments[:20]
+    ]
+
+    if stats["needs_history_recall"] and history_recall is not None:
+        try:
+            recall_text = str(
+                history_recall(
+                    {
+                        "question": question,
+                        "dropped_items": stats["dropped_items"],
+                        "remaining_tokens": max(0, remaining),
+                    }
+                )
+                or ""
+            ).strip()
+        except Exception as exc:
+            stats["history_recall_status"] = f"error:{type(exc).__name__}"
+        else:
+            if recall_text:
+                budget_left = max(0, remaining)
+                text, clipped = _clip_to_tokens(recall_text, budget_left)
+                if text:
+                    sections.append("【定向历史召回】\n" + text)
+                    used = estimate_tokens(text)
+                    stats["history_recall_tokens"] = used
+                    stats["history_recall_status"] = "ok"
+                    remaining -= used
+                    if clipped:
+                        stats["truncated_by_budget"] = True
+                else:
+                    stats["history_recall_status"] = "no_budget"
+            else:
+                stats["history_recall_status"] = "empty"
+
+    block = "\n\n".join(section for section in sections if section.strip())
+    stats["estimated_tokens"] = estimate_tokens(block)
+    stats["remaining_tokens"] = max(0, remaining)
+    if stats["estimated_tokens"] <= 0:
+        stats["status"] = "empty"
+    return BuiltMemoryContext(block=block, stats=stats)
