@@ -53,9 +53,26 @@ OVERVIEW_SYSTEM_PROMPT = """你是一名投研研究主管。请把“已有会�
 - 不得编造事实、数字或结论；保留重要数字的原始口径。
 - 只输出总览正文，不要分析、不要解释、不要输出思考过程。"""
 
+TOPIC_SYSTEM_PROMPT = """你是一名投研研究主管。请把给定的若干份连续阶段摘要归纳成一份“主题阶段摘要”，供后续对话定位较长研究阶段的核心脉络。
+输出 Markdown，按以下结构；没有内容的条目直接省略，不要强行填充：
+一、主题范围与研究对象
+二、核心研究主题（这一较长阶段在解决什么问题）
+三、重要事实（跨阶段确认的数据、指标和客观信息，严格区分事实与预测）
+四、研究假设与结论演变（哪些假设被提出、修正或推翻，结论如何变化及原因）
+五、当前仍然有效的结论
+六、未决问题与后续跟踪
+硬性要求：
+- 只依据给定的阶段摘要归纳，不得编造事实、数字或结论。
+- 保留重要数字和统计口径，保留结论变化的原因。
+- 历史结论与当前结论必须区分；已被推翻的判断不能写成当前结论。
+- 不要简单拼接阶段正文，要提炼跨阶段的主题、演变和当前状态。
+- 不要输出引用编号、链接、媒体名，不要输出分析或思考过程。"""
+
 SEGMENT_MAX_CHARS = 8000
 OVERVIEW_MAX_CHARS = 2000
+TOPIC_MAX_CHARS = 12000
 SEGMENT_RANGE_RE = re.compile(r"^阶段范围：第(\d+)(?:-(\d+))?轮\s*$")
+TOPIC_RANGE_RE = re.compile(r"^主题范围：阶段(\d+)-(\d+)，第(\d+)(?:-(\d+))?轮\s*$")
 
 def _clean(text: Any, limit: int) -> str:
     value = strip_citations(str(text or ""))
@@ -247,6 +264,52 @@ def segment_summary_range(text: str) -> tuple[int, int] | None:
     last = int(match.group(2) or first)
     return min(first, last), max(first, last)
 
+
+def wrap_topic_summary(
+    text: str,
+    start_segment: int,
+    end_segment: int,
+    start_turn: int,
+    end_turn: int,
+) -> str:
+    """给主题摘要正文加上可读的阶段/轮次范围头。"""
+    body = str(text or "").strip()
+    if not body:
+        return ""
+    first_seg = max(1, int(start_segment))
+    last_seg = max(first_seg, int(end_segment))
+    first_turn = max(1, int(start_turn))
+    last_turn = max(first_turn, int(end_turn))
+    label = f"第{first_turn}轮" if first_turn == last_turn else f"第{first_turn}-{last_turn}轮"
+    return f"主题范围：阶段{first_seg}-{last_seg}，{label}\n\n{body}"
+
+def topic_summary_body(text: str) -> str:
+    """去掉主题摘要的范围头，返回正文。"""
+    lines = str(text or "").strip().splitlines()
+    if lines and TOPIC_RANGE_RE.match(lines[0].strip()):
+        return "\n".join(lines[1:]).strip()
+    return str(text or "").strip()
+
+def topic_summary_range(
+    text: str,
+) -> tuple[int, int, int, int] | None:
+    """返回主题摘要头中的 ``(start_segment, end_segment, start_turn, end_turn)``。"""
+    lines = str(text or "").strip().splitlines()
+    if not lines:
+        return None
+    match = TOPIC_RANGE_RE.match(lines[0].strip())
+    if match is None:
+        return None
+    start_seg = int(match.group(1))
+    end_seg = int(match.group(2) or start_seg)
+    start_turn = int(match.group(3))
+    end_turn = int(match.group(4) or start_turn)
+    return (
+        min(start_seg, end_seg),
+        max(start_seg, end_seg),
+        min(start_turn, end_turn),
+        max(start_turn, end_turn),
+    )
 
 def summary_range(text: str) -> tuple[int, int] | None:
     """Return the inclusive turn range encoded in a wrapped summary header."""

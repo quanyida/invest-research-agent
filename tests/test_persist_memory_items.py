@@ -321,3 +321,126 @@ def test_no_segments_means_no_segment_savepoint(monkeypatch):
         "conversation_summary_segments" in sql for sql, _ in fake.executed
     )
     assert fake.savepoints == 1
+
+# --- 三级摘要 L2：独立 SAVEPOINT、失败隔离与 L1 修订标记 -------------------
+
+from agent_service.memory.topic_summaries import TopicSummaryDraft
+
+def _topic() -> TopicSummaryDraft:
+    return TopicSummaryDraft(
+        topic_index=1,
+        start_segment=1,
+        end_segment=5,
+        start_turn=1,
+        end_turn=50,
+        summary="主题范围：阶段1-5\n\n主题正文",
+        source_segment_indexes=[1, 2, 3, 4, 5],
+        source_segment_versions={1: 1, 2: 1, 3: 1, 4: 1, 5: 1},
+    )
+
+def test_topics_are_written_in_their_own_savepoint(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+
+    _state, finalized = _persist(
+        fake,
+        answer="## 结论\n毛利率改善\n",
+        topics=[_topic()],
+    )
+
+    assert finalized is True
+    topic_inserts = [
+        params
+        for sql, params in fake.executed
+        if "insert into conversation_topic_summaries" in sql
+    ]
+    assert len(topic_inserts) == 1
+    assert topic_inserts[0]["topic_index"] == 1
+    assert topic_inserts[0]["start_segment"] == 1
+    assert topic_inserts[0]["end_segment"] == 5
+    assert topic_inserts[0]["source_segment_indexes"] == "[1, 2, 3, 4, 5]"
+    assert fake.savepoints == 2
+
+def test_topic_write_failure_does_not_break_turn(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("topic db down")
+
+    monkeypatch.setattr(persist, "upsert_topics", boom)
+
+    _state, finalized = _persist(
+        fake,
+        answer="## 结论\n毛利率改善\n",
+        topics=[_topic()],
+    )
+
+    assert finalized is True
+    assert fake.nested_errors == 1
+    assert len(_memory_inserts(fake)) == 1
+
+def test_no_topics_means_no_topic_savepoint(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+
+    _persist(fake, answer="## 结论\n毛利率改善\n", topics=None)
+
+    assert not any(
+        "conversation_topic_summaries" in sql for sql, _ in fake.executed
+    )
+    assert fake.savepoints == 1
+
+def test_items_segments_and_topics_use_three_savepoints(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+    segment = SummarySegmentDraft(
+        segment_index=1,
+        start_turn=1,
+        end_turn=10,
+        summary="阶段范围：第1-10轮\n\n阶段正文",
+    )
+
+    _state, finalized = _persist(
+        fake,
+        answer="## 结论\n毛利率改善\n",
+        segments=[segment],
+        topics=[_topic()],
+    )
+
+    assert finalized is True
+    assert fake.savepoints == 3
+    assert len(_memory_inserts(fake)) == 1
+    assert any(
+        "conversation_summary_segments" in sql for sql, _ in fake.executed
+    )
+    assert any(
+        "conversation_topic_summaries" in sql for sql, _ in fake.executed
+    )
+
+def test_segment_write_marks_affected_topics_stale(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+    segment = SummarySegmentDraft(
+        segment_index=3,
+        start_turn=21,
+        end_turn=30,
+        summary="阶段范围：第21-30轮\n\n阶段正文",
+    )
+
+    _persist(
+        fake,
+        answer="## 结论\n毛利率改善\n",
+        segments=[segment],
+    )
+
+    stale = [
+        (sql, params)
+        for sql, params in fake.executed
+        if "update conversation_topic_summaries" in sql
+    ]
+    assert len(stale) == 1
+    sql, params = stale[0]
+    assert "set needs_rebuild = true" in sql
+    assert params["segment_indexes"] == [3]
+    assert params["conversation_id"] == str(CONV)

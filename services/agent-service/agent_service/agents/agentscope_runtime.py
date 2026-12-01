@@ -33,6 +33,7 @@ from agent_service.memory.history_context import (
     SEGMENT_SYSTEM_PROMPT,
     SUMMARY_MERGE_SYSTEM_PROMPT,
     SUMMARY_SYSTEM_PROMPT,
+    TOPIC_SYSTEM_PROMPT,
     chunk_turns,
     merge_summary_texts,
     render_summary_input,
@@ -40,12 +41,14 @@ from agent_service.memory.history_context import (
     split_history,
     summary_body,
     summary_range,
+    topic_summary_body,
     trim_to_recent_turns,
     turns_from_context,
     turns_from_history,
     turns_to_messages,
     wrap_segment_summary,
     wrap_summary,
+    wrap_topic_summary,
 )
 from agent_service.memory.agent_state_store import (
     MEMORY_ACTIVE,
@@ -56,16 +59,21 @@ from agent_service.memory.agent_state_store import (
     clear_overview_failure,
     clear_segment_failure,
     clear_summary_failure,
+    clear_topic_failure,
+    clear_topic_rebuild_pending,
     compact_agent_state,
     detect_gap,
     ensure_segment_cursor,
     ensure_summary_cursor,
+    ensure_topic_cursor,
     ensure_turn_marks,
     mark_gap,
     mark_overview_failure,
     mark_rebuild_pending,
     mark_segment_failure,
     mark_summary_failure,
+    mark_topic_failure,
+    mark_topic_rebuild_pending,
     memory_status,
     memory_usable,
     overview_version,
@@ -80,6 +88,9 @@ from agent_service.memory.agent_state_store import (
     state_summary_text,
     state_was_truncated,
     summary_through,
+    topic_rebuild_pending,
+    topic_through,
+    set_topic_through,
 )
 from agent_service.agents.answer_format import answer_is_complete
 from agent_service.agents.answer_guard import (
@@ -93,7 +104,24 @@ from agent_service.domain.events import EventBridge
 from agent_service.infrastructure.events.persist import persist_turn
 from agent_service.infrastructure.llm.client import get_llm_client
 from agent_service.memory.llm_extraction import run_llm_extraction
-from agent_service.memory.summary_segments import SummarySegmentDraft, segment_coverage
+from agent_service.memory.summary_segments import (
+    SummarySegmentDraft,
+    get_segments,
+    segment_coverage,
+)
+from agent_service.memory.topic_summaries import (
+    TopicSummaryDraft,
+    list_topics,
+    topic_bounds,
+    topic_coverage,
+    topic_index_for_segment,
+    topics_needing_rebuild,
+)
+from agent_service.memory.context_builder import (
+    MemoryBudget,
+    build_memory_context,
+    relevance_score,
+)
 from agent_service.agents.run_context import build_run_context, plan_payload
 from agent_service.agents.verify import (
     VerifyResult,
@@ -1030,6 +1058,589 @@ class AgentScopeRunner:
         )
         return [draft], info, audits
 
+
+    async def _summarize_topic(
+        self,
+        segments: list[dict[str, Any]],
+        ctx: Any,
+    ) -> tuple[str, dict[str, Any] | None]:
+        """把连续若干份 L1 阶段摘要归纳成一份 L2 主题摘要。"""
+        if not segments:
+            return "", None
+        timeout_seconds = max(
+            5.0,
+            float(getattr(self.settings, "memory_topic_timeout_seconds", 60.0)),
+        )
+        max_chars = max(
+            1000,
+            int(getattr(self.settings, "memory_topic_max_chars", 8000)),
+        )
+        max_tokens = min(SUMMARY_MAX_TOKENS, max(1024, max_chars))
+        remaining_fn = getattr(ctx.budget, "remaining", None)
+        remaining = (
+            float(remaining_fn()) if callable(remaining_fn) else timeout_seconds
+        )
+        remaining = min(timeout_seconds, remaining)
+        started = time.monotonic()
+        audit: dict[str, Any] = {
+            "kind": "llm",
+            "purpose": "memory_topic_summary",
+            "model": getattr(self.settings, "llm_model", ""),
+            "temperature": 0.1,
+            "max_tokens": max_tokens,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "reasoning_tokens": 0,
+            "finish_reason": "",
+            "latency_ms": 0,
+            "status": "ok",
+            "attempts": 0,
+            "calls": 0,
+            "complete": False,
+            "segment_indexes": [
+                int(item.get("segment_index") or 0) for item in segments
+            ],
+        }
+        if remaining <= 1.0:
+            audit["status"] = "skipped"
+            audit["latency_ms"] = int((time.monotonic() - started) * 1000)
+            return "", audit
+        blocks: list[str] = []
+        for segment in segments:
+            index = int(segment.get("segment_index") or 0)
+            start_turn = int(segment.get("start_turn") or 0)
+            end_turn = int(segment.get("end_turn") or 0)
+            body = segment_summary_body(str(segment.get("summary") or ""))
+            if not body:
+                continue
+            blocks.append(
+                f"【阶段{index}（第{start_turn}-{end_turn}轮）】\n{body}"
+            )
+        if not blocks:
+            audit["status"] = "empty"
+            audit["latency_ms"] = int((time.monotonic() - started) * 1000)
+            return "", audit
+        model = self._model(
+            max_tokens=max_tokens,
+            temperature=0.1,
+            timeout=remaining,
+            stream=False,
+        )
+        take_model = getattr(ctx.budget, "take_model", None)
+        if callable(take_model):
+            take_model()
+        body = ""
+        try:
+            response = await model(
+                [
+                    SystemMsg(name="system", content=TOPIC_SYSTEM_PROMPT),
+                    UserMsg(name="user", content="\n\n".join(blocks)),
+                ]
+            )
+        except Exception:
+            logger.exception(
+                "topic summary failed for segments %s",
+                audit["segment_indexes"],
+            )
+            audit["status"] = "error"
+        else:
+            body = self._response_text(response).strip()
+            usage = getattr(response, "usage", None)
+            audit["prompt_tokens"] = int(getattr(usage, "input_tokens", 0) or 0)
+            audit["completion_tokens"] = int(
+                getattr(usage, "output_tokens", 0) or 0
+            )
+            audit["finish_reason"] = str(
+                getattr(response, "finished_reason", "") or ""
+            )
+            if not body:
+                audit["status"] = "empty"
+        audit["calls"] = 1
+        audit["attempts"] = 1
+        audit["latency_ms"] = int((time.monotonic() - started) * 1000)
+        audit["complete"] = audit["status"] == "ok"
+        if audit["status"] != "ok" or not body:
+            return "", audit
+        if len(body) > max_chars:
+            body = body[:max_chars].rstrip() + "…"
+        return body, audit
+
+    def _topic_floor(
+        self,
+        tenant_id: Any,
+        user_id: Any,
+        conversation_id: Any,
+        segment_turns: int,
+    ) -> int:
+        with agent_tenant_scope(tenant_id, user_id) as db:
+            covered_turns = int(topic_coverage(db, conversation_id))
+        return covered_turns // max(1, int(segment_turns))
+
+    def _load_topic_rows(
+        self,
+        tenant_id: Any,
+        user_id: Any,
+        conversation_id: Any,
+        limit: int,
+    ) -> list[dict[str, Any]]:
+        with agent_tenant_scope(tenant_id, user_id) as db:
+            return list_topics(
+                db,
+                conversation_id,
+                valid_only=True,
+                order="desc",
+                limit=max(1, int(limit)),
+            )
+
+    def _load_segment_rows_by_index(
+        self,
+        tenant_id: Any,
+        user_id: Any,
+        conversation_id: Any,
+        indexes: Any,
+    ) -> list[dict[str, Any]]:
+        with agent_tenant_scope(tenant_id, user_id) as db:
+            return get_segments(
+                db,
+                conversation_id,
+                indexes=sorted({int(item) for item in indexes}),
+            )
+
+    def _load_topic_rebuild_rows(
+        self,
+        tenant_id: Any,
+        user_id: Any,
+        conversation_id: Any,
+        limit: int,
+    ) -> list[dict[str, Any]]:
+        with agent_tenant_scope(tenant_id, user_id) as db:
+            return topics_needing_rebuild(
+                db,
+                conversation_id,
+                limit=max(1, int(limit)),
+            )
+
+    async def _roll_topics(
+        self,
+        run: Any,
+        ctx: Any,
+        agent: Agent,
+    ) -> tuple[
+        list[TopicSummaryDraft],
+        dict[str, Any],
+        list[dict[str, Any]],
+    ]:
+        """当某个主题组内的 L1 全部就绪时，增量生成一份 L2。"""
+        state = agent.state
+        segment_turns = max(
+            1, int(getattr(self.settings, "memory_segment_turns", 10))
+        )
+        topic_segments = max(
+            1, int(getattr(self.settings, "memory_topic_segments", 5))
+        )
+        covered_segment = segment_through(state) // segment_turns
+        through_segment = topic_through(state)
+        info: dict[str, Any] = {
+            "triggered": False,
+            "reason": "disabled",
+            "topic_through_segment": through_segment,
+            "segment_through": covered_segment,
+            "topic_index": None,
+            "start_segment": None,
+            "end_segment": None,
+            "start_turn": None,
+            "end_turn": None,
+            "calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "error": "",
+        }
+        if not getattr(self.settings, "memory_topics_enabled", False):
+            return [], info, []
+        start_segment = through_segment + 1
+        topic_index = topic_index_for_segment(start_segment, topic_segments)
+        (
+            first_segment,
+            last_segment,
+            first_turn,
+            last_turn,
+        ) = topic_bounds(
+            topic_index,
+            topic_segments=topic_segments,
+            segment_turns=segment_turns,
+        )
+        info.update(
+            reason="below_threshold",
+            topic_index=topic_index,
+            start_segment=first_segment,
+            end_segment=last_segment,
+            start_turn=first_turn,
+            end_turn=last_turn,
+        )
+        if covered_segment < last_segment:
+            return [], info, []
+        expected = list(range(first_segment, last_segment + 1))
+        expired = getattr(ctx.budget, "expired", None)
+        if callable(expired) and expired():
+            mark_topic_failure(state, expected, "budget_expired")
+            info.update(reason="budget", error="budget_expired")
+            return [], info, []
+        remaining_fn = getattr(ctx.budget, "remaining", None)
+        remaining = (
+            float(remaining_fn())
+            if callable(remaining_fn)
+            else float(
+                getattr(self.settings, "memory_topic_timeout_seconds", 60.0)
+            )
+        )
+        if remaining <= 1.0:
+            mark_topic_failure(state, expected, "budget_exhausted")
+            info.update(reason="budget", error="budget_exhausted")
+            return [], info, []
+        try:
+            rows = await asyncio.to_thread(
+                self._load_segment_rows_by_index,
+                run.tenant_id,
+                run.user_id,
+                run.conversation_id,
+                expected,
+            )
+        except Exception as exc:
+            logger.exception(
+                "topic summary segment load failed for conversation %s",
+                run.conversation_id,
+            )
+            mark_topic_failure(state, expected, type(exc).__name__)
+            info.update(reason="segment_load_error", error=type(exc).__name__)
+            return [], info, []
+        by_index = {int(row.get("segment_index") or 0): row for row in rows}
+        missing = [index for index in expected if index not in by_index]
+        if missing:
+            mark_topic_failure(state, missing, "missing_segments")
+            info.update(reason="missing_segments", error=f"missing={missing}")
+            return [], info, []
+        info["triggered"] = True
+        try:
+            body, audit = await self._summarize_topic(
+                [by_index[index] for index in expected],
+                ctx,
+            )
+        except Exception as exc:
+            logger.exception(
+                "topic summary failed for conversation %s segments %s",
+                run.conversation_id,
+                expected,
+            )
+            mark_topic_failure(state, expected, type(exc).__name__)
+            info.update(reason="summary_error", error=type(exc).__name__)
+            return [], info, []
+        audits = [audit] if isinstance(audit, dict) else []
+        if not body:
+            status = str((audit or {}).get("status") or "empty")
+            mark_topic_failure(state, expected, status)
+            info.update(reason="summary_failed", error=status)
+            info["calls"] = int((audit or {}).get("calls") or 0)
+            info["prompt_tokens"] = int((audit or {}).get("prompt_tokens") or 0)
+            info["completion_tokens"] = int(
+                (audit or {}).get("completion_tokens") or 0
+            )
+            return [], info, audits
+        versions = {
+            index: int(by_index[index].get("summary_version") or 1)
+            for index in expected
+        }
+        actual_start_turn = min(
+            int(by_index[index].get("start_turn") or first_turn)
+            for index in expected
+        )
+        actual_end_turn = max(
+            int(by_index[index].get("end_turn") or last_turn)
+            for index in expected
+        )
+        draft = TopicSummaryDraft(
+            topic_index=topic_index,
+            start_segment=first_segment,
+            end_segment=last_segment,
+            start_turn=actual_start_turn,
+            end_turn=actual_end_turn,
+            summary=wrap_topic_summary(
+                body,
+                first_segment,
+                last_segment,
+                actual_start_turn,
+                actual_end_turn,
+            ),
+            source_segment_indexes=expected,
+            source_segment_versions=versions,
+        )
+        set_topic_through(state, last_segment)
+        clear_topic_failure(state)
+        info.update(
+            reason="ok",
+            calls=int((audit or {}).get("calls") or 0),
+            prompt_tokens=int((audit or {}).get("prompt_tokens") or 0),
+            completion_tokens=int(
+                (audit or {}).get("completion_tokens") or 0
+            ),
+            error="",
+        )
+        return [draft], info, audits
+
+    async def _rebuild_topics(
+        self,
+        run: Any,
+        ctx: Any,
+        agent: Agent,
+    ) -> tuple[
+        list[TopicSummaryDraft],
+        dict[str, Any],
+        list[dict[str, Any]],
+    ]:
+        """按当前 L1 版本重建被标记为过期的 L2；不删除子摘要。"""
+        info: dict[str, Any] = {
+            "triggered": False,
+            "reason": "disabled",
+            "candidate_count": 0,
+            "rebuilt": [],
+            "errors": [],
+            "calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+        }
+        if not getattr(self.settings, "memory_topics_enabled", False):
+            return [], info, []
+        try:
+            rows = await asyncio.to_thread(
+                self._load_topic_rebuild_rows,
+                run.tenant_id,
+                run.user_id,
+                run.conversation_id,
+                2,
+            )
+        except Exception:
+            logger.exception(
+                "topic rebuild load failed for conversation %s",
+                run.conversation_id,
+            )
+            info["reason"] = "load_error"
+            return [], info, []
+        if not rows:
+            info["reason"] = "no_pending"
+            return [], info, []
+        info["triggered"] = True
+        info["candidate_count"] = len(rows)
+        drafts: list[TopicSummaryDraft] = []
+        audits: list[dict[str, Any]] = []
+        for row in rows:
+            topic_index = int(row.get("topic_index") or 0)
+            start_segment = max(1, int(row.get("start_segment") or 0))
+            end_segment = max(
+                start_segment, int(row.get("end_segment") or 0)
+            )
+            expected = list(range(start_segment, end_segment + 1))
+            try:
+                segments = await asyncio.to_thread(
+                    self._load_segment_rows_by_index,
+                    run.tenant_id,
+                    run.user_id,
+                    run.conversation_id,
+                    expected,
+                )
+            except Exception as exc:
+                info["errors"].append(
+                    {"topic_index": topic_index, "error": type(exc).__name__}
+                )
+                continue
+            by_index = {
+                int(item.get("segment_index") or 0): item
+                for item in segments
+            }
+            missing = [index for index in expected if index not in by_index]
+            if missing:
+                info["errors"].append(
+                    {
+                        "topic_index": topic_index,
+                        "error": "missing_segments",
+                        "missing": missing,
+                    }
+                )
+                continue
+            body, audit = await self._summarize_topic(
+                [by_index[index] for index in expected],
+                ctx,
+            )
+            if isinstance(audit, dict):
+                audits.append(audit)
+                info["calls"] += int(audit.get("calls") or 0)
+                info["prompt_tokens"] += int(audit.get("prompt_tokens") or 0)
+                info["completion_tokens"] += int(
+                    audit.get("completion_tokens") or 0
+                )
+            if not body:
+                info["errors"].append(
+                    {
+                        "topic_index": topic_index,
+                        "error": str((audit or {}).get("status") or "empty"),
+                    }
+                )
+                continue
+            versions = {
+                index: int(by_index[index].get("summary_version") or 1)
+                for index in expected
+            }
+            actual_start_turn = min(
+                int(by_index[index].get("start_turn") or row.get("start_turn") or 1)
+                for index in expected
+            )
+            actual_end_turn = max(
+                int(by_index[index].get("end_turn") or row.get("end_turn") or 1)
+                for index in expected
+            )
+            drafts.append(
+                TopicSummaryDraft(
+                    topic_index=topic_index,
+                    start_segment=start_segment,
+                    end_segment=end_segment,
+                    start_turn=actual_start_turn,
+                    end_turn=actual_end_turn,
+                    summary=wrap_topic_summary(
+                        body,
+                        start_segment,
+                        end_segment,
+                        actual_start_turn,
+                        actual_end_turn,
+                    ),
+                    source_segment_indexes=expected,
+                    source_segment_versions=versions,
+                )
+            )
+            info["rebuilt"].append(topic_index)
+        info["reason"] = "ok" if drafts else "rebuild_failed"
+        return drafts, info, audits
+
+    def _build_memory_context(
+        self,
+        run: Any,
+        state: AgentState,
+        include_summary_derived: bool,
+    ) -> Any:
+        """按当前问题与 Token 预算组装注入上下文（同步，调用方放线程）。"""
+        settings = self.settings
+        recent_limit = max(1, int(getattr(settings, "history_turns", 3)))
+        recent_turns = turns_from_context(state.context, current_turn=0)
+        recent_text = ""
+        if recent_turns:
+            recent_text = render_summary_input(
+                recent_turns[-recent_limit:]
+            )[0]
+        max_items = max(
+            1, int(getattr(settings, "memory_items_max_items", 20))
+        )
+        items: list[dict[str, Any]] = []
+        if include_summary_derived:
+            try:
+                items = self._load_active_items(
+                    run.tenant_id,
+                    run.user_id,
+                    run.conversation_id,
+                    max_items * 4,
+                )
+            except Exception:
+                logger.exception(
+                    "memory context item load failed for conversation %s",
+                    run.conversation_id,
+                )
+        topics = self._load_topic_rows(
+            run.tenant_id,
+            run.user_id,
+            run.conversation_id,
+            int(getattr(settings, "memory_context_topic_candidates", 40)),
+        )
+
+        def segment_loader(
+            selected: list[dict[str, Any]],
+        ) -> list[dict[str, Any]]:
+            indexes: set[int] = set()
+            for topic in selected or []:
+                start = int(topic.get("start_segment") or 0)
+                end = int(topic.get("end_segment") or 0)
+                if start > 0 and end >= start:
+                    indexes.update(range(start, end + 1))
+            if not indexes:
+                return []
+            return self._load_segment_rows_by_index(
+                run.tenant_id,
+                run.user_id,
+                run.conversation_id,
+                indexes,
+            )
+
+        def history_recall(payload: dict[str, Any]) -> str:
+            limit = int(getattr(settings, "memory_context_recall_turns", 6))
+            if limit <= 0:
+                return ""
+            result = load_history_turns(
+                run.tenant_id,
+                run.user_id,
+                run.conversation_id,
+                run.request_id,
+                max_turns=limit,
+                settings=settings,
+            )
+            turns = list(getattr(result, "turns", result) or [])
+            question = str(
+                payload.get("question") or getattr(run, "question", "") or ""
+            )
+            matched = [
+                item
+                for item in turns
+                if relevance_score(
+                    question,
+                    f"{item.get('question', '')}\n{item.get('answer', '')}",
+                )
+                > 0
+            ]
+            if not matched:
+                return ""
+            return render_summary_input(matched[-2:])[0]
+
+        budget = MemoryBudget(
+            max_total_tokens=int(
+                getattr(settings, "memory_context_max_tokens", 3000)
+            ),
+            overview_tokens=int(
+                getattr(settings, "memory_context_overview_tokens", 600)
+            ),
+            items_tokens=int(
+                getattr(settings, "memory_context_items_tokens", 900)
+            ),
+            topics_tokens=int(
+                getattr(settings, "memory_context_topic_tokens", 700)
+            ),
+            segments_tokens=int(
+                getattr(settings, "memory_context_segment_tokens", 500)
+            ),
+            recent_tokens=int(
+                getattr(settings, "memory_context_recent_tokens", 1200)
+            ),
+            max_topics=int(getattr(settings, "memory_context_max_topics", 2)),
+            max_segments=int(
+                getattr(settings, "memory_context_max_segments", 2)
+            ),
+            max_items=max_items,
+        )
+        return build_memory_context(
+            question=str(getattr(run, "question", "") or ""),
+            overview=summary_body(state_summary_text(state)),
+            items=items,
+            topics=topics,
+            recent_text=recent_text,
+            budget=budget,
+            include_summary_derived=include_summary_derived,
+            segment_loader=segment_loader,
+            history_recall=history_recall,
+        )
+
     async def _refresh_overview(
         self,
         run: Any,
@@ -1037,8 +1648,9 @@ class AgentScopeRunner:
         agent: Agent,
         *,
         new_segments: list[SummarySegmentDraft],
+        topics: list[TopicSummaryDraft] | None = None,
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        """Incrementally merge new segments into the session overview."""
+        """Incrementally merge new segments/topics into the session overview."""
         state = agent.state
         info: dict[str, Any] = {
             "triggered": False,
@@ -1051,7 +1663,7 @@ class AgentScopeRunner:
             "completion_tokens": 0,
             "error": "",
         }
-        if not new_segments:
+        if not new_segments and not topics:
             return info, []
         overview_max = max(
             500,
@@ -1066,9 +1678,29 @@ class AgentScopeRunner:
         blocks: list[str] = []
         if old_body:
             blocks.append("【已有会话总览】\n" + old_body)
+        covered_ends: list[int] = [
+            int(segment.end_turn) for segment in new_segments
+        ]
+        if topics:
+            topic_body = "\n\n".join(
+                topic_summary_body(topic.summary)
+                for topic in topics
+                if topic.summary
+            )
+            if topic_body:
+                blocks.append("【新增主题摘要】\n" + topic_body)
+            topic_end = max(int(topic.end_turn) for topic in topics)
+            covered_ends.append(topic_end)
+            trailing = [
+                segment
+                for segment in new_segments
+                if int(segment.end_turn) > topic_end
+            ]
+        else:
+            trailing = new_segments
         new_body = "\n\n".join(
             segment_summary_body(segment.summary)
-            for segment in new_segments
+            for segment in trailing
             if segment.summary
         )
         if new_body:
@@ -1086,7 +1718,7 @@ class AgentScopeRunner:
         if remaining <= 1.0:
             mark_overview_failure(
                 state,
-                [segment.end_turn for segment in new_segments],
+                covered_ends,
                 "budget_exhausted",
             )
             info.update(reason="budget", error="budget_exhausted")
@@ -1148,7 +1780,7 @@ class AgentScopeRunner:
         if status != "ok" or not body:
             mark_overview_failure(
                 state,
-                [segment.end_turn for segment in new_segments],
+                covered_ends,
                 status,
             )
             info.update(
@@ -1163,11 +1795,9 @@ class AgentScopeRunner:
             body = body[:overview_max].rstrip() + "…"
         old_range = summary_range(old_text)
         first_turn = (
-            old_range[0]
-            if old_range
-            else min(segment.start_turn for segment in new_segments)
+            old_range[0] if old_range else min(covered_ends)
         )
-        last_turn = max(segment.end_turn for segment in new_segments)
+        last_turn = max(covered_ends)
         state.summary = wrap_summary(
             body,
             [{"turn": first_turn}, {"turn": last_turn}],
@@ -1446,6 +2076,9 @@ class AgentScopeRunner:
         skip_reason: str | None = None
         segments: list[SummarySegmentDraft] = []
         segments_info: dict[str, Any] = {}
+        topics: list[TopicSummaryDraft] = []
+        topics_info: dict[str, Any] = {}
+        topic_rebuild_info: dict[str, Any] = {}
         overview_info: dict[str, Any] = {}
         if not self.settings.agent_state_save:
             state_skipped = True
@@ -1507,12 +2140,64 @@ class AgentScopeRunner:
                         for item in segment_audits
                     )
                 meta["agent_state_segments"] = segments_info
-                if segments:
+                if getattr(self.settings, "memory_topics_enabled", False):
+                    (
+                        rebuilt_topics,
+                        topic_rebuild_info,
+                        topic_rebuild_audits,
+                    ) = await self._rebuild_topics(run, ctx, agent)
+                    if topic_rebuild_audits:
+                        llm_audits.extend(topic_rebuild_audits)
+                        usage["topic_rebuild_calls"] = sum(
+                            int(item.get("calls") or 0)
+                            for item in topic_rebuild_audits
+                        )
+                        usage["topic_rebuild_prompt_tokens"] = sum(
+                            int(item.get("prompt_tokens") or 0)
+                            for item in topic_rebuild_audits
+                        )
+                        usage["topic_rebuild_completion_tokens"] = sum(
+                            int(item.get("completion_tokens") or 0)
+                            for item in topic_rebuild_audits
+                        )
+                    if rebuilt_topics:
+                        topics.extend(rebuilt_topics)
+                    if topic_rebuild_info.get("reason") == "rebuild_failed":
+                        mark_topic_rebuild_pending(
+                            agent.state, reason="topic_rebuild_failed"
+                        )
+                    elif not topic_rebuild_info.get("candidate_count"):
+                        clear_topic_rebuild_pending(agent.state)
+                    (
+                        rolled_topics,
+                        topics_info,
+                        topic_audits,
+                    ) = await self._roll_topics(run, ctx, agent)
+                    if topic_audits:
+                        llm_audits.extend(topic_audits)
+                        usage["topic_summary_calls"] = sum(
+                            int(item.get("calls") or 0)
+                            for item in topic_audits
+                        )
+                        usage["topic_summary_prompt_tokens"] = sum(
+                            int(item.get("prompt_tokens") or 0)
+                            for item in topic_audits
+                        )
+                        usage["topic_summary_completion_tokens"] = sum(
+                            int(item.get("completion_tokens") or 0)
+                            for item in topic_audits
+                        )
+                    if rolled_topics:
+                        topics.extend(rolled_topics)
+                    meta["agent_state_topics"] = topics_info
+                    meta["agent_state_topic_rebuild"] = topic_rebuild_info
+                if segments or topics:
                     overview_info, overview_audits = await self._refresh_overview(
                         run,
                         ctx,
                         agent,
                         new_segments=segments,
+                        topics=topics or None,
                     )
                     meta["agent_state_overview"] = overview_info
                     if overview_audits:
@@ -1533,6 +2218,9 @@ class AgentScopeRunner:
             )
             meta["agent_state_segment_through_turn"] = int(
                 segment_through(agent.state)
+            )
+            meta["agent_state_topic_through_segment"] = int(
+                topic_through(agent.state)
             )
             meta["agent_state_overview_version"] = int(
                 overview_version(agent.state)
@@ -1608,6 +2296,7 @@ class AgentScopeRunner:
                 worker_id=getattr(run, "worker_id", None),
                 attempt=getattr(run, "attempt", None),
                 segments=segments or None,
+                topics=topics or None,
                 memory_drafts=memory_drafts,
                 memory_invalidate_ids=memory_invalidate_ids or None,
             )
@@ -1749,6 +2438,35 @@ class AgentScopeRunner:
                 covered_floor=max(floor, summary_through(state)),
             )
 
+        if getattr(self.settings, "memory_topics_enabled", False):
+            topic_floor = 0
+            if state_rebuilt or topic_through(state) <= 0:
+                try:
+                    topic_floor = await asyncio.to_thread(
+                        self._topic_floor,
+                        run.tenant_id,
+                        run.user_id,
+                        run.conversation_id,
+                        max(
+                            1,
+                            int(
+                                getattr(
+                                    self.settings, "memory_segment_turns", 10
+                                )
+                            ),
+                        ),
+                    )
+                except Exception:
+                    logger.exception(
+                        "topic coverage load failed for conversation %s",
+                        run.conversation_id,
+                    )
+                    topic_floor = 0
+            ensure_topic_cursor(
+                state,
+                covered_floor=max(topic_floor, topic_through(state)),
+            )
+
         summary_items_invalidated = 0
         if state_rebuilt:
             through_turn = previous_summary_through
@@ -1762,17 +2480,50 @@ class AgentScopeRunner:
                     run.conversation_id,
                     through_turn,
                 )
-        structured_memory = await asyncio.to_thread(
-            _load_structured_memory,
-            self.settings,
-            run.tenant_id,
-            run.user_id,
-            run.conversation_id,
-            memory_usable(state),
-        )
-        ctx.memory_items_block = str(
-            structured_memory.pop("block", "") or ""
-        )
+        usable_memory = memory_usable(state)
+        structured_memory: dict[str, Any] = {}
+        memory_context_stats: dict[str, Any] = {}
+        memory_context_ok = False
+        if getattr(self.settings, "memory_context_enabled", False):
+            try:
+                built = await asyncio.to_thread(
+                    self._build_memory_context,
+                    run,
+                    state,
+                    usable_memory,
+                )
+            except Exception:
+                logger.exception(
+                    "memory context build failed for conversation %s",
+                    run.conversation_id,
+                )
+                memory_context_stats = {"status": "error"}
+            else:
+                memory_context_ok = True
+                ctx.memory_context_block = built.block
+                memory_context_stats = built.stats
+                structured_memory = {
+                    "status": str(built.stats.get("status", "ok")),
+                    "source": "memory_context_builder",
+                    "injected_count": int(
+                        built.stats.get("injected_items", 0) or 0
+                    ),
+                    "dropped_count": len(
+                        built.stats.get("dropped_items") or []
+                    ),
+                }
+        if not memory_context_ok:
+            structured_memory = await asyncio.to_thread(
+                _load_structured_memory,
+                self.settings,
+                run.tenant_id,
+                run.user_id,
+                run.conversation_id,
+                usable_memory,
+            )
+            ctx.memory_items_block = str(
+                structured_memory.pop("block", "") or ""
+            )
 
         meta: dict[str, Any] = {
             "engine": "agentscope",
@@ -1810,10 +2561,12 @@ class AgentScopeRunner:
             ),
             "agent_state_summary_through_turn": summary_through(state),
             "agent_state_segment_through_turn": segment_through(state),
+            "agent_state_topic_through_segment": topic_through(state),
             "agent_state_overview_version": overview_version(state),
             "agent_state_context_turns": rebuild_info.get("recent_turns", []),
             "agent_state_loaded_released_blocks": loaded_released,
             "memory_items": structured_memory,
+            "memory_context": memory_context_stats,
             "memory_items_invalidated": summary_items_invalidated,
             "stream_mode": self.settings.answer_stream_mode,
             "context": {

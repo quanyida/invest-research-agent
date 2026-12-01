@@ -21,6 +21,11 @@ from agent_service.memory.summary_segments import (
     SummarySegmentDraft,
     upsert_segments,
 )
+from agent_service.memory.topic_summaries import (
+    TopicSummaryDraft,
+    mark_topics_stale_for_segments,
+    upsert_topics,
+)
 from agent_service.infrastructure.database.session import agent_tenant_scope as tenant_scope
 from agent_service.infrastructure.database.models import Evidence, LlmCall, ToolCall
 from packages.tool_meta.channels import resolve_channel
@@ -234,18 +239,54 @@ def _write_segments(
         return 0
     try:
         with db.begin_nested():
-            return upsert_segments(
+            written = upsert_segments(
                 db,
                 tenant_id,
                 user_id,
                 conversation_id,
                 segments,
             )
+            # L1 修订后立即标记受影响的上层主题；SQL 内部比对版本，
+            # 内容未变时为 0 行，天然幂等。
+            mark_topics_stale_for_segments(
+                db,
+                conversation_id,
+                [item.segment_index for item in segments],
+            )
+            return written
     except Exception:
         logger.exception(
             "summary segment write failed for conversation %s segments=%s",
             conversation_id,
             [item.segment_index for item in segments],
+        )
+        return 0
+
+def _write_topics(
+    db,
+    *,
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    conversation_id: uuid.UUID,
+    topics: list[TopicSummaryDraft] | None,
+) -> int:
+    """Best-effort topic summary write; topic failure must not fail the turn."""
+    if not topics:
+        return 0
+    try:
+        with db.begin_nested():
+            return upsert_topics(
+                db,
+                tenant_id,
+                user_id,
+                conversation_id,
+                topics,
+            )
+    except Exception:
+        logger.exception(
+            "topic summary write failed for conversation %s topics=%s",
+            conversation_id,
+            [item.topic_index for item in topics],
         )
         return 0
 
@@ -271,6 +312,7 @@ def persist_turn(
     worker_id: str | None = None,
     attempt: int | None = None,
     segments: list[SummarySegmentDraft] | None = None,
+    topics: list[TopicSummaryDraft] | None = None,
     memory_drafts: list[MemoryItemDraft] | None = None,
     memory_invalidate_ids: list[uuid.UUID] | None = None,
 ) -> tuple[bool | None, bool]:
@@ -407,6 +449,13 @@ def persist_turn(
                     user_id=user_id,
                     conversation_id=conversation_id,
                     segments=segments,
+                )
+                _write_topics(
+                    db,
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    conversation_id=conversation_id,
+                    topics=topics,
                 )
                 _write_memory_items(
                     db,
