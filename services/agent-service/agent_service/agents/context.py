@@ -265,7 +265,7 @@ AGENT_REACT_RULES = """
 - 你是 ReAct Agent：先判断是否需要数据，再调用工具；收到 <tool_observation> 后继续判断，取数充分后一次性写出最终答案。
 - 工具调用之间不要输出答案、解释或“我先查一下”；只有最终答案可以输出文本。
 - 不要用相同参数重复调用同一个工具；已有 observation 足够时直接成文。
-- 本轮开始时系统会自动执行一次 web.search 预检索，结果已作为 observation 注入；它只是起点，复杂问题仍要按下面的深度检索规则补搜。
+- 是否需要联网检索由你判断：涉及最新政策、新闻、公告、产业动态，或需要外部依据支撑观点时，主动调用 web_search；纯概念解释、定义、逻辑推演不必检索。
 - 本轮不设工具调用次数上限；系统会在每次模型调用前注入本轮总时长与剩余时间，剩余 60 秒时必须立即停止取数并成文；超出任务总时长会返回 TASK_TIMEOUT，此时只能基于已有 observation 成文或写“未取到”。
 - 历史轮次的工具原文不会保留；如果用户追问上一轮回答里没有展开的细节，重新调用工具取数，不要凭记忆补全。
 - 只使用本轮提供的工具；技能文档里的 scripts/call.py、MCP 配置和 Bash 不适用于本服务，不要尝试调用它们。
@@ -281,7 +281,7 @@ RAW_AGENT_REACT_RULES = """
 - <tool_observation> 内是 iFinD 或 web_search 返回的原文，可能是 JSON 字符串、嵌套 JSON、Markdown 表格或纯文本；程序没有帮你抽取字段，也没有生成 fact。
 - 工具调用之间不要输出答案、解释或“我先查一下”；只有最终答案可以输出文本。
 - 不要用相同参数重复调用同一个工具；已有 observation 足够时直接成文。
-- 本轮开始时系统会自动执行一次 web.search 预检索，结果已作为 observation 注入；它只是起点，复杂问题仍要按下面的深度检索规则补搜。
+- 是否需要联网检索由你判断：涉及最新政策、新闻、公告、产业动态，或需要外部依据支撑观点时，主动调用 web_search；纯概念解释、定义、逻辑推演不必检索。
 - 本轮不设工具调用次数上限；系统会在每次模型调用前注入本轮总时长与剩余时间，剩余 60 秒时必须立即停止取数并成文；超出任务总时长会返回 TASK_TIMEOUT，此时只能基于已有 observation 成文或写“未取到”。
 - 只使用本轮提供的工具；技能文档里的 scripts/call.py、MCP 配置和 Bash 不适用于本服务，不要尝试调用它们。
 - 最终答案一次性输出，用 Markdown 自由组织，结构由你根据问题的性质决定；允许加粗、斜体、标题、列表、引用块和行内代码，禁止代码块（三反引号）、表格、图片和 []() 超链接；不要过程说明。
@@ -292,7 +292,6 @@ AGENT_TOOL_RULES = """
 
 【工具选择】
 - 本轮没有预设路由或固定工具顺序；你根据用户问题、工具名称、描述和 schema 自主选择。
-- 本轮已自动执行一次 web.search 预检索；不要用完全相同的 query 重复调用 web_search，先用预检索结果。
 - 美股、港股、海外标的优先使用 global_* 工具；A 股、沪深北交所标的优先使用 stock_* / screen。
 - 用户问新闻、公告、事件时优先使用 news_search、notice_search、stock_events、global_events；宏观用 macro；指数/板块用 index。
 - 不确定市场或标的后缀时，先用 global_profile、stock_summary 或 news_search 验证，不要猜测证券代码。
@@ -315,7 +314,6 @@ def build_agent_system_prompt(ctx: Any) -> str:
         str(name).replace(".", "_") for name in (getattr(ctx, "allowed_tools", None) or [])
     ) or "（本轮无可用工具）"
     raw_mode = bool(getattr(getattr(ctx, "settings", None), "ifind_raw_passthrough", False))
-    prefetch_block = str(getattr(ctx, "prefetch_block", "") or "").strip()
     memory_block = str(getattr(ctx, "memory_items_block", "") or "").strip()
     memory_section = ""
     if memory_block:
@@ -326,14 +324,6 @@ def build_agent_system_prompt(ctx: Any) -> str:
             "与近期原文或本轮新证据冲突时，以近期原文/新证据为准；"
             "它们只用于理解上下文，不是本轮事实来源。"
         )
-    prefetch_section = ""
-    if prefetch_block:
-        prefetch_section = (
-            "\n\n【本轮自动预检索】\n"
-            + prefetch_block
-            + "\n- 以上是本轮开始时系统自动执行的 web.search 结果，已计入证据；"
-            "它是起点不是全部：复杂问题按需拆成多条子查询并发补搜，并与 iFinD 互相验证。"
-        )
     if raw_mode:
         header = (
             f"当前是会话第 {turn} 轮。本轮引用编号形如 E{turn}-n；历史轮次编号已失效。本轮可用工具：{allowed}。"
@@ -343,7 +333,6 @@ def build_agent_system_prompt(ctx: Any) -> str:
             RAW_SYSTEM_PROMPT
             + "\n\n"
             + header
-            + prefetch_section
             + memory_section
             + RAW_AGENT_REACT_RULES.format(turn=turn)
             + AGENT_TOOL_RULES
@@ -357,7 +346,6 @@ def build_agent_system_prompt(ctx: Any) -> str:
         rules
         + "\n\n"
         + header
-        + prefetch_section
         + memory_section
         + AGENT_REACT_RULES.format(turn=turn)
         + AGENT_TOOL_RULES

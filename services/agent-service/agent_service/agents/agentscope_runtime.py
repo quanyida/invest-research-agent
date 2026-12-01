@@ -77,7 +77,6 @@ from agent_service.agents.answer_guard import (
 from agent_service.agents.context import build_agent_system_prompt, unsupported_answer
 from agent_service.domain.events import EventBridge
 from agent_service.infrastructure.events.persist import persist_turn
-from agent_service.agents.prefetch import prefetch_web
 from agent_service.agents.run_context import build_run_context, plan_payload
 from agent_service.agents.verify import (
     VerifyResult,
@@ -1143,11 +1142,6 @@ class AgentScopeRunner:
             answer_source = "unsupported"
             trace.append({"state": "UNSUPPORTED", "ms": int((time.monotonic() - started) * 1000)})
         else:
-            prefetch_record = await prefetch_web(ctx)
-            if prefetch_record is not None:
-                for event_name, data in bridge.record_events(prefetch_record):
-                    yield event_name, data
-            meta["web_prefetch"] = ctx.prefetch_info
             model = self._model()
             agent = Agent(
                 name=AGENT_NAME,

@@ -132,7 +132,6 @@ def _ctx(**overrides):
     data = {
         "turn": 2,
         "allowed_tools": [],
-        "prefetch_block": "",
         "memory_items_block": "",
         "settings": SimpleNamespace(ifind_raw_passthrough=False),
     }

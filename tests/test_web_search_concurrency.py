@@ -89,7 +89,6 @@ def test_prompt_asks_for_parallel_multi_query_research():
         assert "一次性发出多条 web_search" in prompt
         assert "系统会并发执行" in prompt
         assert "上限 15 条" in prompt
-        assert "它只是起点" in prompt
 
 def test_two_web_calls_land_in_one_concurrent_batch():
     _, tool = _tool_ctx("web")

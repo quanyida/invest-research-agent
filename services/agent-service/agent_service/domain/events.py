@@ -57,7 +57,7 @@ class EventBridge:
                 "tool_start",
                 {
                     "tool": pretty_name(record.tool),
-                    "tool_call_id": f"prefetch-{record.seq}",
+                    "tool_call_id": f"bridge-{record.seq}",
                 },
             )
         ]
