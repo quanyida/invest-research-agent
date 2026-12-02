@@ -34,11 +34,12 @@ _UPSERT_SEGMENT_SQL = text(
     "insert into conversation_summary_segments ("
     "    id, tenant_id, user_id, conversation_id, segment_index,"
     "    start_turn, end_turn, summary, summary_version, status,"
-    "    source_message_ids, source_run_ids"
+    "    source_message_ids, source_run_ids, source_fingerprint"
     ") values ("
     "    :id, :tenant_id, :user_id, :conversation_id, :segment_index,"
     "    :start_turn, :end_turn, :summary, :summary_version, 'ACTIVE',"
-    "    cast(:source_message_ids as jsonb), cast(:source_run_ids as jsonb)"
+    "    cast(:source_message_ids as jsonb), cast(:source_run_ids as jsonb),"
+    "    :source_fingerprint"
     ") on conflict (conversation_id, segment_index) do update set"
     "    summary = excluded.summary,"
     "    summary_version = case"
@@ -51,13 +52,15 @@ _UPSERT_SEGMENT_SQL = text(
     "    status = 'ACTIVE',"
     "    source_message_ids = excluded.source_message_ids,"
     "    source_run_ids = excluded.source_run_ids,"
+    "    source_fingerprint = excluded.source_fingerprint,"
     "    updated_at = now()"
 )
 
 _SELECT_COLUMNS = (
     "id, tenant_id, user_id, conversation_id, segment_index,"
     " start_turn, end_turn, summary, summary_version, status,"
-    " source_message_ids, source_run_ids, created_at, updated_at"
+    " source_message_ids, source_run_ids, source_fingerprint,"
+    " created_at, updated_at"
 )
 
 
@@ -80,6 +83,7 @@ class SummarySegmentDraft:
     source_message_ids: list[uuid.UUID] = field(default_factory=list)
     source_run_ids: list[uuid.UUID] = field(default_factory=list)
     summary_version: int = SEGMENT_SCHEMA_VERSION
+    source_fingerprint: str | None = None
 
     def validate(self) -> None:
         if int(self.segment_index) < 1:
@@ -133,6 +137,7 @@ def upsert_segments(
                 "summary_version": int(draft.summary_version),
                 "source_message_ids": _json_ids(draft.source_message_ids),
                 "source_run_ids": _json_ids(draft.source_run_ids),
+                "source_fingerprint": draft.source_fingerprint,
             },
         )
         written += int(result.rowcount or 0)

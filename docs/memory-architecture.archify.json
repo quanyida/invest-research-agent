@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "会话记忆管理架构",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "viewBox": [1320, 620]
+  },
+  "components": [
+    { "id": "q", "type": "external", "label": "用户提问", "sublabel": "一轮开始", "pos": [60, 110], "size": [110, 66] },
+    { "id": "assembler", "type": "backend", "label": "build_memory_context", "sublabel": "筛 4 层 · 3000 token", "pos": [230, 106], "size": [200, 74] },
+    { "id": "prompt", "type": "backend", "label": "build_agent_system_prompt", "sublabel": "规则 + 记忆块 + 工具", "pos": [480, 106], "size": [220, 74] },
+    { "id": "llm", "type": "cloud", "label": "SCNet-Max", "sublabel": "temp 0.2 · 10 tools", "pos": [760, 106], "size": [200, 74], "tag": "推理" },
+    { "id": "persist", "type": "backend", "label": "persist_turn", "sublabel": "LLM 结束后 · 单事务 150s", "pos": [60, 300], "size": [150, 76] },
+    { "id": "l0", "type": "database", "label": "L0 原文", "sublabel": "state.context · 13 轮", "pos": [270, 296], "size": [180, 84] },
+    { "id": "l1", "type": "database", "label": "L1 阶段摘要", "sublabel": "每 10 轮 · 6014 字", "pos": [510, 296], "size": [190, 84] },
+    { "id": "l2", "type": "database", "label": "L2 主题摘要", "sublabel": "每 5 个 L1", "pos": [760, 296], "size": [170, 84] },
+    { "id": "overview", "type": "database", "label": "会话总览", "sublabel": "融合 · 不超过 4000 字", "pos": [990, 296], "size": [190, 84] },
+    { "id": "l3", "type": "database", "label": "L3 结构化条目", "sublabel": "每轮抽取 · 62 条", "pos": [60, 500], "size": [150, 84] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "读取路径 · 每轮开始", "wraps": ["q", "assembler", "prompt"], "pad": 24 }
+  ],
+  "connections": [
+    { "from": "q", "to": "assembler", "label": "问题", "variant": "emphasis" },
+    { "from": "assembler", "to": "prompt", "label": "记忆块", "variant": "emphasis" },
+    { "from": "prompt", "to": "llm", "label": "system" },
+    { "from": "persist", "to": "l0", "label": "写入" },
+    { "from": "l0", "to": "l1", "label": "10 轮" },
+    { "from": "l1", "to": "l2", "label": "5 段" },
+    { "from": "l2", "to": "overview", "label": "汇总", "variant": "dashed" },
+    { "from": "persist", "to": "l3", "label": "抽取", "fromSide": "bottom", "toSide": "top", "labelAt": [135, 440] }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "读侧预算（总 3000 token）", "items": ["L3 条目 900 · L2 主题 700 · L1 阶段 500", "会话总览 600 · 近 3 轮原文 1200", "无 L2 时回退注入最近 2 个 L1"] },
+    { "dot": "emerald", "title": "写侧节流", "items": ["L1 每 10 轮一次调用，不切 chunk", "输出预算 16000 token，超时 90 秒", "不占本轮回答预算；失败不推进游标，下轮重试"] },
+    { "dot": "amber", "title": "上下文实际规模（20 轮实测）", "items": ["42 条消息 · 10 个工具 · 约 4 万字符", "system 约 5600 字，历史占 84%", "第 23 轮压缩后降到 28 条消息"] }
+  ]
+}
+
+

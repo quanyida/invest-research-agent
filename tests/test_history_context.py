@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 
-from agentscope.message import UserMsg
+from agentscope.message import AssistantMsg, UserMsg
 from agentscope.state import AgentState
 
 from agent_service.memory.agent_state_store import (
@@ -27,6 +27,7 @@ from agent_service.memory.history_context import (
     segment_summary_body,
     segment_summary_range,
     split_history,
+    trim_context_before_turn,
     wrap_segment_summary,
     wrap_summary,
 )
@@ -346,3 +347,70 @@ def test_segment_helpers_accept_unwrapped_text():
 
 def test_wrap_segment_summary_empty_body_returns_empty():
     assert wrap_segment_summary("   ", 1, 5) == ""
+
+
+def _turns_context(count: int, *, with_meta: bool = True) -> list[object]:
+    messages: list[object] = []
+    for turn in range(1, count + 1):
+        meta = {"turn": turn} if with_meta else {}
+        messages.append(UserMsg(name="user", content=f"Q{turn}", metadata=meta))
+        messages.append(
+            AssistantMsg(name="assistant", content=f"A{turn}", metadata=meta)
+        )
+    return messages
+
+
+def test_trim_context_before_turn_drops_summarized_prefix():
+    messages = _turns_context(18)
+
+    removed, diag = trim_context_before_turn(messages, 11, 18)
+
+    assert removed == 20
+    assert diag["dropped_turns"] == list(range(1, 11))
+    assert diag["kept_from_turn"] == 11
+    assert [m.metadata["turn"] for m in messages if m.role == "user"] == list(
+        range(11, 19)
+    )
+
+
+def test_trim_context_before_turn_never_drops_uncovered_turns():
+    """段游标卡在 10 时，11 轮以后必须原样留着，否则下一段永远 missing。"""
+    messages = _turns_context(30)
+
+    removed, diag = trim_context_before_turn(messages, 11, 30)
+
+    assert removed == 20
+    assert diag["kept_from_turn"] == 11
+    assert [m.metadata["turn"] for m in messages if m.role == "user"] == list(
+        range(11, 31)
+    )
+
+
+def test_trim_context_before_turn_keeps_recent_window_above_cursor():
+    """重建后游标贴近本轮（covered=17）时，仍要留最近几轮原文。"""
+    messages = _turns_context(18)
+
+    removed, diag = trim_context_before_turn(messages, 16, 18)
+
+    assert removed == 30
+    assert diag["kept_from_turn"] == 16
+    assert [m.metadata["turn"] for m in messages if m.role == "user"] == [16, 17, 18]
+
+
+def test_trim_context_before_turn_infers_turns_without_metadata():
+    messages = _turns_context(18, with_meta=False)
+
+    removed, diag = trim_context_before_turn(messages, 11, 18)
+
+    assert removed == 20
+    assert len([m for m in messages if m.role == "user"]) == 8
+
+
+def test_trim_context_before_turn_keeps_newest_turn_when_all_covered():
+    messages = _turns_context(5)
+
+    removed, diag = trim_context_before_turn(messages, 99, 5)
+
+    assert removed == 8
+    assert diag["kept_from_turn"] == 5
+    assert [m.metadata["turn"] for m in messages if m.role == "user"] == [5]

@@ -112,7 +112,12 @@ def group_history(
             fallback += 1
             turn = fallback
         fallback = max(fallback, turn)
-        by_turn[turn] = {"turn": turn, "question": pending, "answer": content}
+        by_turn[turn] = {
+            "turn": turn,
+            "question": pending,
+            "answer": content,
+            "message_id": str(row.get("message_id") or ""),
+        }
         pending = ""
     turns = [by_turn[key] for key in sorted(by_turn)]
     if max_turns is None:
@@ -455,6 +460,80 @@ def turns_from_context(
     for item in inferred:
         by_turn[int(item["turn"])] = item
     return [by_turn[turn] for turn in sorted(by_turn)]
+
+
+def trim_context_before_turn(
+    messages: list[Any],
+    keep_from_turn: int,
+    current_turn: int,
+) -> tuple[int, dict[str, Any]]:
+    """Drop every whole turn older than ``keep_from_turn`` from the live context.
+
+    Turns are recovered the same way as :func:`turns_from_context`: messages
+    written by this agent carry ``metadata.turn``, anything older is inferred
+    backwards from ``current_turn``, and revision prompts belong to the turn
+    they repair instead of starting a new one.
+
+    Deleting by turn (not by "last N user messages") is what keeps the live
+    context disjoint from the summarized range: once a segment covers turns
+    ``1..10``, only ``11..`` may survive verbatim.
+    """
+    keep = max(1, int(keep_from_turn))
+    diag: dict[str, Any] = {
+        "keep_from_turn": keep,
+        "dropped_turns": [],
+        "kept_from_turn": None,
+    }
+    if not messages:
+        return 0, diag
+
+    entries: list[tuple[int, int | None]] = []
+    for index, msg in enumerate(messages):
+        if str(getattr(msg, "role", "") or "") != "user":
+            continue
+        meta = _message_meta(msg)
+        if meta.get("revision") or not _message_text(msg):
+            continue
+        raw_turn = meta.get("turn")
+        try:
+            turn = int(raw_turn) if raw_turn is not None else None
+        except (TypeError, ValueError):
+            turn = None
+        entries.append((index, turn))
+    if not entries:
+        return 0, diag
+
+    cursor = max(1, int(current_turn or 0) or len(entries))
+    resolved: list[tuple[int, int]] = []
+    for index, turn in reversed(entries):
+        if turn is None:
+            turn = cursor
+        turn = max(1, int(turn))
+        resolved.append((index, turn))
+        cursor = turn - 1
+    resolved.reverse()
+
+    cut: int | None = None
+    dropped: list[int] = []
+    for index, turn in resolved:
+        if turn >= keep:
+            cut = index
+            diag["kept_from_turn"] = turn
+            break
+        dropped.append(turn)
+    if cut is None:
+        # Nothing survives the boundary: keep the newest turn rather than
+        # emptying the context the model is about to read.
+        cut = resolved[-1][0]
+        diag["kept_from_turn"] = resolved[-1][1]
+        dropped = dropped[:-1]
+    if cut <= 0:
+        return 0, diag
+
+    removed = len(messages[:cut])
+    del messages[:cut]
+    diag["dropped_turns"] = dropped
+    return removed, diag
 
 
 def trim_to_recent_turns(messages: list[Any], recent_turns: int) -> int:

@@ -33,3 +33,9 @@ agentscope/
 # ---------- 部署环境变量（保留 example）----------
 deploy/env/*.env
 !deploy/env/*.env.example
+
+# ---------- 本地测试与请求快照 ----------
+.pytest-tmp/
+docs/_*.json
+docs/llm_request_*.json
+docs/memory-architecture.visual-check.*

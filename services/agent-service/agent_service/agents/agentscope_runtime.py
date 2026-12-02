@@ -15,6 +15,7 @@ from agentscope.tool import Toolkit
 from agentscope.types import ReplyFinishedReason
 from openai import APITimeoutError
 
+from agent_service.agents.compaction import CompactionMiddleware
 from agent_service.agents.context_pruning import ContextPruningMiddleware
 from agent_service.agents.context_probe import ContextProbeMiddleware
 from agent_service.agents.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
@@ -42,7 +43,7 @@ from agent_service.memory.history_context import (
     summary_body,
     summary_range,
     topic_summary_body,
-    trim_to_recent_turns,
+    trim_context_before_turn,
     turns_from_context,
     turns_from_history,
     turns_to_messages,
@@ -144,6 +145,10 @@ SYNTHESIS_TIMEOUT_SECONDS = 240.0
 SUMMARY_TIMEOUT_SECONDS = 45.0
 SUMMARY_TOTAL_TIMEOUT_SECONDS = 90.0
 SUMMARY_MAX_TOKENS = 3000
+# 段摘要是单次调用：推理模型会把 completion 预算大量花在隐藏思考上，
+# 3000 只够吐出两百来字，这里给足正文空间。
+SEGMENT_MAX_TOKENS = 16000
+PERSIST_GRACE_SECONDS = 150
 GAP_REBUILD_TURNS = 3
 SYNTHESIS_SYSTEM_PROMPT = """你是一名严谨的卖方研究助理。本轮只做最终成文，不得调用任何工具。
 你只能使用用户消息中 <tool_observation> 里的 iFinD 与公开网页原始数据，不得编造数据。
@@ -333,7 +338,12 @@ class AgentScopeRunner:
             skill_paths = [str(SKILLS_DIR)] if SKILLS_DIR.exists() else []
         else:
             skill_paths = [str(path) for path in selected if str(path).strip()]
-        return Toolkit(tools=create_tools(ctx), skills_or_loaders=skill_paths)
+        tools = list(create_tools(ctx))
+        if bool(getattr(ctx, "memory_suppressed", False)):
+            from agent_service.tools.memory_search import MemorySearchTool
+
+            tools.append(MemorySearchTool(ctx))
+        return Toolkit(tools=tools, skills_or_loaders=skill_paths)
 
     def _context_config(self) -> ContextConfig:
         return ContextConfig(
@@ -732,10 +742,14 @@ class AgentScopeRunner:
 
         state.summary = merged
         set_summary_through(state, last_turn)
-        info["trimmed_messages"] = trim_to_recent_turns(
+        keep_from = min(last_turn + 1, max(1, current_turn - recent + 1))
+        trimmed, _trim_diag = trim_context_before_turn(
             state.context,
-            recent,
+            keep_from,
+            current_turn,
         )
+        info["trimmed_messages"] = trimmed
+        info["trim_keep_from"] = int(keep_from)
         clear_summary_failure(state)
         info.update(
             reason="ok",
@@ -769,11 +783,16 @@ class AgentScopeRunner:
         A segment is generated from its own contiguous turns only. It is never
         merged with earlier segments and is never re-compressed when a later
         segment appears, so early research detail survives long conversations.
+
+        段窗口固定为 memory_segment_turns（默认 10 轮），渲染上限 24000 字，
+        10 轮正文约 8300 字，不会触到上限；因此整段一次调用，不做分批。
+        若把窗口配置到超过渲染上限，这里显式判失败，不静默丢轮。
         """
-        chunks = chunk_turns(turns)
-        if not chunks:
-            return "", None
         expected = sorted({int(item["turn"]) for item in turns})
+        if not expected:
+            return "", None
+        body, included = render_summary_input(turns)
+        missing = [turn for turn in expected if turn not in included]
         timeout_seconds = max(
             5.0,
             float(getattr(self.settings, "memory_segment_timeout_seconds", 45.0)),
@@ -782,105 +801,104 @@ class AgentScopeRunner:
             1000,
             int(getattr(self.settings, "memory_segment_max_chars", 6000)),
         )
-        max_tokens = min(SUMMARY_MAX_TOKENS, max(512, max_chars))
-        deadline = time.monotonic() + timeout_seconds
+        max_tokens = SEGMENT_MAX_TOKENS
         started = time.monotonic()
-        parts: list[str] = []
-        covered: list[int] = []
-        failed: list[int] = []
-        prompt_tokens = 0
-        completion_tokens = 0
-        calls = 0
-        finish_reason = ""
-        for chunk in chunks:
-            chunk_turn_ids = [int(item["turn"]) for item in chunk]
-            body, included = render_summary_input(chunk)
-            missing = [turn for turn in chunk_turn_ids if turn not in included]
-            if not body:
-                failed.extend(chunk_turn_ids)
-                continue
-            if not parts and prior_tail:
-                body = (
-                    "【上一阶段摘要（仅供对照，不属于本阶段）】\n"
-                    f"{prior_tail}\n\n【本阶段对话】\n{body}"
-                )
-            remaining_fn = getattr(ctx.budget, "remaining", None)
-            remaining = (
-                float(remaining_fn())
-                if callable(remaining_fn)
-                else timeout_seconds
-            )
-            remaining = min(deadline - time.monotonic(), remaining)
-            if remaining <= 1.0:
-                failed.extend(chunk_turn_ids)
-                continue
-            model = self._model(
-                max_tokens=max_tokens,
-                temperature=0.1,
-                timeout=min(timeout_seconds, remaining),
-                stream=False,
-            )
-            take_model = getattr(ctx.budget, "take_model", None)
-            if callable(take_model):
-                take_model()
-            calls += 1
-            try:
-                response = await model(
-                    [
-                        SystemMsg(name="system", content=SEGMENT_SYSTEM_PROMPT),
-                        UserMsg(name="user", content=body),
-                    ]
-                )
-            except Exception:
-                logger.exception(
-                    "segment summary chunk failed for turns %s", chunk_turn_ids
-                )
-                failed.extend(chunk_turn_ids)
-                continue
-            chunk_text = self._response_text(response)
-            usage = getattr(response, "usage", None)
-            prompt_tokens += int(getattr(usage, "input_tokens", 0) or 0)
-            completion_tokens += int(getattr(usage, "output_tokens", 0) or 0)
-            finish_reason = str(getattr(response, "finished_reason", "") or "")
-            if missing:
-                failed.extend(missing)
-            if not chunk_text:
-                logger.warning(
-                    "segment summary chunk returned no text for turns %s",
-                    included,
-                )
-                failed.extend(included)
-                continue
-            parts.append(chunk_text)
-            covered.extend(included)
-        audit = {
+        audit: dict[str, Any] = {
             "kind": "llm",
             "purpose": "memory_segment_summary",
             "model": getattr(self.settings, "llm_model", ""),
             "temperature": 0.1,
             "max_tokens": max_tokens,
-            "prompt_tokens": prompt_tokens,
-            "completion_tokens": completion_tokens,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
             "reasoning_tokens": 0,
-            "finish_reason": finish_reason,
-            "latency_ms": int((time.monotonic() - started) * 1000),
-            "status": "ok" if parts else "empty",
-            "attempts": calls,
-            "calls": calls,
-            "chunks": len(chunks),
-            "covered_turns": sorted(set(covered)),
-            "failed_turns": sorted(set(failed)),
+            "finish_reason": "",
+            "latency_ms": 0,
+            "status": "empty",
+            "attempts": 0,
+            "calls": 0,
+            "chunks": 1,
+            "covered_turns": sorted(set(included)),
+            "failed_turns": missing,
             "expected_turns": expected,
             "segment_start_turn": int(start_turn),
             "segment_end_turn": int(end_turn),
-            "complete": sorted(set(covered)) == expected and not failed,
+            "complete": False,
         }
-        if not parts or failed or sorted(set(covered)) != expected:
+        if missing or not body:
+            audit["latency_ms"] = int((time.monotonic() - started) * 1000)
+            logger.warning(
+                "segment summary input exceeds render budget for turns %s-%s: "
+                "missing=%s (raise MEMORY_SEGMENT_TURNS or SUMMARY_MAX_CHARS)",
+                start_turn,
+                end_turn,
+                missing,
+            )
             return "", audit
-        body = "\n".join(parts).strip()
-        if len(body) > max_chars:
-            body = body[:max_chars].rstrip() + "…"
-        return wrap_segment_summary(body, start_turn, end_turn), audit
+
+        # 记忆整理不占本轮回答的时间预算：答案生成后预算往往已耗尽，
+        # 这里只受段摘要自身上限约束，外层 persist 另给了 grace 时间。
+        remaining = timeout_seconds
+
+        if prior_tail:
+            body = (
+                "【上一阶段摘要（仅供对照，不属于本阶段）】\n"
+                f"{prior_tail}\n\n【本阶段对话】\n{body}"
+            )
+        model = self._model(
+            max_tokens=max_tokens,
+            temperature=0.1,
+            timeout=min(timeout_seconds, remaining),
+            stream=False,
+        )
+        take_model = getattr(ctx.budget, "take_model", None)
+        if callable(take_model):
+            take_model()
+        audit["attempts"] = 1
+        audit["calls"] = 1
+        try:
+            response = await model(
+                [
+                    SystemMsg(name="system", content=SEGMENT_SYSTEM_PROMPT),
+                    UserMsg(name="user", content=body),
+                ]
+            )
+        except Exception:
+            logger.exception(
+                "segment summary failed for turns %s-%s", start_turn, end_turn
+            )
+            audit.update(
+                failed_turns=expected,
+                status="error",
+                latency_ms=int((time.monotonic() - started) * 1000),
+            )
+            return "", audit
+
+        text = self._response_text(response)
+        usage = getattr(response, "usage", None)
+        audit["prompt_tokens"] = int(getattr(usage, "input_tokens", 0) or 0)
+        audit["completion_tokens"] = int(getattr(usage, "output_tokens", 0) or 0)
+        audit["finish_reason"] = str(getattr(response, "finished_reason", "") or "")
+        audit["latency_ms"] = int((time.monotonic() - started) * 1000)
+        if not text:
+            logger.warning(
+                "segment summary returned no text for turns %s-%s",
+                start_turn,
+                end_turn,
+            )
+            audit.update(failed_turns=expected, status="empty")
+            return "", audit
+
+        summary = text.strip()
+        if len(summary) > max_chars:
+            summary = summary[:max_chars].rstrip() + "…"
+        audit.update(
+            status="ok",
+            covered_turns=expected,
+            failed_turns=[],
+            complete=True,
+        )
+        return wrap_segment_summary(summary, start_turn, end_turn), audit
 
     async def _roll_segments(
         self,
@@ -966,18 +984,6 @@ class AgentScopeRunner:
             mark_segment_failure(state, expected, "budget_expired")
             info.update(reason="budget", error="budget_expired")
             return [], info, []
-        remaining_fn = getattr(ctx.budget, "remaining", None)
-        remaining = (
-            float(remaining_fn())
-            if callable(remaining_fn)
-            else float(
-                getattr(self.settings, "memory_segment_timeout_seconds", 45.0)
-            )
-        )
-        if remaining <= 1.0:
-            mark_segment_failure(state, expected, "budget_exhausted")
-            info.update(reason="budget", error="budget_exhausted")
-            return [], info, []
         info["triggered"] = True
         prior_tail = summary_body(state_summary_text(state)).strip()[-800:]
         try:
@@ -1047,12 +1053,22 @@ class AgentScopeRunner:
             error="",
             summary_chars=len(summary),
         )
-        # Keep the raw turns needed by the next segment window plus the recent
-        # context that the model should still see verbatim.
-        info["trimmed_messages"] = trim_to_recent_turns(
+        # 只裁掉「已经被摘要覆盖」的轮次。下界同时受两条线约束：
+        #   1. 段游标 + 1：未覆盖的轮次必须原样留着，否则下一段窗口会
+        #      missing_turns，段摘要永远推进不了；
+        #   2. current - recent + 1：游标被抬高（重建后 covered 贴近本轮）
+        #      时，仍给模型留最近几轮原文。
+        # 两条线取更早的那个，即并集下界 —— 不再用固定 13 轮窗口，
+        # 那样会把已摘要的 5~10 轮重复发一遍。
+        keep_from = min(end + 1, max(1, current_turn - recent + 1))
+        trimmed, trim_diag = trim_context_before_turn(
             state.context,
-            segment_turns + recent,
+            keep_from,
+            current_turn,
         )
+        info["trimmed_messages"] = trimmed
+        info["trim_keep_from"] = int(keep_from)
+        info["trim_dropped_turns"] = trim_diag.get("dropped_turns", [])
         info["calls"] = sum(int(item.get("calls") or 0) for item in audits)
         info["prompt_tokens"] = sum(
             int(item.get("prompt_tokens") or 0) for item in audits
@@ -1527,16 +1543,37 @@ class AgentScopeRunner:
         run: Any,
         state: AgentState,
         include_summary_derived: bool,
+        current_turn: int = 0,
     ) -> Any:
-        """按当前问题与 Token 预算组装注入上下文（同步，调用方放线程）。"""
+        """按当前问题与 Token 预算组装注入上下文（同步，调用方放线程）。
+
+        互斥开关：``state.summary`` 非空说明框架已经压缩过，此时总览与条目
+        由 summary 承载，system 不再注入任何业务记忆——否则同一份历史会在
+        prompt 里出现两遍。压缩后的细粒度内容改由 ``memory_search`` 按需取。
+        """
         settings = self.settings
+        if str(state_summary_text(state) or "").strip():
+            return BuiltMemoryContext(
+                block="",
+                stats={
+                    "status": "suppressed",
+                    "reason": "summary_present",
+                    "estimated_tokens": 0,
+                },
+            )
         recent_limit = max(1, int(getattr(settings, "history_turns", 3)))
         recent_turns = turns_from_context(state.context, current_turn=0)
         recent_text = ""
         if recent_turns:
-            recent_text = render_summary_input(
-                recent_turns[-recent_limit:]
-            )[0]
+            # 最近几轮的原文本来就会作为 messages 全量发出去；只有 context
+            # 里没有这些轮次时（重建、被裁空）才用记忆块补一份，避免同一段
+            # 问答在 system 和 messages 里各出现一次。
+            newest = int(recent_turns[-1]["turn"])
+            already_in_messages = current_turn > 0 and newest >= current_turn - 1
+            if not already_in_messages:
+                recent_text = render_summary_input(
+                    recent_turns[-recent_limit:]
+                )[0]
         max_items = max(
             1, int(getattr(settings, "memory_items_max_items", 20))
         )
@@ -1571,7 +1608,18 @@ class AgentScopeRunner:
                 if start > 0 and end >= start:
                     indexes.update(range(start, end + 1))
             if not indexes:
-                return []
+                # 还没有主题摘要覆盖时，直接注入最近的阶段摘要：
+                # 否则 L1 只写不读，生成的摘要永远进不了上下文。
+                seg_turns = max(
+                    1, int(getattr(settings, "memory_segment_turns", 10))
+                )
+                latest = segment_through(state) // seg_turns
+                limit = max(
+                    1, int(getattr(settings, "memory_context_max_segments", 2))
+                )
+                if latest <= 0:
+                    return []
+                indexes = set(range(max(1, latest - limit + 1), latest + 1))
             return self._load_segment_rows_by_index(
                 run.tenant_id,
                 run.user_id,
@@ -1633,9 +1681,28 @@ class AgentScopeRunner:
             ),
             max_items=max_items,
         )
+        overview_body = summary_body(state_summary_text(state)).strip()
+        if not overview_body:
+            # 异步任务把总览写在独立表里；AgentState 里可能是空的或旧版本。
+            try:
+                from agent_service.memory import overview_store
+                from agent_service.infrastructure.database.session import (
+                    agent_tenant_scope,
+                )
+
+                with agent_tenant_scope(run.tenant_id, run.user_id) as db:
+                    row = overview_store.get_overview(db, run.conversation_id)
+                if row:
+                    overview_body = str(row.get("body") or "").strip()
+            except Exception:
+                logger.exception(
+                    "overview load failed for conversation %s",
+                    run.conversation_id,
+                )
+
         return build_memory_context(
             question=str(getattr(run, "question", "") or ""),
-            overview=summary_body(state_summary_text(state)),
+            overview=overview_body,
             items=items,
             topics=topics,
             recent_text=recent_text,
@@ -1712,24 +1779,11 @@ class AgentScopeRunner:
         if not blocks:
             info["reason"] = "empty"
             return info, []
-        remaining_fn = getattr(ctx.budget, "remaining", None)
-        remaining = (
-            float(remaining_fn())
-            if callable(remaining_fn)
-            else timeout_seconds
-        )
-        remaining = min(timeout_seconds, remaining)
-        if remaining <= 1.0:
-            mark_overview_failure(
-                state,
-                covered_ends,
-                "budget_exhausted",
-            )
-            info.update(reason="budget", error="budget_exhausted")
-            return info, []
+        # 与段摘要同理：总览不占本轮回答预算，只受自身超时约束。
+        remaining = timeout_seconds
         info["triggered"] = True
         started = time.monotonic()
-        max_tokens = min(8192, max(1024, overview_max * 2))
+        max_tokens = SEGMENT_MAX_TOKENS
         model = self._model(
             max_tokens=max_tokens,
             temperature=0.1,
@@ -2099,7 +2153,11 @@ class AgentScopeRunner:
             if not meta.get("agent_state_rebuild_failed"):
                 set_memory_status(agent.state, MEMORY_ACTIVE)
             include_current = status in {"done", "degraded"}
-            if not getattr(self.settings, "memory_segments_enabled", False):
+            if getattr(self.settings, "memory_async_write", False):
+                # 异步写入路径：对话线程零摘要。persist 在终态事务里只登记
+                # 水位并入队，四部分记忆由 worker 的 memory_task 增量生成。
+                meta["agent_state_memory_async"] = True
+            elif not getattr(self.settings, "memory_segments_enabled", False):
                 # Legacy path: keep the rolling summary working when the new
                 # segmented summaries are disabled by configuration.
                 roll_info, roll_audits = await self._roll_summary(
@@ -2495,6 +2553,7 @@ class AgentScopeRunner:
                     run,
                     state,
                     usable_memory,
+                    int(ctx.turn),
                 )
             except Exception:
                 logger.exception(
@@ -2528,6 +2587,11 @@ class AgentScopeRunner:
             ctx.memory_items_block = str(
                 structured_memory.pop("block", "") or ""
             )
+        # 互斥开关：summary 非空 = 已压缩，system 不再注入任何业务记忆，
+        # 细节改走 memory_search。
+        ctx.memory_suppressed = bool(
+            str(state_summary_text(state) or "").strip()
+        )
 
         meta: dict[str, Any] = {
             "engine": "agentscope",
@@ -2604,6 +2668,14 @@ class AgentScopeRunner:
             ctx.budget,
             ctx.budget.convergence_seconds or CONVERGENCE_SECONDS,
         )
+        compaction = CompactionMiddleware(
+            block_provider=lambda: str(
+                getattr(ctx, "memory_context_block", "") or ""
+            ),
+            enabled=bool(
+                getattr(self.settings, "memory_compaction_rewrite", False)
+            ),
+        )
 
         if ctx.plan.unsupported:
             final_answer = unsupported_answer(ctx.plan.note)
@@ -2622,7 +2694,7 @@ class AgentScopeRunner:
                 state=state,
                 context_config=self._context_config(),
                 react_config=self._react_config(ctx),
-                middlewares=[context_middleware, time_budget, probe],
+                middlewares=[context_middleware, compaction, time_budget, probe],
             )
             if state_rebuilt and recent_messages:
                 await agent.observe(recent_messages)
@@ -2890,7 +2962,7 @@ class AgentScopeRunner:
             }
         )
 
-        async with asyncio.timeout(ctx.budget.timeout_seconds):
+        async with asyncio.timeout(ctx.budget.timeout_seconds + PERSIST_GRACE_SECONDS):
             saved, state_skipped, run_finalized = await self._persist(
                 run,
                 ctx,

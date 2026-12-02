@@ -290,6 +290,53 @@ def _write_topics(
         )
         return 0
 
+def _async_memory_write() -> bool:
+    from agent_service.core.config import get_settings
+
+    try:
+        return bool(get_settings().memory_async_write)
+    except Exception:
+        logger.exception("memory_async_write flag read failed; keeping sync path")
+        return False
+
+
+def _publish_memory_task(
+    db,
+    *,
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    conversation_id: uuid.UUID,
+    run_id: uuid.UUID,
+    status: str,
+) -> None:
+    """登记"该会话需要整理到第 N 轮"；与 run 终态同事务提交。
+
+    失败不阻塞回答：记忆整理是派生数据，下一轮 publish 会再次入队。
+    """
+    if status not in {"done", "degraded"}:
+        return
+    try:
+        turn = db.execute(
+            text("select turn from chat_runs where id = :id"),
+            {"id": str(run_id)},
+        ).scalar()
+        from agent_service.memory.task import publish_turn
+
+        publish_turn(
+            db,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            conversation_id=conversation_id,
+            turn=int(turn or 0),
+        )
+    except Exception:
+        logger.exception(
+            "memory task publish failed for conversation %s run=%s",
+            conversation_id,
+            run_id,
+        )
+
+
 def persist_turn(
     *,
     tenant_id: uuid.UUID,
@@ -443,34 +490,45 @@ def persist_turn(
                         "meta": json.dumps(json_safe(meta or {}), ensure_ascii=False),
                     },
                 )
-                _write_segments(
-                    db,
-                    tenant_id=tenant_id,
-                    user_id=user_id,
-                    conversation_id=conversation_id,
-                    segments=segments,
-                )
-                _write_topics(
-                    db,
-                    tenant_id=tenant_id,
-                    user_id=user_id,
-                    conversation_id=conversation_id,
-                    topics=topics,
-                )
-                _write_memory_items(
-                    db,
-                    tenant_id=tenant_id,
-                    user_id=user_id,
-                    conversation_id=conversation_id,
-                    message_id=message_id,
-                    run_id=run_id,
-                    question=question,
-                    answer=answer,
-                    status=status,
-                    attempt=attempt,
-                    memory_drafts=memory_drafts,
-                    invalidate_ids=memory_invalidate_ids,
-                )
+                if _async_memory_write():
+                    # 对话线程零记忆写入：只登记水位并入队，生成交给 worker。
+                    _publish_memory_task(
+                        db,
+                        tenant_id=tenant_id,
+                        user_id=user_id,
+                        conversation_id=conversation_id,
+                        run_id=run_id,
+                        status=status,
+                    )
+                else:
+                    _write_segments(
+                        db,
+                        tenant_id=tenant_id,
+                        user_id=user_id,
+                        conversation_id=conversation_id,
+                        segments=segments,
+                    )
+                    _write_topics(
+                        db,
+                        tenant_id=tenant_id,
+                        user_id=user_id,
+                        conversation_id=conversation_id,
+                        topics=topics,
+                    )
+                    _write_memory_items(
+                        db,
+                        tenant_id=tenant_id,
+                        user_id=user_id,
+                        conversation_id=conversation_id,
+                        message_id=message_id,
+                        run_id=run_id,
+                        question=question,
+                        answer=answer,
+                        status=status,
+                        attempt=attempt,
+                        memory_drafts=memory_drafts,
+                        invalidate_ids=memory_invalidate_ids,
+                    )
             if not run_finalized:
                 raise RunFenced(
                     f"run {run_id} is not owned by worker {worker_id} (attempt {attempt})"

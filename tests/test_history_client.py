@@ -81,12 +81,19 @@ def test_fetch_rows_sends_internal_scope_and_follows_cursor():
     assert fetched.complete is True
     assert fetched.pages == 2
     assert fetched.rows == [
-        {'role': 'user', 'content': 'Q1', 'status': 'done', 'meta': {}},
+        {
+            'role': 'user',
+            'content': 'Q1',
+            'status': 'done',
+            'meta': {},
+            'message_id': str(FIRST),
+        },
         {
             'role': 'assistant',
             'content': 'A1',
             'status': 'done',
             'meta': {'turn': 1},
+            'message_id': str(SECOND),
         },
     ]
 

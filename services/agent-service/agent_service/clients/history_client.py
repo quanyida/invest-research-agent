@@ -59,6 +59,7 @@ def _row(item: Any) -> dict[str, Any]:
     """把契约 DTO 转成 ``group_history`` 认识的扁平行。"""
     turn = getattr(item, "turn", None)
     return {
+        "message_id": str(getattr(item, "message_id", "") or ""),
         "role": item.role,
         "content": item.content,
         "status": item.status,

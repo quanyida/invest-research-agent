@@ -60,6 +60,12 @@ class Settings:
     memory_topic_segments: int
     memory_topic_max_chars: int
     memory_topic_timeout_seconds: float
+    memory_async_write: bool
+    memory_keep_recent_turns: int
+    memory_gap_tolerance_turns: int
+    memory_task_poll_seconds: float
+    memory_task_lease_seconds: float
+    memory_compaction_rewrite: bool
     memory_context_enabled: bool
     memory_context_max_tokens: int
     memory_context_overview_tokens: int
@@ -166,10 +172,10 @@ def get_settings() -> Settings:
             500, env_int("MEMORY_OVERVIEW_MAX_CHARS", 2000)
         ),
         memory_segment_timeout_seconds=max(
-            5.0, env_float("MEMORY_SEGMENT_TIMEOUT_SECONDS", 45.0)
+            5.0, env_float("MEMORY_SEGMENT_TIMEOUT_SECONDS", 90.0)
         ),
         memory_overview_timeout_seconds=max(
-            5.0, env_float("MEMORY_OVERVIEW_TIMEOUT_SECONDS", 45.0)
+            5.0, env_float("MEMORY_OVERVIEW_TIMEOUT_SECONDS", 90.0)
         ),
         memory_extraction_enabled=env_bool("MEMORY_EXTRACTION_ENABLED", True),
         memory_extraction_max_items=max(
@@ -189,8 +195,22 @@ def get_settings() -> Settings:
             1000, env_int("MEMORY_TOPIC_MAX_CHARS", 8000)
         ),
         memory_topic_timeout_seconds=max(
-            5.0, env_float("MEMORY_TOPIC_TIMEOUT_SECONDS", 60.0)
+            5.0, env_float("MEMORY_TOPIC_TIMEOUT_SECONDS", 90.0)
         ),
+        memory_async_write=env_bool("MEMORY_ASYNC_WRITE", False),
+        memory_keep_recent_turns=max(
+            0, env_int("MEMORY_KEEP_RECENT_TURNS", 2)
+        ),
+        memory_gap_tolerance_turns=max(
+            1, env_int("MEMORY_GAP_TOLERANCE_TURNS", 20)
+        ),
+        memory_task_poll_seconds=max(
+            0.5, env_float("MEMORY_TASK_POLL_SECONDS", 2.0)
+        ),
+        memory_task_lease_seconds=max(
+            30.0, env_float("MEMORY_TASK_LEASE_SECONDS", 600.0)
+        ),
+        memory_compaction_rewrite=env_bool("MEMORY_COMPACTION_REWRITE", True),
         memory_context_enabled=env_bool("MEMORY_CONTEXT_ENABLED", True),
         memory_context_max_tokens=max(
             500, env_int("MEMORY_CONTEXT_MAX_TOKENS", 3000)

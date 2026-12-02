@@ -29,6 +29,7 @@ class RunContext:
     collector: EvidenceCollector
     memory_items_block: str = ""
     memory_context_block: str = ""
+    memory_suppressed: bool = False
     runtime: Any = None
     tool_registry: Any = None
     allowed_skills: list[str] = field(default_factory=list)

@@ -158,6 +158,16 @@ class RunWorker:
             self._tasks.append(
                 asyncio.create_task(self._loop("research"), name=f"worker-research-{i}")
             )
+        if bool(getattr(self.settings, "memory_async_write", False)):
+            from agent_service.memory.task import memory_loop
+
+            for i in range(2):
+                self._tasks.append(
+                    asyncio.create_task(
+                        memory_loop(self.settings, self._stopping),
+                        name=f"worker-memory-{i}",
+                    )
+                )
         logger.info(
             "run worker started: %s (chat=%s research=%s)",
             self.worker_id,
