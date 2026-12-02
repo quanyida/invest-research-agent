@@ -1681,24 +1681,26 @@ class AgentScopeRunner:
             ),
             max_items=max_items,
         )
-        overview_body = summary_body(state_summary_text(state)).strip()
-        if not overview_body:
-            # 异步任务把总览写在独立表里；AgentState 里可能是空的或旧版本。
-            try:
-                from agent_service.memory import overview_store
-                from agent_service.infrastructure.database.session import (
-                    agent_tenant_scope,
-                )
+        # 总览优先读独立表（worker 异步刷新，是最新版本），
+        # 表里没有才回退到 AgentState 里的旧总览。
+        overview_body = ""
+        try:
+            from agent_service.memory import overview_store
+            from agent_service.infrastructure.database.session import (
+                agent_tenant_scope,
+            )
 
-                with agent_tenant_scope(run.tenant_id, run.user_id) as db:
-                    row = overview_store.get_overview(db, run.conversation_id)
-                if row:
-                    overview_body = str(row.get("body") or "").strip()
-            except Exception:
-                logger.exception(
-                    "overview load failed for conversation %s",
-                    run.conversation_id,
-                )
+            with agent_tenant_scope(run.tenant_id, run.user_id) as db:
+                row = overview_store.get_overview(db, run.conversation_id)
+            if row:
+                overview_body = str(row.get("body") or "").strip()
+        except Exception:
+            logger.exception(
+                "overview load failed for conversation %s",
+                run.conversation_id,
+            )
+        if not overview_body:
+            overview_body = summary_body(state_summary_text(state)).strip()
 
         return build_memory_context(
             question=str(getattr(run, "question", "") or ""),

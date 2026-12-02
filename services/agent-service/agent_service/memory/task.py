@@ -158,9 +158,11 @@ async def run_memory_task(
     outcome.topic_through = snapshot.topic_through_segment
     outcome.overview_covered = snapshot.overview_covered_turn
 
-    keep_recent = max(0, int(settings.memory_keep_recent_turns))
-    upper = int(snapshot.last_task_turn) - keep_recent
-    if upper <= 0:
+    # 条目只需要"该轮已成对落库"：短会话（1-2 轮）也要有条目，否则
+    # 停止发问就永久丢失。assistant 还没回写时 history 里看不到这一轮，
+    # 成对校验通不过，自然不推进水位 —— 不需要再用 keep_recent 挡。
+    upper_items = int(snapshot.last_task_turn)
+    if upper_items <= 0:
         outcome.reason = "no_turn"
         return outcome
 
@@ -189,7 +191,7 @@ async def run_memory_task(
 
     # 2) 结构化条目：从 item_through 连续推进，遇缺口即停。
     batch: list[tuple[int, dict[str, Any]]] = []
-    for turn in range(int(snapshot.item_through_turn) + 1, upper + 1):
+    for turn in range(int(snapshot.item_through_turn) + 1, upper_items + 1):
         row = by_turn.get(turn)
         if row is None:
             break

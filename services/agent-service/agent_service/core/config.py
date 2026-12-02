@@ -61,7 +61,6 @@ class Settings:
     memory_topic_max_chars: int
     memory_topic_timeout_seconds: float
     memory_async_write: bool
-    memory_keep_recent_turns: int
     memory_gap_tolerance_turns: int
     memory_task_poll_seconds: float
     memory_task_lease_seconds: float
@@ -198,9 +197,6 @@ def get_settings() -> Settings:
             5.0, env_float("MEMORY_TOPIC_TIMEOUT_SECONDS", 90.0)
         ),
         memory_async_write=env_bool("MEMORY_ASYNC_WRITE", False),
-        memory_keep_recent_turns=max(
-            0, env_int("MEMORY_KEEP_RECENT_TURNS", 2)
-        ),
         memory_gap_tolerance_turns=max(
             1, env_int("MEMORY_GAP_TOLERANCE_TURNS", 20)
         ),
