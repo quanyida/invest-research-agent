@@ -488,3 +488,173 @@ def test_both_entry_points_select_same_top_memory():
     top = result.memories[0]
     assert top.content in built.block
     assert "用户喜欢短线" not in built.block
+
+
+# --- 12.1 场景 A-E：人工标注记忆 -------------------------------------------
+
+
+def test_scenario_a_reason_for_bullish_view():
+    rows = [
+        _item_row("view", "看好中际旭创的理由：800G 出货超预期，毛利率环比改善", turn=2),
+        _item_row("noise", "中际旭创注册地在苏州", turn=3),
+    ]
+    result = retrieve_memories(
+        _db_with_items(rows),
+        conversation_id="c",
+        query="之前为什么看好中际旭创？",
+        tenant_id="t",
+        user_id="u",
+        source_types="structured_items",
+        top_k=5,
+        latest_turn=5,
+    )
+
+    assert result.memories[0].memory_id == "item:view"
+    # 只含公司名的条目可以进候选，但必须排在"看好理由"之后
+    assert result.memories[0].relevance_score >= result.memories[-1].relevance_score
+
+
+def test_scenario_b_gross_margin_logic_not_company_noise():
+    rows = [
+        _item_row("logic", "毛利率改善逻辑：产品结构升级 + 800G 占比提升", turn=2),
+        _item_row("noise", "中际旭创是光模块厂商", turn=3),
+    ]
+    result = retrieve_memories(
+        _db_with_items(rows),
+        conversation_id="c",
+        query="之前讨论的毛利率改善逻辑是什么？",
+        tenant_id="t",
+        user_id="u",
+        source_types="structured_items",
+        top_k=5,
+        latest_turn=5,
+    )
+
+    assert result.memories
+    assert result.memories[0].memory_id == "item:logic"
+    assert all("光模块厂商" not in memory.content for memory in result.memories)
+
+
+def test_scenario_c_year_metric_value_ranks_first():
+    rows = [
+        _item_row("y2025", "2025年前三季度营业收入 382.4 亿元，同比增长 30%", turn=4),
+        _item_row("y2024", "2024年全年营业收入 238.6 亿元", turn=1),
+    ]
+    result = retrieve_memories(
+        _db_with_items(rows),
+        conversation_id="c",
+        query="之前讨论的 2024 年营收是多少？",
+        tenant_id="t",
+        user_id="u",
+        source_types="structured_items",
+        top_k=5,
+        latest_turn=5,
+    )
+
+    assert result.memories[0].memory_id == "item:y2024"
+
+
+def test_scenario_d_user_preference_on_valuation():
+    rows = [
+        _item_row("pref", "用户要求估值一律用 PE 历史分位判断，不看绝对市值", kind="scope", turn=1),
+        _item_row("fact", "中际旭创 2025 年研发费用 16.15 亿元", turn=3),
+    ]
+    result = retrieve_memories(
+        _db_with_items(rows),
+        conversation_id="c",
+        query="我之前对估值方法有什么要求？",
+        tenant_id="t",
+        user_id="u",
+        source_types="structured_items",
+        top_k=5,
+        latest_turn=5,
+    )
+
+    assert result.memories
+    assert result.memories[0].memory_id == "item:pref"
+
+
+def test_scenario_e_early_window_when_hits_are_truncated():
+    """命中有 80 条打满上限时，补最早窗口，否则"很久之前"永远召回不到。"""
+    recent = [
+        _item_row(f"recent-{index}", f"近期记忆 {index}：毛利率口径讨论", turn=100 + index)
+        for index in range(80)
+    ]
+    early = [_item_row("ancient", "最早一轮：毛利率口径的原始约定", turn=1)]
+
+    def handler(sql, params):
+        if "conversation_memory_items" not in sql:
+            return []
+        if "order by source_turn asc" in sql:
+            return early
+        return recent
+
+    result = retrieve_memories(
+        FakeDB(handler),
+        conversation_id="c",
+        query="很久之前讨论的毛利率口径是什么",
+        tenant_id="t",
+        user_id="u",
+        source_types="structured_items",
+        top_k=5,
+        latest_turn=180,
+    )
+
+    assert "item:ancient" in [memory.memory_id for memory in result.memories]
+
+
+def test_early_window_not_queried_when_hits_below_limit():
+    rows = [_item_row("only", "毛利率口径", turn=2)]
+    seen: list[str] = []
+
+    def handler(sql, params):
+        seen.append(sql)
+        return rows if "conversation_memory_items" in sql else []
+
+    retrieve_memories(
+        FakeDB(handler),
+        conversation_id="c",
+        query="毛利率口径",
+        tenant_id="t",
+        user_id="u",
+        source_types="structured_items",
+        top_k=5,
+        latest_turn=5,
+    )
+
+    assert not any("order by source_turn asc" in sql for sql in seen)
+
+
+def test_source_expansion_adds_related_sibling_items():
+    def handler(sql, params):
+        if "source_message_id = any" in sql:
+            return [
+                _item_row("sib-hit", "同一消息：毛利率两个口径不可混用", turn=2),
+                _item_row("sib-noise", "同一消息：公司注册地苏州", turn=2),
+            ]
+        if "conversation_memory_items" in sql:
+            return [_item_row("root", "毛利率口径存在争议", turn=2)]
+        return []
+
+    rows = handler("select from conversation_memory_items", {})
+    result = retrieve_memories(
+        FakeDB(handler),
+        conversation_id="c",
+        query="毛利率口径",
+        tenant_id="t",
+        user_id="u",
+        source_types="structured_items",
+        top_k=5,
+        latest_turn=5,
+    )
+
+    ids = [memory.memory_id for memory in result.memories]
+    assert "item:root" in ids
+    assert "item:sib-hit" in ids
+    assert "item:sib-noise" not in ids
+    expanded = [
+        memory
+        for memory in result.memories
+        if memory.metadata.get("expanded_from") == "source_message"
+    ]
+    assert expanded and expanded[0].source_refs

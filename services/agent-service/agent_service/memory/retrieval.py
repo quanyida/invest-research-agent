@@ -156,6 +156,7 @@ class QuerySpec:
     cleaned: str
     tokens: tuple[str, ...]
     entities: tuple[str, ...]
+    time_bias: str = ""
 
     @property
     def patterns(self) -> list[str]:
@@ -236,7 +237,29 @@ def build_query(query: Any) -> QuerySpec:
         cleaned=cleaned,
         tokens=tuple(deduped[:_MAX_TOKENS]),
         entities=tuple(entities),
+        time_bias=_time_bias(raw),
     )
+
+
+_EARLY_HINTS = (
+    "很久之前", "很早", "最早", "最初", "一开始", "当初", "开头", "第一天",
+    "一开始讨论", "之前最早",
+)
+_LATE_HINTS = ("最近", "刚刚", "刚才", "最新", "这两天", "现在")
+
+
+def _time_bias(raw: str) -> str:
+    """识别 query 里明确的"早/晚"时间意图。
+
+    "很久之前讨论过什么"和"最近聊了什么"在关键词上完全一样，只能靠这个
+    信号翻转时间权重，否则早期记忆永远排在最近 80 条后面。
+    """
+    text = str(raw or "")
+    if any(hint in text for hint in _EARLY_HINTS):
+        return "early"
+    if any(hint in text for hint in _LATE_HINTS):
+        return "late"
+    return ""
 
 
 def _split_stopwords(run: str) -> list[str]:
@@ -383,6 +406,43 @@ _TOPIC_RECENT_SQL = text(
 )
 
 
+_ITEM_EARLY_SQL = text(
+    "select id, kind, content, confidence, importance, source_message_id,"
+    "       source_run_id, source_turn, source_ref, updated_at"
+    "  from conversation_memory_items"
+    " where conversation_id = :cid"
+    "   and tenant_id = :tid and user_id = :uid"
+    "   and status = 'ACTIVE'"
+    "   and (content ilike any(:patterns) or content ilike :raw_like)"
+    " order by source_turn asc nulls last, updated_at asc"
+    " limit :limit"
+)
+
+_SEGMENT_EARLY_SQL = text(
+    "select segment_index, start_turn, end_turn, summary, summary_version"
+    "  from conversation_summary_segments"
+    " where conversation_id = :cid"
+    "   and tenant_id = :tid and user_id = :uid"
+    "   and status = 'ACTIVE'"
+    "   and (summary ilike any(:patterns) or summary ilike :raw_like)"
+    " order by end_turn asc"
+    " limit :limit"
+)
+
+_TOPIC_EARLY_SQL = text(
+    "select topic_index, start_segment, end_segment, start_turn, end_turn,"
+    "       summary, summary_version"
+    "  from conversation_topic_summaries"
+    " where conversation_id = :cid"
+    "   and tenant_id = :tid and user_id = :uid"
+    "   and status = 'ACTIVE'"
+    "   and needs_rebuild = false"
+    "   and (summary ilike any(:patterns) or summary ilike :raw_like)"
+    " order by end_turn asc"
+    " limit :limit"
+)
+
+
 def _query_params(
     conversation_id: Any,
     tenant_id: Any,
@@ -469,6 +529,9 @@ def score_memory(
     confidence = _clamp01(memory.confidence, default=0.5)
     end_turn = memory.metadata.get("end_turn") or memory.metadata.get("source_turn")
     recency = _recency_score(end_turn, latest_turn)
+    if spec.time_bias == "early":
+        # "很久之前讨论过什么"：时间权重必须翻转，否则早期记忆永远排不上。
+        recency = round(1.0 - recency, 4)
     quality = _SOURCE_QUALITY.get(memory.source_type, 0.7)
     if memory.source_type == SOURCE_ITEM and not memory.source_refs:
         quality = 0.85
@@ -521,6 +584,8 @@ def _item_memories(rows: Iterable[dict[str, Any]]) -> list[RetrievedMemory]:
                     "source_turn": row.get("source_turn"),
                     "end_turn": row.get("source_turn"),
                     "source_ref": row.get("source_ref"),
+                    "source_message_id": row.get("source_message_id"),
+                    "source_run_id": row.get("source_run_id"),
                 },
             )
         )
@@ -590,6 +655,7 @@ def retrieve_memories(
     weights: RetrievalWeights | None = None,
     max_candidates_per_source: int = 80,
     expand_topics: bool = True,
+    expand_sources: bool = True,
     history_loader: Callable[[], Iterable[dict[str, Any]]] | None = None,
 ) -> RetrievalResult:
     """统一检索入口。同步实现，调用方负责放进线程或已有事务。
@@ -614,6 +680,8 @@ def retrieve_memories(
         source_type: str,
         matched_sql: Any,
         recent_sql: Any,
+        early_sql: Any = None,
+        row_key: str = "",
     ) -> list[dict[str, Any]]:
         nonlocal fallback_used
         if db is None:
@@ -628,19 +696,49 @@ def retrieve_memories(
             if rows:
                 fallback_used = True
                 fallback_sources.add(source_type)
+        elif early_sql is not None and len(rows) >= per_source:
+            # 命中数打满上限说明"按 end_turn 倒序取前 N"已经截断：长会话里
+            # 最早的记忆永远进不了候选池，"很久之前讨论过什么"就必然失败。
+            # 这里额外补一批最早窗口，再交给统一评分决定谁进最终结果。
+            early = _rows(db, early_sql, params)
+            if early:
+                seen = {row.get(row_key) for row in rows if row_key}
+                rows = rows + [
+                    row
+                    for row in early
+                    if not row_key or row.get(row_key) not in seen
+                ]
         return rows
 
     try:
         if SOURCE_ITEM in resolved:
-            rows = _load(SOURCE_ITEM, _ITEM_SQL, _ITEM_RECENT_SQL)
+            rows = _load(
+                SOURCE_ITEM,
+                _ITEM_SQL,
+                _ITEM_RECENT_SQL,
+                _ITEM_EARLY_SQL,
+                "id",
+            )
             source_counts[SOURCE_ITEM] = len(rows)
             candidates.extend(_item_memories(rows))
         if SOURCE_SEGMENT in resolved:
-            rows = _load(SOURCE_SEGMENT, _SEGMENT_SQL, _SEGMENT_RECENT_SQL)
+            rows = _load(
+                SOURCE_SEGMENT,
+                _SEGMENT_SQL,
+                _SEGMENT_RECENT_SQL,
+                _SEGMENT_EARLY_SQL,
+                "segment_index",
+            )
             source_counts[SOURCE_SEGMENT] = len(rows)
             candidates.extend(_segment_memories(rows))
         if SOURCE_TOPIC in resolved:
-            rows = _load(SOURCE_TOPIC, _TOPIC_SQL, _TOPIC_RECENT_SQL)
+            rows = _load(
+                SOURCE_TOPIC,
+                _TOPIC_SQL,
+                _TOPIC_RECENT_SQL,
+                _TOPIC_EARLY_SQL,
+                "topic_index",
+            )
             source_counts[SOURCE_TOPIC] = len(rows)
             candidates.extend(_topic_memories(rows))
     except Exception as exc:  # 检索失败不能拖垮整轮
@@ -700,6 +798,26 @@ def retrieve_memories(
     for memory in candidates:
         score_memory(
             memory, spec, latest_turn=latest_turn, weights=weights
+        )
+
+    # 结构化条目 → 同源消息的其它条目（只补相关的前 2 条）。
+    if expand_sources and SOURCE_ITEM in resolved and db is not None:
+        candidates.extend(
+            _expand_item_sources(
+                db,
+                conversation_id=conversation_id,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                items=[
+                    memory
+                    for memory in candidates
+                    if memory.source_type == SOURCE_ITEM
+                    and memory.metadata.get("relevance", 0) > 0
+                ],
+                spec=spec,
+                latest_turn=latest_turn,
+                weights=weights,
+            )
         )
 
     # L2 → L1：主题命中后只补与 query 相关的那几段，不整主题展开。
@@ -806,6 +924,70 @@ def _hit_counts(memories: Sequence[RetrievedMemory]) -> dict[str, int]:
     for memory in memories:
         counts[memory.source_type] = counts.get(memory.source_type, 0) + 1
     return counts
+
+
+_ITEM_BY_MESSAGE_SQL = text(
+    "select id, kind, content, confidence, importance, source_message_id,"
+    "       source_run_id, source_turn, source_ref, updated_at"
+    "  from conversation_memory_items"
+    " where conversation_id = :cid"
+    "   and tenant_id = :tid and user_id = :uid"
+    "   and status = 'ACTIVE'"
+    "   and source_message_id = any(:message_ids)"
+    " limit :limit"
+)
+
+
+def _expand_item_sources(
+    db: Session,
+    *,
+    conversation_id: Any,
+    tenant_id: Any,
+    user_id: Any,
+    items: list[RetrievedMemory],
+    spec: QuerySpec,
+    latest_turn: int,
+    weights: RetrievalWeights,
+) -> list[RetrievedMemory]:
+    """命中的结构化条目 → 同一条来源消息的其它条目。
+
+    一条消息往往同时抽出"事实/结论/口径"，只命中其中一条时补上同源兄弟，
+    依据更完整；仍然要过相关性评分，不相关就丢弃（防止整条消息全量拖入）。
+    """
+    message_ids: list[str] = []
+    existing = {memory.memory_id for memory in items}
+    for memory in items[:5]:
+        message_id = memory.metadata.get("source_message_id")
+        if message_id and message_id not in message_ids:
+            message_ids.append(str(message_id))
+    if not message_ids:
+        return []
+    try:
+        rows = _rows(
+            db,
+            _ITEM_BY_MESSAGE_SQL,
+            {
+                "cid": str(conversation_id),
+                "tid": str(tenant_id) if tenant_id else None,
+                "uid": str(user_id) if user_id else None,
+                "message_ids": message_ids,
+                "limit": 20,
+            },
+        )
+    except Exception:
+        logger.exception("item source expansion failed")
+        return []
+    expanded: list[RetrievedMemory] = []
+    for memory in _item_memories(rows):
+        if memory.memory_id in existing:
+            continue
+        score_memory(memory, spec, latest_turn=latest_turn, weights=weights)
+        if memory.metadata.get("relevance", 0) <= 0:
+            continue
+        memory.metadata["expanded_from"] = "source_message"
+        expanded.append(memory)
+    expanded.sort(key=lambda item: item.relevance_score, reverse=True)
+    return expanded[:2]
 
 
 def _expand_topic_segments(
