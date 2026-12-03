@@ -144,12 +144,16 @@ def test_system_prompt_includes_memory_when_not_suppressed():
     assert "【会话记忆（按当前问题筛选）】" in text
 
 
-def test_system_prompt_suppresses_memory_after_compaction():
+def test_system_prompt_keeps_memory_after_compaction():
+    """压缩不再抑制业务记忆：summary 非空时记忆块照样进 system。
+
+    重复控制交给 Context Builder 的 covered_through 过滤，而不是一刀切
+    关闭注入——否则压缩之后 worker 写的新条目前 10 轮都看不到。
+    """
     text = build_agent_system_prompt(_prompt_ctx(memory_suppressed=True))
 
-    assert "【会话记忆" not in text
-    assert "【结构化记忆】" not in text
-    assert "毛利率提升" not in text
+    assert "【会话记忆（按当前问题筛选）】" in text
+    assert "第 1-10 轮" in text
 
 
 class _FakeModel:

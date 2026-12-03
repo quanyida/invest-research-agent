@@ -257,6 +257,8 @@ def build_memory_context(
     include_summary_derived: bool = True,
     segment_loader: Callable[[list[dict[str, Any]]], Iterable[dict[str, Any]]] | None = None,
     history_recall: Callable[[dict[str, Any]], str] | None = None,
+    covered_through: int = 0,
+    overview_covered_turn: int = 0,
 ) -> BuiltMemoryContext:
     """Assemble the memory block under per-category and total token budgets.
 
@@ -264,8 +266,18 @@ def build_memory_context(
     bounded set of L1 rows (for example, only the segment indexes covered by
     those topics). ``history_recall`` is invoked only when key structured
     memory cannot fit; failures are recorded, never raised.
+
+    ``covered_through`` is the last turn already carried by the framework's
+    ``AgentState.summary`` (the compaction snapshot). It never suppresses the
+    block: L1/L2 rows that the snapshot already narrates are skipped so the
+    same history is not injected twice, while everything newer — and every
+    ACTIVE structured item — is still injected. ``overview_covered_turn`` is the
+    coverage of the overview row; when the snapshot is at least as new, the
+    overview section is skipped for the same reason.
     """
     limits = budget or MemoryBudget()
+    covered_through = max(0, int(covered_through or 0))
+    overview_covered_turn = max(0, int(overview_covered_turn or 0))
     stats: dict[str, Any] = {
         "status": "ok",
         "budget": {
@@ -297,6 +309,11 @@ def build_memory_context(
     sections: list[str] = []
 
     overview_body = str(overview or "").strip()
+    overview_skipped = ""
+    if overview_body and covered_through > 0 and overview_covered_turn <= covered_through:
+        # 压缩快照已经把这份总览写进 state.summary：同一段历史不进 system 两次。
+        overview_skipped = "covered_by_summary"
+        overview_body = ""
     if overview_body and remaining > 0:
         text, clipped = _clip_to_tokens(
             overview_body, min(int(limits.overview_tokens), remaining)
@@ -305,10 +322,14 @@ def build_memory_context(
             sections.append("【会话总览】\n" + text)
             used = estimate_tokens(text)
             stats["overview_tokens"] = used
+            stats["overview_block"] = text
             remaining -= used
             if clipped:
                 stats["truncated_by_budget"] = True
                 stats["overview_clipped"] = True
+    stats["overview_skipped"] = overview_skipped
+    stats["overview_covered_turn"] = overview_covered_turn
+    stats["covered_through"] = covered_through
 
     item_rows = [dict(item) for item in items or []]
     if item_rows and remaining > 0:
@@ -360,7 +381,13 @@ def build_memory_context(
     topic_budget = min(int(limits.topics_tokens), remaining)
     topic_used = 0
     selected_topic_rows: list[dict[str, Any]] = []
+    skipped_covered_topics = 0
     for topic in selected_topics:
+        if covered_through > 0 and int(topic.get("end_turn") or 0) <= covered_through:
+            # 该主题已被压缩快照叙述过；注入只会和 summary 重复。
+            skipped_covered_topics += 1
+            stats["covered_topics_skipped"] = skipped_covered_topics
+            continue
         rendered = _render_topic(topic)
         cost = estimate_tokens(rendered)
         if topic_used + cost > topic_budget:
@@ -400,6 +427,14 @@ def build_memory_context(
             loaded = []
         segment_rows.extend(loaded)
     segment_rows.extend(dict(item) for item in segments or [])
+    if covered_through > 0:
+        kept_segments = [
+            row
+            for row in segment_rows
+            if int(row.get("end_turn") or 0) > covered_through
+        ]
+        stats["covered_segments_skipped"] = len(segment_rows) - len(kept_segments)
+        segment_rows = kept_segments
     selected_segments, dropped_segments = select_segments(
         segment_rows, question, max_segments=int(limits.max_segments)
     )

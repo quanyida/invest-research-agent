@@ -29,7 +29,7 @@ from agent_service.infrastructure.database.session import (
 )
 from agent_service.infrastructure.llm.client import get_llm_client
 from agent_service.memory import cursor as cursor_store
-from agent_service.memory import generator, overview_store
+from agent_service.memory import generator, metrics, overview_store
 from agent_service.memory.history_context import (
     group_history,
     render_summary_input,
@@ -58,6 +58,23 @@ MIN_GAP_SEGMENT_TURNS = 3
 MAX_SEGMENTS_PER_TASK = 2
 # 单次任务最多做几轮条目抽取（每轮一次 LLM），同理。
 MAX_ITEM_TURNS_PER_TASK = 6
+# 增量读取时向下多取一轮，用于发现"上一轮被重新生成"这类改动：
+# L1 的指纹校验需要看到窗口边界前的当前内容。
+INCREMENTAL_OVERLAP_TURNS = 2
+
+
+def incremental_after_turn(snapshot: cursor_store.MemoryCursor) -> int:
+    """增量读取的轮次下界；返回 0 表示从第 1 轮读（首次/重建）。
+
+    取条目与阶段两个水位的最小值：L1 的窗口起点是 ``segment_through + 1``，
+    条目水位更靠前时也不能把 L1 需要的窗口切掉。
+    """
+    base = min(
+        int(snapshot.item_through_turn), int(snapshot.segment_through)
+    )
+    if base <= 0:
+        return 0
+    return max(0, base - INCREMENTAL_OVERLAP_TURNS)
 
 
 @dataclass
@@ -70,6 +87,10 @@ class TaskOutcome:
     topic_through: int = 0
     overview_covered: int = 0
     audits: list[dict[str, Any]] = field(default_factory=list)
+    rebuild: bool = False
+    after_turn: int = 0
+    rows_fetched: int = 0
+    turns_fetched: int = 0
 
     @property
     def still_pending(self) -> bool:
@@ -85,6 +106,10 @@ class TaskOutcome:
             "topic_through": self.topic_through,
             "overview_covered": self.overview_covered,
             "audits": self.audits,
+            "rebuild": self.rebuild,
+            "after_turn": self.after_turn,
+            "rows_fetched": self.rows_fetched,
+            "turns_fetched": self.turns_fetched,
         }
 
 
@@ -157,6 +182,7 @@ async def run_memory_task(
     outcome.segment_through = snapshot.segment_through
     outcome.topic_through = snapshot.topic_through_segment
     outcome.overview_covered = snapshot.overview_covered_turn
+    outcome.rebuild = bool(getattr(task, "rebuild_requested", False))
 
     # 条目只需要"该轮已成对落库"：短会话（1-2 轮）也要有条目，否则
     # 停止发问就永久丢失。assistant 还没回写时 history 里看不到这一轮，
@@ -165,6 +191,11 @@ async def run_memory_task(
     if upper_items <= 0:
         outcome.reason = "no_turn"
         return outcome
+
+    # 正常任务只读水位之后的历史；完整重建才从第 1 轮重新分页读取。
+    # 传 0 与不传等价（都是全量），这里显式传 None 让 API 少一个过滤条件。
+    after_turn = 0 if outcome.rebuild else incremental_after_turn(snapshot)
+    outcome.after_turn = after_turn
 
     # 任务级预算：留出 70% 租约，避免跑超时被别的 worker 重复领取。
     deadline = time.monotonic() + max(
@@ -176,13 +207,19 @@ async def run_memory_task(
 
     # 1) 拉历史：不完整就整轮退出，下一轮 publish 自然重试。
     fetched = await asyncio.to_thread(
-        fetch_history_rows, tenant_id, user_id, conversation_id
+        fetch_history_rows,
+        tenant_id,
+        user_id,
+        conversation_id,
+        after_turn=(after_turn if after_turn > 0 else None),
     )
+    outcome.rows_fetched = len(fetched.rows)
     if not fetched.complete:
         outcome.status = "deferred"
         outcome.reason = "history_incomplete"
         return outcome
     turns = group_history(fetched.rows)
+    outcome.turns_fetched = len(turns)
     by_turn = {int(item["turn"]): item for item in turns if item.get("turn")}
     if not by_turn:
         outcome.status = "deferred"
@@ -190,8 +227,10 @@ async def run_memory_task(
         return outcome
 
     # 2) 结构化条目：从 item_through 连续推进，遇缺口即停。
+    #    重建时从第 1 轮重抽；advance 只升不降，写回的水位不会倒退。
+    item_start = 0 if outcome.rebuild else int(snapshot.item_through_turn)
     batch: list[tuple[int, dict[str, Any]]] = []
-    for turn in range(int(snapshot.item_through_turn) + 1, upper_items + 1):
+    for turn in range(item_start + 1, upper_items + 1):
         row = by_turn.get(turn)
         if row is None:
             break
@@ -256,7 +295,10 @@ async def run_memory_task(
                     if llm_drafts is None
                     else merge_drafts(llm_drafts, rule_drafts)
                 )
-                if drafts or invalidate_ids:
+                # 条目写入与 item_through_turn 推进必须在同一事务里提交：
+                # 只写条目不推水位会在重试时重跑这一轮，只推水位不写条目
+                # 则这一轮的结论永久丢失。
+                try:
                     with agent_tenant_scope(tenant_id, user_id) as db:
                         if drafts:
                             upsert_items(
@@ -273,12 +315,22 @@ async def run_memory_task(
                                 invalidate_ids,
                                 "llm_invalidate",
                             )
-                advanced = turn
-            if advanced > int(snapshot.item_through_turn):
-                with agent_tenant_scope(tenant_id, user_id) as db:
-                    cursor_store.advance(
-                        db, conversation_id, "item_through_turn", advanced
+                        cursor_store.advance(
+                            db,
+                            conversation_id,
+                            "item_through_turn",
+                            turn,
+                        )
+                except Exception:
+                    logger.exception(
+                        "memory items write failed for conversation %s turn=%s",
+                        conversation_id,
+                        turn,
                     )
+                    outcome.status = "partial"
+                    outcome.reason = "items_write_failed"
+                    break
+                advanced = turn
                 outcome.item_through = advanced
         except Exception:
             logger.exception(
@@ -290,7 +342,8 @@ async def run_memory_task(
     # 3) L1 段：只吃已抽过条目的轮次，满整段才生成。
     seg_turns = max(1, int(settings.memory_segment_turns))
     gap_tolerance = max(1, int(settings.memory_gap_tolerance_turns))
-    seg_through = int(outcome.segment_through)
+    # 重建时从第 1 段重新生成；写入是幂等 upsert，水位只升不降。
+    seg_through = 0 if outcome.rebuild else int(outcome.segment_through)
     generated = 0
     try:
         with agent_tenant_scope(tenant_id, user_id) as db:
@@ -402,7 +455,7 @@ async def run_memory_task(
             "segment list failed for conversation %s", conversation_id
         )
         segments = []
-    topic_through = int(outcome.topic_through)
+    topic_through = 0 if outcome.rebuild else int(outcome.topic_through)
     pending = [
         item
         for item in sorted(
@@ -519,18 +572,30 @@ async def run_memory_task(
 
 
 async def memory_loop(settings: Settings, stopping: asyncio.Event) -> None:
-    """worker 内的常驻协程：周期性领取待补会话并执行。"""
+    """worker 内的常驻协程：周期性领取待补会话并执行。
+
+    空闲时做两件事：打一次队列/延迟指标（分钟级），以及按
+    ``memory_backfill_scan_seconds`` 扫描一次"任务停摆但水位落后"的会话重新
+    入队——否则用户停止发问后，丢掉的那次 publish 就再也没人补。
+    """
+    last_scan = 0.0
     while not stopping.is_set():
         try:
+            last_scan = await asyncio.to_thread(
+                _maybe_scan_backfill, settings, last_scan
+            )
             task = await asyncio.to_thread(_claim, settings)
             if task is None:
+                await asyncio.to_thread(_log_queue_metrics)
                 await _sleep(stopping, settings.memory_task_poll_seconds)
                 continue
+            started = time.monotonic()
             outcome: TaskOutcome | None = None
             try:
                 outcome = await run_memory_task(task, settings)
                 logger.info(
-                    "memory task %s: %s (%s) item=%s segment=%s topic=%s overview=%s",
+                    "memory task %s: %s (%s) item=%s segment=%s topic=%s overview=%s"
+                    " rebuild=%s after_turn=%s rows=%s turns=%s",
                     outcome.conversation_id,
                     outcome.status,
                     outcome.reason,
@@ -538,12 +603,21 @@ async def memory_loop(settings: Settings, stopping: asyncio.Event) -> None:
                     outcome.segment_through,
                     outcome.topic_through,
                     outcome.overview_covered,
+                    outcome.rebuild,
+                    outcome.after_turn,
+                    outcome.rows_fetched,
+                    outcome.turns_fetched,
                 )
             finally:
                 await asyncio.to_thread(
                     _finish,
                     task,
                     True if outcome is None else outcome.still_pending,
+                )
+                metrics.COUNTERS.observe(
+                    "failed" if outcome is None else outcome.status,
+                    time.monotonic() - started,
+                    reason="" if outcome is None else outcome.reason,
                 )
         except asyncio.CancelledError:
             raise
@@ -564,6 +638,69 @@ def _finish(task: cursor_store.ClaimedTask, still_pending: bool) -> None:
         cursor_store.finish_task(
             db, task.conversation_id, still_pending=still_pending
         )
+    if still_pending:
+        # 修复没走完：保持 DIRTY，读取路径继续只注入 ACTIVE 记忆。
+        return
+    try:
+        from agent_service.memory import invalidation
+
+        with agent_tenant_scope(task.tenant_id, task.user_id) as db:
+            if invalidation.mark_active_after_repair(db, task.conversation_id):
+                logger.info(
+                    "memory repaired, conversation %s back to ACTIVE",
+                    task.conversation_id,
+                )
+    except Exception:
+        logger.exception(
+            "memory status restore failed for conversation %s",
+            task.conversation_id,
+        )
+
+
+def _maybe_scan_backfill(settings: Settings, last_scan: float) -> float:
+    """兜底扫描：任务停摆且水位落后的会话重新入队；返回下次扫描时刻。"""
+    interval = float(
+        getattr(settings, "memory_backfill_scan_seconds", 120.0) or 120.0
+    )
+    now = time.monotonic()
+    if interval <= 0 or now - last_scan < interval:
+        return last_scan
+    try:
+        with agent_session_scope() as db:
+            lagging = cursor_store.conversations_needing_backfill(
+                db,
+                lag_turns=max(1, int(settings.memory_segment_turns)),
+                stale_seconds=max(30, int(interval)),
+                limit=50,
+            )
+            for row in lagging:
+                cursor_store.enqueue_task(
+                    db,
+                    row["tenant_id"],
+                    row["user_id"],
+                    row["conversation_id"],
+                    int(row.get("last_task_turn") or 0),
+                )
+        if lagging:
+            logger.warning(
+                "memory backfill scan re-enqueued %s conversation(s)", len(lagging)
+            )
+    except Exception:
+        logger.exception("memory backfill scan failed")
+    return now
+
+
+def _log_queue_metrics() -> None:
+    """空转时打一次队列指标；落后会话单独告警。"""
+    try:
+        with agent_session_scope() as db:
+            snapshot = metrics.queue_metrics(db)
+            behind = metrics.conversations_behind(db, limit=5)
+        metrics.log_worker_tick(snapshot)
+        if behind:
+            logger.warning("memory lagging conversations: %s", behind)
+    except Exception:
+        logger.exception("memory metrics failed")
 
 
 async def _sleep(stopping: asyncio.Event, seconds: float) -> None:

@@ -76,9 +76,16 @@ def conversation_history(
     conversation_id: uuid.UUID,
     request: Request,
     after_message_id: uuid.UUID | None = None,
+    after_turn: int | None = None,
     exclude_request_id: uuid.UUID | None = None,
     limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
 ) -> HistoryPage:
+    """按轮次或消息游标导出已完成的历史。
+
+    ``after_turn`` 是记忆 Worker 的增量游标：只返回轮次严格大于它的消息。
+    以轮次而不是消息为界，保证一轮的 user/assistant 要么一起返回、要么都
+    不返回——分页边界不会落在一轮中间。``after_message_id`` 仍用于页内翻页。
+    """
     tenant_id, user_id = _scope(request)
     with tenant_scope(tenant_id, user_id) as db:
         query = (
@@ -95,6 +102,11 @@ def conversation_history(
         if exclude_request_id is not None:
             query += " and request_id <> :exclude_request_id"
             params["exclude_request_id"] = exclude_request_id
+        if after_turn is not None:
+            query += (
+                " and coalesce((meta ->> 'turn')::int, 0) > :after_turn"
+            )
+            params["after_turn"] = max(0, int(after_turn))
         if after_message_id is not None:
             created_at, role_rank, cursor_id = _cursor_key(
                 db, conversation_id, after_message_id

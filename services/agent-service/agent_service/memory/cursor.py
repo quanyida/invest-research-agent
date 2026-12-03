@@ -26,6 +26,9 @@ class MemoryCursor:
     topic_through_segment: int = 0
     overview_covered_turn: int = 0
     last_task_turn: int = 0
+    # ACTIVE：记忆与历史一致；DIRTY：有消息被删除/修改，尚未重算完成。
+    status: str = "ACTIVE"
+    dirty_reason: str | None = None
 
     def lag(self) -> int:
         return max(0, int(self.last_task_turn) - int(self.segment_through))
@@ -34,7 +37,7 @@ class MemoryCursor:
 _SELECT_SQL = text(
     "select conversation_id, tenant_id, user_id,"
     "       item_through_turn, segment_through, topic_through_segment,"
-    "       overview_covered_turn, last_task_turn"
+    "       overview_covered_turn, last_task_turn, status, dirty_reason"
     "  from conversation_memory_cursor"
     " where conversation_id = :conversation_id"
 )
@@ -51,6 +54,8 @@ def _row_to_cursor(row: Any) -> MemoryCursor:
         topic_through_segment=int(data.get("topic_through_segment") or 0),
         overview_covered_turn=int(data.get("overview_covered_turn") or 0),
         last_task_turn=int(data.get("last_task_turn") or 0),
+        status=str(data.get("status") or "ACTIVE"),
+        dirty_reason=data.get("dirty_reason"),
     )
 
 
@@ -137,6 +142,62 @@ def advance_many(
 def record_task(db: Session, conversation_id: uuid.UUID, turn: int) -> None:
     """每轮结束投递任务时调用：只抬 ``last_task_turn``。"""
     advance(db, conversation_id, "last_task_turn", turn)
+
+
+def rewind(
+    db: Session,
+    conversation_id: uuid.UUID,
+    **watermarks: int,
+) -> None:
+    """把水位退回到指定值，用于删除消息后的局部重建。
+
+    与 ``advance`` 相反，只降不升：``least(col, :value)``。调用方负责给出
+    正确的回退点（被删轮次之前、或第一个失效段之前）。
+    """
+    for column, value in watermarks.items():
+        if column not in _ALLOWED_COLUMNS:
+            raise ValueError(f"unknown memory watermark: {column!r}")
+        db.execute(
+            text(
+                "update conversation_memory_cursor"
+                "   set {column} = least({column}, :value),"
+                "       updated_at = now()"
+                " where conversation_id = :conversation_id".format(column=column)
+            ),
+            {
+                "conversation_id": str(conversation_id),
+                "value": max(0, int(value)),
+            },
+        )
+
+
+def set_status(
+    db: Session,
+    conversation_id: uuid.UUID,
+    status: str,
+    reason: str | None = None,
+) -> None:
+    """标记记忆状态。``ACTIVE`` 只在确实追平后由修复任务写回。"""
+    normalized = str(status or "").upper()
+    if normalized not in {"ACTIVE", "DIRTY"}:
+        raise ValueError(f"unknown memory status: {status!r}")
+    db.execute(
+        text(
+            "update conversation_memory_cursor"
+            "   set status = :status,"
+            "       dirty_reason = case when :status = 'DIRTY'"
+            "                          then :reason else null end,"
+            "       dirty_since = case when :status = 'DIRTY'"
+            "                          then coalesce(dirty_since, now()) else null end,"
+            "       updated_at = now()"
+            " where conversation_id = :conversation_id"
+        ),
+        {
+            "conversation_id": str(conversation_id),
+            "status": normalized,
+            "reason": reason,
+        },
+    )
 
 
 def conversations_needing_backfill(
@@ -227,7 +288,8 @@ _CLAIM_SQL = text(
     "    limit 1"
     "    for update skip locked"
     " )"
-    " returning q.conversation_id, q.tenant_id, q.user_id, q.target_turn"
+    " returning q.conversation_id, q.tenant_id, q.user_id, q.target_turn,"
+    "           q.rebuild_requested"
 )
 
 
@@ -237,6 +299,7 @@ class ClaimedTask:
     tenant_id: uuid.UUID
     user_id: uuid.UUID
     target_turn: int
+    rebuild_requested: bool = False
 
 
 def claim_next(db: Session, *, lease_seconds: int = 90) -> ClaimedTask | None:
@@ -251,6 +314,7 @@ def claim_next(db: Session, *, lease_seconds: int = 90) -> ClaimedTask | None:
         tenant_id=uuid.UUID(str(row["tenant_id"])),
         user_id=uuid.UUID(str(row["user_id"])),
         target_turn=int(row["target_turn"]),
+        rebuild_requested=bool(row.get("rebuild_requested")),
     )
 
 
@@ -286,17 +350,26 @@ def enqueue_task(
     user_id: uuid.UUID,
     conversation_id: uuid.UUID,
     turn: int,
+    *,
+    rebuild: bool = False,
 ) -> None:
-    """并入队：同一会话只保留一行，目标任务轮次取最大值。"""
+    """并入队：同一会话只保留一行，目标任务轮次取最大值。
+
+    ``rebuild`` 是显式的完整重建标记，与正常增量任务区分；一旦置位，要等到
+    重建真正走完（任务完成并出队）才会清除。
+    """
     db.execute(
         text(
             "insert into conversation_memory_queue ("
-            "    conversation_id, tenant_id, user_id, target_turn"
+            "    conversation_id, tenant_id, user_id, target_turn, rebuild_requested"
             ") values ("
-            "    :conversation_id, :tenant_id, :user_id, :turn"
+            "    :conversation_id, :tenant_id, :user_id, :turn, :rebuild"
             ") on conflict (conversation_id) do update set"
             "    target_turn = greatest("
             "        conversation_memory_queue.target_turn, excluded.target_turn),"
+            "    rebuild_requested = ("
+            "        conversation_memory_queue.rebuild_requested"
+            "        or excluded.rebuild_requested),"
             "    updated_at = now()"
         ),
         {
@@ -304,5 +377,6 @@ def enqueue_task(
             "tenant_id": str(tenant_id),
             "user_id": str(user_id),
             "turn": max(0, int(turn)),
+            "rebuild": bool(rebuild),
         },
     )

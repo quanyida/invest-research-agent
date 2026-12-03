@@ -64,6 +64,7 @@ class Settings:
     memory_gap_tolerance_turns: int
     memory_task_poll_seconds: float
     memory_task_lease_seconds: float
+    memory_backfill_scan_seconds: float
     memory_compaction_rewrite: bool
     memory_context_enabled: bool
     memory_context_max_tokens: int
@@ -205,6 +206,9 @@ def get_settings() -> Settings:
         ),
         memory_task_lease_seconds=max(
             30.0, env_float("MEMORY_TASK_LEASE_SECONDS", 600.0)
+        ),
+        memory_backfill_scan_seconds=max(
+            0.0, env_float("MEMORY_BACKFILL_SCAN_SECONDS", 120.0)
         ),
         memory_compaction_rewrite=env_bool("MEMORY_COMPACTION_REWRITE", True),
         memory_context_enabled=env_bool("MEMORY_CONTEXT_ENABLED", True),

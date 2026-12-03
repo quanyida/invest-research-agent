@@ -41,6 +41,7 @@ from agent_service.memory.history_context import (
     segment_summary_body,
     split_history,
     summary_body,
+    summary_covered_turn,
     summary_range,
     topic_summary_body,
     trim_context_before_turn,
@@ -223,6 +224,22 @@ def _timeout_fallback(
 
 
 
+def _compaction_snapshot(ctx: Any) -> str:
+    """压缩快照：只写会话总览，并带上覆盖轮次头。
+
+    结构化条目每轮从数据库注入，固化进 ``state.summary`` 会让旧条目盖过后来
+    的更新；总览是滚动更新的历史脉络，适合作为压缩后的长期段落。轮次头让
+    ``summary_covered_turn`` 能算出快照覆盖到哪一轮，后续注入据此去重。
+    """
+    body = str(getattr(ctx, "memory_overview_block", "") or "").strip()
+    if not body:
+        return ""
+    covered = max(0, int(getattr(ctx, "memory_overview_covered_turn", 0) or 0))
+    if covered <= 0:
+        return body
+    return wrap_summary(body, [{"turn": 1}, {"turn": covered}])
+
+
 def _invalidate_summary_derived_memory(
     tenant_id: Any,
     user_id: Any,
@@ -339,7 +356,8 @@ class AgentScopeRunner:
         else:
             skill_paths = [str(path) for path in selected if str(path).strip()]
         tools = list(create_tools(ctx))
-        if bool(getattr(ctx, "memory_suppressed", False)):
+        # 历史召回入口常驻：记忆块只装当前问题相关的筛选项，早期依据要靠它取。
+        if not any(str(getattr(tool, "name", "")) == "memory_search" for tool in tools):
             from agent_service.tools.memory_search import MemorySearchTool
 
             tools.append(MemorySearchTool(ctx))
@@ -1547,20 +1565,16 @@ class AgentScopeRunner:
     ) -> Any:
         """按当前问题与 Token 预算组装注入上下文（同步，调用方放线程）。
 
-        互斥开关：``state.summary`` 非空说明框架已经压缩过，此时总览与条目
-        由 summary 承载，system 不再注入任何业务记忆——否则同一份历史会在
-        prompt 里出现两遍。压缩后的细粒度内容改由 ``memory_search`` 按需取。
+        Compaction 与业务记忆解耦：``state.summary`` 只表示框架压缩过的短期
+        上下文，不再决定业务记忆是否注入。每轮都按数据库最新状态组装，压缩
+        快照已叙述到的轮次（``covered_through``）由 builder 过滤掉，避免同一
+        段历史在 prompt 里出现两遍；快照之后的新条目、新话题仍然注入。
         """
         settings = self.settings
-        if str(state_summary_text(state) or "").strip():
-            return BuiltMemoryContext(
-                block="",
-                stats={
-                    "status": "suppressed",
-                    "reason": "summary_present",
-                    "estimated_tokens": 0,
-                },
-            )
+        covered_through = max(
+            summary_through(state),
+            summary_covered_turn(state_summary_text(state)),
+        )
         recent_limit = max(1, int(getattr(settings, "history_turns", 3)))
         recent_turns = turns_from_context(state.context, current_turn=0)
         recent_text = ""
@@ -1684,25 +1698,38 @@ class AgentScopeRunner:
         # 总览优先读独立表（worker 异步刷新，是最新版本），
         # 表里没有才回退到 AgentState 里的旧总览。
         overview_body = ""
+        overview_covered = 0
+        memory_dirty = False
         try:
             from agent_service.memory import overview_store
+            from agent_service.memory import cursor as cursor_store
             from agent_service.infrastructure.database.session import (
                 agent_tenant_scope,
             )
 
             with agent_tenant_scope(run.tenant_id, run.user_id) as db:
                 row = overview_store.get_overview(db, run.conversation_id)
+                cursor_row = cursor_store.get_cursor(db, run.conversation_id)
             if row:
                 overview_body = str(row.get("body") or "").strip()
+                overview_covered = int(row.get("covered_turn") or 0)
+            # DIRTY：有消息被删/改，记忆还没重算完。总览可能跨过被删轮次，
+            # 这段时间不注入；条目与段本身只读 ACTIVE，已由查询过滤。
+            if cursor_row is not None and cursor_row.status == "DIRTY":
+                memory_dirty = True
+                overview_body = ""
+                overview_covered = 0
         except Exception:
             logger.exception(
                 "overview load failed for conversation %s",
                 run.conversation_id,
             )
-        if not overview_body:
+        if not overview_body and not memory_dirty:
             overview_body = summary_body(state_summary_text(state)).strip()
+            # 这里回退的是压缩快照自身的正文，覆盖范围就是快照覆盖范围。
+            overview_covered = covered_through
 
-        return build_memory_context(
+        built = build_memory_context(
             question=str(getattr(run, "question", "") or ""),
             overview=overview_body,
             items=items,
@@ -1712,7 +1739,11 @@ class AgentScopeRunner:
             include_summary_derived=include_summary_derived,
             segment_loader=segment_loader,
             history_recall=history_recall,
+            covered_through=covered_through,
+            overview_covered_turn=overview_covered,
         )
+        built.stats["memory_dirty"] = memory_dirty
+        return built
 
     async def _refresh_overview(
         self,
@@ -2566,6 +2597,14 @@ class AgentScopeRunner:
             else:
                 memory_context_ok = True
                 ctx.memory_context_block = built.block
+                # Compaction 的快照只用总览部分：结构化条目每轮从数据库注入，
+                # 固化进 summary 会让旧条目盖过后来的更新。
+                ctx.memory_overview_block = str(
+                    built.stats.get("overview_block") or ""
+                )
+                ctx.memory_overview_covered_turn = int(
+                    built.stats.get("overview_covered_turn") or 0
+                )
                 memory_context_stats = built.stats
                 structured_memory = {
                     "status": str(built.stats.get("status", "ok")),
@@ -2589,11 +2628,9 @@ class AgentScopeRunner:
             ctx.memory_items_block = str(
                 structured_memory.pop("block", "") or ""
             )
-        # 互斥开关：summary 非空 = 已压缩，system 不再注入任何业务记忆，
-        # 细节改走 memory_search。
-        ctx.memory_suppressed = bool(
-            str(state_summary_text(state) or "").strip()
-        )
+        # 业务记忆不再随 summary 一起被整体抑制：压缩只影响短期上下文，
+        # 长期记忆每轮按最新数据库状态组装（去重由 covered_through 完成）。
+        ctx.memory_suppressed = False
 
         meta: dict[str, Any] = {
             "engine": "agentscope",
@@ -2671,9 +2708,7 @@ class AgentScopeRunner:
             ctx.budget.convergence_seconds or CONVERGENCE_SECONDS,
         )
         compaction = CompactionMiddleware(
-            block_provider=lambda: str(
-                getattr(ctx, "memory_context_block", "") or ""
-            ),
+            block_provider=lambda: _compaction_snapshot(ctx),
             enabled=bool(
                 getattr(self.settings, "memory_compaction_rewrite", False)
             ),

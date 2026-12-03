@@ -18,7 +18,10 @@ from sqlalchemy.exc import IntegrityError
 from agent_service.infrastructure.queue import run_queue
 from agent_service.sse.gateway import _replay_run, _resolve_cursor
 from agent_service.core.config import get_settings
-from agent_service.infrastructure.database.session import agent_tenant_scope as tenant_scope
+from agent_service.infrastructure.database.session import (
+    agent_session_scope,
+    agent_tenant_scope as tenant_scope,
+)
 from packages.contracts import (
     EvidenceList,
     EvidenceRecord,
@@ -282,3 +285,82 @@ async def run_events_for_message(
         media_type="text/event-stream",
         headers=_SSE_HEADERS,
     )
+
+
+@router.get("/memory/metrics")
+def memory_metrics(request: Request) -> dict[str, Any]:
+    """记忆队列积压、Worker 计数与落后会话（只读，供运维/自检使用）。"""
+    _scope(request)
+    from agent_service.memory import metrics as memory_metrics_module
+
+    with agent_session_scope() as db:
+        queue = memory_metrics_module.queue_metrics(db)
+        lagging = memory_metrics_module.conversations_behind(db, limit=20)
+    return {
+        "queue": queue,
+        "worker": memory_metrics_module.COUNTERS.as_dict(),
+        "lagging": lagging,
+    }
+
+
+@router.post("/memory/invalidate")
+async def invalidate_memory(
+    request: Request,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    """消息删除/修改后通知记忆失效，并把重算任务投回队列。
+
+    调用方是持有删除语义的一侧（API 的删除接口、人工修复脚本）。删除接口
+    本身还没实现，接入点见 docs 第七节：删除事务提交后调用这里，带上
+    ``message_ids`` 和（更可靠的）``turns``。
+    """
+    tenant_id, user_id = _scope(request)
+    from agent_service.memory import cursor as cursor_store
+    from agent_service.memory import invalidation
+
+    try:
+        conversation_id = uuid.UUID(str(payload.get("conversation_id")))
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "BAD_CONVERSATION", "message": "缺少会话标识"},
+        )
+    try:
+        message_ids = list(payload.get("message_ids") or [])
+        turns = list(payload.get("turns") or [])
+        reason = str(payload.get("reason") or "message_deleted")
+    except TypeError:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "BAD_PAYLOAD", "message": "message_ids/turns 必须是列表"},
+        )
+    if not message_ids and not turns:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "BAD_PAYLOAD",
+                "message": "message_ids 与 turns 至少给一个",
+            },
+        )
+
+    def _run() -> dict[str, Any]:
+        with tenant_scope(tenant_id, user_id) as db:
+            result = invalidation.invalidate_memory(
+                db,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                conversation_id=conversation_id,
+                message_ids=message_ids,
+                turns=turns,
+                reason=reason,
+            )
+            cursor_store.enqueue_task(
+                db,
+                tenant_id,
+                user_id,
+                conversation_id,
+                int(result.turns[-1]) if result.turns else 0,
+            )
+        return result.as_dict()
+
+    return await asyncio.to_thread(_run)

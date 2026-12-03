@@ -89,10 +89,13 @@ class HistoryClient:
         cursor: uuid.UUID | None,
         page_size: int,
         exclude_request_id: uuid.UUID | None,
+        after_turn: int | None = None,
     ) -> HistoryPage:
         params: dict[str, Any] = {"limit": int(page_size)}
         if cursor is not None:
             params["after_message_id"] = str(cursor)
+        if after_turn is not None:
+            params["after_turn"] = max(0, int(after_turn))
         if exclude_request_id is not None:
             params["exclude_request_id"] = str(exclude_request_id)
         response = http.get(
@@ -117,9 +120,15 @@ class HistoryClient:
         conversation_id: uuid.UUID,
         *,
         exclude_request_id: uuid.UUID | None = None,
+        after_turn: int | None = None,
         page_size: int = PAGE_SIZE,
         max_pages: int = MAX_PAGES,
     ) -> HistoryFetchResult:
+        """分页导出历史；``after_turn`` 非空时只取轮次更大的消息。
+
+        轮次作为增量边界保证一轮的两条消息同时进入或同时不进入结果集；
+        ``after_message_id`` 只承担页内翻页。
+        """
         rows: list[dict[str, Any]] = []
         cursor: uuid.UUID | None = None
         pages = 0
@@ -136,6 +145,7 @@ class HistoryClient:
                     cursor,
                     page_size,
                     exclude_request_id,
+                    after_turn,
                 )
                 pages += 1
                 rows.extend(_row(item) for item in page.items)
@@ -177,6 +187,7 @@ def fetch_history_rows(
     conversation_id: uuid.UUID,
     *,
     exclude_request_id: uuid.UUID | None = None,
+    after_turn: int | None = None,
     max_pages: int = MAX_PAGES,
     settings: Settings | None = None,
 ) -> HistoryFetchResult:
@@ -185,6 +196,7 @@ def fetch_history_rows(
         user_id,
         conversation_id,
         exclude_request_id=exclude_request_id,
+        after_turn=after_turn,
         max_pages=max_pages,
     )
 

@@ -317,11 +317,7 @@ def build_agent_system_prompt(ctx: Any) -> str:
     memory_block = str(getattr(ctx, "memory_items_block", "") or "").strip()
     context_block = str(getattr(ctx, "memory_context_block", "") or "").strip()
     memory_section = ""
-    if bool(getattr(ctx, "memory_suppressed", False)):
-        # 已压缩：总览与条目由 state.summary 承载，system 不再放任何业务记忆，
-        # 避免同一份历史在 prompt 里出现两遍。细节走 memory_search。
-        memory_section = ""
-    elif context_block:
+    if context_block:
         memory_section = (
             "\n\n【会话记忆（按当前问题筛选）】\n"
             + context_block
