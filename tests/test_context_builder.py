@@ -179,7 +179,9 @@ def test_zero_topic_budget_drops_topics():
     assert built.block == ""
 
 def test_total_budget_clips_overview():
-    budget = MemoryBudget(max_total_tokens=120, overview_tokens=120)
+    # 新格式要预留 <business_memory_context> 外壳（约 140 token），
+    # 因此这里给 300 token 总预算，确保 overview 仍会进入并被裁剪。
+    budget = MemoryBudget(max_total_tokens=300, overview_tokens=300)
 
     built = build_memory_context(
         question="q",
@@ -189,7 +191,7 @@ def test_total_budget_clips_overview():
 
     assert built.stats["overview_clipped"] is True
     assert built.stats["truncated_by_budget"] is True
-    assert built.stats["estimated_tokens"] <= 150
+    assert built.stats["estimated_tokens"] <= 330
     assert "…" in built.block
 
 def test_recent_text_reserves_budget():

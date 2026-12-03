@@ -14,7 +14,11 @@ import re
 from dataclasses import dataclass, field, replace as dataclass_replace
 from typing import Any, Callable, Iterable
 
+from agent_service.memory.context_formatter import format_memory_context
 from agent_service.memory.memory_items import (
+    MAX_INJECT_ITEM_CHARS,
+    MEMORY_ITEM_KINDS,
+    clip_injected_text,
     injected_dedupe_key,
     KIND_CONCLUSION,
     KIND_DECISION,
@@ -28,6 +32,13 @@ from agent_service.memory.memory_items import (
 _CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 _WORD_RE = re.compile(r"[A-Za-z0-9_]{2,}")
 _MARKUP_RE = re.compile(r"[#>*`\-\s]+")
+
+# XML 标签与缩进带来的固定 token 开销（估算用，宁可略高）。
+_MEMORY_TAG_OVERHEAD_TOKENS = 14
+
+# <business_memory_context> 外壳（description + 外层标签）的固定成本：
+# 它每轮都要输出，必须先占住总预算，否则记忆部分会把总预算撑破。
+_CONTEXT_SHELL_TOKENS = 150
 
 @dataclass(frozen=True)
 class MemoryBudget:
@@ -185,6 +196,77 @@ def select_segments(
     ]
     return selected, dropped
 
+def _select_items(
+    items: list[dict[str, Any]],
+    *,
+    max_items: int,
+    token_budget: int,
+    include_summary_derived: bool,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """按预算挑选可注入的结构化条目，返回"选中行"而不是成品文本。
+
+    与 ``render_memory_block`` 的区别：这里为 XML 逐条渲染服务，保留每条
+    的元数据；筛选规则（ACTIVE / kind 白名单 / 去重 / 摘要派生过滤）保持一致。
+    """
+    stats: dict[str, Any] = {
+        "injected_count": 0,
+        "truncated": False,
+        "dropped": [],
+        "active_count": 0,
+        "skipped_summary_derived": 0,
+    }
+    if token_budget <= 0 or max_items <= 0:
+        stats["truncated"] = bool(items)
+        stats["dropped"] = list(items or [])
+        return [], stats
+
+    used_tokens = 0
+    seen: set[str] = set()
+    selected: list[dict[str, Any]] = []
+    for item in items or []:
+        status = str(item.get("status") or "ACTIVE").upper()
+        if status != "ACTIVE":
+            stats["dropped"].append(item)
+            continue
+        stats["active_count"] += 1
+        if not include_summary_derived and item.get("source_summary_version") is not None:
+            stats["skipped_summary_derived"] += 1
+            stats["dropped"].append(item)
+            continue
+        kind = str(item.get("kind") or "")
+        if kind not in MEMORY_ITEM_KINDS:
+            continue
+        content = clip_injected_text(str(item.get("content") or ""), MAX_INJECT_ITEM_CHARS)
+        if not content:
+            continue
+        key = injected_dedupe_key({**item, "kind": kind, "content": content})
+        if key in seen:
+            stats["dropped"].append(item)
+            continue
+        seen.add(key)
+        if len(selected) >= max_items:
+            stats["truncated"] = True
+            stats["dropped"].append(item)
+            continue
+        # 预算按 token 计，并预留每条 <memory ...> 的标签成本，
+        # 避免 CJK 文本用"字符≈token/2"近似时整体超出总预算。
+        remaining = token_budget - used_tokens - _MEMORY_TAG_OVERHEAD_TOKENS
+        if remaining <= 8:
+            stats["truncated"] = True
+            stats["dropped"].append(item)
+            continue
+        content, clipped = _clip_to_tokens(content, remaining)
+        if clipped:
+            stats["truncated"] = True
+        if not content:
+            stats["dropped"].append(item)
+            continue
+        used_tokens += estimate_tokens(content) + _MEMORY_TAG_OVERHEAD_TOKENS
+        selected.append({**item, "kind": kind, "content": content, "status": "ACTIVE"})
+    stats["injected_count"] = len(selected)
+    return selected, stats
+
+
 def _render_items(
     items: list[dict[str, Any]],
     *,
@@ -320,8 +402,12 @@ def build_memory_context(
         "history_recall_status": "skipped",
         "recent_turns_in_context": 0,
     }
-    remaining = max(0, int(limits.max_total_tokens))
-    sections: list[str] = []
+    remaining = max(0, int(limits.max_total_tokens) - _CONTEXT_SHELL_TOKENS)
+    overview_text = ""
+    chosen_items: list[dict[str, Any]] = []
+    chosen_topics: list[dict[str, Any]] = []
+    chosen_segments: list[dict[str, Any]] = []
+    recall_text = ""
 
     overview_body = str(overview or "").strip()
     overview_skipped = ""
@@ -334,7 +420,7 @@ def build_memory_context(
             overview_body, min(int(limits.overview_tokens), remaining)
         )
         if text:
-            sections.append("【会话总览】\n" + text)
+            overview_text = text
             used = estimate_tokens(text)
             stats["overview_tokens"] = used
             stats["overview_block"] = text
@@ -349,18 +435,22 @@ def build_memory_context(
     item_rows = [dict(item) for item in items or []]
     if item_rows and remaining > 0:
         item_limit = min(int(limits.items_tokens), remaining)
-        block, item_stats = _render_items(
+        selected_items, item_stats = _select_items(
             item_rows,
             max_items=int(limits.max_items),
             token_budget=item_limit,
             include_summary_derived=include_summary_derived,
         )
-        if block:
-            used = estimate_tokens(block)
-            sections.append("【结构化记忆（仅 ACTIVE）】\n" + block)
+        if selected_items:
+            used = sum(
+                estimate_tokens(str(row.get("content") or ""))
+                + _MEMORY_TAG_OVERHEAD_TOKENS
+                for row in selected_items
+            )
             stats["items_tokens"] = used
-            stats["injected_items"] = int(item_stats.get("injected_count") or 0)
+            stats["injected_items"] = len(selected_items)
             remaining -= used
+            chosen_items.extend(selected_items)
         dropped = list(item_stats.get("dropped") or [])
         stats["dropped_items"] = [_item_brief(item) for item in dropped]
         if dropped and any(
@@ -395,7 +485,6 @@ def build_memory_context(
         max_topics=int(limits.max_topics),
         preserve_order=pre_ranked,
     )
-    topic_rows: list[str] = []
     topic_budget = min(int(limits.topics_tokens), remaining)
     topic_used = 0
     selected_topic_rows: list[dict[str, Any]] = []
@@ -406,14 +495,14 @@ def build_memory_context(
             skipped_covered_topics += 1
             stats["covered_topics_skipped"] = skipped_covered_topics
             continue
-        rendered = _render_topic(topic)
-        cost = estimate_tokens(rendered)
+        body = str(topic.get("summary") or "").strip()
+        cost = estimate_tokens(body) + _MEMORY_TAG_OVERHEAD_TOKENS
         if topic_used + cost > topic_budget:
             dropped_topics.append({**topic, "relevance": topic.get("relevance", 0)})
             continue
-        topic_rows.append(rendered)
         topic_used += cost
         selected_topic_rows.append(topic)
+        chosen_topics.append({**topic, "summary": body, "status": "active"})
         stats["injected_topics"].append(
             {
                 "topic_index": topic.get("topic_index"),
@@ -422,8 +511,7 @@ def build_memory_context(
                 "relevance": topic.get("relevance"),
             }
         )
-    if topic_rows:
-        sections.append("【相关主题摘要】\n" + "\n\n".join(topic_rows))
+    if chosen_topics:
         stats["topics_tokens"] = topic_used
         remaining -= topic_used
     stats["dropped_topics"] = [
@@ -461,15 +549,14 @@ def build_memory_context(
     )
     segment_budget = min(int(limits.segments_tokens), remaining)
     segment_used = 0
-    rendered_segments: list[str] = []
     for segment in selected_segments:
-        rendered = _render_segment(segment)
-        cost = estimate_tokens(rendered)
+        body = str(segment.get("summary") or "").strip()
+        cost = estimate_tokens(body) + _MEMORY_TAG_OVERHEAD_TOKENS
         if segment_used + cost > segment_budget:
             dropped_segments.append({**segment, "relevance": segment.get("relevance", 0)})
             continue
-        rendered_segments.append(rendered)
         segment_used += cost
+        chosen_segments.append({**segment, "summary": body, "status": "active"})
         stats["injected_segments"].append(
             {
                 "segment_index": segment.get("segment_index"),
@@ -478,8 +565,7 @@ def build_memory_context(
                 "relevance": segment.get("relevance"),
             }
         )
-    if rendered_segments:
-        sections.append("【相关阶段摘要】\n" + "\n\n".join(rendered_segments))
+    if chosen_segments:
         stats["segments_tokens"] = segment_used
         remaining -= segment_used
     stats["dropped_segments"] = [
@@ -509,7 +595,7 @@ def build_memory_context(
                 budget_left = max(0, remaining)
                 text, clipped = _clip_to_tokens(recall_text, budget_left)
                 if text:
-                    sections.append("【定向历史召回】\n" + text)
+                    recall_text = text
                     used = estimate_tokens(text)
                     stats["history_recall_tokens"] = used
                     stats["history_recall_status"] = "ok"
@@ -521,7 +607,13 @@ def build_memory_context(
             else:
                 stats["history_recall_status"] = "empty"
 
-    block = "\n\n".join(section for section in sections if section.strip())
+    block = format_memory_context(
+        overview=overview_text,
+        items=chosen_items,
+        topics=chosen_topics,
+        segments=chosen_segments,
+        history_recall=recall_text,
+    )
     stats["estimated_tokens"] = estimate_tokens(block)
     stats["remaining_tokens"] = max(0, remaining)
     if stats["estimated_tokens"] <= 0:

@@ -115,7 +115,7 @@ def test_turns_after_compaction_reach_next_request():
 
     assert "北美客户追加订单" in built.block
     assert "汇率对毛利率" in built.block
-    assert "【相关阶段摘要】" in built.block
+    assert "<segment_summaries>" in built.block
     assert "中际旭创 800G 出货与毛利率复盘" in built.block
     assert built.stats["injected_segments"][0]["end_turn"] == 110
 

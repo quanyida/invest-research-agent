@@ -99,7 +99,7 @@ def injected_dedupe_key(item: dict[str, Any]) -> str:
     derived, so callers can map injected stats back to their input rows.
     """
     kind = str(item.get("kind") or "")
-    content = _clip_injected(str(item.get("content") or ""), MAX_INJECT_ITEM_CHARS)
+    content = clip_injected_text(str(item.get("content") or ""), MAX_INJECT_ITEM_CHARS)
     if not content:
         return ""
     return str(item.get("dedupe_key") or dedupe_key(kind, content))
@@ -356,7 +356,7 @@ DEFAULT_INJECT_MAX_CHARS = 1500
 MAX_INJECT_ITEM_CHARS = 400
 MEMORY_BLOCK_HEADER = "【结构化记忆（仅 ACTIVE，带来源锚点）】"
 
-def _clip_injected(text: str, limit: int) -> str:
+def clip_injected_text(text: str, limit: int) -> str:
     text = _normalize_content(text)
     if len(text) <= limit:
         return text
@@ -407,7 +407,7 @@ def render_memory_block(
         kind = str(item.get("kind") or "")
         if kind not in MEMORY_ITEM_KINDS:
             continue
-        content = _clip_injected(str(item.get("content") or ""), MAX_INJECT_ITEM_CHARS)
+        content = clip_injected_text(str(item.get("content") or ""), MAX_INJECT_ITEM_CHARS)
         if not content:
             continue
         key = injected_dedupe_key({**item, "kind": kind, "content": content})
