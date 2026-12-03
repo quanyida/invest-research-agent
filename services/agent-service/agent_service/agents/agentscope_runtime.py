@@ -121,8 +121,15 @@ from agent_service.memory.topic_summaries import (
 )
 from agent_service.memory.context_builder import (
     MemoryBudget,
+    build_context_from_retrieval,
     build_memory_context,
     relevance_score,
+)
+from agent_service.memory.retrieval import (
+    AUTO_SOURCE_TYPES,
+    SOURCE_ITEM,
+    RetrievalResult,
+    retrieve_memories,
 )
 from agent_service.agents.run_context import build_run_context, plan_payload
 from agent_service.agents.verify import (
@@ -1591,55 +1598,7 @@ class AgentScopeRunner:
         max_items = max(
             1, int(getattr(settings, "memory_items_max_items", 20))
         )
-        items: list[dict[str, Any]] = []
-        if include_summary_derived:
-            try:
-                items = self._load_active_items(
-                    run.tenant_id,
-                    run.user_id,
-                    run.conversation_id,
-                    max_items * 4,
-                )
-            except Exception:
-                logger.exception(
-                    "memory context item load failed for conversation %s",
-                    run.conversation_id,
-                )
-        topics = self._load_topic_rows(
-            run.tenant_id,
-            run.user_id,
-            run.conversation_id,
-            int(getattr(settings, "memory_context_topic_candidates", 40)),
-        )
-
-        def segment_loader(
-            selected: list[dict[str, Any]],
-        ) -> list[dict[str, Any]]:
-            indexes: set[int] = set()
-            for topic in selected or []:
-                start = int(topic.get("start_segment") or 0)
-                end = int(topic.get("end_segment") or 0)
-                if start > 0 and end >= start:
-                    indexes.update(range(start, end + 1))
-            if not indexes:
-                # 还没有主题摘要覆盖时，直接注入最近的阶段摘要：
-                # 否则 L1 只写不读，生成的摘要永远进不了上下文。
-                seg_turns = max(
-                    1, int(getattr(settings, "memory_segment_turns", 10))
-                )
-                latest = segment_through(state) // seg_turns
-                limit = max(
-                    1, int(getattr(settings, "memory_context_max_segments", 2))
-                )
-                if latest <= 0:
-                    return []
-                indexes = set(range(max(1, latest - limit + 1), latest + 1))
-            return self._load_segment_rows_by_index(
-                run.tenant_id,
-                run.user_id,
-                run.conversation_id,
-                indexes,
-            )
+        question = str(getattr(run, "question", "") or "")
 
         def history_recall(payload: dict[str, Any]) -> str:
             limit = int(getattr(settings, "memory_context_recall_turns", 6))
@@ -1729,20 +1688,77 @@ class AgentScopeRunner:
             # 这里回退的是压缩快照自身的正文，覆盖范围就是快照覆盖范围。
             overview_covered = covered_through
 
-        built = build_memory_context(
-            question=str(getattr(run, "question", "") or ""),
-            overview=overview_body,
-            items=items,
-            topics=topics,
+        # 统一检索引擎：与 memory_search 工具同一套关键词/实体解析、
+        # 候选召回、评分与去重逻辑；这里只额外传总览与历史兜底。
+        latest_turn = max(
+            0,
+            int(current_turn or 0) - 1,
+            int(segment_through(state) or 0),
+            covered_through,
+        )
+        if include_summary_derived:
+            source_types: tuple[str, ...] = AUTO_SOURCE_TYPES
+        else:
+            # 保留原语义：框架记忆不可用时，结构化条目整体不进上下文。
+            source_types = tuple(
+                source for source in AUTO_SOURCE_TYPES if source != SOURCE_ITEM
+            )
+        retrieval_result = RetrievalResult(
+            memories=[], retrieval_stats={"status": "skipped"}
+        )
+        try:
+            from agent_service.infrastructure.database.session import (
+                agent_tenant_scope,
+            )
+
+            with agent_tenant_scope(run.tenant_id, run.user_id) as db:
+                retrieval_result = retrieve_memories(
+                    db,
+                    conversation_id=run.conversation_id,
+                    query=question,
+                    tenant_id=run.tenant_id,
+                    user_id=run.user_id,
+                    source_types=source_types,
+                    top_k=max_items + int(budget.max_topics) + int(budget.max_segments) + 8,
+                    mode="auto",
+                    overview=overview_body or None,
+                    latest_turn=latest_turn,
+                    max_candidates_per_source=int(
+                        getattr(settings, "memory_context_topic_candidates", 40)
+                    ),
+                )
+        except Exception:
+            logger.exception(
+                "memory retrieval failed for conversation %s",
+                run.conversation_id,
+            )
+
+        built = build_context_from_retrieval(
+            result=retrieval_result,
+            question=question,
             recent_text=recent_text,
             budget=budget,
             include_summary_derived=include_summary_derived,
-            segment_loader=segment_loader,
-            history_recall=history_recall,
             covered_through=covered_through,
             overview_covered_turn=overview_covered,
+            history_recall=history_recall,
         )
         built.stats["memory_dirty"] = memory_dirty
+        logger.info(
+            "memory context conversation=%s stats=%s",
+            run.conversation_id,
+            {
+                key: built.stats.get(key)
+                for key in (
+                    "status",
+                    "estimated_tokens",
+                    "injected_items",
+                    "memory_dirty",
+                    "retrieval",
+                )
+                if key in built.stats
+            },
+        )
         return built
 
     async def _refresh_overview(

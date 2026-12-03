@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace as dataclass_replace
 from typing import Any, Callable, Iterable
 
 from agent_service.memory.memory_items import (
@@ -109,11 +109,21 @@ def select_topics(
     question: str,
     *,
     max_topics: int,
+    preserve_order: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Select relevant topics; always keep the latest valid topic as fallback."""
+    """Select relevant topics; always keep the latest valid topic as fallback.
+
+    ``preserve_order=True`` 表示候选已由统一检索引擎排好序：这里只做截断，
+    不再用本地关键词打分覆盖检索结果。
+    """
     rows = [dict(item) for item in topics or []]
     if not rows:
         return [], []
+    if preserve_order:
+        limit = max(0, int(max_topics))
+        selected = rows[:limit]
+        dropped = rows[limit:]
+        return selected, dropped
     scored: list[tuple[float, int, dict[str, Any]]] = []
     for row in rows:
         score = relevance_score(question, row.get("summary", ""))
@@ -143,10 +153,14 @@ def select_segments(
     question: str,
     *,
     max_segments: int,
+    preserve_order: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     rows = [dict(item) for item in segments or []]
     if not rows:
         return [], []
+    if preserve_order:
+        limit = max(0, int(max_segments))
+        return rows[:limit], rows[limit:]
     scored = [
         (
             relevance_score(question, row.get("summary", "")),
@@ -259,6 +273,7 @@ def build_memory_context(
     history_recall: Callable[[dict[str, Any]], str] | None = None,
     covered_through: int = 0,
     overview_covered_turn: int = 0,
+    pre_ranked: bool = False,
 ) -> BuiltMemoryContext:
     """Assemble the memory block under per-category and total token budgets.
 
@@ -375,7 +390,10 @@ def build_memory_context(
             stats["recent_clipped"] = True
 
     selected_topics, dropped_topics = select_topics(
-        topics, question, max_topics=int(limits.max_topics)
+        topics,
+        question,
+        max_topics=int(limits.max_topics),
+        preserve_order=pre_ranked,
     )
     topic_rows: list[str] = []
     topic_budget = min(int(limits.topics_tokens), remaining)
@@ -436,7 +454,10 @@ def build_memory_context(
         stats["covered_segments_skipped"] = len(segment_rows) - len(kept_segments)
         segment_rows = kept_segments
     selected_segments, dropped_segments = select_segments(
-        segment_rows, question, max_segments=int(limits.max_segments)
+        segment_rows,
+        question,
+        max_segments=int(limits.max_segments),
+        preserve_order=pre_ranked,
     )
     segment_budget = min(int(limits.segments_tokens), remaining)
     segment_used = 0
@@ -506,3 +527,88 @@ def build_memory_context(
     if stats["estimated_tokens"] <= 0:
         stats["status"] = "empty"
     return BuiltMemoryContext(block=block, stats=stats)
+
+
+def build_context_from_retrieval(
+    *,
+    result: Any,
+    question: str,
+    budget: MemoryBudget | None = None,
+    recent_text: str = "",
+    include_summary_derived: bool = True,
+    covered_through: int = 0,
+    overview_covered_turn: int = 0,
+    max_items: int | None = None,
+    history_recall: Callable[[dict[str, Any]], str] | None = None,
+) -> BuiltMemoryContext:
+    """把统一检索引擎的结果渲染成 system prompt 里的记忆块。
+
+    这里**不再做检索**：候选、排序、相关性过滤都已由
+    :mod:`agent_service.memory.retrieval` 完成，本函数只负责按类型拆包、
+    套用 token 预算并保留原有渲染格式，保证两条链路（自动注入与
+    ``memory_search``）看到同一份排序结果。
+
+    ``max_items`` 默认无限：条目条数由检索的 ``top_k`` 与预算共同约束，
+    避免渲染层再按 ``kind`` 顺序二次截断掉高分条目。
+    """
+    limits = budget or MemoryBudget()
+    memories = list(getattr(result, "memories", []) or [])
+    buckets: dict[str, list[Any]] = {}
+    for memory in memories:
+        buckets.setdefault(str(getattr(memory, "source_type", "")), []).append(memory)
+
+    overview = ""
+    for memory in buckets.get("overview", []):
+        overview = str(getattr(memory, "content", "") or "").strip()
+        if overview:
+            break
+
+    item_rows: list[dict[str, Any]] = []
+    for memory in buckets.get("structured_item", []):
+        meta = dict(getattr(memory, "metadata", {}) or {})
+        item_rows.append(
+            {
+                "kind": meta.get("kind"),
+                "content": getattr(memory, "content", ""),
+                "status": str(meta.get("status") or "ACTIVE"),
+                "confidence": getattr(memory, "confidence", None),
+                "importance": getattr(memory, "importance", None),
+                "source_turn": meta.get("source_turn"),
+                "source_summary_version": meta.get("source_summary_version"),
+                "dedupe_key": getattr(memory, "memory_id", ""),
+                "relevance": getattr(memory, "relevance_score", 0.0),
+            }
+        )
+
+    topic_rows = [
+        {**dict(getattr(memory, "metadata", {}) or {}),
+         "summary": getattr(memory, "content", ""),
+         "relevance": getattr(memory, "relevance_score", 0.0)}
+        for memory in buckets.get("topic_summary", [])
+    ]
+    segment_rows = [
+        {**dict(getattr(memory, "metadata", {}) or {}),
+         "summary": getattr(memory, "content", ""),
+         "relevance": getattr(memory, "relevance_score", 0.0)}
+        for memory in buckets.get("segment_summary", [])
+    ]
+
+    built = build_memory_context(
+        question=question,
+        overview=overview,
+        items=item_rows,
+        topics=topic_rows,
+        segments=segment_rows,
+        recent_text=recent_text,
+        budget=limits if max_items is None else dataclass_replace(limits, max_items=int(max_items)),
+        include_summary_derived=include_summary_derived,
+        covered_through=covered_through,
+        overview_covered_turn=overview_covered_turn,
+        history_recall=history_recall,
+        pre_ranked=True,
+    )
+    built.stats["retrieval"] = dict(getattr(result, "retrieval_stats", {}) or {})
+    built.stats["retrieval_selected"] = int(
+        getattr(result, "selected_count", 0) or len(memories)
+    )
+    return built
