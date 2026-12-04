@@ -9,23 +9,6 @@ from typing import Any
 
 from sqlalchemy import text
 
-from agent_service.memory.agent_state_store import save_state_in_session
-from agent_service.memory.item_extraction import extract_memory_items
-from agent_service.memory.llm_extraction import merge_drafts
-from agent_service.memory.memory_items import (
-    MemoryItemDraft,
-    invalidate_item_ids,
-    upsert_items,
-)
-from agent_service.memory.summary_segments import (
-    SummarySegmentDraft,
-    upsert_segments,
-)
-from agent_service.memory.topic_summaries import (
-    TopicSummaryDraft,
-    mark_topics_stale_for_segments,
-    upsert_topics,
-)
 from agent_service.infrastructure.database.session import agent_tenant_scope as tenant_scope
 from agent_service.infrastructure.database.models import Evidence, LlmCall, ToolCall
 from packages.tool_meta.channels import resolve_channel
@@ -161,182 +144,6 @@ def _tool_rows(
         )
     return rows
 
-def _write_memory_items(
-    db,
-    *,
-    tenant_id: uuid.UUID,
-    user_id: uuid.UUID,
-    conversation_id: uuid.UUID,
-    message_id: uuid.UUID,
-    run_id: uuid.UUID,
-    question: str,
-    answer: str,
-    status: str,
-    attempt: int,
-    memory_drafts: list[MemoryItemDraft] | None = None,
-    invalidate_ids: list[uuid.UUID] | None = None,
-) -> int:
-    """Best-effort structured memory write; never break the turn transaction.
-
-    ``memory_drafts`` 为 LLM 语义抽取结果；传入时与规则式候选按 dedupe_key
-    合并（LLM 优先），为 ``None`` 时退回纯规则抽取，保证旧调用路径可用。
-    """
-    if status not in {"done", "degraded"} or not (answer or "").strip():
-        return 0
-    try:
-        rule_drafts = extract_memory_items(
-            question,
-            answer,
-            run_id=run_id,
-            message_id=message_id,
-        )
-        drafts = (
-            rule_drafts
-            if memory_drafts is None
-            else merge_drafts(memory_drafts, rule_drafts)
-        )
-        if not drafts and not invalidate_ids:
-            return 0
-        written = 0
-        with db.begin_nested():
-            if drafts:
-                written += upsert_items(
-                    db,
-                    tenant_id,
-                    user_id,
-                    conversation_id,
-                    drafts,
-                    run_id=run_id,
-                )
-            if invalidate_ids:
-                written += invalidate_item_ids(
-                    db,
-                    conversation_id,
-                    invalidate_ids,
-                    "llm_invalidate",
-                )
-        return written
-    except Exception:
-        logger.exception(
-            "structured memory write failed for conversation %s run=%s attempt=%s",
-            conversation_id,
-            run_id,
-            attempt,
-        )
-        return 0
-
-
-def _write_segments(
-    db,
-    *,
-    tenant_id: uuid.UUID,
-    user_id: uuid.UUID,
-    conversation_id: uuid.UUID,
-    segments: list[SummarySegmentDraft] | None,
-) -> int:
-    """Best-effort segment summary write; segment failure must not fail the turn."""
-    if not segments:
-        return 0
-    try:
-        with db.begin_nested():
-            written = upsert_segments(
-                db,
-                tenant_id,
-                user_id,
-                conversation_id,
-                segments,
-            )
-            # L1 修订后立即标记受影响的上层主题；SQL 内部比对版本，
-            # 内容未变时为 0 行，天然幂等。
-            mark_topics_stale_for_segments(
-                db,
-                conversation_id,
-                [item.segment_index for item in segments],
-            )
-            return written
-    except Exception:
-        logger.exception(
-            "summary segment write failed for conversation %s segments=%s",
-            conversation_id,
-            [item.segment_index for item in segments],
-        )
-        return 0
-
-def _write_topics(
-    db,
-    *,
-    tenant_id: uuid.UUID,
-    user_id: uuid.UUID,
-    conversation_id: uuid.UUID,
-    topics: list[TopicSummaryDraft] | None,
-) -> int:
-    """Best-effort topic summary write; topic failure must not fail the turn."""
-    if not topics:
-        return 0
-    try:
-        with db.begin_nested():
-            return upsert_topics(
-                db,
-                tenant_id,
-                user_id,
-                conversation_id,
-                topics,
-            )
-    except Exception:
-        logger.exception(
-            "topic summary write failed for conversation %s topics=%s",
-            conversation_id,
-            [item.topic_index for item in topics],
-        )
-        return 0
-
-def _async_memory_write() -> bool:
-    from agent_service.core.config import get_settings
-
-    try:
-        return bool(get_settings().memory_async_write)
-    except Exception:
-        logger.exception("memory_async_write flag read failed; keeping sync path")
-        return False
-
-
-def _publish_memory_task(
-    db,
-    *,
-    tenant_id: uuid.UUID,
-    user_id: uuid.UUID,
-    conversation_id: uuid.UUID,
-    run_id: uuid.UUID,
-    status: str,
-) -> None:
-    """登记"该会话需要整理到第 N 轮"；与 run 终态同事务提交。
-
-    失败不阻塞回答：记忆整理是派生数据，下一轮 publish 会再次入队。
-    """
-    if status not in {"done", "degraded"}:
-        return
-    try:
-        turn = db.execute(
-            text("select turn from chat_runs where id = :id"),
-            {"id": str(run_id)},
-        ).scalar()
-        from agent_service.memory.task import publish_turn
-
-        publish_turn(
-            db,
-            tenant_id=tenant_id,
-            user_id=user_id,
-            conversation_id=conversation_id,
-            turn=int(turn or 0),
-        )
-    except Exception:
-        logger.exception(
-            "memory task publish failed for conversation %s run=%s",
-            conversation_id,
-            run_id,
-        )
-
-
 def persist_turn(
     *,
     tenant_id: uuid.UUID,
@@ -352,22 +159,16 @@ def persist_turn(
     tool_audits: list[dict[str, Any]],
     llm_audits: list[dict[str, Any]],
     usage: dict[str, Any],
-    agent_state: dict[str, Any] | None = None,
-    agent_state_version: int | None = None,
     elapsed_ms: int = 0,
     run_id: uuid.UUID | None = None,
     worker_id: str | None = None,
     attempt: int | None = None,
-    segments: list[SummarySegmentDraft] | None = None,
-    topics: list[TopicSummaryDraft] | None = None,
-    memory_drafts: list[MemoryItemDraft] | None = None,
-    memory_invalidate_ids: list[uuid.UUID] | None = None,
-) -> tuple[bool | None, bool]:
+) -> bool:
     """落一轮执行数据，并在同一事务里推进任务终态。
 
     阶段 3 起不再写 API 侧的 ``messages`` / ``conversations`` / ``usage_daily``：
     最终回答落进 ``run_results``，由 API Service 按 run_id 幂等回填。
-    ``question`` 仅用于结构化记忆抽取（如研究口径），不写入 run_results。
+    ``question`` 不写入 run_results，保留参数仅为兼容调用方签名。
     """
     token_prompt = sum(int(item.get("prompt_tokens") or 0) for item in llm_audits)
     token_completion = sum(int(item.get("completion_tokens") or 0) for item in llm_audits)
@@ -411,18 +212,6 @@ def persist_turn(
                     latency_ms=int(audit.get("latency_ms") or 0),
                     status=str(audit.get("status") or ""),
                 )
-            )
-
-        state_saved: bool | None = None
-        if agent_state is not None and agent_state_version is not None:
-            state_saved = save_state_in_session(
-                db,
-                tenant_id,
-                user_id,
-                conversation_id,
-                agent_state,
-                agent_state_version,
-                processed_message_id=message_id,
             )
 
         run_finalized = False
@@ -490,48 +279,9 @@ def persist_turn(
                         "meta": json.dumps(json_safe(meta or {}), ensure_ascii=False),
                     },
                 )
-                if _async_memory_write():
-                    # 对话线程零记忆写入：只登记水位并入队，生成交给 worker。
-                    _publish_memory_task(
-                        db,
-                        tenant_id=tenant_id,
-                        user_id=user_id,
-                        conversation_id=conversation_id,
-                        run_id=run_id,
-                        status=status,
-                    )
-                else:
-                    _write_segments(
-                        db,
-                        tenant_id=tenant_id,
-                        user_id=user_id,
-                        conversation_id=conversation_id,
-                        segments=segments,
-                    )
-                    _write_topics(
-                        db,
-                        tenant_id=tenant_id,
-                        user_id=user_id,
-                        conversation_id=conversation_id,
-                        topics=topics,
-                    )
-                    _write_memory_items(
-                        db,
-                        tenant_id=tenant_id,
-                        user_id=user_id,
-                        conversation_id=conversation_id,
-                        message_id=message_id,
-                        run_id=run_id,
-                        question=question,
-                        answer=answer,
-                        status=status,
-                        attempt=attempt,
-                        memory_drafts=memory_drafts,
-                        invalidate_ids=memory_invalidate_ids,
-                    )
             if not run_finalized:
                 raise RunFenced(
                     f"run {run_id} is not owned by worker {worker_id} (attempt {attempt})"
                 )
 
-    return state_saved, run_finalized
+    return run_finalized

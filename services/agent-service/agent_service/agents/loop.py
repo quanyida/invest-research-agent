@@ -664,7 +664,7 @@ class AgentLoop:
         }
 
         try:
-            _, run_finalized = persist_turn(
+            run_finalized = persist_turn(
                 tenant_id=run.tenant_id,
                 user_id=run.user_id,
                 conversation_id=run.conversation_id,

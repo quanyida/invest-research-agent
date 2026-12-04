@@ -111,22 +111,6 @@ if (info.label !== "异常" || info.dot !== "err") {{
     )
 
 
-def test_verify_line_hides_context_rebuild_notice():
-    source = _source()
-    renderer = "function renderVerifyLine" + _between(source, "function renderVerifyLine", "function appendMessage")
-    _run_js(
-        """
-function formatTurnRange(turns) { return turns.join("-"); }
-const body = new Node("div");
-renderVerifyLine({ body }, { meta: { agent_state_rebuilt: true, agent_state_summary_turns: [1, 2] } });
-if (textOf(body) !== "") throw new Error("context rebuild notice must not be displayed");
-renderVerifyLine({ body }, { meta: { agent_state_gap_turns: [2] } });
-if (textOf(body).indexOf("上下文缺失第 2 轮") < 0) throw new Error("context gap notice must remain visible");
-""",
-        extra=renderer,
-    )
-
-
 def test_conversation_list_hides_failure_previews():
     source = _source()
     renderer = (

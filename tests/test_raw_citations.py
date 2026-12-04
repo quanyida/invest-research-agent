@@ -3,7 +3,6 @@ import json
 from agentscope.message import Msg, TextBlock, ToolCallBlock, ToolResultBlock
 from agentscope.state import AgentState
 
-from agent_service.memory.agent_state_store import compact_agent_state
 from agent_service.agents.agentscope_runtime import AgentScopeRunner
 from agent_service.agents.answer_guard import guard_answer, verify_payload
 from agent_service.agents.context import history_text
@@ -130,39 +129,6 @@ def test_history_messages_remove_stale_citations():
     assert len(messages) == 2
     assert "[E13-2]" not in messages[1].get_text_content()
     assert "包括 A、B" in messages[1].get_text_content()
-
-
-def test_compact_state_removes_citations_from_saved_assistant_text():
-    state = AgentState(session_id="conversation")
-    state.context.append(
-        Msg(
-            name="user",
-            role="user",
-            content=[TextBlock(text="上面的营销服务具体包括哪些")],
-        )
-    )
-    state.context.append(
-        Msg(
-            name="assistant",
-            role="assistant",
-            content=[
-                ToolCallBlock(id="t1", name="ifind_news_search", input="{}"),
-                ToolResultBlock(
-                    id="t1",
-                    name="ifind_news_search",
-                    output="RAW" * 1000,
-                    state="success",
-                ),
-                TextBlock(text="结论：营销服务包括 A、B [E13-2]。"),
-            ],
-        )
-    )
-
-    compact_agent_state(state)
-
-    saved = state.context[-1].get_text_content()
-    assert "营销服务包括 A、B" in saved
-    assert "[E13-2]" not in saved
 
 
 def test_web_search_results_are_split_into_independent_evidence():

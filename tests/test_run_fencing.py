@@ -128,7 +128,7 @@ async def test_fenced_run_leaves_message_and_events_untouched(monkeypatch):
     assert events == []
     assert finishes == []
 
-def test_fenced_persist_rolls_back_state_write(monkeypatch):
+def test_fenced_persist_rolls_back_run_results_write(monkeypatch):
     fake = _FakeSession(run_rowcount=0)
     outcome = {"committed": False, "rolled_back": False}
 
@@ -158,8 +158,6 @@ def test_fenced_persist_rolls_back_state_write(monkeypatch):
             tool_audits=[],
             llm_audits=[],
             usage={},
-            agent_state={"schema_version": 1, "state": {}},
-            agent_state_version=4,
             run_id=RUN,
             worker_id="worker-a",
             attempt=1,
@@ -167,7 +165,6 @@ def test_fenced_persist_rolls_back_state_write(monkeypatch):
 
     assert outcome["committed"] is False
     assert outcome["rolled_back"] is True
-    assert any(
-        "insert into conversation_memories" in sql.lower()
-        for sql in fake.executed
-    ), "状态写入必须与任务终态在同一事务，被 fence 时一起回滚"
+    assert not any(
+        "insert into run_results" in sql.lower() for sql in fake.executed
+    ), "被 fence 时不能写 run_results"

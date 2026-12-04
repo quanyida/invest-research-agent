@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""记忆重建只通过内部历史接口取数，失败才回退到 run.history。"""
+"""无状态上下文装配：只通过内部历史接口取数，失败才回退到 run.history。"""
 from __future__ import annotations
 
 import asyncio
@@ -21,7 +21,7 @@ def _run(history=None):
 
 def _runner():
     runner = object.__new__(agentscope_runtime.AgentScopeRunner)
-    runner.settings = SimpleNamespace(history_turns=3, agent_state_save=True)
+    runner.settings = SimpleNamespace(history_turns=3)
     return runner
 
 
@@ -40,7 +40,7 @@ def _texts(messages):
     ]
 
 
-def test_rebuild_state_uses_api_history(monkeypatch):
+def test_load_history_context_uses_api_history(monkeypatch):
     turns = [
         {
             'turn': 1,
@@ -57,24 +57,22 @@ def test_rebuild_state_uses_api_history(monkeypatch):
 
     monkeypatch.setattr(agentscope_runtime, 'load_history_turns', fake_load)
 
-    summary, messages, info = asyncio.run(
-        _runner()._rebuild_state(_run(), _ctx(), [])
-    )
+    messages, info = asyncio.run(_runner()._load_history_context(_run(), _ctx()))
 
-    assert summary == ''
     assert info['history_source'] == 'api'
+    assert info['recent_turns'] == [1]
     assert _texts(messages) == ['上轮问题', '上轮回答']
     assert seen['kwargs']['settings'] is not None
 
 
-def test_rebuild_state_falls_back_to_run_history_when_api_fails(monkeypatch):
+def test_load_history_context_falls_back_to_run_history_when_api_fails(monkeypatch):
     def boom(*_args, **_kwargs):
         raise RuntimeError('history service down')
 
     monkeypatch.setattr(agentscope_runtime, 'load_history_turns', boom)
 
-    summary, messages, info = asyncio.run(
-        _runner()._rebuild_state(
+    messages, info = asyncio.run(
+        _runner()._load_history_context(
             _run(
                 [
                     {'role': 'user', 'content': '旧问题'},
@@ -82,10 +80,26 @@ def test_rebuild_state_falls_back_to_run_history_when_api_fails(monkeypatch):
                 ]
             ),
             _ctx(),
-            [],
         )
     )
 
-    assert summary == ''
     assert info['history_source'] == 'run_history'
     assert _texts(messages) == ['旧问题', '旧回答']
+
+
+def test_load_history_context_keeps_only_recent_window(monkeypatch):
+    turns = [
+        {'turn': index, 'question': f'Q{index}', 'answer': f'A{index}'}
+        for index in range(1, 9)
+    ]
+
+    monkeypatch.setattr(
+        agentscope_runtime, 'load_history_turns', lambda *a, **k: turns
+    )
+
+    messages, info = asyncio.run(_runner()._load_history_context(_run(), _ctx()))
+
+    # history_turns=3，只回灌最近 3 轮，早期轮次不再生成业务摘要
+    assert info['recent_turns'] == [6, 7, 8]
+    assert _texts(messages)[0] == 'Q6'
+    assert _texts(messages)[-1] == 'A8'

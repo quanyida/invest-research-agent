@@ -14,7 +14,7 @@
 | `tenants` | 租户 | FORCE |
 | `users` | 用户 | FORCE |
 | `sessions` | 登录会话令牌（按 token_hash 策略） | FORCE |
-| `conversations` | 会话（含列表摘要列 `last_message_preview` / `message_count`；`agent_state*` 仅保留历史回填） | FORCE |
+| `conversations` | 会话（含列表摘要列 `last_message_preview` / `message_count`） | FORCE |
 | `messages` | 用户/助手消息（最终回答正文、status、`request_id`、`updated_at`） | FORCE |
 | `feedback` | 用户反馈 | FORCE |
 | `usage_daily` | 每日用量（提问/工具/LLM/token，token 与延迟为 bigint） | FORCE |
@@ -28,23 +28,19 @@
 `messages.meta` / `messages.status`；`run_id` 只保存在 Agent DB，公开输出会过滤历史残留。
 
 Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/conversations/{id}/history`
-导出接口按需分页获取；只在记忆初始化/损坏重建时调用。
+导出接口按需分页获取；每轮组装上下文时调用，只取最近 `HISTORY_TURNS` 轮。
 
 ### Agent DB：`invest_agent`
 
 - 连接账号：`invest_agent`（只能连 `invest_agent`）
 - Engine / Session：`agent_service/infrastructure/database/session.py::agent_engine` / `AgentSessionLocal`
 - ORM Base：`agent_service/infrastructure/database/models.py::AgentBase`
-- 迁移：`infra/sql/agent/001…015`（010 为 `run_events` 通知触发器，011 为按消息查最新 run 的索引，012 为结构化记忆条目表，013 为阶段摘要 L1，014 为记忆条目 `importance`，015 为主题阶段摘要 L2）
+- 迁移：`infra/sql/agent/001…011`（010 为 `run_events` 通知触发器，011 为按消息查最新 run 的索引）
 
 | 表 | 说明 | 实现 | RLS |
 |---|---|---|---|
 | `chat_runs` | Run + 队列（lease/attempt/worker_id/run_type/request_id/`question`/`turn`） | 原生 SQL（`run_queue.py`） | 无（查询必须显式带 `tenant_id`） |
 | `session_events` | 执行事件（delta/snapshot/tool/evidence/verify/usage/done/error，含 `expires_at`）；插入提交时触发器 `pg_notify('run_events', run_id)` | 原生 SQL | FORCE |
-| `conversation_memories` | 会话记忆 / AgentState（`agent_state`、版本、`last_processed_message_id`） | 原生 SQL（`agent_state_store.py`） | FORCE |
-| `conversation_summary_segments` | L1 阶段摘要（`segment_index`、轮次范围、`summary_version`、来源消息/run） | 原生 SQL（`summary_segments.py`） | FORCE |
-| `conversation_memory_items` | 结构化长期记忆条目（hypothesis/conclusion/scope/open_question/decision，含状态、来源锚点与 `dedupe_key`） | 原生 SQL（`memory_items.py`） | FORCE |
-| `conversation_topic_summaries` | L2 主题阶段摘要（`topic_index`、L1 范围、来源版本、`needs_rebuild`） | 原生 SQL（`topic_summaries.py`） | FORCE |
 | `run_results` | 终态最终结果（answer / usage / meta / turn / artifact_id） | 原生 SQL（`persist.py`） | FORCE |
 | `evidence` | 证据 | ORM / 原生写入 | FORCE |
 | `tool_calls` | 工具调用审计 | ORM | FORCE |
@@ -60,20 +56,9 @@ Agent DB 的 10 张业务表**没有任何外键**：`conversation_id` / `messag
 - ✅ 跨库外键已移除：`tool_calls` / `llm_calls` / `evidence` 只保留 `tenant_id/user_id/message_id`
   冗余列；测试断言 Agent 迁移中 `foreign key` 出现次数为 0。
 - ✅ 队列/事件仍由原生 SQL 维护（不在 ORM Base 内），但已整体归入 Agent DB。
-- ✅ 记忆写入 `conversation_memories`；`conversations.agent_state*` 仅为迁移兼容列，Agent 不再读写。
 - ✅ 结果写入 `run_results`，由 API 按 `message_id` 查询最新尝试并幂等回填；`run_id` 只留在 Agent DB。
 - ✅ 目录已拆到 `services/api-service` 与 `services/agent-service`；旧的共享 `app/` 包已删除，
   由 `tests/test_architecture_boundaries.py` 守护边界。
-
-### 记忆写入一致性规则（阶段 2 增量 C）
-
-1. 重建成功前状态只在内存中；写库仍走 `agent_state_version` 条件 upsert，成功才替换正式记忆。
-2. 历史导出或摘要失败时：有旧记忆（version>0）则本轮不写、保留旧 `agent_state`；无旧记忆则写入
-   `agent_state_rebuild_pending`，下一轮强制重试。
-3. 同一 `conversation_id` 并发执行时按版本乐观提交：先提交者生效，冲突方返回 `agent_state_conflict`，
-   其轮次由 `detect_gap` 在后续轮次触发重建。第一版不引入会话级分布式锁。
-4. 任务终态、证据与记忆写入在同一事务；旧 attempt 被 fencing 拒绝时整体回滚，包括记忆更新。
-5. 三级摘要 v3：L1 按窗口独立落库；L2 以 `(conversation_id, topic_index)` 唯一约束幂等 upsert；L1 修订与受影响 L2 的 `needs_rebuild` 标记在同一 SAVEPOINT；L2 重建只覆盖正文，不删除子摘要；L2 失败不推进 `agent_state_topic_through_segment`。
 
 ### 结果交付与回填（阶段 3）
 
@@ -138,6 +123,6 @@ Agent DB 的 10 张业务表**没有任何外键**：`conversation_id` / `messag
 - 源库默认 `DATABASE_URL`，只读 + `repeatable read` 快照；
 - API 表：`tenants/users/sessions/conversations/messages/feedback/usage_daily`；
 - Agent 表：`chat_runs/session_events/evidence/tool_calls/llm_calls`，并由旧数据推导
-  `conversation_memories` / `run_results`；
+  `run_results`；
 - 插入全部 `on conflict do nothing`，可重复执行；迁移窗口内临时 `no force` RLS，结束恢复 `force`；
 - 迁移后修正 `session_events.id` 序列，并按 `messages` 回填 `chat_runs.question/turn`。

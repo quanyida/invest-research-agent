@@ -644,14 +644,6 @@
         lines.push("核对未通过" + (verify.issues && verify.issues.length ? " · " + verify.issues[0] : ""));
       }
     }
-    const gapTurns = Array.isArray(meta.agent_state_gap_turns)
-      ? meta.agent_state_gap_turns
-      : [];
-    if (gapTurns.length) {
-      lines.push(
-        "上下文缺失第 " + gapTurns.join("、") + " 轮 · 相关追问可能无法回溯"
-      );
-    }
     if (!lines.length) return;
     for (const text of lines) {
       const line = document.createElement("div");

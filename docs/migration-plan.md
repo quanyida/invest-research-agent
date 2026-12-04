@@ -3,7 +3,6 @@
 > 基线：271 passed；阶段 1 后 280；阶段 2 增量 A/B/C 后 285 → 304 → 311；阶段 3 后 321；
 > 阶段 4 后 329（新增 8 个架构边界测试）；阶段 5 后 332（目录拆分 + 三进程）；
 > 阶段 6 后 367（真实库 bootstrap / 隔离 / 迁移幂等验证）。
-> 记忆 v2 后 578；记忆 v3 后 626（三级摘要 + 动态上下文预算）。
 > 原则：不丢 fencing / lease / RLS / SSE 续传；不一次性删旧表；不做无迁移的破坏性改动。
 
 ## 阶段 0：工作区确认与设计文档（已完成）
@@ -29,39 +28,13 @@
 - `persist.persist_turn` 仍写 `messages` / `conversations`。
 - `/internal/v1/reports/{artifact_id}` 未实现（当前没有 report/artifact 表）。
 
-## 阶段 2：AgentState / 记忆迁到 Agent DB（增量 A/B/C 已完成）
-目标：`conversations.agent_state` → Agent DB 的 `conversation_memories`；保留现有序列化、压缩、摘要逻辑。
+## 阶段 2：会话状态持久化（2026-12-04 整体回退）
 
-### 增量 A（已完成，仍单库）
-1. `infra/sql/012_conversation_memories.sql`：建 `conversation_memories(conversation_id PK, tenant_id, user_id,
-   agent_state jsonb, agent_state_version, agent_state_updated_at, last_processed_message_id, ...)`，
-   启用 FORCE RLS + owner 策略；在启用 RLS 前从 `conversations.agent_state` 回填已有记忆。
-2. `agent_state_store.py`：`load` / `save` 改读写 `conversation_memories`；新增 `save_state_in_session()`
-   做带版本的 upsert，保留乐观锁（版本冲突返回 False）。
-3. `persist.persist_turn`：AgentState 写入改走同一 upsert；不再写 `conversations.agent_state`。
-4. 测试：`tests/test_conversation_memory_store.py`（读隔离、版本递增、冲突、upsert 参数）。
-5. 真实 PG 冒烟：首次保存 v0→1、陈旧版本写入返回 False、`conversations.agent_state` 保持 `{}`。
+当时把 `conversations.agent_state` 迁到 Agent DB 的 `conversation_memories`，并在此基础上叠加了三级摘要（L1 segments / L2 topics / L3 overview）和条目表。
 
-### 增量 B（已完成：历史导出 + Worker 去 messages）
-1. `run_worker.load_chat_run` 只从 `chat_runs.question/turn` 还原本轮上下文，不再回查 `messages`。
-2. `history_context.load_history_turns` 删除直查 `Message`；新增 `api_service/api/routes/internal_history.py`
-   （`GET /internal/v1/conversations/{id}/history`，内网鉴权、`message_id` 游标、`limit<=500`）
-   和 Agent 侧 `agent_service/clients/history_client.py`，只在记忆初始化/重建时拉取。
-3. 创建 run 时把 `question/turn` 一并写入 `chat_runs`（`013_run_context.sql`），历史行回填已完成。
-4. `conversation_memories.last_processed_message_id` 由 `persist_turn` 写入，重复执行不会倒退游标。
-5. 测试：`test_run_context.py`、`test_internal_history.py`、`test_history_client.py`、
-   `test_rebuild_history_source.py`、`test_conversation_memory_store.py`；全量 304 passed。
+2026-12-04 这套设计被整体删除：`conversation_memories`、`conversation_summary_segments`、`conversation_topic_summaries`、`conversation_memory_items` 及相关 SQL、代码、配置、测试全部移除，三个库中的表已 DROP。Agent 改为**无状态**，每轮从 `/internal/v1/conversations/{id}/history` 拉最近 N 轮重装配上下文（见 §9.4）。
 
-### 增量 C（已完成：重建失败不覆盖 + 会话并发规则）
-1. `_rebuild_state` 记录 `rebuild_failed`（历史导出不可用、摘要异常）；重建成功前状态只存在于内存。
-2. 失败时若已有旧记忆（version>0），`_persist` 跳过写状态并保留旧 `agent_state`；无旧记忆时写入
-   `agent_state_rebuild_pending` 标记，下一轮立即重试，成功后 `reset_turn_marks` 清除标记。
-3. 记忆替换仍走 `save_state_in_session` 的版本条件 upsert（同一事务、乐观锁），即「成功后才原子替换」。
-4. 同一 `conversation_id` 的并发规则：各 Worker 按 `agent_state_version` 乐观提交；先提交者生效，
-   后提交者返回冲突（`agent_state_conflict=true`），其轮次由 `detect_gap` 在后续轮次触发重建。
-   任务终态与状态写入同事务，旧 attempt 被 fence 时整体回滚，不覆盖新持有者记忆。
-5. 测试：`test_memory_rebuild_guard.py`（失败标记、旧状态保留、pending 重试、标记清除）、
-   `test_run_fencing.py::test_fenced_persist_rolls_back_state_write`（状态写入随 fence 回滚）；全量 311 passed。
+以下阶段 3 及之后的内容中，凡出现 `conversation_memories` / `agent_state` 字样，均为当时的历史记录，不代表现状。
 
 ## 阶段 3：Agent 不再写 API 表（已完成，仍单库）
 1. `infra/sql/014_run_results.sql`：新增 `run_results`（run_id 主键、answer/usage/meta/turn/artifact），
@@ -91,7 +64,7 @@
 
 1. **迁移拆分**：`infra/sql/api/001…007`（tenants/users/sessions/conversations/messages/feedback/usage_daily
    + RLS + `auth_*` + `pending_reconcile_messages`）、`infra/sql/agent/001…010`
-   （chat_runs/session_events/conversation_memories/run_results/evidence/tool_calls/llm_calls + RLS + 过期索引）；
+   （chat_runs/session_events/run_results/evidence/tool_calls/llm_calls + RLS + 过期索引）；
    旧单库 `001…014` 归档到 `infra/sql/legacy/`。
 2. **ORM 拆分**：删除共享 Model；API 表归 `api_service/infrastructure/database/models.py`（`ApiBase`，7 表），
    审计表归 `agent_service/infrastructure/database/models.py`（`AgentBase`，3 张审计表）；Agent DB 迁移中**外键数为 0**。
@@ -101,9 +74,9 @@
 4. **账号与权限**：`scripts/bootstrap_db.py` 建 `invest_api` / `invest_agent` 两个登录角色、
    `invest_auth`（NOLOGIN + BYPASSRLS），建 `invest_api` / `invest_agent` 两库并各跑一套迁移；
    迁移窗口内临时 `grant invest_auth to invest_api`，结束立即 `revoke`。
-5. **迁移脚本**：`scripts/migrate_split_db.py`（源库只读快照、`--dry-run` 预检 AgentState 反序列化、
+5. **迁移脚本**：`scripts/migrate_split_db.py`（源库只读快照、`--dry-run` 预检、
    批量 `on conflict do nothing`、迁移窗口临时 `no force` RLS、修正 `session_events` 序列、回填
-   `chat_runs.question/turn`、推导 `conversation_memories` / `run_results`）。
+   `chat_runs.question/turn`、推导 `run_results`）。
 6. **隔离验证**：`scripts/verify_db_isolation.py`，13 项实测断言（跨库连接失败、跨库查表失败、
    两账号都不是 `invest_auth` 成员）。
 7. **测试**：新增 `tests/test_architecture_boundaries.py`（8 项），断言 API/Agent 不互相 import、
@@ -129,7 +102,7 @@
    （`scripts/migrate_split_db.py` 已实现，待在真实库执行）。
 2. `infra/sql/agent/010_session_events_notify.sql` 创建 `run_events` 通知触发器；
    `bootstrap_db.py` 按文件名顺序自动执行，无需手工登记。
-3. 数据完整性校验（行数、抽样、关联、AgentState 反序列化）；脚本已内置 dry-run 预检。
+3. 数据完整性校验（行数、抽样、关联）；脚本已内置 dry-run 预检。
 4. 边界测试：禁止跨服务 import / 共享 model / 共享 session（阶段 4 已落地 8 项）。
 5. 集成：聊天、研究、断线重连、重启恢复、幂等、权限隔离、同会话并发顺序。
 
@@ -145,11 +118,11 @@
 2. `verify_db_isolation.py`：13/13 通过；跨库连接均 `permission denied for database`；
    `invest_api` 查不到 `session_events` / `chat_runs`，`invest_agent` 查不到 `messages` / `users`；
    两账号都不是 `invest_auth` 成员。
-3. `migrate_split_db.py --dry-run`：AgentState 反序列化预检通过。
+3. `migrate_split_db.py --dry-run`：预检通过。
 4. 正式迁移计数：tenants 157、users 157、sessions 252、conversations 504、messages 1186、
    usage_daily 139；chat_runs 180、session_events 10384、evidence 7248、tool_calls 4478、
-   llm_calls 1484；conversation_memories 128、run_results 180。各表源/目标计数一致，
-   128 条非空 AgentState 全部可解析，`tenant_id` 无 NULL，`session_events` 序列正常；
+   llm_calls 1484、run_results 180。各表源/目标计数一致，
+   `tenant_id` 无 NULL，`session_events` 序列正常；
    再次执行写入 0 行，迁移幂等。
 5. 真实库现场修复：PG15+ public schema 需显式 `grant usage, create ... to invest_auth`；
    撤销角色成员必须用 `revoke ... from`；PostgreSQL 默认把库级 `CONNECT` 授予 PUBLIC，需收紧；
@@ -172,31 +145,6 @@
      与 API DB 最终 assistant message 完全一致。
 9. 测试：`tests/test_db_scripts.py` 11 项；全量 367 passed。
 
-## 记忆管理 v3：三级摘要与上下文预算（2026-12-01，已完成）
-
-基线 578 -> 626 passed（+48）。
-
-1. `infra/sql/agent/015_conversation_topic_summaries.sql`：L2 主题阶段摘要表，
-   `(conversation_id, topic_index)` 唯一；记录来源 L1 下标与版本、`needs_rebuild`；FORCE RLS。
-2. `memory/topic_summaries.py`：固定窗口映射（默认 5 份 L1 -> 1 份 L2，约 50 轮）、幂等 upsert、
-   覆盖度查询、按 L1 版本标记上层失效、重建候选查询。
-3. `memory/context_builder.py`：按当前问题选择相关 L2、只加载被选中主题覆盖的 L1，
-   按 overview/items/topics/segments/recent 独立 Token 预算裁剪；超预算项进入统计并按需历史召回。
-4. `agentscope_runtime.py`：L2 滚动（主题组完整才生成，失败不推进游标）、L2 重建（每轮最多 2 个）、
-   L3 总览增量合并、Context Builder 接线、meta/usage 统计。
-5. `persist.py`：`_write_topics`；L1 写入与 `mark_topics_stale_for_segments` 同一 SAVEPOINT；
-   L1/L2/items 三段独立 SAVEPOINT，L2 失败不影响本轮落库。
-6. 配置：`MEMORY_TOPICS_*` 4 项 + `MEMORY_CONTEXT_*` 11 项，已加入 `.env.example` 与
-   `deploy/env/agent.env.example`；读取点均带默认值，旧环境变量缺失可启动。
-7. 验收：
-   - 全量 626 passed；v3 重点 6 个测试文件 73 passed；
-   - 50 份 L1 -> 10 份 L2 无重叠；500 轮上下文每轮 L2<=2、L1<=2、总 Token 受控；
-   - 只加载选中主题的 L1，不全量扫描；不相关历史不进入上下文；无命中回退最新主题；
-   - L1 修订标记 L2 `needs_rebuild`，重建不删除子摘要；
-   - 真实 PostgreSQL 16.10 已应用 015（`schema_migrations` 含 015，RLS true/true）；
-   - `verify_db_isolation.py` 13/13 通过，跨库连接均 `permission denied for database`。
-8. 已知限制：L2 为固定窗口而非语义聚类；每轮最多滚动 1 份 L2、重建 2 个主题；候选主题上限默认 40；
-   Token 为无 tokenizer 近似；真实 LLM 长对话生成未纳入自动化。
 
 ## 回滚策略
 - 每阶段独立 commit；物理拆库前保留旧库快照。

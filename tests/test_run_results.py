@@ -92,7 +92,7 @@ def test_persist_writes_run_results_only(monkeypatch):
     fake = _FakeSession()
     monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
 
-    _state, finalized = _persist(fake)
+    finalized = _persist(fake)
 
     assert finalized is True
     assert any("insert into run_results" in sql for sql in _sql(fake))

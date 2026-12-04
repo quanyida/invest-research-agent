@@ -39,44 +39,7 @@ class Settings:
     model_max_attempts: int
     agent_engine: str
     answer_stream_mode: str
-    agent_state_save: bool
-    agent_state_max_kb: int
     history_turns: int
-    memory_summary_trigger_turns: int
-    memory_summary_max_chars: int
-    memory_segments_enabled: bool
-    memory_segment_turns: int
-    memory_segment_max_chars: int
-    memory_overview_max_chars: int
-    memory_segment_timeout_seconds: float
-    memory_overview_timeout_seconds: float
-    memory_extraction_enabled: bool
-    memory_extraction_max_items: int
-    memory_extraction_max_tokens: int
-    memory_extraction_timeout_seconds: float
-    memory_items_max_items: int
-    memory_items_max_chars: int
-    memory_topics_enabled: bool
-    memory_topic_segments: int
-    memory_topic_max_chars: int
-    memory_topic_timeout_seconds: float
-    memory_async_write: bool
-    memory_gap_tolerance_turns: int
-    memory_task_poll_seconds: float
-    memory_task_lease_seconds: float
-    memory_backfill_scan_seconds: float
-    memory_compaction_rewrite: bool
-    memory_context_enabled: bool
-    memory_context_max_tokens: int
-    memory_context_overview_tokens: int
-    memory_context_items_tokens: int
-    memory_context_topic_tokens: int
-    memory_context_segment_tokens: int
-    memory_context_recent_tokens: int
-    memory_context_max_topics: int
-    memory_context_max_segments: int
-    memory_context_topic_candidates: int
-    memory_context_recall_turns: int
     ifind_raw_passthrough: bool
     tool_result_limit: int
     tool_timeout_seconds: float
@@ -112,6 +75,10 @@ class Settings:
     web_search_timeout_seconds: float
     web_search_max_results: int
     web_search_cache_ttl_seconds: int
+    # 外部记忆服务（pgvector + bge-m3）。地址为空则整条链路不挂载。
+    memory_service_url: str
+    memory_service_top_k: int
+    memory_service_min_score: float
 
     @property
     def is_dev(self) -> bool:
@@ -154,94 +121,7 @@ def get_settings() -> Settings:
         model_max_attempts=env_int("MODEL_MAX_ATTEMPTS", 4),
         agent_engine=os.getenv("AGENT_ENGINE", "agentscope").strip().lower(),
         answer_stream_mode=os.getenv("ANSWER_STREAM_MODE", "verified").strip().lower(),
-        agent_state_save=env_bool("AGENT_STATE_SAVE", True),
-        agent_state_max_kb=env_int("AGENT_STATE_MAX_KB", 512),
         history_turns=max(1, env_int("HISTORY_TURNS", 3)),
-        memory_summary_trigger_turns=max(
-            1, env_int("MEMORY_SUMMARY_TRIGGER_TURNS", 10)
-        ),
-        memory_summary_max_chars=max(
-            1000, env_int("MEMORY_SUMMARY_MAX_CHARS", 4000)
-        ),
-        memory_segments_enabled=env_bool("MEMORY_SEGMENTS_ENABLED", True),
-        memory_segment_turns=max(1, env_int("MEMORY_SEGMENT_TURNS", 10)),
-        memory_segment_max_chars=max(
-            1000, env_int("MEMORY_SEGMENT_MAX_CHARS", 6000)
-        ),
-        memory_overview_max_chars=max(
-            500, env_int("MEMORY_OVERVIEW_MAX_CHARS", 2000)
-        ),
-        memory_segment_timeout_seconds=max(
-            5.0, env_float("MEMORY_SEGMENT_TIMEOUT_SECONDS", 90.0)
-        ),
-        memory_overview_timeout_seconds=max(
-            5.0, env_float("MEMORY_OVERVIEW_TIMEOUT_SECONDS", 90.0)
-        ),
-        memory_extraction_enabled=env_bool("MEMORY_EXTRACTION_ENABLED", True),
-        memory_extraction_max_items=max(
-            1, env_int("MEMORY_EXTRACTION_MAX_ITEMS", 8)
-        ),
-        memory_extraction_max_tokens=max(
-            256, env_int("MEMORY_EXTRACTION_MAX_TOKENS", 2000)
-        ),
-        memory_extraction_timeout_seconds=max(
-            5.0, env_float("MEMORY_EXTRACTION_TIMEOUT_SECONDS", 30.0)
-        ),
-        memory_items_max_items=max(0, env_int("MEMORY_ITEMS_MAX_ITEMS", 20)),
-        memory_items_max_chars=max(0, env_int("MEMORY_ITEMS_MAX_CHARS", 1500)),
-        memory_topics_enabled=env_bool("MEMORY_TOPICS_ENABLED", True),
-        memory_topic_segments=max(1, env_int("MEMORY_TOPIC_SEGMENTS", 5)),
-        memory_topic_max_chars=max(
-            1000, env_int("MEMORY_TOPIC_MAX_CHARS", 8000)
-        ),
-        memory_topic_timeout_seconds=max(
-            5.0, env_float("MEMORY_TOPIC_TIMEOUT_SECONDS", 90.0)
-        ),
-        memory_async_write=env_bool("MEMORY_ASYNC_WRITE", False),
-        memory_gap_tolerance_turns=max(
-            1, env_int("MEMORY_GAP_TOLERANCE_TURNS", 20)
-        ),
-        memory_task_poll_seconds=max(
-            0.5, env_float("MEMORY_TASK_POLL_SECONDS", 2.0)
-        ),
-        memory_task_lease_seconds=max(
-            30.0, env_float("MEMORY_TASK_LEASE_SECONDS", 600.0)
-        ),
-        memory_backfill_scan_seconds=max(
-            0.0, env_float("MEMORY_BACKFILL_SCAN_SECONDS", 120.0)
-        ),
-        memory_compaction_rewrite=env_bool("MEMORY_COMPACTION_REWRITE", True),
-        memory_context_enabled=env_bool("MEMORY_CONTEXT_ENABLED", True),
-        memory_context_max_tokens=max(
-            500, env_int("MEMORY_CONTEXT_MAX_TOKENS", 3000)
-        ),
-        memory_context_overview_tokens=max(
-            100, env_int("MEMORY_CONTEXT_OVERVIEW_TOKENS", 600)
-        ),
-        memory_context_items_tokens=max(
-            0, env_int("MEMORY_CONTEXT_ITEMS_TOKENS", 900)
-        ),
-        memory_context_topic_tokens=max(
-            0, env_int("MEMORY_CONTEXT_TOPIC_TOKENS", 700)
-        ),
-        memory_context_segment_tokens=max(
-            0, env_int("MEMORY_CONTEXT_SEGMENT_TOKENS", 500)
-        ),
-        memory_context_recent_tokens=max(
-            0, env_int("MEMORY_CONTEXT_RECENT_TOKENS", 1200)
-        ),
-        memory_context_max_topics=max(
-            0, env_int("MEMORY_CONTEXT_MAX_TOPICS", 2)
-        ),
-        memory_context_max_segments=max(
-            0, env_int("MEMORY_CONTEXT_MAX_SEGMENTS", 2)
-        ),
-        memory_context_topic_candidates=max(
-            1, env_int("MEMORY_CONTEXT_TOPIC_CANDIDATES", 40)
-        ),
-        memory_context_recall_turns=max(
-            0, env_int("MEMORY_CONTEXT_RECALL_TURNS", 6)
-        ),
         ifind_raw_passthrough=env_bool("IFIND_RAW_PASSTHROUGH", True),
         tool_result_limit=env_int("TOOL_RESULT_LIMIT", 32000),
         tool_timeout_seconds=max(1.0, env_float("TOOL_TIMEOUT_SECONDS", 30.0)),
@@ -279,4 +159,7 @@ def get_settings() -> Settings:
         web_search_timeout_seconds=env_float("WEB_SEARCH_TIMEOUT_SECONDS", 12.0),
         web_search_max_results=env_int("WEB_SEARCH_MAX_RESULTS", 10),
         web_search_cache_ttl_seconds=env_int("WEB_SEARCH_CACHE_TTL_SECONDS", 600),
+        memory_service_url=os.getenv("MEMORY_SERVICE_URL", "").strip(),
+        memory_service_top_k=max(1, env_int("MEMORY_SERVICE_TOP_K", 5)),
+        memory_service_min_score=env_float("MEMORY_SERVICE_MIN_SCORE", 0.45),
     )

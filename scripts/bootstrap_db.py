@@ -289,13 +289,11 @@ API_REQUIRED = {
     'usage_daily',
 }
 API_FORBIDDEN = {
-    'chat_runs', 'session_events', 'conversation_memories', 'run_results',
-    'conversation_summary_segments', 'conversation_topic_summaries',
+    'chat_runs', 'session_events', 'run_results',
     'evidence', 'tool_calls', 'llm_calls',
 }
 AGENT_REQUIRED = {
-    'chat_runs', 'session_events', 'conversation_memories', 'run_results',
-    'conversation_summary_segments', 'conversation_topic_summaries',
+    'chat_runs', 'session_events', 'run_results',
     'evidence', 'tool_calls', 'llm_calls',
 }
 AGENT_FORBIDDEN = {
@@ -404,8 +402,7 @@ def _verify_agent(conn) -> list[str]:
         problems.append('Agent 库出现了 API 表：' + repr(sorted(extra)))
 
     for table in (
-        'session_events', 'evidence', 'run_results', 'conversation_memories',
-        'conversation_summary_segments', 'conversation_topic_summaries',
+        'session_events', 'evidence', 'run_results',
     ):
         if table not in names:
             continue

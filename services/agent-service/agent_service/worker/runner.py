@@ -158,24 +158,11 @@ class RunWorker:
             self._tasks.append(
                 asyncio.create_task(self._loop("research"), name=f"worker-research-{i}")
             )
-        memory_n = 0
-        if bool(getattr(self.settings, "memory_async_write", False)):
-            from agent_service.memory.task import memory_loop
-
-            memory_n = 2
-            for i in range(memory_n):
-                self._tasks.append(
-                    asyncio.create_task(
-                        memory_loop(self.settings, self._stopping),
-                        name=f"worker-memory-{i}",
-                    )
-                )
         logger.info(
-            "run worker started: %s (chat=%s research=%s memory=%s)",
+            "run worker started: %s (chat=%s research=%s)",
             self.worker_id,
             chat_n,
             research_n,
-            memory_n,
         )
 
     async def stop(self) -> None:
@@ -600,7 +587,7 @@ class RunWorker:
         attempt: int,
     ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
         if self.settings.agent_engine == "legacy":
-            # legacy 引擎直接用 run.history 组装提示词；它不读 AgentState，
+            # legacy 引擎直接用 run.history 组装提示词，
             # 所以这里按需补一次历史，避免拆掉 messages 读取后上下文变空。
             if not run.history:
                 try:

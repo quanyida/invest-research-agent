@@ -1,5 +1,5 @@
 -- API DB: 用户、会话、消息等用户侧业务数据。
--- 不含 Agent 执行数据（runs / events / evidence / AgentState）。
+-- 不含 Agent 执行数据（runs / events / evidence）。
 begin;
 
 create table if not exists tenants (

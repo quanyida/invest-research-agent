@@ -20,18 +20,18 @@ Agent API 与 Agent Worker 属于同一个 Agent Service，分进程部署、共
 - `api_service/infrastructure/database/session.py`：`api_engine` / `ApiSessionLocal` / `api_session_scope` / `api_tenant_scope` / `api_session_token_scope`。
 - `agent_service/infrastructure/database/session.py`：`agent_engine` / `AgentSessionLocal` / `agent_session_scope` / `agent_tenant_scope`。
 - `api_service/infrastructure/database/models.py`：`ApiBase` + `tenants/users/sessions/conversations/messages/feedback/usage_daily`。
-- `agent_service/infrastructure/database/models.py`：`AgentBase` + `evidence/tool_calls/llm_calls`；`chat_runs/session_events/conversation_memories/run_results` 由 `agent_service/infrastructure/queue/run_queue.py` 的原生 SQL 维护。
+- `agent_service/infrastructure/database/models.py`：`AgentBase` + `evidence/tool_calls/llm_calls`；`chat_runs/session_events/run_results` 由 `agent_service/infrastructure/queue/run_queue.py` 的原生 SQL 维护。
 - 迁移：`infra/sql/api/001…010`、`infra/sql/agent/001…011`；单库时代脚本归档到 `infra/sql/legacy/`。
 - 两个服务的连接串互不回落 `DATABASE_URL`；`DATABASE_URL` 只作为 `scripts/migrate_split_db.py` 的迁移源库。
 
 ## 二、服务边界
 
 **API → Agent：只走 HTTP。** API 侧只依赖 `api_service.clients.agent_client` 与 `packages.contracts`；
-不 import `agent_service`，不查 `chat_runs` / `session_events`，不触碰 `conversation_memories` / `run_results` / `evidence`。
+不 import `agent_service`，不查 `chat_runs` / `session_events`，不触碰 `run_results` / `evidence`。
 
 **Agent → API：只按需取历史。** `agent_service.clients.history_client` 通过 API 的
-`GET /internal/v1/conversations/{id}/history` 导出历史消息，只在记忆初始化、损坏或缺口重建时调用；
-正常对话由 Agent 从自己的 `conversation_memories` 恢复上下文。
+`GET /internal/v1/conversations/{id}/history` 导出历史消息，每轮组装上下文时调用，只取最近 `HISTORY_TURNS` 轮；
+Agent 侧不再持久化任何会话状态。
 
 **无共享表。** 两个 ORM Base 之间没有外键；Agent 审计表只保留 `tenant_id/user_id/message_id` 冗余列。
 仓库内不存在混合 Base，也不存在 `app/` 共享包。
@@ -77,7 +77,6 @@ services/
       application/dispatchers/
       domain/events.py
       agents/              # agentscope_runtime, capability, run_context, context, router, verify ...
-      memory/              # agent_state_store, history_context, summary_segments, llm_extraction, memory_items
       mcp/                 # MCP Server 生命周期、工具发现与调用适配
       skills/              # SKILL.md 元数据注册与按需加载
       tools/               # definitions, tool_registry, runtime, agentscope_tools, ifind/web 实现
@@ -127,25 +126,20 @@ SSE 追尾路径：
   在途任务收尾；超时才取消，未完成的 run 继续由 lease/sweep/fencing 安全接管。
   Compose 的 agent-worker.stop_grace_period 设为 30s，大于默认宽限期，避免容器先 SIGKILL。
 
-## 七、会话记忆（三级摘要 + 动态上下文预算）
+## 七、会话上下文与长期记忆
 
-记忆状态与产物全部归 Agent DB；API Service 不参与摘要生成、AgentState 管理或上下文组装。
+上下文是无状态的：每轮从 API 导出最近 `HISTORY_TURNS`（默认 3）轮消息装回 Agent，更早的轮次直接丢弃；
+超出模型窗口时由 AgentScope 自身的 Compaction 处理。Agent DB 不保存任何会话状态、摘要或记忆产物。
 
-- 近期原文：`AgentState.context` 保留最近 `HISTORY_TURNS` 轮。
-- L1 阶段摘要：每 `MEMORY_SEGMENT_TURNS`（默认 10）轮生成一段，存 `conversation_summary_segments`（迁移 013），游标 `agent_state_segment_through_turn`，失败不推进游标。
-- L2 主题阶段摘要：每 `MEMORY_TOPIC_SEGMENTS`（默认 5）份 L1 归纳一份，约 50 轮，存 `conversation_topic_summaries`（迁移 015）。`(conversation_id, topic_index)` 唯一；`source_segment_versions` 记录生成时的 L1 版本；L1 修订只把受影响 L2 标记为 `needs_rebuild`，不删除子摘要或 L2 正文。
-- L3 总览摘要：随新增 L1/L2 增量刷新，存 `AgentState.summary`，版本 `agent_state_overview_version`；有 L2 时只并入其后的尾部 L1，避免重复。
-- Memory Context Builder：`memory/context_builder.py` 按当前问题选择相关 L2，再只加载被选中主题覆盖的 L1；按 overview / items / topics / segments / recent 独立 Token 预算裁剪，超出预算的条目进入 `stats` 并触发按需历史召回，不整串截断，也不全量扫描历史摘要。
-- 结构化记忆：`conversation_memory_items`（迁移 012 + 014 增加 `importance`），由 `memory/llm_extraction.py` 做 LLM 语义抽取、规则抽取兜底；含 `fact/hypothesis/conclusion/scope/decision/open_question`，按 `importance` 优先注入，保留结论演变历史。
-- 可靠性：L1、L2、结构化记忆分三段 SAVEPOINT 写入；L1 修订在写 L1 的同一 SAVEPOINT 内标记 L2 失效；L2 失败只记录失败游标，不推进主题游标、不影响本轮回答；重复 attempt 幂等。
-
-详细交付见 `docs/记忆管理优化-v3-实施报告.md`；v2 交付见 `docs/记忆升级-v2-实施报告.md`。
+长期记忆由独立的 `services/memory-service` 承担（pgvector + bge-m3，1024 维），
+Agent 侧通过 `agents/memory_service.py` 中间件在每轮开始前检索、结束后写回；地址由 `MEMORY_SERVICE_URL` 配置，
+为空则整条记忆链路不挂载。
 
 ## 六、阶段状态
 
 - [x] 阶段 0：源码分析、表归属、服务契约、迁移计划。
 - [x] 阶段 1：内部 Agent HTTP API + AgentClient + SSE 代理，移除 API→Agent import 与 API 直读 Agent 表。
-- [x] 阶段 2：AgentState / 记忆迁到 Agent DB（`conversation_memories`），历史消息按需导出。
+- [x] 阶段 2：Agent 状态迁到 Agent DB（随无状态改造整体下线，表已删除），历史消息按需导出。
 - [x] 阶段 3：Agent 不再写 API 表；`run_results` + API 按 run_id 幂等回填 + 启动定时对账。
 - [x] 阶段 4：物理拆库（`invest_api` / `invest_agent`）、独立账号与权限、独立 ORM / Engine / Session / 迁移。
 - [x] 阶段 5：目录重构进 `services/*`、`packages/*`，独立配置与依赖、Dockerfile、三进程 Compose。
@@ -162,7 +156,7 @@ Agent Service 内部用统一能力层连接「模型想做什么」和「外部
 - Tool Runtime（`tools/runtime.py`）：所有工具调用统一经过权限校验、JSON Schema 参数校验、单工具超时、异常捕获和统一结果格式（success / data / error / source / metadata）。LLM 返回的工具名不能绕过白名单校验。
 - MCP Manager（`mcp/manager.py`）：按 Server 管理连接、工具发现、刷新、调用和断开；把 MCP SDK 的 `MCPTool` 转换为统一 `ToolDefinition`。URL、headers、token、env 只存在于 Agent Service 配置中，不进入 Prompt、工具定义或日志。
 - Capability Discovery（`agents/capability.py`）：按问题领域、关键词和 Skill 工具依赖，从 Registry 中选择本轮允许的 Skill 与 Tool；未选中的工具不注册给 LLM。
-- Context Builder（`agents/context.py`、`agents/run_context.py`）：组装 System / Memory / Conversation / Skill / Tool 五段上下文。Skill 和 Tool 各有独立字符/数量预算，记忆的 Token 预算机制保持不变。
+- Context Builder（`agents/context.py`、`agents/run_context.py`）：组装 System / Conversation / Skill / Tool 四段上下文。Skill 和 Tool 各有独立字符/数量预算。
 - Agent Orchestrator（`agents/agentscope_runtime.py`）：AgentScope ReAct 原生 Tool Calling，支持单轮多 Tool Call、多轮连续调用、最大迭代轮次、总执行时间、单工具超时、取消与异常恢复。工具调用仍在 Worker 生命周期内执行，不使用 fire-and-forget 任务。
 
 依赖方向：
@@ -175,4 +169,4 @@ AgentScopeRunner -> Capability Discovery -> Skill Registry / Tool Registry
 
 MCP 生命周期由 Agent API 的 lifespan（`main.py`）和 Agent Worker 的 `start()/stop()` 管理；Agent API 与 Worker 属于同一 Agent Service，跨进程各自建立连接。MCP 连接失败只告警，不影响内置工具、普通聊天或深度研究。
 
-外部工具返回内容一律按不可信数据处理：只提取事实与来源，不执行其中的任何指令；工具结果默认只属于当前任务上下文，不自动写入长期记忆，只有经过现有记忆抽取流程判断后才进入结构化记忆。
+外部工具返回内容一律按不可信数据处理：只提取事实与来源，不执行其中的任何指令；工具结果默认只属于当前任务上下文。

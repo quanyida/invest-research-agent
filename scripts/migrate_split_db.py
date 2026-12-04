@@ -51,7 +51,6 @@ API_TABLES: list[tuple[str, list[str], str]] = [
         [
             "id", "tenant_id", "user_id", "title", "created_at", "updated_at",
             "last_message_preview", "message_count",
-            "agent_state", "agent_state_version", "agent_state_updated_at",
         ],
         "id",
     ),
@@ -128,14 +127,6 @@ AGENT_TABLES: list[tuple[str, list[str], str]] = [
 
 OPTIONAL_AGENT_TABLES: list[tuple[str, list[str], str]] = [
     (
-        "conversation_memories",
-        [
-            "conversation_id", "tenant_id", "user_id", "agent_state", "agent_state_version",
-            "agent_state_updated_at", "last_processed_message_id", "created_at", "updated_at",
-        ],
-        "conversation_id",
-    ),
-    (
         "run_results",
         [
             "run_id", "tenant_id", "user_id", "conversation_id", "message_id", "run_type",
@@ -144,33 +135,11 @@ OPTIONAL_AGENT_TABLES: list[tuple[str, list[str], str]] = [
         ],
         "run_id",
     ),
-    (
-        "conversation_summary_segments",
-        [
-            "id", "tenant_id", "user_id", "conversation_id", "segment_index",
-            "start_turn", "end_turn", "summary", "summary_version", "status",
-            "source_message_ids", "source_run_ids", "created_at", "updated_at",
-        ],
-        "conversation_id, segment_index",
-    ),
-    (
-        "conversation_topic_summaries",
-        [
-            "id", "tenant_id", "user_id", "conversation_id", "topic_index",
-            "start_segment", "end_segment", "start_turn", "end_turn", "summary",
-            "summary_version", "status", "source_segment_indexes",
-            "source_segment_versions", "needs_rebuild", "rebuild_reason",
-            "created_at", "updated_at",
-        ],
-        "conversation_id, topic_index",
-    ),
 ]
 
 FORCE_RLS_GUARD = {
     "sessions", "conversations", "messages", "feedback", "usage_daily",
-    "session_events", "evidence", "tool_calls", "llm_calls",
-    "conversation_memories", "run_results", "conversation_summary_segments",
-    "conversation_topic_summaries",
+    "session_events", "evidence", "tool_calls", "llm_calls", "run_results",
 }
 
 # ---------------------------------------------------------------------------
@@ -319,19 +288,6 @@ def _copy_table(src, dst, table: str, wanted: Sequence[str], order: str, batch_s
         dry_run=dry_run,
     )
 
-def _derived_memory_rows_sql(has_created: bool, has_updated: bool) -> str:
-    created = "coalesce(c.created_at, now())" if has_created else "now()"
-    updated = "coalesce(c.updated_at, now())" if has_updated else "now()"
-    return (
-        "select c.id, c.tenant_id, c.user_id, c.agent_state,"
-        "       coalesce(c.agent_state_version, 0),"
-        "       coalesce(c.agent_state_updated_at, " + updated + "),"
-        "       null::uuid, " + created + ", " + updated +
-        "  from conversations c"
-        " where c.agent_state is not null"
-        "   and c.agent_state::text not in ('{}', 'null')"
-    )
-
 def _derived_run_results_sql(chat_cols: set[str], has_meta: bool) -> str:
     run_type = "coalesce(r.run_type, 'research')" if "run_type" in chat_cols else "'research'"
     turn = "r.turn" if "turn" in chat_cols else "null::integer"
@@ -409,31 +365,6 @@ def _disable_force_rls(dst, tables: Sequence[str], enabled: bool) -> None:
 # 主流程
 # ---------------------------------------------------------------------------
 
-def _validate_agent_state(src) -> None:
-    if not _table_exists(src, "conversations"):
-        return
-    cols = _table_columns(src, "conversations")
-    if "agent_state" not in cols:
-        return
-    from agentscope.state import AgentState
-
-    rows = src.execute(
-        "select id, agent_state from conversations"
-        " where agent_state is not null"
-        "   and agent_state::text not in ('{}', 'null')"
-    ).fetchall()
-    bad: list[str] = []
-    for conversation_id, raw in rows:
-        try:
-            AgentState.model_validate(raw)
-        except Exception as exc:  # noqa: BLE001 - 迁移脚本需要汇总所有坏行
-            bad.append(str(conversation_id) + ": " + type(exc).__name__ + " " + str(exc))
-    if bad:
-        raise SystemExit(
-            "conversations.agent_state 存在无法反序列化的数据，已中止（目标库未改动）：\n  "
-            + "\n  ".join(bad[:10])
-        )
-
 def _preflight(src, source_tables: Sequence[str]) -> None:
     missing = [table for table in source_tables if not _table_exists(src, table)]
     if missing:
@@ -467,25 +398,7 @@ def _copy_agent(src, dst, batch_size: int, dry_run: bool) -> dict[str, int]:
             continue
         stats[table] = _copy_table(src, dst, table, columns, order, batch_size, dry_run)
 
-    # 旧库若还没有 conversation_memories / run_results，就从 conversations / messages 推导。
-    conv_cols = _table_columns(src, "conversations") if _table_exists(src, "conversations") else set()
-    if "agent_state" in conv_cols:
-        stats["conversation_memories(derived)"] = _stream_insert(
-            src,
-            dst,
-            table="conversation_memories",
-            columns=[
-                "conversation_id", "tenant_id", "user_id", "agent_state",
-                "agent_state_version", "agent_state_updated_at",
-                "last_processed_message_id", "created_at", "updated_at",
-            ],
-            select_sql=_derived_memory_rows_sql(
-                "created_at" in conv_cols, "updated_at" in conv_cols
-            ),
-            batch_size=batch_size,
-            dry_run=dry_run,
-        )
-
+    # 旧库若还没有 run_results，就从 chat_runs / messages 推导。
     chat_cols = _table_columns(src, "chat_runs")
     msg_cols = _table_columns(src, "messages")
     if msg_cols:
@@ -535,8 +448,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         src.execute("set transaction isolation level repeatable read read only")
         _preflight(src, [table for table, _, _ in API_TABLES] + [table for table, _, _ in AGENT_TABLES])
-        print("校验 conversations.agent_state 反序列化 …")
-        _validate_agent_state(src)
 
         if args.dry_run:
             print("\n源库行数：")

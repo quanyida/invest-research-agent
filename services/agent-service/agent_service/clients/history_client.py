@@ -1,7 +1,7 @@
 """API Service 历史消息导出客户端（Agent 侧）。
 
-正常对话只依赖 Agent DB 里的 AgentState；只有在记忆初始化、损坏或缺口
-重建时才按需向 API Service 拉取历史，避免 Agent 直连 API DB。
+上下文是无状态的：每轮都要从 API Service 拉最近若干轮历史装回上下文，
+避免 Agent 直连 API DB。
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx
 
-from agent_service.memory.history_context import group_history
+from agent_service.agents.history_window import group_history
 from agent_service.core.config import Settings, get_settings
 from packages.contracts import HistoryPage
 
@@ -209,10 +209,10 @@ def load_history_turns(
     *,
     settings: Settings | None = None,
 ) -> HistoryTurnsResult:
-    """按需拉取历史并配对成轮次；只用于记忆初始化/重建。
+    """按需拉取历史并配对成轮次，供每轮的上下文窗口使用。
 
-    默认不截断轮次；``complete`` 透传分页是否读完，调用方必须据此决定能否
-    把重建标记为完整。
+    默认不截断轮次；``complete`` 透传分页是否读完，调用方据此判断本轮窗口
+    是否覆盖了完整历史。
     """
     fetched = fetch_history_rows(
         tenant_id,

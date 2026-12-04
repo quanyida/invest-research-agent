@@ -42,9 +42,20 @@ def guard_answer(
     reason: str = "",
     *,
     verify_numbers: bool = True,
+    memory_only: bool = False,
 ) -> GuardResult:
     text = extract_answer(raw_answer)
     if not evidences:
+        # 纯记忆问答：本轮没有工具证据，但答案来自已召回的用户长期记忆，
+        # 不该被"无证据"兜底清空；只剥掉无依据的 [E..] 引用。
+        if memory_only and text:
+            raw_text, raw_result = verify_raw_answer(text, evidences)
+            if raw_text.strip():
+                return GuardResult(
+                    answer=raw_text,
+                    verify=raw_result,
+                    degraded=raw_result.removed_citations > 0,
+                )
         return GuardResult(
             answer=no_evidence_answer([reason or "NO_EVIDENCE"]),
             verify=VerifyResult(
