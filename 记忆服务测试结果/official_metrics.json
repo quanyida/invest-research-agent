@@ -1,0 +1,119 @@
+{
+  "jsonl": "F:\\个人知识库\\projects\\投研Agent\\.eval_data\\lme_eval_chunk60_k10.jsonl",
+  "n": 470,
+  "abstention_excluded": 0,
+  "gold_count_distribution": {
+    "1": 170,
+    "2": 229,
+    "3": 39,
+    "4": 18,
+    "5": 11,
+    "6": 3
+  },
+  "multi_gold_questions": 300,
+  "multi_gold_ratio": 0.6383,
+  "overall": {
+    "n": 470,
+    "recall_all@1": 0.3064,
+    "ndcg_any@1": 0.883,
+    "recall_all@5": 0.8766,
+    "ndcg_any@5": 0.9348,
+    "recall_all@10": 0.9489,
+    "ndcg_any@10": 0.9388,
+    "recall_mean@1": 0.5639,
+    "recall_mean@5": 0.937,
+    "recall_mean@10": 0.9709,
+    "any@1": 0.883,
+    "any@5": 0.9745
+  },
+  "by_type": {
+    "knowledge-update": {
+      "n": 72,
+      "recall_all@1": 0.0,
+      "ndcg_any@1": 0.9167,
+      "recall_all@5": 0.9444,
+      "ndcg_any@5": 0.9656,
+      "recall_all@10": 1.0,
+      "ndcg_any@10": 0.9656,
+      "recall_mean@1": 0.4583,
+      "recall_mean@5": 0.9722,
+      "recall_mean@10": 1.0,
+      "any@1": 0.9167,
+      "any@5": 1.0
+    },
+    "multi-session": {
+      "n": 121,
+      "recall_all@1": 0.0,
+      "ndcg_any@1": 0.9256,
+      "recall_all@5": 0.8182,
+      "ndcg_any@5": 0.9583,
+      "recall_all@10": 0.9339,
+      "ndcg_any@10": 0.9637,
+      "recall_mean@1": 0.3873,
+      "recall_mean@5": 0.9231,
+      "recall_mean@10": 0.9697,
+      "any@1": 0.9256,
+      "any@5": 0.9835
+    },
+    "single-session-assistant": {
+      "n": 56,
+      "recall_all@1": 1.0,
+      "ndcg_any@1": 1.0,
+      "recall_all@5": 1.0,
+      "ndcg_any@5": 1.0,
+      "recall_all@10": 1.0,
+      "ndcg_any@10": 1.0,
+      "recall_mean@1": 1.0,
+      "recall_mean@5": 1.0,
+      "recall_mean@10": 1.0,
+      "any@1": 1.0,
+      "any@5": 1.0
+    },
+    "single-session-preference": {
+      "n": 30,
+      "recall_all@1": 0.8,
+      "ndcg_any@1": 0.8,
+      "recall_all@5": 0.9333,
+      "ndcg_any@5": 0.8774,
+      "recall_all@10": 0.9667,
+      "ndcg_any@10": 0.8871,
+      "recall_mean@1": 0.8,
+      "recall_mean@5": 0.9333,
+      "recall_mean@10": 0.9667,
+      "any@1": 0.8,
+      "any@5": 0.9333
+    },
+    "single-session-user": {
+      "n": 64,
+      "recall_all@1": 0.7812,
+      "ndcg_any@1": 0.7812,
+      "recall_all@5": 0.9688,
+      "ndcg_any@5": 0.8802,
+      "recall_all@10": 0.9688,
+      "ndcg_any@10": 0.8802,
+      "recall_mean@1": 0.7812,
+      "recall_mean@5": 0.9688,
+      "recall_mean@10": 0.9688,
+      "any@1": 0.7812,
+      "any@5": 0.9688
+    },
+    "temporal-reasoning": {
+      "n": 127,
+      "recall_all@1": 0.1102,
+      "ndcg_any@1": 0.8425,
+      "recall_all@5": 0.7795,
+      "ndcg_any@5": 0.9073,
+      "recall_all@10": 0.8976,
+      "ndcg_any@10": 0.9146,
+      "recall_mean@1": 0.4344,
+      "recall_mean@5": 0.8873,
+      "recall_mean@10": 0.9449,
+      "any@1": 0.8425,
+      "any@5": 0.9528
+    }
+  },
+  "multi_gold_partial_hits": {
+    "@5": 46,
+    "@10": 18
+  }
+}

@@ -43,3 +43,6 @@ docs/memory-architecture.visual-check.*
 # ---------- 删除前全量备份（本地留档，不入库）----------
 .backup/
 .tmp_pytest/
+
+# ---------- 评测数据集与结果（体积大，本地留档）----------
+.eval_data/

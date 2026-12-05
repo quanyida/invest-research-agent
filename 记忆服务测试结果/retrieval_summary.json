@@ -1,0 +1,89 @@
+{
+  "overall": {
+    "n": 470,
+    "recall@1": 0.5639,
+    "recall@5": 0.937,
+    "recall@10": 0.9709,
+    "any@1": 0.883,
+    "any@5": 0.9745,
+    "avg_sessions": 50.2,
+    "avg_chunks": 109.6,
+    "avg_search_ms": 393.9
+  },
+  "by_type": {
+    "knowledge-update": {
+      "n": 72,
+      "recall@1": 0.4583,
+      "recall@5": 0.9722,
+      "recall@10": 1.0,
+      "any@1": 0.9167,
+      "any@5": 1.0,
+      "avg_sessions": 50.0,
+      "avg_chunks": 109.4,
+      "avg_search_ms": 481.6
+    },
+    "multi-session": {
+      "n": 121,
+      "recall@1": 0.3873,
+      "recall@5": 0.9231,
+      "recall@10": 0.9697,
+      "any@1": 0.9256,
+      "any@5": 0.9835,
+      "avg_sessions": 49.5,
+      "avg_chunks": 109.1,
+      "avg_search_ms": 359.5
+    },
+    "single-session-assistant": {
+      "n": 56,
+      "recall@1": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "any@1": 1.0,
+      "any@5": 1.0,
+      "avg_sessions": 51.2,
+      "avg_chunks": 110.2,
+      "avg_search_ms": 383.4
+    },
+    "single-session-preference": {
+      "n": 30,
+      "recall@1": 0.8,
+      "recall@5": 0.9333,
+      "recall@10": 0.9667,
+      "any@1": 0.8,
+      "any@5": 0.9333,
+      "avg_sessions": 49.9,
+      "avg_chunks": 109.9,
+      "avg_search_ms": 378.8
+    },
+    "single-session-user": {
+      "n": 64,
+      "recall@1": 0.7812,
+      "recall@5": 0.9688,
+      "recall@10": 0.9688,
+      "any@1": 0.7812,
+      "any@5": 0.9688,
+      "avg_sessions": 51.2,
+      "avg_chunks": 109.9,
+      "avg_search_ms": 286.4
+    },
+    "temporal-reasoning": {
+      "n": 127,
+      "recall@1": 0.4344,
+      "recall@5": 0.8873,
+      "recall@10": 0.9449,
+      "any@1": 0.8425,
+      "any@5": 0.9528,
+      "avg_sessions": 50.0,
+      "avg_chunks": 109.7,
+      "avg_search_ms": 439.2
+    }
+  },
+  "total_chunks": 51505,
+  "failed_writes": 0,
+  "total_ingest_seconds": 6165.8,
+  "run_tag": "d12f8a0d",
+  "top_k": 10,
+  "chunk_chars": 6000,
+  "questions": 470,
+  "elapsed_seconds": 5654.3
+}
