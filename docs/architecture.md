@@ -151,7 +151,7 @@ Agent 侧通过 `agents/memory_service.py` 中间件在每轮开始前检索、�
 
 Agent Service 内部用统一能力层连接「模型想做什么」和「外部能提供什么」，不改 API / Agent 服务边界。
 
-- Skill Registry（`agent_service/skills/registry.py`）：扫描 `skills/*/SKILL.md`，只注入名称、版本、简介、标签和工具依赖；正文由模型通过 AgentScope `skill_viewer` 按需读取，不整篇塞进系统提示词。
+- Skill Registry（`agent_service/skills/registry.py`）：只扫描 Nacos 物化缓存中的 Skill 目录，不扫描仓库 `skills/`；只注入名称、版本、简介、标签和工具依赖，正文由模型通过 AgentScope `skill_viewer` 按需读取，不整篇塞进系统提示词。
 - Tool Registry（`tools/definitions.py`、`tools/tool_registry.py`）：用 `ToolDefinition` 统一描述内置工具与 MCP 工具，包含 `tool_id`、参数 Schema、来源、权限、超时、版本和启用状态；发现与执行共享同一份 Registry。
 - Tool Runtime（`tools/runtime.py`）：所有工具调用统一经过权限校验、JSON Schema 参数校验、单工具超时、异常捕获和统一结果格式（success / data / error / source / metadata）。LLM 返回的工具名不能绕过白名单校验。
 - MCP Manager（`mcp/manager.py`）：按 Server 管理连接、工具发现、刷新、调用和断开；把 MCP SDK 的 `MCPTool` 转换为统一 `ToolDefinition`。URL、headers、token、env 只存在于 Agent Service 配置中，不进入 Prompt、工具定义或日志。

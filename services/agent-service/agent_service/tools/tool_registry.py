@@ -1,17 +1,15 @@
 """统一 Tool Registry。
 
-Registry 只保存 ``ToolDefinition``，不执行工具。内置工具来自静态
-``packages.tool_meta`` 目录，MCP 工具由 ``MCPManager`` 发现后注册。Agent 核心
-通过 Registry 获取能力目录，通过 ``ToolRuntime`` 执行工具，二者不直接依赖
-具体 MCP SDK 或 Python 实现。
+Registry 只保存 ``ToolDefinition``，不执行工具。所有工具定义都来自 Nacos
+目录下发的 MCP Server：``MCPManager`` 连接后把原生工具注册进来。进程内不再
+存在静态工具表，新增工具不需要修改 Agent 代码。
 """
 from __future__ import annotations
 
 import logging
 from typing import Any, Iterable
 
-from agent_service.tools.definitions import ToolDefinition, definition_from_spec
-from packages.tool_meta.registry import tool_specs
+from agent_service.tools.definitions import ToolDefinition
 
 logger = logging.getLogger(__name__)
 
@@ -139,29 +137,14 @@ class ToolRegistry:
     def __contains__(self, name: str) -> bool:
         return self.get(name) is not None
 
-def build_builtin_registry(settings: Any) -> ToolRegistry:
-    """按当前配置构建内置工具目录；web 未就绪时不暴露。"""
+def build_tool_registry(settings: Any = None) -> ToolRegistry:
+    """构建本轮工具目录；工具定义全部来自已连接的 Nacos MCP Server。"""
 
-    web_ready = bool(getattr(settings, "web_search_ready", False))
-    timeout = float(getattr(settings, "tool_timeout_seconds", 30.0) or 30.0)
     registry = ToolRegistry()
-    for spec in tool_specs():
-        if spec.provider == "web" and not web_ready:
-            continue
-        registry.register(definition_from_spec(spec, default_timeout=timeout))
-    return registry
-
-def register_mcp_definitions(registry: ToolRegistry, settings: Any = None) -> int:
-    """把 MCP Manager 已发现的工具并入给定 registry。
-
-    未启用 MCP 或尚未连接时静默返回 0；发现失败不能影响内置工具。
-    """
     try:
         from agent_service.mcp.manager import get_mcp_manager
 
-        return get_mcp_manager(settings).register_into(registry)
-    except Exception as exc:  # noqa: BLE001 - MCP 不可用时不阻塞 Agent
-        logger.warning("mcp_registry_merge_failed type=%s", type(exc).__name__)
-        return 0
-
-build_tool_registry = build_builtin_registry
+        get_mcp_manager(settings).register_into(registry)
+    except Exception:  # noqa: BLE001 - Nacos/MCP 不可用时 Agent 仍可启动
+        logger.warning("mcp_registry_unavailable", exc_info=True)
+    return registry

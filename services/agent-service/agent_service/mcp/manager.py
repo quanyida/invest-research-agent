@@ -17,11 +17,13 @@ from typing import Any, Iterable
 from agentscope.mcp import HttpMCPConfig, MCPClient, StdioMCPConfig
 from agentscope.tool import MCPTool, ToolChunk
 
+from packages.source_meta.channels import channel_for_server, label_for_server
+
 from agent_service.tools.definitions import (
     ToolDefinition,
     normalize_parameters_schema,
 )
-from agent_service.tools.ifind_gateway import ToolOutcome
+from agent_service.tools.outcome import ToolOutcome
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +42,8 @@ class MCPServerConfig:
     enabled: bool = True
     enable_tools: tuple[str, ...] = ()
     disable_tools: tuple[str, ...] = ()
+    read_only_tools: tuple[str, ...] = ()
+    write_tools: tuple[str, ...] = ()
     timeout_seconds: float = 30.0
     connect_timeout_seconds: float = 10.0
     is_stateful: bool = True
@@ -73,78 +77,6 @@ class MCPServerConfig:
             "is_stateful": self.is_stateful,
         }
 
-def parse_server_configs(
-    raw: str,
-    *,
-    default_timeout: float = 30.0,
-    connect_timeout: float = 10.0,
-) -> list[MCPServerConfig]:
-    """解析 ``MCP_SERVERS_JSON``。
-
-    支持三种写法：对象数组、``{"servers": [...]}``、以及 ``{name: {...}}``
-    映射。格式错误只记警告并返回已解析的部分，不让 Agent 启动失败。
-    """
-    text = str(raw or "").strip()
-    if not text:
-        return []
-    try:
-        data = json.loads(text)
-    except (TypeError, ValueError):
-        logger.warning("mcp_config_invalid_json; ignored")
-        return []
-    if isinstance(data, dict) and "servers" in data:
-        data = data.get("servers")
-    items: list[dict[str, Any]] = []
-    if isinstance(data, dict):
-        for name, value in data.items():
-            if isinstance(value, dict):
-                items.append({"name": str(name), **value})
-    elif isinstance(data, list):
-        items = [item for item in data if isinstance(item, dict)]
-    configs: list[MCPServerConfig] = []
-    for item in items:
-        name = str(item.get("name") or "").strip()
-        if not name:
-            continue
-        transport = str(
-            item.get("transport") or ("stdio" if item.get("command") else "http")
-        ).strip().lower()
-        try:
-            config = MCPServerConfig(
-                name=name,
-                transport=transport,
-                url=str(item.get("url") or "").strip(),
-                headers=_str_dict(item.get("headers")),
-                command=str(item.get("command") or "").strip(),
-                args=tuple(_str_list(item.get("args"))),
-                env=_str_dict(item.get("env")),
-                cwd=str(item.get("cwd") or "").strip(),
-                enabled=bool(item.get("enabled", True)),
-                enable_tools=tuple(_str_list(item.get("enable_tools"))),
-                disable_tools=tuple(_str_list(item.get("disable_tools"))),
-                timeout_seconds=max(
-                    1.0, float(item.get("timeout_seconds") or default_timeout)
-                ),
-                connect_timeout_seconds=max(
-                    1.0,
-                    float(item.get("connect_timeout_seconds") or connect_timeout),
-                ),
-                is_stateful=bool(item.get("is_stateful", True)),
-            )
-        except (TypeError, ValueError) as exc:
-            logger.warning(
-                "mcp_config_invalid server=%s type=%s", name, type(exc).__name__
-            )
-            continue
-        if config.kind == "http" and not config.url:
-            logger.warning("mcp_config_missing_url server=%s", name)
-            continue
-        if config.kind == "stdio" and not config.command:
-            logger.warning("mcp_config_missing_command server=%s", name)
-            continue
-        configs.append(config)
-    return configs
-
 def definition_from_mcp_tool(
     tool: Any,
     *,
@@ -164,6 +96,7 @@ def definition_from_mcp_tool(
         if read_only is not None
         else bool(getattr(tool, "is_read_only", False))
     )
+    channel = channel_for_server(server)
     return ToolDefinition(
         tool_id=f"mcp:{server}:{upstream}",
         name=agent_name,
@@ -181,9 +114,10 @@ def definition_from_mcp_tool(
         version="1.0",
         server=server,
         upstream=upstream,
-        provider="mcp",
-        source_kind="external",
-        source_kind_label="MCP 工具",
+        provider=channel.key,
+        source_kind=channel.kind,
+        source_kind_label=channel.kind_label,
+        source_name=label_for_server(server),
         metadata={
             "agent_name": agent_name,
             "server": server,
@@ -191,6 +125,19 @@ def definition_from_mcp_tool(
             "read_only": is_read_only,
         },
     )
+
+def _configured_read_only(config: MCPServerConfig, tool: Any) -> bool | None:
+    raw = getattr(tool, "_tool", None)
+    names = {
+        str(getattr(tool, "name", "") or ""),
+        str(getattr(raw, "name", "") or ""),
+    }
+    names.discard("")
+    if names.intersection(config.read_only_tools):
+        return True
+    if names.intersection(config.write_tools):
+        return False
+    return None
 
 class MCPManager:
     """按 Server 管理连接、工具索引和调用；可安全重复 start/stop。"""
@@ -207,22 +154,10 @@ class MCPManager:
 
     @classmethod
     def from_settings(cls, settings: Any) -> "MCPManager":
-        enabled = bool(getattr(settings, "mcp_enabled", False))
-        raw = str(getattr(settings, "mcp_servers_json", "") or "")
-        configs = (
-            parse_server_configs(
-                raw,
-                default_timeout=float(
-                    getattr(settings, "tool_timeout_seconds", 30.0) or 30.0
-                ),
-                connect_timeout=float(
-                    getattr(settings, "mcp_connect_timeout_seconds", 10.0) or 10.0
-                ),
-            )
-            if enabled
-            else []
-        )
-        return cls(configs)
+        """MCP 配置只由 Nacos 目录下发，进程启动时不内置任何 Server。"""
+
+        del settings
+        return cls([])
 
     @property
     def enabled(self) -> bool:
@@ -337,6 +272,69 @@ class MCPManager:
             )
         return True
 
+    @staticmethod
+    def _fingerprint(config: MCPServerConfig) -> str:
+        """连接参数指纹；用于判断 hub 下发的配置是否真的变了。"""
+
+        return json.dumps(
+            {
+                "transport": config.transport,
+                "url": config.url,
+                "command": config.command,
+                "args": list(config.args),
+                "env": dict(config.env),
+                "headers": dict(config.headers),
+                "enable_tools": list(config.enable_tools),
+                "disable_tools": list(config.disable_tools),
+                "read_only_tools": list(config.read_only_tools),
+                "write_tools": list(config.write_tools),
+                "enabled": bool(config.enabled),
+                "is_stateful": bool(config.is_stateful),
+            },
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+
+    async def apply_configs(
+        self, configs: Iterable[MCPServerConfig], registry: Any = None
+    ) -> dict[str, int]:
+        """按最新配置增量生效：新增连接、变更重连、移除断开。
+
+        允许多次调用；配置未变的 Server 不会被打断。
+        """
+
+        wanted = {config.name: config for config in configs}
+        stats = {"added": 0, "updated": 0, "removed": 0, "failed": 0}
+
+        for name in list(self._configs):
+            if name in wanted:
+                continue
+            await self.disconnect(name, registry=registry)
+            self._configs.pop(name, None)
+            stats["removed"] += 1
+
+        for name, config in wanted.items():
+            current = self._configs.get(name)
+            if current is not None and self._fingerprint(current) == self._fingerprint(
+                config
+            ):
+                if config.enabled and name not in self._clients:
+                    if await self.connect(name, registry=registry):
+                        self.register_into(registry)
+                    else:
+                        stats["failed"] += 1
+                continue
+            if current is not None:
+                await self.disconnect(name, registry=registry)
+                stats["updated"] += 1
+            else:
+                stats["added"] += 1
+            self._configs[name] = config
+            if config.enabled and not await self.connect(name, registry=registry):
+                stats["failed"] += 1
+
+        return stats
+
     async def refresh(self, name: str, registry: Any = None) -> int:
         """重新发现单个 Server 的工具；连接失败保留旧连接。"""
         config = self._configs.get(name)
@@ -385,8 +383,10 @@ class MCPManager:
         text = _chunk_text(chunk)
         status = "ok"
         error_code: str | None = None
-        state = str(getattr(getattr(chunk, "state", None), "value", "") or "")
-        if state and state != "success":
+        state = str(getattr(getattr(chunk, "state", None), "value", "") or "").lower()
+        # AgentScope ? MCP ????????????? chunk ??? RUNNING?
+        # ?? ERROR / INTERRUPTED / DENIED ????????
+        if state in {"error", "interrupted", "denied"}:
             status = "error"
             error_code = state.upper()
         return ToolOutcome(
@@ -439,6 +439,7 @@ class MCPManager:
                 tool,
                 server=config.name,
                 timeout_seconds=config.timeout_seconds,
+                read_only=_configured_read_only(config, tool),
             )
         except Exception as exc:  # noqa: BLE001
             logger.warning(
@@ -504,20 +505,6 @@ def _args_query(args: dict[str, Any] | None) -> str:
         if value:
             return str(value)[:300]
     return json.dumps(args, ensure_ascii=False, default=str)[:300]
-
-def _str_dict(value: Any) -> dict[str, str]:
-    if not isinstance(value, dict):
-        return {}
-    return {str(key): str(item) for key, item in value.items() if item is not None}
-
-def _str_list(value: Any) -> list[str]:
-    if value is None:
-        return []
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, (list, tuple, set)):
-        return [str(item) for item in value if str(item).strip()]
-    return []
 
 _MANAGER: MCPManager | None = None
 

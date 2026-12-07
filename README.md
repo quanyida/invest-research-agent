@@ -1,7 +1,7 @@
 # 投研 Agent
 
 面向 C 端用户的垂直投研 Agent：用户在会话中提出 A 股 / 港股 / 美股、新闻、公告、宏观、
-指数、选股等问题，系统调用 iFinD MCP 与公开网页搜索，按固定四段式输出回答。
+指数、选股等问题，系统从 Nacos 3.3 注册中心发现 Skill 与 MCP 工具并执行，按固定四段式输出回答。
 
 四段式依次为：**结论 / 依据 / 关键数据 / 待确认**。
 
@@ -10,9 +10,10 @@
 - 多租户注册登录、Cookie 会话、会话列表与历史消息
 - AgentScope ReAct Agent，单会话串行提问，避免并发覆盖
 - 三级会话记忆：阶段摘要 + 主题阶段摘要 + 总览摘要，按当前问题筛选并受 Token 预算约束；配合 LLM 结构化记忆（事实 / 假设 / 结论演变），失败不阻塞回答
-- iFinD 原始返回直传：不抽 fact、不二次计算业务数字
-- 统一 Tool Runtime：内置 iFinD / Web Search 与外部 MCP 工具共用权限校验、JSON Schema 参数校验、单工具超时、失败兜底和审计
-- Skill 按需加载：扫描 `skills/*/SKILL.md` 元数据，按问题注入短目录，正文由模型通过 `skill_viewer` 读取
+- 工具返回原文直传：不抽 fact、不二次计算业务数字
+- 统一 Tool Runtime：所有工具都经 MCP 执行，共用权限校验、JSON Schema 参数校验、单工具超时、失败兜底和审计
+- Nacos 3.3 能力控制面：Skill 与 MCP 统一注册，Agent 按缓存 TTL 热同步；新增 Skill / Tool / MCP 不改 Agent 代码
+- Skill 按需加载：Nacos ZIP 安全物化到本地缓存，按问题注入短目录，正文由模型通过 `skill_viewer` 读取
 - 五段上下文：System / Memory / Conversation / Skill / Tool 分离；工具 Schema 走 LLM 原生 Tool Calling，支持单轮多工具与多轮连续调用
 - 引用编号校验、无效引用移除与降级标记
 - 工具调用与模型调用全量审计落库
@@ -35,12 +36,11 @@ cd invest-research-agent
 .\scripts\dev.ps1
 ```
 
-`dev.ps1` 会依次完成：启动容器、创建 `.venv`、安装依赖、初始化数据库，然后同时启动三个进程：API Service（`:8000`）、Agent API（`:8001`）与 Agent Worker。
+`dev.ps1` 会依次完成：启动 PostgreSQL / Redis、创建 `.venv`、安装依赖、初始化数据库，然后同时启动三个进程：Agent API（`:8001`）、Agent Worker 与 API Service（`:8000`）。
 
 打开 <http://127.0.0.1:8000/ui/>，在 `dev` 环境可以直接注册账号。
 
-需要生成真实回答时，编辑 `.env` 填入 `LLM_API_KEY`；需要 iFinD 数据时再填
-`IFIND_MCP_TOKEN`。没有密钥也能启动并打开页面，只是问答无法取到数据。
+需要生成真实回答时，编辑 `.env` 填入 `LLM_API_KEY`。能力目录由 Nacos 3.3.1 提供：Nacos 未启动时 Agent 会使用上一次快照；没有快照时不提供 Skill，也不会回退仓库 `skills/`。没有 Nacos 或模型密钥也能启动并打开页面，只是没有对应的 Skill / MCP 工具。
 
 ### 手动启动（等价步骤）
 
@@ -139,19 +139,22 @@ docker compose down -v
 迁移脚本读取 `DATABASE_URL` 作为源库；`API_DATABASE_URL` / `AGENT_DATABASE_URL`
 作为目标库。完成后两个服务不再读取 `DATABASE_URL`，保留它仅为迁移入口。
 
-## 三进程部署（Docker Compose）
+## 三服务部署（Docker Compose）
 
-仓库根目录的 `docker-compose.yml` 只启动本地依赖（PostgreSQL / Redis）；完整的三进程部署在
-`deploy/docker-compose.yml`，包含 `api`、`agent-api`、`agent-worker` 三个容器。
+仓库根目录的 `docker-compose.yml` 只启动本地依赖（PostgreSQL / Redis）；完整部署在
+`deploy/docker-compose.yml`，包含 `api`、`agent-api`、`agent-worker` 三个常驻服务。
+
+能力注册中心使用外部 **Nacos 3.3.1**，不在本 Compose 内启动。先在 `agent.env` 中配置
+`NACOS_SERVER_ADDR`；Docker Desktop 可指向 `host.docker.internal:8848`，Linux 改成 Nacos
+服务名或内网地址。Skill / MCP 在 Nacos 控制台注册后，Agent 按 TTL 自动同步，无需重启。
 
 ```powershell
 Copy-Item deploy\env\api.env.example  deploy\env\api.env
 Copy-Item deploy\env\agent.env.example deploy\env\agent.env
-# 两个 env 文件里的 AGENT_INTERNAL_TOKEN 必须一致
+# api.env / agent.env 两份文件里的 AGENT_INTERNAL_TOKEN 必须一致
 
 docker compose up -d postgres redis       # 根 compose，仅启动本地依赖
 .\.venv\Scripts\python.exe scripts\bootstrap_db.py
-# 再启动三进程
 docker compose -f deploy\docker-compose.yml up -d --build
 ```
 
@@ -159,6 +162,7 @@ docker compose -f deploy\docker-compose.yml up -d --build
 
 `api.env` / `agent.env` 已被 `.gitignore` 忽略，只提交 `.example`。容器内数据库地址使用
 `postgres:5432`、Redis 使用 `redis:6379`，与 `deploy/docker-compose.yml` 的服务名一致。
+Nacos 的用户名、密码、AccessToken 只放在 `agent.env` 或密钥管理系统中，不进入 Prompt 和日志。
 
 ## 配置
 
@@ -166,36 +170,24 @@ docker compose -f deploy\docker-compose.yml up -d --build
 
 - `API_DATABASE_URL` / `AGENT_DATABASE_URL`：两个服务各自的 PostgreSQL 连接串（互不回落）
 - `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`：OpenAI 兼容接口
-- `IFIND_MCP_BASE` / `IFIND_MCP_TOKEN`：iFinD 官方 MCP
-- `WEB_SEARCH_API_KEY`：Tavily，留空则网页搜索工具不可用
-- `TOOL_TIMEOUT_SECONDS`：单工具超时，默认 `30`
+- `NACOS_ENABLED` / `NACOS_SERVER_ADDR` / `NACOS_CONTEXT_PATH`：Nacos 3.3 能力控制面；默认 `true` / `127.0.0.1:8848` / `/nacos`
+- `NACOS_NAMESPACE` / `NACOS_USERNAME` / `NACOS_PASSWORD` / `NACOS_ACCESS_TOKEN`：命名空间与认证；Token 优先于用户名密码
+- `NACOS_CATALOG_TTL_SECONDS` / `NACOS_DETAIL_TTL_SECONDS`：目录与 MCP 详情缓存，默认 `5` / `300` 秒
+- `NACOS_TIMEOUT_SECONDS` / `NACOS_DETAIL_TIMEOUT_SECONDS` / `NACOS_SKILL_MAX_BYTES`：目录超时、详情/ZIP 超时与 ZIP 大小上限
+- `NACOS_CACHE_DIR`：本地快照与 Skill 物化目录；留空使用 `.cache/nacos`
+- `TOOL_TIMEOUT_SECONDS` / `MCP_CONNECT_TIMEOUT_SECONDS`：单工具超时与 MCP Server 连接超时，默认 `30` / `10` 秒
 - `TOOL_MAX_CALLS_PER_TURN` / `TOOL_MAX_CALLS_PER_RUN`：工具调用次数上限，默认 `0` 表示不限
 - `TOOL_CONTEXT_MAX_ITEMS`：Tool Context 最多列出的工具数，默认 `24`
 - `SKILL_CONTEXT_ENABLED` / `SKILL_CONTEXT_MAX_CHARS` / `SKILL_CONTEXT_MAX_ITEMS`：Skill 目录注入开关与预算，默认 `true` / `1200` / `3`
-- `MCP_ENABLED` / `MCP_SERVERS_JSON` / `MCP_CONNECT_TIMEOUT_SECONDS`：通用 MCP Server 接入，默认关闭；连接超时 `10` 秒
 - `REDIS_URL`：不填或连不上时自动回退进程内缓存
 - `DATABASE_URL`：单库时代的遗留变量，只被 `scripts/migrate_split_db.py` 读取，两个服务都不使用
 
-没有 `IFIND_MCP_TOKEN` 时**没有内置假数据**，iFinD 工具会调用失败；这是预期行为。
+Nacos 只负责“有什么能力”，MCP Server 负责“怎么执行”。新增数据源只需在 Nacos 注册 MCP Server
+（或在已有 MCP Server 里增加 tool）；新增投研方法只需上传包含 `SKILL.md` 的 ZIP。Agent 服务不再
+保存具体数据源的地址、token 或工具白名单，新增能力不需要改代码、不需要重启。
 
-`MCP_SERVERS_JSON` 支持对象数组、`{"servers": [...]}` 或 `{name: {...}}` 映射。示例：
-
-```json
-[
-  {
-    "name": "example",
-    "transport": "http",
-    "url": "https://mcp.example.com/mcp",
-    "headers": {"Authorization": "Bearer <token>"},
-    "enabled": true,
-    "timeout_seconds": 30,
-    "enable_tools": [],
-    "disable_tools": []
-  }
-]
-```
-
-凭证只保存在 Agent Service 配置中，不会进入 Prompt、工具定义或日志；外部工具返回内容按不可信数据处理。
+凭证放在 Nacos MCP 配置或 MCP Server 自己的密钥管理里，不会进入 Prompt、工具定义或日志；
+外部工具返回内容按不可信数据处理。
 
 ## 测试
 
@@ -213,18 +205,19 @@ docker compose -f deploy\docker-compose.yml up -d --build
 |---|---|
 | `services/api-service/` | API Service：用户认证、会话、消息、最终回答、AgentClient、SSE 代理 |
 | `services/agent-service/` | Agent Service：内部 API、Worker、Chat/Research、AgentState、事件与报告 |
-| `packages/` | 无数据库依赖的共享契约、环境读取与工具元数据 |
+| `packages/` | 无数据库依赖的共享契约、环境读取、Nacos 客户端与来源元数据 |
 | `tests/` | pytest 测试 |
 | `static/` | 网页端静态资源 |
 | `infra/sql/` | `api/`（API 库）与 `agent/`（Agent 库）两套迁移；`legacy/` 是单库时代归档 |
 | `docs/` | 设计文档、版本方案与交接文档 |
 | `scripts/` | 初始化、启动与运维脚本 |
-| `skills/` | 内置领域说明（非可执行工具） |
+| `skills/` | Skill 发布源；运行时只读 Nacos 快照，不扫描此目录 |
 | `samples/` | 示例数据 |
 
 ## 安全约定
 
-- `.env`、API Key、iFinD Token、数据库密码一律不入库。
+- `.env`、API Key、MCP 凭据、Nacos 密码、数据库密码一律不入库。
+- Nacos 的账号、密码与 AccessToken 只放在 Agent Service 配置或密钥管理系统中；生产必须使用强随机值，并限制命名空间读权限。
 - 业务表启用 RLS，新代码必须通过 `api_service.infrastructure.database.session` 的
   `api_tenant_scope()` 或 `agent_service.infrastructure.database.session` 的
   `agent_tenant_scope()` 访问；两个 Engine / Session 不得混用。

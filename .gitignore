@@ -36,6 +36,9 @@ deploy/env/*.env
 
 # ---------- 本地测试与请求快照 ----------
 .pytest-tmp/
+.pytest_tmp/
+.tmp-nacos-src/
+.tmp-test/
 docs/_*.json
 docs/llm_request_*.json
 docs/memory-architecture.visual-check.*
@@ -46,3 +49,6 @@ docs/memory-architecture.visual-check.*
 
 # ---------- 评测数据集与结果（体积大，本地留档）----------
 .eval_data/
+
+.cache/
+*.egg-info/

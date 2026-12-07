@@ -1,4 +1,8 @@
-"""Agent Service 配置。只包含执行侧需要的字段，不读取 API 业务配置。"""
+"""Agent Service 配置。
+
+能力目录只来自 Nacos：Skill 用 ZIP 分发，工具全部通过 MCP 执行。进程内不再
+保存 iFinD / Tushare / Web 的地址、token 或工具白名单。
+"""
 from __future__ import annotations
 
 import os
@@ -27,31 +31,44 @@ class Settings:
     llm_fallback_base_url: str
     llm_fallback_api_key: str
     llm_fallback_model: str
-    ifind_mcp_base: str
-    ifind_mcp_url: str
-    ifind_mcp_token: str
-    ifind_mcp_timeout_seconds: float
-    ifind_mcp_max_retries: int
     redis_url: str
     redis_prefix: str
     max_steps: int
+    research_max_steps: int
+    chat_max_tools: int
+    research_max_tools: int
+    chat_timeout_seconds: float
+    research_timeout_seconds: float
+    research_convergence_seconds: float
     task_timeout_seconds: float
     model_max_attempts: int
     agent_engine: str
     answer_stream_mode: str
     history_turns: int
-    ifind_raw_passthrough: bool
+    raw_passthrough: bool
     tool_result_limit: int
     tool_timeout_seconds: float
     tool_max_calls_per_turn: int
     tool_max_calls_per_run: int
-    tool_context_max_items: int
+    tool_allowed_permissions: tuple[str, ...]
     skill_context_enabled: bool
     skill_context_max_chars: int
     skill_context_max_items: int
-    mcp_enabled: bool
-    mcp_servers_json: str
     mcp_connect_timeout_seconds: float
+    # Nacos 3.3 AI Registry：Skill 与 MCP 的唯一控制面。
+    nacos_enabled: bool
+    nacos_server_addr: str
+    nacos_context_path: str
+    nacos_namespace: str
+    nacos_username: str
+    nacos_password: str
+    nacos_access_token: str
+    nacos_catalog_ttl_seconds: float
+    nacos_detail_ttl_seconds: float
+    nacos_timeout_seconds: float
+    nacos_detail_timeout_seconds: float
+    nacos_cache_dir: str
+    nacos_skill_max_bytes: int
     run_queue_poll_seconds: float
     run_lease_seconds: float
     run_max_attempts: int
@@ -68,25 +85,17 @@ class Settings:
     event_retention_chat_hours: int
     event_retention_research_hours: int
     event_purge_interval_seconds: float
-    web_search_enabled: bool
-    web_search_provider: str
-    web_search_base_url: str
-    web_search_api_key: str
-    web_search_timeout_seconds: float
-    web_search_max_results: int
-    web_search_cache_ttl_seconds: int
     # 外部记忆服务（pgvector + bge-m3）。地址为空则整条链路不挂载。
     memory_service_url: str
     memory_service_top_k: int
     memory_service_min_score: float
+    # 用户投资画像注入（读 API 侧 /internal/v1，只读）
+    user_profile_enabled: bool
+    user_profile_cache_ttl_seconds: int
 
     @property
     def is_dev(self) -> bool:
         return self.app_env.lower() in {"dev", "local", "test"}
-
-    @property
-    def web_search_ready(self) -> bool:
-        return self.web_search_enabled and bool(self.web_search_api_key)
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
@@ -107,33 +116,58 @@ def get_settings() -> Settings:
         llm_fallback_base_url=os.getenv("LLM_FALLBACK_BASE_URL", "").rstrip("/"),
         llm_fallback_api_key=os.getenv("LLM_FALLBACK_API_KEY", ""),
         llm_fallback_model=os.getenv("LLM_FALLBACK_MODEL", ""),
-        ifind_mcp_base=os.getenv(
-            "IFIND_MCP_BASE", "https://api-mcp.51ifind.com:8643/ds-mcp-servers"
-        ).rstrip("/"),
-        ifind_mcp_url=os.getenv("IFIND_MCP_URL", "").rstrip("/"),
-        ifind_mcp_token=os.getenv("IFIND_MCP_TOKEN", ""),
-        ifind_mcp_timeout_seconds=env_float("IFIND_MCP_TIMEOUT_SECONDS", 12.0),
-        ifind_mcp_max_retries=env_int("IFIND_MCP_MAX_RETRIES", 1),
         redis_url=os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0"),
         redis_prefix=os.getenv("REDIS_PREFIX", "ira"),
         max_steps=env_int("MAX_STEPS", 6),
+        # 普通聊天和深度研究共用同一个 Agent，但预算必须分开：
+        # 聊天要快（3 次迭代内成文），研究要够深（默认 10 次迭代）。
+        research_max_steps=max(1, env_int("RESEARCH_MAX_STEPS", 10)),
+        # 工具面：聊天只给少量高相关工具，研究允许更宽。
+        chat_max_tools=max(1, env_int("CHAT_MAX_TOOLS", 8)),
+        research_max_tools=max(1, env_int("RESEARCH_MAX_TOOLS", 15)),
+        # 预算：聊天快进快出，研究允许长跑。
+        chat_timeout_seconds=max(30.0, env_float("CHAT_TIMEOUT_SECONDS", 180.0)),
+        research_timeout_seconds=max(60.0, env_float("RESEARCH_TIMEOUT_SECONDS", 600.0)),
+        research_convergence_seconds=max(10.0, env_float("RESEARCH_CONVERGENCE_SECONDS", 120.0)),
         task_timeout_seconds=env_float("TASK_TIMEOUT_SECONDS", 180.0),
         model_max_attempts=env_int("MODEL_MAX_ATTEMPTS", 4),
         agent_engine=os.getenv("AGENT_ENGINE", "agentscope").strip().lower(),
         answer_stream_mode=os.getenv("ANSWER_STREAM_MODE", "verified").strip().lower(),
         history_turns=max(1, env_int("HISTORY_TURNS", 3)),
-        ifind_raw_passthrough=env_bool("IFIND_RAW_PASSTHROUGH", True),
+        raw_passthrough=env_bool("RAW_PASSTHROUGH", True),
         tool_result_limit=env_int("TOOL_RESULT_LIMIT", 32000),
         tool_timeout_seconds=max(1.0, env_float("TOOL_TIMEOUT_SECONDS", 30.0)),
         tool_max_calls_per_turn=max(0, env_int("TOOL_MAX_CALLS_PER_TURN", 0)),
         tool_max_calls_per_run=max(0, env_int("TOOL_MAX_CALLS_PER_RUN", 0)),
-        tool_context_max_items=max(0, env_int("TOOL_CONTEXT_MAX_ITEMS", 24)),
+    # MCP 数据源在 Nacos 里没有声明 read_only_tools，工具定义会被标成 write；
+    # 不放开这里，所有 iFinD 取数工具都会被权限检查拒绝，只剩网页搜索可用。
+    tool_allowed_permissions=tuple(
+        item.strip()
+        for item in os.getenv("TOOL_ALLOWED_PERMISSIONS", "read,write").split(",")
+        if item.strip()
+    ),
         skill_context_enabled=env_bool("SKILL_CONTEXT_ENABLED", True),
         skill_context_max_chars=max(0, env_int("SKILL_CONTEXT_MAX_CHARS", 1200)),
         skill_context_max_items=max(0, env_int("SKILL_CONTEXT_MAX_ITEMS", 3)),
-        mcp_enabled=env_bool("MCP_ENABLED", False),
-        mcp_servers_json=os.getenv("MCP_SERVERS_JSON", "").strip(),
         mcp_connect_timeout_seconds=max(1.0, env_float("MCP_CONNECT_TIMEOUT_SECONDS", 10.0)),
+        nacos_enabled=env_bool("NACOS_ENABLED", True),
+        nacos_server_addr=os.getenv("NACOS_SERVER_ADDR", "127.0.0.1:8848").strip()
+        or "127.0.0.1:8848",
+        nacos_context_path=os.getenv("NACOS_CONTEXT_PATH", "/nacos").strip() or "/nacos",
+        nacos_namespace=os.getenv("NACOS_NAMESPACE", "").strip(),
+        nacos_username=os.getenv("NACOS_USERNAME", "").strip(),
+        nacos_password=os.getenv("NACOS_PASSWORD", "").strip(),
+        nacos_access_token=os.getenv("NACOS_ACCESS_TOKEN", "").strip(),
+        nacos_catalog_ttl_seconds=max(1.0, env_float("NACOS_CATALOG_TTL_SECONDS", 5.0)),
+        nacos_detail_ttl_seconds=max(10.0, env_float("NACOS_DETAIL_TTL_SECONDS", 300.0)),
+        nacos_timeout_seconds=max(0.5, env_float("NACOS_TIMEOUT_SECONDS", 3.0)),
+        nacos_detail_timeout_seconds=max(
+            1.0, env_float("NACOS_DETAIL_TIMEOUT_SECONDS", 10.0)
+        ),
+        nacos_cache_dir=os.getenv("NACOS_CACHE_DIR", "").strip(),
+        nacos_skill_max_bytes=max(
+            1024, env_int("NACOS_SKILL_MAX_BYTES", 2 * 1024 * 1024)
+        ),
         run_queue_poll_seconds=env_float("RUN_QUEUE_POLL_SECONDS", 0.05),
         run_lease_seconds=env_float("RUN_LEASE_SECONDS", 120.0),
         run_max_attempts=env_int("RUN_MAX_ATTEMPTS", 2),
@@ -150,16 +184,9 @@ def get_settings() -> Settings:
         event_retention_chat_hours=max(1, env_int("EVENT_RETENTION_CHAT_HOURS", 24)),
         event_retention_research_hours=max(1, env_int("EVENT_RETENTION_RESEARCH_HOURS", 24)),
         event_purge_interval_seconds=max(1.0, env_float("EVENT_PURGE_INTERVAL_SECONDS", 600.0)),
-        web_search_enabled=env_bool("WEB_SEARCH_ENABLED", True),
-        web_search_provider=os.getenv("WEB_SEARCH_PROVIDER", "tavily").strip().lower(),
-        web_search_base_url=os.getenv(
-            "WEB_SEARCH_BASE_URL", "https://api.tavily.com/search"
-        ).strip(),
-        web_search_api_key=os.getenv("WEB_SEARCH_API_KEY", "").strip(),
-        web_search_timeout_seconds=env_float("WEB_SEARCH_TIMEOUT_SECONDS", 12.0),
-        web_search_max_results=env_int("WEB_SEARCH_MAX_RESULTS", 10),
-        web_search_cache_ttl_seconds=env_int("WEB_SEARCH_CACHE_TTL_SECONDS", 600),
         memory_service_url=os.getenv("MEMORY_SERVICE_URL", "").strip(),
         memory_service_top_k=max(1, env_int("MEMORY_SERVICE_TOP_K", 5)),
         memory_service_min_score=env_float("MEMORY_SERVICE_MIN_SCORE", 0.45),
+        user_profile_enabled=env_bool("USER_PROFILE_ENABLED", True),
+        user_profile_cache_ttl_seconds=max(0, env_int("USER_PROFILE_CACHE_TTL_SECONDS", 60)),
     )

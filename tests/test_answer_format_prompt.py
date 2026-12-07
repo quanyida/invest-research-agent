@@ -12,7 +12,28 @@ EVIDENCES = [{"facts": FACTS}]
 def test_prompt_has_no_four_section_template():
     for label in ("结论：", "依据：", "关键数据：", "待确认："):
         assert label not in SYSTEM_PROMPT
-    assert "结构由你根据问题的性质自行决定" in SYSTEM_PROMPT
+    assert "未取到" in SYSTEM_PROMPT
+
+def test_agent_prompt_is_compact_and_turn_free():
+    ctx = SimpleNamespace(
+        settings=SimpleNamespace(),
+        turn=7,
+        allowed_tools=["ifind.stock_financials", "mcp__web-search__web_search"],
+        skill_context_block="",
+        tool_context_block="- 股票财务 [mcp]：取财务指标",
+    )
+    prompt = build_agent_system_prompt(ctx)
+    for label in ("结论：", "依据：", "关键数据：", "待确认："):
+        assert label not in prompt
+    assert "Markdown" in prompt
+    # 轮次号不得进入提示词，避免模型把“第几轮”当事实
+    assert "第 7 轮" not in prompt and "第7轮" not in prompt
+    assert "轮次" not in prompt and "单轮" not in prompt
+    # 工具目录由 Toolkit 在初始化 Agent 时提供，提示词里不出现工具名和描述
+    assert "ifind.stock_financials" not in prompt
+    assert "取财务指标" not in prompt
+    assert "【工具】" not in prompt
+    assert len(prompt) < 1000
 
 def test_prompt_does_not_impose_answer_skeleton():
     for head in ("核心逻辑：", "业务与财务：", "驱动与催化：", "可比与估值：", "跟踪指标："):
@@ -22,15 +43,38 @@ def test_prompt_does_not_impose_answer_skeleton():
 
 def test_agent_prompt_does_not_impose_section_template():
     ctx = SimpleNamespace(
-        settings=SimpleNamespace(max_tool_calls=4),
+        settings=SimpleNamespace(),
         turn=2,
         allowed_tools=["ifind.stock_financials"],
+        skill_context_block="",
+        tool_context_block="",
     )
     prompt = build_agent_system_prompt(ctx)
     for label in ("结论：", "依据：", "关键数据：", "待确认："):
         assert label not in prompt
-    assert "Markdown" in prompt
-    assert "结构由你根据问题的性质自行决定" in prompt
+
+
+def test_both_agents_ask_for_markdown():
+    """两类 Agent 都要求 Markdown 写法，但都不套固定小节标签。"""
+
+    from agent_service.agents.profiles import get_profile
+
+    for run_type in ("chat", "research"):
+        ctx = SimpleNamespace(
+            settings=SimpleNamespace(),
+            turn=1,
+            allowed_tools=["ifind.stock_financials"],
+            skill_context_block="",
+            profile=get_profile(run_type),
+            run=SimpleNamespace(run_type=run_type),
+        )
+        prompt = build_agent_system_prompt(ctx)
+
+        assert "Markdown" in prompt
+        assert "`## `" in prompt and "`- `" in prompt
+        assert "表格" in prompt
+        for label in ("结论：", "依据：", "关键数据：", "待确认："):
+            assert label not in prompt
 
 def test_repair_prompt_does_not_require_four_sections():
     messages = build_repair_messages("问题", EVIDENCES, "初稿", ["缺引用"])

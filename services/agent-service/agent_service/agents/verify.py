@@ -11,14 +11,15 @@ from agent_service.agents.answer_format import (
 )
 
 
-CITATION_OPEN = r"[\[（(]"
-CITATION_CLOSE = r"[\]）)]"
+## 模型偶尔会把引用写成中文方括号〔E1-1〕，这里一并认。
+CITATION_OPEN = r"[\[（(〔]"
+CITATION_CLOSE = r"[\]）)〕]"
 CITATION_RE = re.compile(rf"{CITATION_OPEN}E\d+-\d+{CITATION_CLOSE}")
 CITATION_BLOCK_RE = re.compile(
     rf"(?:\s*[，,、;；]?\s*{CITATION_OPEN}E\d+-\d+{CITATION_CLOSE})+"
 )
 CITATION_LIKE_RE = re.compile(
-    r"\[E[^\]\n]{0,240}\]"
+    r"[\[〔]E[^\]\n〕]{0,240}[\]〕]"
     r"|[（(]\s*E\d+-\d+(?:\s*[，,、;；]?\s*E\d+-\d+)*\s*[）)]"
 )
 CITATION_ID_RE = re.compile(r"E(\d+)-(\d+)")

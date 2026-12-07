@@ -13,9 +13,8 @@ from packages.citations import build_citation_support
 from api_service.api.dependencies import check_origin, require_principal
 from api_service.infrastructure.database.session import api_tenant_scope as tenant_scope
 from api_service.infrastructure.database.models import Conversation, Message
-from packages.tool_meta.channels import resolve_channel
-from packages.tool_meta.registry import get_tool
-from packages.tool_meta.source_registry import apply_source_naming
+from packages.source_meta.channels import resolve_channel
+from packages.source_meta.source_registry import apply_source_naming
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/conversations", tags=["conversations"])
@@ -84,14 +83,22 @@ def _iso(value: Any) -> str | None:
 def _evidence_payload(row: Any, turn: int | None = None) -> dict:
     tool = _field(row, "tool", "")
     channel = resolve_channel(_field(row, "channel", ""))
-    try:
-        tool_spec = get_tool(tool)
-        source_kind = tool_spec.source_kind
-        source_kind_label = tool_spec.source_kind_label
-    except KeyError:
-        source_kind = channel.kind
-        source_kind_label = channel.kind_label
     payload = _field(row, "payload") or {}
+    if not isinstance(payload, dict):
+        payload = {}
+    source_kind = str(
+        _field(row, "source_kind", "")
+        or payload.get("source_kind")
+        or channel.kind
+    )
+    source_kind_label = str(
+        _field(row, "source_kind_label", "")
+        or payload.get("source_kind_label")
+        or channel.kind_label
+    )
+    source_id = str(_field(row, "source_id", "") or payload.get("source_id") or "")
+    source_key = str(_field(row, "source_key", "") or payload.get("source_key") or "")
+    source_name = str(_field(row, "source_name", "") or payload.get("source_name") or "")
     seq = _field(row, "seq")
     evidence_payload = {
         "id": str(_field(row, "id")),
@@ -116,6 +123,9 @@ def _evidence_payload(row: Any, turn: int | None = None) -> dict:
         "channel_label": channel.label,
         "channel_kind": channel.kind,
         "channel_kind_label": channel.kind_label,
+        "source_id": source_id,
+        "source_key": source_key,
+        "source_name": source_name,
         "source_kind": source_kind,
         "source_kind_label": source_kind_label,
         "source_title": _field(row, "source_title"),

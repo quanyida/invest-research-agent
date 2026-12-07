@@ -14,6 +14,8 @@ from api_service.api.routes.catalog import router as catalog_router
 from api_service.api.routes.chat import router as chat_router
 from api_service.api.routes.conversations import router as conversations_router
 from api_service.api.routes.internal_history import router as internal_history_router
+from api_service.api.routes.internal_profile import router as internal_profile_router
+from api_service.api.routes.profile import router as profile_router
 from api_service.api.routes.usage import router as usage_router
 from api_service.application.services.result_reconciliation import reconcile_pending_results
 from api_service.core.config import get_settings
@@ -63,6 +65,8 @@ app.include_router(conversations_router)
 app.include_router(catalog_router)
 app.include_router(chat_router)
 app.include_router(internal_history_router)
+app.include_router(internal_profile_router)
+app.include_router(profile_router)
 app.include_router(usage_router)
 
 STATIC_DIR = ROOT / "static"
@@ -97,3 +101,8 @@ def chat_page() -> FileResponse:
 @app.get("/ui/usage")
 def usage_page() -> FileResponse:
     return FileResponse(STATIC_DIR / "usage.html")
+
+
+@app.get("/ui/profile")
+def profile_page() -> FileResponse:
+    return FileResponse(STATIC_DIR / "profile.html")

@@ -1,0 +1,22 @@
+# 构建上下文只保留运行镜像需要的源码与数据。
+.git
+.gitignore
+.env
+.venv
+.uv-cache
+.cache
+.pg
+.runtime
+.tmp_pytest
+.pytest_cache
+__pycache__
+*.pyc
+**/__pycache__
+**/*.pyc
+node_modules
+**/node_modules
+logs
+reports
+backup
+.backup
+deploy/env/*.env

@@ -26,25 +26,20 @@ from agent_service.mcp.manager import (
     MCPServerConfig,
     definition_from_mcp_tool,
     get_mcp_manager,
-    parse_server_configs,
     reset_mcp_manager,
 )
 from agent_service.skills.registry import SkillRegistry
 from agent_service.tools.agentscope_tools import AuditedTool, create_tools
 from agent_service.tools.definitions import (
     ToolDefinition,
-    definition_from_spec,
     normalize_parameters_schema,
 )
-from agent_service.tools.ifind_gateway import ToolOutcome
+from agent_service.tools.outcome import ToolOutcome
 from agent_service.tools.runtime import ToolRuntime
 from agent_service.tools.tool_registry import (
     ToolConflict,
     ToolRegistry,
-    build_builtin_registry,
-    register_mcp_definitions,
 )
-from packages.tool_meta.registry import ToolSpec
 
 
 def _outcome(text: str = "ok", status: str = "ok") -> ToolOutcome:
@@ -59,20 +54,22 @@ def _outcome(text: str = "ok", status: str = "ok") -> ToolOutcome:
     )
 
 
-def _spec(name: str = "web.search", provider: str = "web") -> ToolSpec:
-    return ToolSpec(
+def _spec(name: str = "web.search", provider: str = "web") -> ToolDefinition:
+    return ToolDefinition(
+        tool_id=f"mcp:{provider}:search",
         name=name,
-        server=provider,
-        upstream="search",
         description="test search",
-        schema={"type": "object", "properties": {"query": {"type": "string"}}},
-        cache_ttl_seconds=0,
+        parameters_schema={
+            "type": "object",
+            "properties": {"query": {"type": "string"}},
+        },
+        source_type="mcp",
+        source_id=provider,
         provider=provider,
-        source_kind="news",
-        source_kind_label="资讯",
+        source_kind="search",
+        source_kind_label="网页搜索结果",
+        metadata={"agent_name": name.replace(".", "_")},
     )
-
-
 def _definition(
     *,
     name: str = "test.echo",
@@ -140,18 +137,6 @@ def _mcp_tool(
     return tool
 
 
-def test_definition_from_spec_keeps_unified_fields():
-    definition = definition_from_spec(_spec(), default_timeout=12)
-
-    assert definition.tool_id == "builtin:web:web.search"
-    assert definition.name == "web.search"
-    assert definition.agent_name == "web_search"
-    assert definition.source_type == "builtin"
-    assert definition.permission == "read"
-    assert definition.timeout_seconds == 12
-    assert definition.source_kind == "news"
-
-
 def test_normalize_parameters_schema_fills_object_defaults():
     assert normalize_parameters_schema(None) == {
         "type": "object",
@@ -164,7 +149,7 @@ def test_normalize_parameters_schema_fills_object_defaults():
 
 def test_registry_registers_and_resolves_agent_name():
     registry = ToolRegistry()
-    definition = registry.register(definition_from_spec(_spec()))
+    definition = registry.register(_spec())
 
     assert registry.get("web.search") is definition
     assert registry.get("web_search") is definition
@@ -197,80 +182,6 @@ def test_registry_catalog_respects_character_budget():
     text = registry.render_catalog(max_chars=60)
 
     assert len(text.splitlines()) == 1
-
-
-def test_builtin_registry_hides_web_tools_until_ready():
-    offline = build_builtin_registry(
-        SimpleNamespace(web_search_ready=False, tool_timeout_seconds=5)
-    )
-    online = build_builtin_registry(
-        SimpleNamespace(web_search_ready=True, tool_timeout_seconds=5)
-    )
-
-    assert "web.search" not in offline.names()
-    assert "web.search" in online.names()
-
-
-def test_register_mcp_definitions_is_noop_when_manager_is_empty():
-    reset_mcp_manager(MCPManager())
-    try:
-        registry = ToolRegistry()
-        assert register_mcp_definitions(registry, SimpleNamespace()) == 0
-        assert registry.names() == []
-    finally:
-        reset_mcp_manager(None)
-
-
-def test_parse_server_configs_supports_three_shapes():
-    rows = parse_server_configs(
-        json.dumps(
-            [
-                {"name": "a", "url": "https://a.example/mcp"},
-                {"name": "b", "command": "python", "args": ["x.py"]},
-            ]
-        )
-    )
-    assert [row.name for row in rows] == ["a", "b"]
-    assert rows[0].kind == "http"
-    assert rows[1].kind == "stdio"
-    assert rows[1].args == ("x.py",)
-
-    wrapped = parse_server_configs(
-        json.dumps({"servers": [{"name": "c", "url": "https://c.example"}]})
-    )
-    assert [row.name for row in wrapped] == ["c"]
-
-    mapped = parse_server_configs(
-        json.dumps({"d": {"url": "https://d.example", "enabled": False}})
-    )
-    assert [row.name for row in mapped] == ["d"]
-    assert mapped[0].enabled is False
-
-
-def test_parse_server_configs_degrades_on_bad_input():
-    assert parse_server_configs("") == []
-    assert parse_server_configs("{not json") == []
-    assert parse_server_configs(json.dumps([{"url": "https://missing-name"}])) == []
-
-
-def test_parse_server_configs_normalizes_timeouts():
-    rows = parse_server_configs(
-        json.dumps(
-            [
-                {
-                    "name": "slow",
-                    "url": "https://slow.example",
-                    "timeout_seconds": -5,
-                    "connect_timeout_seconds": -1,
-                }
-            ]
-        ),
-        default_timeout=30,
-        connect_timeout=10,
-    )
-
-    assert rows[0].timeout_seconds == 1.0
-    assert rows[0].connect_timeout_seconds == 1.0
 
 
 def test_definition_from_mcp_tool_maps_schema_and_permission():
@@ -412,6 +323,18 @@ def test_mcp_manager_call_returns_unified_outcome(monkeypatch):
     assert outcome.evidence["upstream_tool"] == "calc.add"
     assert outcome.upstream_calls == [tool.name]
 
+def test_mcp_manager_call_treats_running_final_chunk_as_success(monkeypatch):
+    _install_fake_mcp_client(monkeypatch)
+    tool = _mcp_tool(text="sum=7", state=ToolResultState.RUNNING)
+    manager = MCPManager([MCPServerConfig(name="demo", url="https://x.example")])
+    manager._tools[tool.name] = ("demo", tool)
+
+    outcome = asyncio.run(manager.call(tool.name, {"a": 3, "b": 4}))
+
+    assert outcome.status == "ok"
+    assert outcome.error_code is None
+    assert outcome.evidence["raw_text"] == "sum=7"
+
 
 def test_mcp_manager_call_converts_error_state(monkeypatch):
     _install_fake_mcp_client(monkeypatch)
@@ -470,7 +393,7 @@ def test_mcp_manager_refresh_replaces_discovered_tools(monkeypatch):
     assert registry.get(first.name) is None
 
 
-def test_from_settings_ignores_servers_when_disabled():
+def test_from_settings_never_loads_builtin_servers():
     disabled = SimpleNamespace(
         mcp_enabled=False,
         mcp_servers_json=json.dumps([{"name": "demo", "url": "https://x.example"}]),
@@ -483,7 +406,7 @@ def test_from_settings_ignores_servers_when_disabled():
     )
 
     assert MCPManager.from_settings(disabled).configs() == []
-    assert [row.name for row in MCPManager.from_settings(enabled).configs()] == ["demo"]
+    assert MCPManager.from_settings(enabled).configs() == []
 
 
 def test_mcp_manager_singleton_can_be_reset():
@@ -641,7 +564,7 @@ def _write_skill(root, name: str, description: str, *, enabled: bool = True) -> 
         "metadata:\n"
         "  version: '2.0'\n"
         "  tags: [stock, finance]\n"
-        "  tools: [ifind.stock_financials]\n"
+        "  tools: [demo.add]\n"
         f"  enabled: {'true' if enabled else 'false'}\n"
         "---\n"
         f"# {name}\n正文 {name}\n",
@@ -669,7 +592,7 @@ def test_skill_registry_selects_by_question_and_tool_dependency(tmp_path):
     registry = SkillRegistry(tmp_path)
 
     by_question = registry.select("分析股票财报", max_items=1)
-    by_tool = registry.select("随便问问", tool_names=["ifind.stock_financials"], max_items=1)
+    by_tool = registry.select("随便问问", tool_names=["demo.add"], max_items=1)
 
     assert [item.name for item in by_question] == ["alpha"]
     assert [item.name for item in by_tool] == ["alpha"]
@@ -699,30 +622,24 @@ def test_capability_selection_prefers_matching_mcp_tool(monkeypatch, tmp_path):
         skill_context_enabled=True,
         skill_context_max_items=1,
         skill_context_max_chars=1200,
-        tool_context_max_items=24,
     )
 
     selection = discover_capabilities("帮我查 demo 的 add 工具", settings, registry=registry)
 
     assert selection.tools[0] in {item.name for item in registry.list() if item.source_type == "mcp"}
     assert selection.skills == ["alpha"]
-    assert "mcp" in selection.tool_catalog
 
 
-def test_capability_tool_catalog_respects_item_budget():
-    registry = build_builtin_registry(
-        SimpleNamespace(web_search_ready=True, tool_timeout_seconds=5)
-    )
-    settings = SimpleNamespace(
-        skill_context_enabled=False,
-        tool_context_max_items=1,
-    )
+def test_capability_selection_carries_no_tool_catalog():
+    """工具目录只由 Toolkit 提供，选择结果不再带目录文本。"""
+
+    registry = ToolRegistry([definition_from_mcp_tool(_mcp_tool(), server="demo")])
+    settings = SimpleNamespace(skill_context_enabled=False)
 
     selection = discover_capabilities("查询宁德时代财报", settings, registry=registry)
 
     assert selection.tools
-    assert len(selection.tool_catalog.splitlines()) == 1
-
+    assert not hasattr(selection, "tool_catalog")
 
 def test_discover_tools_returns_all_when_question_empty():
     registry = ToolRegistry([_definition()])
@@ -730,22 +647,27 @@ def test_discover_tools_returns_all_when_question_empty():
     assert discover_agentscope_tools("", SimpleNamespace(), registry=registry) == ["test.echo"]
 
 
-def test_system_prompt_contains_skill_and_tool_sections():
+def test_system_prompt_has_no_skill_section_and_no_tool_catalog():
+    """Skill 目录与工具目录都由 AgentScope Toolkit 注入，提示词不得重复。"""
+
     ctx = SimpleNamespace(
         turn=1,
         allowed_tools=["mcp__demo__calcxadd"],
-        settings=SimpleNamespace(ifind_raw_passthrough=False),
-        skill_context_block="- alpha：股票财报分析",
+        settings=SimpleNamespace(raw_passthrough=False),
+        skill_paths=["/tmp/skills/alpha"],
         tool_context_block="- mcp__demo__calcxadd [mcp]：add two numbers",
     )
 
     prompt = build_agent_system_prompt(ctx)
 
-    assert "【Skill 指令】" in prompt
-    assert "skill_viewer" in prompt
-    assert "【工具上下文】" in prompt
-    assert "原生 Tool Calling" in prompt
-    assert "不要凭记忆编造未列出的工具名" in prompt
+    # AgentScope 会在 system prompt 末尾追加 <agent-skills> 并注册 Skill 查看器
+    assert "【Skill】" not in prompt
+    assert "skill_viewer" not in prompt
+    assert "agent-skills" not in prompt
+    # 工具目录由 Toolkit 提供，系统提示词里不得再罗列工具名或描述
+    assert "【工具】" not in prompt
+    assert "mcp__demo__calcxadd" not in prompt
+    assert "add two numbers" not in prompt
 
 
 class _FakeMCPCallManager:
@@ -790,6 +712,70 @@ def test_create_tools_wraps_mcp_tools_with_untrusted_notice():
     assert record.source_kind_label == "MCP 工具"
 
 
+def test_audited_tool_records_mcp_outcome_with_string_upstreams():
+    registry = ToolRegistry([definition_from_mcp_tool(_mcp_tool(), server="demo")])
+    definition = registry.list()[0]
+    ctx = SimpleNamespace(
+        allowed_tools=[definition.name],
+        allowed_permissions=["read"],
+        settings=SimpleNamespace(tool_timeout_seconds=5),
+        collector=EvidenceCollector(turn=1),
+        budget=Budget(timeout_seconds=60),
+        runtime=ToolRuntime(default_timeout=5),
+        run=SimpleNamespace(tenant_id="tenant-a", user_id="user-a"),
+    )
+    outcome = ToolOutcome(
+        status="ok",
+        evidence={"raw_text": "sum=9", "facts": []},
+        error_code=None,
+        latency_ms=1,
+        cached=False,
+        query_text="q",
+        upstream_calls=[definition.name],
+    )
+    tool = AuditedTool(ctx, lambda args: outcome, definition=definition)
+
+    chunk = asyncio.run(tool.call(a=4, b=5))
+
+    assert chunk.state == ToolResultState.SUCCESS
+    record = ctx.collector.records[0]
+    assert record.status == "ok"
+    assert record.upstreams == [definition.name]
+
+def test_audited_tool_uses_runtime_latency_when_outcome_omits_it():
+    registry = ToolRegistry([definition_from_mcp_tool(_mcp_tool(), server="demo")])
+    definition = registry.list()[0]
+    ctx = SimpleNamespace(
+        allowed_tools=[definition.name],
+        allowed_permissions=["read"],
+        settings=SimpleNamespace(tool_timeout_seconds=5),
+        collector=EvidenceCollector(turn=1),
+        budget=Budget(timeout_seconds=60),
+        runtime=ToolRuntime(default_timeout=5),
+        run=SimpleNamespace(tenant_id="tenant-a", user_id="user-a"),
+    )
+    outcome = ToolOutcome(
+        status="ok",
+        evidence={"raw_text": "sum=9", "facts": []},
+        error_code=None,
+        latency_ms=0,
+        cached=False,
+        query_text="q",
+        upstream_calls=[],
+    )
+
+    async def executor(args):
+        await asyncio.sleep(0.02)
+        return outcome
+
+    tool = AuditedTool(ctx, executor, definition=definition)
+
+    chunk = asyncio.run(tool.call(a=4, b=5))
+
+    assert chunk.state == ToolResultState.SUCCESS
+    record = ctx.collector.records[0]
+    assert record.latency_ms >= 10
+
 def test_transport_error_records_event_source_fields():
     registry = ToolRegistry([definition_from_mcp_tool(_mcp_tool(), server="demo")])
     definition = registry.list()[0]
@@ -821,7 +807,7 @@ def test_audited_tool_permission_check_follows_runtime():
         allowed_permissions=[],
         settings=SimpleNamespace(tool_timeout_seconds=5),
     )
-    tool = AuditedTool(None, ctx, lambda args: _outcome(), definition=definition)
+    tool = AuditedTool(ctx, lambda args: _outcome(), definition=definition)
 
     allowed = asyncio.run(tool.check_permissions({}, None))
     ctx.allowed_tools = ["other.tool"]
@@ -884,7 +870,7 @@ def test_native_tool_call_loop_returns_final_answer():
         settings=SimpleNamespace(tool_timeout_seconds=5),
         runtime=ToolRuntime(default_timeout=5),
     )
-    tool = AuditedTool(_spec(), ctx, lambda args: _outcome("observation"))
+    tool = AuditedTool(ctx, lambda args: _outcome("observation"), definition=_spec())
     model = _TwoRoundModel()
     agent = Agent(
         name="two_round_probe",
@@ -934,7 +920,7 @@ def test_audited_tool_reports_tool_limit():
         settings=SimpleNamespace(tool_timeout_seconds=5),
         runtime=ToolRuntime(default_timeout=5),
     )
-    tool = AuditedTool(_spec(), ctx, lambda args: _outcome("observation"))
+    tool = AuditedTool(ctx, lambda args: _outcome("observation"), definition=_spec())
 
     first = asyncio.run(tool.call(query="first"))
     second = asyncio.run(tool.call(query="second"))
@@ -942,3 +928,69 @@ def test_audited_tool_reports_tool_limit():
     assert first.state == ToolResultState.SUCCESS
     assert second.state == ToolResultState.ERROR
     assert "工具调用次数已达上限" in second.content[0].text
+
+def test_mcp_manager_applies_nacos_read_only_override(monkeypatch):
+    fake = _install_fake_mcp_client(monkeypatch)
+    fake.tools = [_mcp_tool(read_only=False)]
+    manager = MCPManager(
+        [
+            MCPServerConfig(
+                name="demo",
+                url="https://x.example",
+                read_only_tools=("calc.add",),
+            )
+        ]
+    )
+    registry = ToolRegistry()
+
+    asyncio.run(manager.start(registry))
+
+    definition = registry.get("mcp__demo__calcxadd")
+    assert definition is not None
+    assert definition.permission == "read"
+
+
+def test_capability_selects_news_tool_for_latest_question():
+    registry = ToolRegistry()
+    registry.register(
+        definition_from_mcp_tool(
+            _mcp_tool(
+                server="ifind-stock",
+                upstream="get_stock_performance",
+                description="股票行情走势与历史表现",
+            ),
+            server="ifind-stock",
+        )
+    )
+    registry.register(
+        definition_from_mcp_tool(
+            _mcp_tool(
+                server="web-search",
+                upstream="web_search",
+                description="搜索公开网页与新闻，获取政策、行业动态和公司新闻。",
+            ),
+            server="web-search",
+        )
+    )
+    registry.register(
+        definition_from_mcp_tool(
+            _mcp_tool(
+                server="ifind-news",
+                upstream="news_search",
+                description="新闻资讯、公告与舆情检索",
+            ),
+            server="ifind-news",
+        )
+    )
+    settings = SimpleNamespace(
+        skill_context_enabled=False,
+    )
+
+    selection = discover_capabilities(
+        "烽火通信最近走势怎么样？结合最新消息分析一下。",
+        settings,
+        registry=registry,
+    )
+
+    assert "mcp__web-search__web_search" in selection.tools
+    assert "mcp__ifind-news__news_search" in selection.tools

@@ -1,39 +1,16 @@
-from packages.tool_meta.registry import TOOL_SPECS
-from packages.tool_meta.source_registry import (
+from packages.source_meta.source_registry import (
     SOURCE_DOMAINS,
-    TOOL_SOURCE_DOMAINS,
     WEBSITE_NAMES,
     apply_source_naming,
     resolve_website,
-    source_domain_for_tool,
 )
 
 
-def test_every_ifind_tool_has_a_registered_domain():
-    for name, spec in TOOL_SPECS.items():
-        if spec.provider != "ifind":
-            continue
-        assert name in TOOL_SOURCE_DOMAINS, name
-        assert TOOL_SOURCE_DOMAINS[name] in SOURCE_DOMAINS
-
-
-def test_domain_labels_match_product_wording():
-    assert source_domain_for_tool("ifind.stock_financials").label == "iFinD 财报"
-    assert source_domain_for_tool("ifind.stock_quote").label == "iFinD 行情"
-    assert source_domain_for_tool("ifind.stock_holders").label == "iFinD 股东"
-    assert source_domain_for_tool("ifind.stock_events").label == "iFinD 事件"
-    assert source_domain_for_tool("ifind.stock_risk").label == "iFinD 风险"
-    assert source_domain_for_tool("ifind.macro").label == "iFinD 宏观"
-    assert source_domain_for_tool("ifind.index").label == "iFinD 指数"
-    assert source_domain_for_tool("ifind.global_profile").label == "iFinD 概况"
-    assert source_domain_for_tool("ifind.screen").label == "iFinD 选股"
-    assert source_domain_for_tool("ifind.notice_search").label == "iFinD 公告"
-    assert source_domain_for_tool("ifind.news_search").label == "iFinD 资讯"
-
-
-def test_unknown_ifind_tool_falls_back_without_merging_into_known_domain():
-    assert source_domain_for_tool("ifind.made_up").key == "other"
-    assert source_domain_for_tool("ifind.made_up").label == "iFinD 数据"
+def test_source_domains_are_display_only_categories():
+    assert set(SOURCE_DOMAINS) == {"structured", "search", "external", "other"}
+    assert SOURCE_DOMAINS["structured"].label == "结构化数据"
+    assert SOURCE_DOMAINS["search"].label == "网页搜索"
+    assert SOURCE_DOMAINS["external"].label == "MCP 工具"
 
 
 def test_website_mapping_covers_required_outlets():
@@ -77,6 +54,7 @@ def test_unknown_domain_falls_back_to_readable_name():
     assert resolve_website("https://finance.example.com/a") == ("example.com", "Example")
     assert resolve_website("https://news.example.co.uk/a") == ("example.co.uk", "Example")
 
+
 def test_unknown_domains_render_readable_names():
     cases = {
         "https://www.facebook.com/x": ("facebook.com", "Facebook"),
@@ -87,7 +65,7 @@ def test_unknown_domains_render_readable_names():
     }
     for url, expected in cases.items():
         assert resolve_website(url) == expected, url
-        assert resolve_website(url) == expected, url
+
 
 def test_ip_host_falls_back_to_web_label():
     assert resolve_website("http://10.0.0.8:8080/a")[1] == "网页"
@@ -105,21 +83,37 @@ def test_missing_web_metadata_falls_back_to_web_label():
     assert resolve_website(None, None) == ("", "网页")
 
 
-def test_apply_source_naming_for_ifind_domains():
-    financials = apply_source_naming({"channel": "ifind", "tool": "ifind.stock_financials"})
-    news = apply_source_naming({"channel": "ifind", "tool": "ifind.news_search"})
+def test_apply_source_naming_uses_explicit_source_kind():
+    payload = apply_source_naming(
+        {
+            "channel": "ifind",
+            "tool": "ifind.stock_financials",
+            "source_kind": "financial_report",
+            "source_kind_label": "财报",
+            "source_id": "ifind:financials",
+        }
+    )
 
-    assert financials["source_name"] == "iFinD 财报"
-    assert financials["source_key"] == "ifind:financials"
-    assert news["source_name"] == "iFinD 资讯"
-    assert news["source_key"] == "ifind:news"
+    assert payload["source_kind"] == "financial_report"
+    assert payload["source_kind_label"] == "财报"
+    assert payload["source_name"] == "财报"
+    assert payload["source_key"] == "ifind:ifind:financials"
+
+
+def test_apply_source_naming_does_not_infer_domain_from_tool_name():
+    payload = apply_source_naming({"channel": "ifind", "tool": "ifind.stock_financials"})
+
+    assert payload["source_kind"] == "structured"
+    assert payload["source_kind_label"] == "结构化数据"
+    assert payload["source_name"] == "结构化数据"
+    assert payload["source_key"] == "ifind:structured"
 
 
 def test_apply_source_naming_for_web_site():
     payload = apply_source_naming(
         {
             "channel": "web",
-            "tool": "web.search",
+            "tool": "mcp:web.search",
             "source_url": "https://finance.sina.com.cn/a",
         }
     )
@@ -131,17 +125,24 @@ def test_apply_source_naming_for_web_site():
 
 def test_apply_source_naming_for_unknown_web_domain():
     payload = apply_source_naming(
-        {"channel": "web", "tool": "web.search", "source_url": "https://finance.example.com/a"}
+        {"channel": "web", "tool": "mcp:web.search", "source_url": "https://finance.example.com/a"}
     )
 
     assert payload["source_name"] == "Example"
 
 
 def test_apply_source_naming_keeps_cross_channel_keys_distinct():
-    ifind = apply_source_naming({"channel": "ifind", "tool": "ifind.stock_financials"})
-    web = apply_source_naming(
-        {"channel": "web", "tool": "web.search", "source_url": "https://finance.sina.com.cn/a"}
+    structured = apply_source_naming(
+        {
+            "channel": "ifind",
+            "source_kind": "financial_report",
+            "source_kind_label": "财报",
+            "source_id": "ifind:financials",
+        }
     )
-    unknown = apply_source_naming({"channel": "legacy", "tool": "x"})
+    web = apply_source_naming(
+        {"channel": "web", "source_url": "https://finance.sina.com.cn/a"}
+    )
+    unknown = apply_source_naming({"channel": "legacy"})
 
-    assert len({ifind["source_key"], web["source_key"], unknown["source_key"]}) == 3
+    assert len({structured["source_key"], web["source_key"], unknown["source_key"]}) == 3

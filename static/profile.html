@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>我的投资画像 · 投研 Agent</title>
+  <link rel="stylesheet" href="/assets/app.css?v=1.20">
+  <link rel="stylesheet" href="/assets/profile.css">
+</head>
+<body data-page="profile">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">IA</span>
+        <div>
+          <div class="brand-title">投研 Agent</div>
+          <div class="brand-sub">iFinD research desk</div>
+        </div>
+      </div>
+      <a class="btn btn-block" href="/ui/">← 返回工作台</a>
+      <div class="section-label">账户</div>
+      <div class="sidebar-links">
+        <a class="sidebar-link" href="/ui/usage">用量与限额</a>
+        <a class="sidebar-link active" href="/ui/profile">我的投资画像</a>
+      </div>
+      <div class="sidebar-foot">
+        <div class="user-row">
+          <span class="user-dot" aria-hidden="true"></span>
+          <div class="user-copy">
+            <div class="user-email" id="userEmail"></div>
+            <div class="user-tenant" id="userTenant"></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main profile-main">
+      <header class="main-head">
+        <div>
+          <h1 class="main-title">我的投资画像</h1>
+          <p class="main-sub">这是我对你的理解。不准确的地方直接改——下一轮对话就会按新的来。</p>
+        </div>
+        <div class="profile-actions">
+          <span class="head-note" id="versionNote"></span>
+          <button class="btn btn-primary" id="saveButton" type="button">保存修改</button>
+        </div>
+      </header>
+
+      <div class="error-banner" id="errorBanner" role="alert" hidden></div>
+      <div class="profile-hint" id="saveHint" hidden></div>
+
+      <div class="profile-body">
+        <div class="profile-note">
+          没填的字段我会留空，不会替你猜。画像只影响我怎么组织回答（深度、结构、是否给多空对比），
+          不会改变我看到的证据和结论。
+        </div>
+        <section id="dimensions" class="profile-dimensions" aria-label="画像维度"></section>
+
+        <details class="profile-events">
+          <summary>最近变更 <span class="panel-count" id="eventCount"></span></summary>
+          <ul class="event-list" id="eventList"></ul>
+        </details>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/profile.js"></script>
+</body>
+</html>

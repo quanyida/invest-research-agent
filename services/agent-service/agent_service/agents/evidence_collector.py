@@ -9,9 +9,8 @@ from datetime import datetime
 from typing import Any
 from urllib.parse import urlparse
 
-from packages.tool_meta.source_registry import apply_source_naming
-from agent_service.tools.ifind_gateway import ToolOutcome
-from packages.tool_meta.registry import get_tool
+from packages.source_meta.source_registry import apply_source_naming
+from agent_service.tools.outcome import ToolOutcome
 
 FACT_ID_RE = re.compile(r"E\d+-\d+")
 
@@ -31,7 +30,7 @@ class ToolRecord:
     emitted: bool = False
     upstreams: list[str] = field(default_factory=list)
     channel: str = "unknown"
-    source_type: str = "builtin"
+    source_type: str = "mcp"
     tool_id: str = ""
     source_kind: str = "unknown"
     source_kind_label: str = "未知来源"
@@ -41,19 +40,6 @@ class ToolRecord:
 def args_hash(args: dict[str, Any]) -> str:
     raw = json.dumps(args, ensure_ascii=False, sort_keys=True, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
-
-def _tool_channel(tool: str) -> str:
-    try:
-        return get_tool(tool).channel
-    except KeyError:
-        return "unknown"
-
-def _tool_source_kind(tool: str) -> tuple[str, str]:
-    try:
-        spec = get_tool(tool)
-    except KeyError:
-        return "unknown", "未知来源"
-    return spec.source_kind, spec.source_kind_label
 
 def _host(url: str) -> str:
     try:
@@ -128,9 +114,7 @@ def _split_web_evidence(evidence: dict[str, Any]) -> list[dict[str, Any]]:
     return splits if len(splits) > 1 else []
 
 
-def _split_ifind_evidence(tool: str, evidence: dict[str, Any]) -> list[dict[str, Any]]:
-    if tool not in {"ifind.news_search", "ifind.notice_search"}:
-        return []
+def _split_structured_evidence(evidence: dict[str, Any]) -> list[dict[str, Any]]:
     raw_text = str(evidence.get("raw_text") or "").strip()
     if not raw_text:
         return []
@@ -205,10 +189,10 @@ def _split_ifind_evidence(tool: str, evidence: dict[str, Any]) -> list[dict[str,
     return splits if len(splits) > 1 else []
 
 
-def _split_evidence(tool: str, evidence: dict[str, Any]) -> list[dict[str, Any]]:
+def _split_evidence(evidence: dict[str, Any]) -> list[dict[str, Any]]:
     if not evidence.get("raw_text"):
         return []
-    return _split_web_evidence(evidence) or _split_ifind_evidence(tool, evidence)
+    return _split_web_evidence(evidence) or _split_structured_evidence(evidence)
 
 
 def public_evidence_payload(evidence: dict[str, Any], fact_limit: int = 80) -> dict[str, Any]:
@@ -266,23 +250,33 @@ class EvidenceCollector:
         outcome: ToolOutcome,
         *,
         channel: str = "",
-        source_type: str = "builtin",
+        source_type: str = "mcp",
         tool_id: str = "",
         source_kind: str = "",
         source_kind_label: str = "",
+        source_name: str = "",
     ) -> ToolRecord:
         key = args_hash(args)
-        channel = channel or _tool_channel(tool)
-        default_kind, default_label = _tool_source_kind(tool)
-        source_kind = source_kind or default_kind
-        source_kind_label = source_kind_label or default_label
+        channel = channel or "unknown"
+        source_kind = source_kind or "unknown"
+        source_kind_label = source_kind_label or "未知来源"
+        # web 渠道的展示名由 apply_source_naming 从网址反查站点，这里不覆盖。
+        display_name = "" if channel == "web" else source_name
         base = copy.deepcopy(outcome.evidence) if outcome.evidence else None
+        outcome_raw = str(getattr(outcome, "raw_text", "") or "").strip()
+        if outcome_raw:
+            if base is None:
+                base = {"facts": []}
+            base.setdefault("raw_text", outcome_raw)
+            base.setdefault("raw_excerpt", outcome_raw[:2000])
         evidence_list: list[dict[str, Any] | None] = [None]
         if base is not None:
             base["channel"] = channel
             base["source_kind"] = source_kind
             base["source_kind_label"] = source_kind_label
-            evidence_list = list(_split_evidence(tool, base) or [base])
+            if display_name:
+                base.setdefault("source_name", display_name)
+            evidence_list = list(_split_evidence(base) or [base])
 
         group = f"{tool}:{key}:{len(self.records) + 1}"
         records: list[ToolRecord] = []
@@ -295,6 +289,8 @@ class EvidenceCollector:
                 evidence["channel"] = channel
                 evidence["source_kind"] = source_kind
                 evidence["source_kind_label"] = source_kind_label
+                if display_name:
+                    evidence.setdefault("source_name", display_name)
                 self._rewrite_facts(evidence)
                 evidence["source_tool"] = tool
             record = ToolRecord(
@@ -309,7 +305,12 @@ class EvidenceCollector:
                 query_text=str(outcome.query_text or ""),
                 evidence=evidence,
                 observation="",
-                upstreams=[str(item.get("tool") or "") for item in outcome.upstream_calls],
+                upstreams=[
+                    str(item.get("tool") or "")
+                    if isinstance(item, dict)
+                    else str(item or "")
+                    for item in outcome.upstream_calls
+                ],
                 channel=channel,
                 source_type=source_type,
                 tool_id=tool_id,
@@ -339,17 +340,18 @@ class EvidenceCollector:
         latency_ms: int = 0,
         *,
         channel: str = "",
-        source_type: str = "builtin",
+        source_type: str = "mcp",
         tool_id: str = "",
         source_kind: str = "",
         source_kind_label: str = "",
+        source_name: str = "",
     ) -> ToolRecord:
         seq = len(self.records) + 1
         key = args_hash(args)
-        channel = channel or _tool_channel(tool)
-        default_kind, default_label = _tool_source_kind(tool)
-        source_kind = source_kind or default_kind
-        source_kind_label = source_kind_label or default_label
+        del source_name  # 失败记录没有 evidence，展示名用不到
+        channel = channel or "unknown"
+        source_kind = source_kind or "unknown"
+        source_kind_label = source_kind_label or "未知来源"
         record = ToolRecord(
             seq=seq,
             tool=tool,
@@ -433,6 +435,13 @@ class EvidenceCollector:
             lines.append(f"（其余 {len(facts) - 60} 条 fact 已省略；如需更多请缩小查询范围）")
         if not facts and evidence.get("raw_excerpt"):
             lines.append(f"raw_excerpt: {_safe(evidence.get('raw_excerpt'), 1200)}")
+        if not raw_text and not facts and not evidence.get("raw_excerpt"):
+            rows = evidence.get("rows")
+            rows_label = f"，rows={rows}" if rows is not None else ""
+            lines.append(
+                "EMPTY_OBSERVATION: 工具返回成功但正文为空"
+                f"{rows_label}；数据已入库，不要用相同或近似参数重复查询。"
+            )
         lines.append("</tool_observation>")
         return "\n".join(lines)
 

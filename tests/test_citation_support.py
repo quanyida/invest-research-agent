@@ -16,7 +16,17 @@ def _evidence(
     tool=None,
     url=None,
     publisher=None,
+    source_id=None,
+    source_kind=None,
+    source_kind_label=None,
+    source_name=None,
 ):
+    if source_id is None and channel == "ifind":
+        source_id = "financials"
+    if source_kind is None and channel == "ifind":
+        source_kind = "financial_report"
+    if source_kind_label is None and channel == "ifind":
+        source_kind_label = "财报"
     return {
         "citation_id": citation_id,
         "channel": channel,
@@ -24,10 +34,14 @@ def _evidence(
         "source_title": title,
         "source_url": url,
         "source_publisher": publisher,
-        "tool": tool or ("ifind.stock_financials" if channel == "ifind" else "web.search"),
+        "source_id": source_id,
+        "source_key": f"{channel}:{source_id}" if source_id else None,
+        "source_name": source_name,
+        "source_kind": source_kind,
+        "source_kind_label": source_kind_label,
+        "tool": tool or "mcp:data",
         "seq": int(citation_id.split("-")[1]),
     }
-
 def _support(answer, evidences):
     return build_citation_support(answer, evidences)
 
@@ -39,7 +53,7 @@ def test_single_ifind_citation_is_single_source():
             "citations": ["E1-1"],
             "independent_sources": 1,
             "single_source": True,
-            "sources": [{"key": "ifind:financials", "label": "iFinD 财报", "citations": ["E1-1"]}],
+            "sources": [{"key": "ifind:financials", "label": "财报", "citations": ["E1-1"]}],
         }
     ]
 
@@ -64,7 +78,7 @@ def test_two_ifind_evidences_same_domain_still_one_source():
     assert groups[0]["independent_sources"] == 1
     assert groups[0]["single_source"] is True
     assert groups[0]["sources"] == [
-        {"key": "ifind:financials", "label": "iFinD 财报", "citations": ["E1-1", "E1-2"]}
+        {"key": "ifind:financials", "label": "财报", "citations": ["E1-1", "E1-2"]}
     ]
 
 def test_ifind_financials_and_news_are_two_sources():
@@ -72,20 +86,20 @@ def test_ifind_financials_and_news_are_two_sources():
         "营收 1 亿元 [E1-1][E1-2]。",
         [
             _evidence("E1-1", "ifind", "h1"),
-            _evidence("E1-2", "ifind", "h2", tool="ifind.news_search"),
+            _evidence("E1-2", "ifind", "h2", source_id="news", source_kind="news", source_kind_label="资讯"),
         ],
     )
 
     assert groups[0]["independent_sources"] == 2
     assert groups[0]["single_source"] is False
-    assert [item["label"] for item in groups[0]["sources"]] == ["iFinD 财报", "iFinD 资讯"]
+    assert [item["label"] for item in groups[0]["sources"]] == ["财报", "资讯"]
 
 def test_ifind_financials_and_quotes_are_two_sources():
     groups = _support(
         "营收与股价 [E1-1][E1-2]。",
         [
             _evidence("E1-1", "ifind", "h1"),
-            _evidence("E1-2", "ifind", "h2", tool="ifind.stock_quote"),
+            _evidence("E1-2", "ifind", "h2", source_id="quote", source_kind="quote", source_kind_label="行情"),
         ],
     )
 
@@ -169,16 +183,41 @@ def test_verify_payload_includes_support_only_with_context():
     payload = verify_payload(result, "营收 [E1-1]。", [_evidence("E1-1", "ifind", "h1")])
 
     assert payload["citation_support"][0]["single_source"] is True
-    assert payload["citation_support"][0]["sources"][0]["label"] == "iFinD 财报"
+    assert payload["citation_support"][0]["sources"][0]["label"] == "财报"
 
-def _evidence_row(seq, channel, args_hash, title, tool=None, url=None, publisher=None):
+def _evidence_row(
+    seq,
+    channel,
+    args_hash,
+    title,
+    tool=None,
+    url=None,
+    publisher=None,
+    source_id=None,
+    source_kind=None,
+    source_kind_label=None,
+    source_name=None,
+):
     now = datetime.now(timezone.utc)
+    if source_id is None and channel == "ifind":
+        source_id = "financials"
+    if source_kind is None and channel == "ifind":
+        source_kind = "financial_report"
+    if source_kind_label is None and channel == "ifind":
+        source_kind_label = "财报"
+    payload = {
+        "sections": [],
+        "source_id": source_id,
+        "source_kind": source_kind,
+        "source_kind_label": source_kind_label,
+        "source_name": source_name,
+    }
     return SimpleNamespace(
         id=uuid4(),
         seq=seq,
-        tool=tool or ("ifind.stock_financials" if channel == "ifind" else "web.search"),
+        tool=tool or "mcp:data",
         server="stock" if channel == "ifind" else "web",
-        upstream_tool="get_stock_financials",
+        upstream_tool="get_data",
         args={},
         args_hash=args_hash,
         query_text="测试",
@@ -186,7 +225,7 @@ def _evidence_row(seq, channel, args_hash, title, tool=None, url=None, publisher
         data_as_of=now,
         as_of_label=None,
         fetched_at=now,
-        payload={"sections": []},
+        payload=payload,
         facts=[],
         raw_excerpt="片段",
         truncated=False,
@@ -197,7 +236,6 @@ def _evidence_row(seq, channel, args_hash, title, tool=None, url=None, publisher
         source_publisher=publisher,
         source_published_at=None,
     )
-
 def _message(**overrides):
     now = datetime.now(timezone.utc)
     values = {
@@ -219,7 +257,7 @@ def test_history_payload_backfills_citation_support():
             "citations": ["E1-1"],
             "independent_sources": 1,
             "single_source": True,
-            "sources": [{"key": "ifind:financials", "label": "iFinD 财报", "citations": ["E1-1"]}],
+            "sources": [{"key": "ifind:financials", "label": "财报", "citations": ["E1-1"]}],
         }
     ]
 
@@ -232,7 +270,7 @@ def test_history_payload_recomputes_existing_citation_support():
     payload = _message_payload(row, [_evidence_row(1, "ifind", "h1", None)])
 
     assert payload["meta"]["verify"]["citation_support"][0]["independent_sources"] == 1
-    assert payload["meta"]["verify"]["citation_support"][0]["sources"][0]["label"] == "iFinD 财报"
+    assert payload["meta"]["verify"]["citation_support"][0]["sources"][0]["label"] == "财报"
 
 def test_history_payload_keeps_existing_support_when_evidence_is_missing():
     existing = [

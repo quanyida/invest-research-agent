@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from agent_service.infrastructure.database.session import agent_tenant_scope as tenant_scope
 from agent_service.infrastructure.database.models import Evidence, LlmCall, ToolCall
-from packages.tool_meta.channels import resolve_channel
+from packages.source_meta.channels import resolve_channel
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +79,11 @@ def _evidence_row(
                 "cached": bool(evidence.get("cached")),
                 "parse_quality": evidence.get("parse_quality"),
                 "parser_version": evidence.get("parser_version"),
+                "source_id": evidence.get("source_id"),
+                "source_key": evidence.get("source_key"),
+                "source_name": evidence.get("source_name"),
+                "source_kind": evidence.get("source_kind"),
+                "source_kind_label": evidence.get("source_kind_label"),
             }
         ),
         facts=json_safe([] if raw_text else (evidence.get("facts") or [])),

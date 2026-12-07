@@ -781,7 +781,7 @@
 
   function citationCounts(content) {
     const counts = {};
-    const pattern = /[\[（(](E\d+-\d+)[\]）)]/g;
+    const pattern = /[\[（(〔](E\d+-\d+)[\]）)〕]/g;
     let match = pattern.exec(String(content || ""));
     while (match) {
       counts[match[1]] = (counts[match[1]] || 0) + 1;
@@ -918,8 +918,8 @@
   function extractCitations(text, citationIndex) {
     const raw = String(text || "");
     const index = citationIndex || new Map();
-    const tokenPattern = /[\[（(](E\d+-\d+)[\]）)]/g;
-    const blockPattern = /[\[（(]E\d+-\d+[\]）)](?:[ \t]*[，,、;；]?[ \t]*(?:以及|和|与)?[ \t]*[\[（(]E\d+-\d+[\]）)])*/g;
+    const tokenPattern = /[\[（(〔](E\d+-\d+)[\]）)〕]/g;
+    const blockPattern = /[\[（(〔]E\d+-\d+[\]）)〕](?:[ \t]*[，,、;；]?[ \t]*(?:以及|和|与)?[ \t]*[\[（(〔]E\d+-\d+[\]）)〕])*/g;
     const seen = new Set();
     const sources = new Map();
     let token = tokenPattern.exec(raw);

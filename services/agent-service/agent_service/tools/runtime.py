@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from agent_service.tools.definitions import ToolDefinition
-from agent_service.tools.ifind_gateway import ToolOutcome
+from agent_service.tools.outcome import ToolOutcome
 
 try:  # jsonschema 是 Agent Service 的直接依赖；缺失时降级为语义校验。
     import jsonschema

@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from packages.tool_meta.source_registry import resolve_website, source_domain_for_tool
+from packages.source_meta.source_registry import resolve_website
 
 CITATION_OPEN = r"[\[（(]"
 CITATION_CLOSE = r"[\]）)]"
@@ -23,9 +23,6 @@ def _citation_id(evidence: dict[str, Any]) -> str:
 def _channel(evidence: dict[str, Any]) -> str:
     return str(evidence.get("channel") or "unknown").lower()
 
-def _tool(evidence: dict[str, Any]) -> str:
-    return str(evidence.get("tool") or evidence.get("source_tool") or "")
-
 def _retrieval_key(evidence: dict[str, Any]) -> str:
     args_hash = str(evidence.get("args_hash") or "")
     if args_hash:
@@ -34,13 +31,25 @@ def _retrieval_key(evidence: dict[str, Any]) -> str:
     seq = str(evidence.get("seq") or "")
     return f"{tool}:{seq}"
 
+def _source_identity(evidence: dict[str, Any]) -> str:
+    """Stable per-source identity supplied by the agent.
+
+    Evidence from the same MCP server / data source must collapse into one
+    source; explicit ``source_id`` wins, then ``server``, then ``source_kind``.
+    """
+
+    return str(
+        evidence.get("source_id")
+        or evidence.get("server")
+        or evidence.get("source_kind")
+        or ""
+    ).strip()
+
 def _source_key(evidence: dict[str, Any]) -> str:
     explicit = str(evidence.get("source_key") or "")
     if explicit:
         return explicit
     channel = _channel(evidence)
-    if channel == "ifind":
-        return f"ifind:{source_domain_for_tool(_tool(evidence)).key}"
     if channel == "web":
         site_key, _ = resolve_website(
             evidence.get("source_url"), evidence.get("source_publisher")
@@ -49,6 +58,9 @@ def _source_key(evidence: dict[str, Any]) -> str:
             return f"web:{site_key}"
         # 站点无法识别时才退回“同一次检索”，避免同一块显示多个站名却只算一个来源。
         return f"web-retrieval:{_retrieval_key(evidence)}"
+    identity = _source_identity(evidence)
+    if identity:
+        return f"{channel}:{identity}"
     return f"{channel}:{_retrieval_key(evidence) or _citation_id(evidence)}"
 
 def _source_name(evidence: dict[str, Any]) -> str:
@@ -56,13 +68,14 @@ def _source_name(evidence: dict[str, Any]) -> str:
     if explicit:
         return explicit
     channel = _channel(evidence)
-    if channel == "ifind":
-        return source_domain_for_tool(_tool(evidence)).label
     if channel == "web":
         _, name = resolve_website(
             evidence.get("source_url"), evidence.get("source_publisher")
         )
         return name
+    label = str(evidence.get("source_kind_label") or "").strip()
+    if label:
+        return label
     return str(evidence.get("channel_label") or "未知来源")
 
 def _same_source(left: dict[str, Any], right: dict[str, Any]) -> bool:
@@ -112,11 +125,13 @@ def build_citation_support(
 ) -> list[dict[str, Any]]:
     """Return independent-source counts for each contiguous citation group.
 
-    Source rules:
-    - iFinD: same data domain (financials/news/...) is one source.
-    - Web: same website is one source; same retrieval only when the site is unknown.
-    - Different channels are always independent.
+    Source rules are data-driven, never inferred from tool names:
+    - an explicit ``source_key`` wins;
+    - otherwise ``source_id`` / ``server`` / ``source_kind`` identifies the source;
+    - web evidence is grouped by website;
+    - evidence without any identity falls back to its retrieval key.
     """
+
     by_citation = {
         citation_id: evidence
         for evidence in evidences or []

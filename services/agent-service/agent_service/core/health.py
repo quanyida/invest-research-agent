@@ -30,7 +30,11 @@ def build_health_router(scope, service_name: str) -> APIRouter:
             "checks": {
                 "postgres": "ok",
                 "redis": "configured" if settings.redis_url else "disabled",
-                "ifind": "configured" if settings.ifind_mcp_token else "missing_token",
+                "nacos": (
+                    "configured"
+                    if settings.nacos_enabled and settings.nacos_server_addr
+                    else "disabled"
+                ),
                 "llm": "configured" if settings.llm_api_key else "missing_key",
             },
         }

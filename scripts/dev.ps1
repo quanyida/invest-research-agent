@@ -1,4 +1,4 @@
-# 一键启动本地开发环境：依赖容器 -> Python 依赖 -> 数据库初始化 -> API + Agent 两个进程
+# 一键启动本地开发环境：依赖容器 -> Python 依赖 -> 数据库初始化 -> API Service、Agent API、Agent Worker 三个进程
 # 用法：.\scripts\dev.ps1
 # 可选：-SkipDocker（已有 PostgreSQL/Redis）、-SkipInstall（依赖已装好）、-Port 8080
 param(
@@ -14,6 +14,11 @@ $env:PYTHONIOENCODING = 'utf-8'
 
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
+
+# Agent Worker 从 services/agent-service 启动，仍需能导入仓库根目录的 packages。
+$pythonPaths = @($root, (Join-Path $root 'services\agent-service'))
+if ($env:PYTHONPATH) { $pythonPaths += $env:PYTHONPATH }
+$env:PYTHONPATH = $pythonPaths -join ';'
 
 if (-not (Test-Path '.env')) {
     Copy-Item '.env.example' '.env'
@@ -49,6 +54,9 @@ if (-not $SkipInstall) {
 Write-Host '初始化数据库（可重复执行）…'
 & $python scripts\bootstrap_db.py
 if ($LASTEXITCODE -ne 0) { throw '数据库初始化失败。' }
+
+$nacosAddr = if ($env:NACOS_SERVER_ADDR) { $env:NACOS_SERVER_ADDR } else { '127.0.0.1:8848' }
+Write-Host "Nacos 能力源：$nacosAddr（不可用时自动使用本地快照）"
 
 Write-Host ''
 Write-Host "API 地址：http://127.0.0.1:$Port/ui/"

@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-_PREVIEW_CITATION_RE = re.compile(r"[\[(（【]\s*E\s*\d+\s*[-–—]\s*\d+\s*[\])）】]")
+_PREVIEW_CITATION_RE = re.compile(r"[\[(（【〔]\s*E\s*\d+\s*[-–—]\s*\d+\s*[\])）】〕]")
 _PREVIEW_WHITESPACE_RE = re.compile(r"\s+")
 
 def message_preview(text: str, limit: int = 80) -> str:

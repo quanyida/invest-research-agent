@@ -1,26 +1,25 @@
 """Agent Service 的统一工具定义。
 
-这里只描述工具能力，不包含数据库、队列或具体工具实现。内置工具由
-``packages.tool_meta`` 的静态目录转换而来，MCP 工具由 MCP Manager 在发现
-阶段转换为同样的定义。Agent 核心只依赖本模块的 ``ToolDefinition``。
+工具定义只描述能力，不包含数据库、队列或具体执行实现。MCP 工具由
+``MCPManager`` 从 Nacos 目录发现后转换为 ``ToolDefinition``。Agent 核心只依赖
+本模块，不感知具体 MCP SDK 或数据源。
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any
 
-from packages.tool_meta.channels import channel_for_provider
-from packages.tool_meta.registry import ToolSpec
+from packages.source_meta.channels import channel_for_provider
 
 @dataclass(frozen=True)
 class ToolDefinition:
-    """跨内置工具和 MCP 工具的统一描述。"""
+    """跨 MCP 工具的统一描述。"""
 
     tool_id: str
     name: str
     description: str
     parameters_schema: dict[str, Any]
-    source_type: str = "builtin"
+    source_type: str = "mcp"
     source_id: str = ""
     permission: str = "read"
     timeout_seconds: float = 30.0
@@ -28,9 +27,10 @@ class ToolDefinition:
     version: str = "1.0"
     server: str = ""
     upstream: str = ""
-    provider: str = ""
-    source_kind: str = "unknown"
-    source_kind_label: str = ""
+    provider: str = "mcp"
+    source_kind: str = "external"
+    source_kind_label: str = "MCP 工具"
+    source_name: str = ""
     cache_ttl_seconds: int = 0
     cache_scope: str = "tenant"
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -66,6 +66,7 @@ class ToolDefinition:
             "channel_label": self.channel_label,
             "source_kind": self.source_kind,
             "source_kind_label": self.source_kind_label or self.channel_label,
+            "source_name": self.source_name,
         }
 
     def public_payload(self) -> dict[str, Any]:
@@ -82,31 +83,6 @@ class ToolDefinition:
             "version": self.version,
             "parameters_schema": self.parameters_schema,
         }
-
-def definition_from_spec(spec: ToolSpec, *, default_timeout: float = 30.0) -> ToolDefinition:
-    """把静态 ToolSpec 转换为统一工具定义。"""
-
-    provider = str(spec.provider or "")
-    source_id = str(spec.server or provider or "builtin")
-    return ToolDefinition(
-        tool_id=f"builtin:{provider}:{spec.name}",
-        name=spec.name,
-        description=spec.description,
-        parameters_schema=spec.schema,
-        source_type="builtin",
-        source_id=source_id,
-        permission="read",
-        timeout_seconds=default_timeout,
-        enabled=True,
-        version="1.0",
-        server=spec.server,
-        upstream=spec.upstream,
-        provider=provider,
-        source_kind=spec.source_kind,
-        source_kind_label=spec.source_kind_label,
-        cache_ttl_seconds=spec.cache_ttl_seconds,
-        cache_scope=spec.cache_scope,
-    )
 
 def normalize_parameters_schema(schema: Any) -> dict[str, Any]:
     """MCP 返回的 schema 可能缺字段；补齐成可校验的 object schema。"""

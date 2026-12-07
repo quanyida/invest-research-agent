@@ -12,8 +12,7 @@ from typing import Any, AsyncIterator
 from sqlalchemy import text
 
 from agent_service.agents.agentscope_runtime import AgentScopeRunner
-from agent_service.clients.history_client import fetch_history_rows
-from agent_service.agents.loop import AgentLoop, ChatRun
+from agent_service.agents.chat_run import ChatRun
 from agent_service.infrastructure.events.persist import RunFenced
 from agent_service.infrastructure.queue.run_queue import (
     QueueTicket,
@@ -33,7 +32,6 @@ from agent_service.infrastructure.database.session import agent_tenant_scope as 
 
 logger = logging.getLogger(__name__)
 
-_LEGACY_DONE = object()
 EVENT_PURGE_INTERVAL_SECONDS = 600.0
 # 租约回收是跨租户的 `for update skip locked` 扫描，不能跟着 50ms 的 claim
 # 轮询每轮执行；独立成低频间隔，兼顾故障恢复延迟与数据库开销。
@@ -57,12 +55,6 @@ def _retention_hours(settings: Settings, run_type: str) -> int:
         else "event_retention_research_hours"
     )
     return int(getattr(settings, attr, _DEFAULT_EVENT_RETENTION_HOURS))
-
-def _next_event(iterator: Any) -> Any:
-    try:
-        return next(iterator)
-    except StopIteration:
-        return _LEGACY_DONE
 
 async def _drain(*tasks: asyncio.Task[Any]) -> None:
     """取消未结束的子任务并回收，避免悬挂任务与「异常未取回」警告。"""
@@ -109,6 +101,7 @@ def load_chat_run(ticket: QueueTicket, settings: Settings | None = None) -> Chat
         run_id=ticket.run_id,
         worker_id=ticket.worker_id,
         attempt=ticket.attempt,
+        run_type=ticket.run_type,
     )
 class RunWorker:
     """单进程内的 durable queue worker；多实例靠 SKIP LOCKED 协作。
@@ -130,9 +123,42 @@ class RunWorker:
 
             self._mcp_manager = get_mcp_manager(self.settings)
             await self._mcp_manager.start()
+            await self._apply_nacos_mcp(force=True)
         except Exception:  # noqa: BLE001 - MCP 不可用不能阻止 Worker 执行
             logger.exception("mcp manager start failed; continuing without mcp")
             self._mcp_manager = None
+
+    async def _apply_nacos_mcp(self, *, force: bool = False) -> None:
+        """把 Nacos 目录里的 MCP 配置增量应用到运行中的 Manager。"""
+
+        manager = getattr(self, "_mcp_manager", None)
+        if manager is None:
+            return
+        try:
+            from agent_service.core.nacos_source import get_capability_source
+
+            source = get_capability_source(self.settings)
+            if not source.enabled:
+                return
+            await asyncio.to_thread(source.refresh, force=force)
+            stats = await manager.apply_configs(source.mcp_configs())
+            logger.info("nacos_mcp_applied %s", stats)
+        except Exception:  # noqa: BLE001 - 控制面故障不能中断 Worker
+            logger.warning("nacos_mcp_apply_failed", exc_info=True)
+
+    async def _nacos_watch(self) -> None:
+        """按 TTL 周期检查 Nacos 目录，负责 MCP 的热切换。"""
+
+        interval = max(
+            1.0, float(getattr(self.settings, "nacos_catalog_ttl_seconds", 5) or 5)
+        )
+        while not self._stopping.is_set():
+            try:
+                await asyncio.wait_for(self._stopping.wait(), timeout=interval)
+                return
+            except asyncio.TimeoutError:
+                pass
+            await self._apply_nacos_mcp()
 
     async def _stop_mcp(self) -> None:
         manager = getattr(self, "_mcp_manager", None)
@@ -148,6 +174,9 @@ class RunWorker:
         if self._tasks:
             return
         await self._start_mcp()
+        self._tasks.append(
+            asyncio.create_task(self._nacos_watch(), name="worker-nacos-watch")
+        )
         chat_n = max(1, int(self.settings.chat_concurrency))
         research_n = max(1, int(self.settings.research_concurrency))
         for i in range(chat_n):
@@ -586,58 +615,6 @@ class RunWorker:
         run: ChatRun,
         attempt: int,
     ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
-        if self.settings.agent_engine == "legacy":
-            # legacy 引擎直接用 run.history 组装提示词，
-            # 所以这里按需补一次历史，避免拆掉 messages 读取后上下文变空。
-            if not run.history:
-                try:
-                    export = await asyncio.to_thread(
-                        fetch_history_rows,
-                        run.tenant_id,
-                        run.user_id,
-                        run.conversation_id,
-                        exclude_request_id=run.request_id,
-                        settings=self.settings,
-                    )
-                    rows = export.rows
-                    if not export.complete:
-                        logger.warning(
-                            "history export incomplete for conversation %s; "
-                            "legacy context uses the partial window",
-                            run.conversation_id,
-                        )
-                except Exception:
-                    logger.exception(
-                        "history export failed for conversation %s",
-                        run.conversation_id,
-                    )
-                    rows = []
-                limit = max(2, int(self.settings.history_turns) * 2)
-                run.history = [
-                    {"role": item["role"], "content": item["content"]}
-                    for item in rows[-limit:]
-                    if item.get("content")
-                ]
-            yield (
-                "meta",
-                {
-                    "conversation_id": str(run.conversation_id),
-                    "message_id": str(run.message_id),
-                    "request_id": str(run.request_id),
-                    "timeout_seconds": self.settings.task_timeout_seconds,
-                    "engine": "legacy",
-                    "turn": run.turn,
-                    "attempt": attempt,
-                },
-            )
-            iterator = AgentLoop().stream(run)
-            while True:
-                item = await asyncio.to_thread(_next_event, iterator)
-                if item is _LEGACY_DONE:
-                    return
-                yield item
-            return
-
         async for event, data in AgentScopeRunner().stream(run):
             if event == "meta":
                 data = {**data, "attempt": attempt}

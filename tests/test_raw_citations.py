@@ -9,7 +9,7 @@ from agent_service.agents.context import history_text
 from agent_service.agents.evidence_collector import EvidenceCollector
 from agent_service.domain.events import EventBridge
 from agent_service.agents.verify import strip_citations, verify_raw_answer
-from agent_service.tools.ifind_gateway import ToolOutcome
+from agent_service.tools.outcome import ToolOutcome
 
 
 RAW_ANSWER = (
@@ -165,7 +165,14 @@ def test_web_search_results_are_split_into_independent_evidence():
 
     collector = EvidenceCollector(turn=1)
     primary = collector.add_outcome(
-        "web.search", {"query": "测试"}, _outcome(evidence)
+        "mcp:web:search",
+        {"query": "测试"},
+        _outcome(evidence),
+        channel="web",
+        source_type="mcp",
+        tool_id="mcp:web:search",
+        source_kind="search",
+        source_kind_label="网页搜索结果",
     )
 
     assert len(collector.records) == 3
@@ -209,7 +216,16 @@ def test_ifind_news_results_are_split_and_keep_channel():
     }
 
     collector = EvidenceCollector(turn=2)
-    collector.add_outcome("ifind.news_search", {"query": "测试"}, _outcome(evidence))
+    collector.add_outcome(
+        "mcp:ifind:news_search",
+        {"query": "测试"},
+        _outcome(evidence),
+        channel="ifind",
+        source_type="mcp",
+        tool_id="mcp:ifind:news_search",
+        source_kind="news",
+        source_kind_label="资讯",
+    )
 
     assert len(collector.records) == 2
     assert [record.evidence["id"] for record in collector.records] == [
@@ -251,7 +267,14 @@ def test_event_bridge_emits_one_tool_end_for_split_group():
     }
     collector = EvidenceCollector(turn=1)
     primary = collector.add_outcome(
-        "web.search", {"query": "测试"}, _outcome(evidence)
+        "mcp:web:search",
+        {"query": "测试"},
+        _outcome(evidence),
+        channel="web",
+        source_type="mcp",
+        tool_id="mcp:web:search",
+        source_kind="search",
+        source_kind_label="网页搜索结果",
     )
     bridge = EventBridge(collector)
 

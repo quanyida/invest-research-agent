@@ -20,6 +20,7 @@ from agent_service.agents.context_pruning import ContextPruningMiddleware
 from agent_service.agents.context_probe import ContextProbeMiddleware
 from agent_service.agents.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
 from agent_service.agents.memory_service import MemoryServiceMiddleware
+from agent_service.agents.profile_context import UserProfileMiddleware
 from agent_service.clients.history_client import load_history_turns
 from agent_service.agents.history_window import (
     split_history,
@@ -34,6 +35,7 @@ from agent_service.agents.answer_guard import (
     verify_payload,
 )
 from agent_service.agents.context import build_agent_system_prompt, unsupported_answer
+from agent_service.agents.profiles import profile_of
 from agent_service.domain.events import EventBridge
 from agent_service.infrastructure.events.persist import persist_turn
 from agent_service.agents.run_context import build_run_context, plan_payload
@@ -44,23 +46,19 @@ from agent_service.agents.verify import (
     verify_answer,
     verify_raw_answer,
 )
-from packages.env import ROOT
 from agent_service.core.config import get_settings
 from agent_service.tools.agentscope_tools import create_tools
-from agent_service.tools.ifind_gateway import get_gateway
 
 logger = logging.getLogger(__name__)
 
-SKILLS_DIR = ROOT / "skills" / "ifind-finance-data"
 AGENT_NAME = "investment_research_agent"
 SYNTHESIS_MAX_TOKENS = 16384
 SYNTHESIS_TIMEOUT_SECONDS = 240.0
 PERSIST_GRACE_SECONDS = 150
-SYNTHESIS_SYSTEM_PROMPT = """你是一名严谨的卖方研究助理。本轮只做最终成文，不得调用任何工具。
-你只能使用用户消息中 <tool_observation> 里的 iFinD 与公开网页原始数据，不得编造数据。
-用 Markdown 自由组织答案，结构由你根据问题的性质决定；允许加粗、斜体、标题、列表、引用块和行内代码，禁止代码块、表格、图片和 []() 超链接；不要过程说明；有证据时至少出现一处有效引用。
-引用来源只能使用本轮 <tool_observation call="..."> 给出的编号，括号内只写编号本身（如 [E3-1]）。
-不得引用历史轮次编号（历史编号已失效），不得在括号内附带媒体名、日期或链接，不得编造编号。
+SYNTHESIS_SYSTEM_PROMPT = """这一步只做最终成文，不得调用任何工具。
+只使用用户消息中 <tool_observation> 里的原文，不得编造数字、事件和结论；取不到就写“未取到”。
+每个数字后紧跟工具返回里给出的编号，原样照抄行首的 [fact_id] 或 call 属性，不要自己拼；括号内只写编号，不加媒体名、日期和链接。
+历史回答里的编号一律作废，只引用本次 observation 给出的编号。
 """
 
 
@@ -98,7 +96,7 @@ def _synthesis_prompt(
         if not raw:
             continue
         eid = str(evidence.get("id") or f"E{evidence.get('seq', 1)}")
-        tool = str(evidence.get("tool") or "ifind")
+        tool = str(evidence.get("tool") or "tool")
         blocks.append(f'<tool_observation tool="{tool}" call="{eid}">\n{raw}\n</tool_observation>')
     body = "\n\n".join(blocks)
     if len(body) > 60000:
@@ -109,7 +107,7 @@ def _synthesis_prompt(
     draft_block = f"<draft>\n{draft[:6000]}\n</draft>\n\n" if draft else ""
     return (
         f"{question_block}"
-        "本轮工具调用已结束。请只基于以下 iFinD 与公开网页原始数据，把上一版草稿补全为完整最终答案，不要再调用工具。\n"
+        "本轮工具调用已结束。请只基于以下结构化数据工具与公开网页的原始数据，把上一版草稿补全为完整最终答案，不要再调用工具。\n"
         "用户问题中的标的是唯一分析对象，不得写其他公司。\n"
         "用 Markdown 自由组织答案，结构由你根据问题的性质决定；允许加粗、斜体、标题、列表、引用块和行内代码，禁止代码块、表格、图片和 []() 超链接；不要过程说明；有证据时至少出现一处有效引用。\n\n"
         f"{draft_block}{body}\n\n"
@@ -134,7 +132,6 @@ class AgentScopeRunner:
 
     def __init__(self) -> None:
         self.settings = get_settings()
-        self.gateway = get_gateway()
 
     def _model(
         self,
@@ -165,11 +162,11 @@ class AgentScopeRunner:
         )
 
     def _toolkit(self, ctx: Any) -> Toolkit:
-        selected = getattr(ctx, "skill_paths", None)
-        if selected is None:
-            skill_paths = [str(SKILLS_DIR)] if SKILLS_DIR.exists() else []
-        else:
-            skill_paths = [str(path) for path in selected if str(path).strip()]
+        skill_paths = [
+            str(path)
+            for path in (getattr(ctx, "skill_paths", None) or [])
+            if str(path).strip()
+        ]
         tools = list(create_tools(ctx))
         return Toolkit(tools=tools, skills_or_loaders=skill_paths)
 
@@ -180,9 +177,15 @@ class AgentScopeRunner:
             compression_fallback_to_truncation=False,
         )
 
-    @staticmethod
-    def _react_config(_ctx: Any) -> ReActConfig:
+    def _react_config(self, ctx: Any) -> ReActConfig:
+        # AgentScope 的 ReActConfig.max_iters 默认是 50；不显式传入会让普通
+        # 提问也跑满几十次模型调用（每次都带完整工具目录，单次 5s 量级）。
+        # 聊天和深度研究是两个 Agent，步数各由自己的 profile 决定。
+        profile = profile_of(ctx)
+        max_iters = profile.steps(self.settings)
         return ReActConfig(
+            max_iters=max_iters,
+            structured_output_grace_iters=1,
             interruption_message="本次分析已中断，正在整理已获取的数据。",
             interruption_raise_cancelled_error=True,
         )
@@ -295,7 +298,9 @@ class AgentScopeRunner:
 
     async def stream(self, run: Any) -> AsyncIterator[tuple[str, dict[str, Any]]]:
         started = time.monotonic()
-        ctx = build_run_context(run, self.settings, self.gateway)
+        ctx = build_run_context(run, self.settings)
+        # 两类 Agent：chat 轻量快出，research 深挖多轮，提示词与工具面各自独立。
+        profile = profile_of(ctx)
 
         # 上下文无状态：每轮从 Agent DB 读最近 N 轮，更早的轮次交给
         # 框架自己的上下文压缩处理。
@@ -346,6 +351,19 @@ class AgentScopeRunner:
             ctx.budget.convergence_seconds or CONVERGENCE_SECONDS,
         )
 
+        # 用户投资画像：读 API 侧内部接口，只读、失败不阻断
+        profile_middleware: UserProfileMiddleware | None = None
+        if bool(getattr(self.settings, "user_profile_enabled", True)):
+            profile_middleware = UserProfileMiddleware(
+                base_url=self.settings.api_service_url,
+                internal_token=self.settings.agent_internal_token,
+                user_id_provider=lambda: getattr(ctx.run, "user_id", None),
+                tenant_id_provider=lambda: getattr(ctx.run, "tenant_id", None),
+                cache_ttl=float(
+                    getattr(self.settings, "user_profile_cache_ttl_seconds", 60) or 0
+                ),
+            )
+
         # 记忆服务：只在配置了地址时启用，未配置则整条链路与原来一致
         memory_middleware: MemoryServiceMiddleware | None = None
         memory_service_url = str(
@@ -356,7 +374,7 @@ class AgentScopeRunner:
             memory_middleware = MemoryServiceMiddleware(
                 base_url=memory_service_url,
                 user_id_provider=lambda: getattr(ctx.run, "user_id", None),
-                agent_id=AGENT_NAME,
+                agent_id=profile.agent_name,
                 top_k=int(getattr(self.settings, "memory_service_top_k", 5) or 5),
                 min_score=getattr(self.settings, "memory_service_min_score", 0.45),
                 write_exchange=bool(
@@ -373,11 +391,14 @@ class AgentScopeRunner:
             trace.append({"state": "UNSUPPORTED", "ms": int((time.monotonic() - started) * 1000)})
         else:
             model = self._model()
-            chain = [context_middleware, time_budget, probe]
+            chain = []
+            if profile_middleware is not None:
+                chain.append(profile_middleware)
+            chain.extend([context_middleware, time_budget, probe])
             if memory_middleware is not None:
                 chain.append(memory_middleware)
             agent = Agent(
-                name=AGENT_NAME,
+                name=profile.agent_name,
                 system_prompt=build_agent_system_prompt(ctx),
                 model=model,
                 toolkit=self._toolkit(ctx),
@@ -443,7 +464,7 @@ class AgentScopeRunner:
                         raw_answer or "",
                         evidences,
                         "; ".join(ctx.collector.error_messages()),
-                        verify_numbers=not self.settings.ifind_raw_passthrough,
+                        verify_numbers=not self.settings.raw_passthrough,
                         memory_only=memory_only_ok,
                     )
                     final_answer = guard.answer
@@ -498,7 +519,7 @@ class AgentScopeRunner:
                             )
                         else:
                             revision_agent = Agent(
-                                name=AGENT_NAME,
+                                name=profile.agent_name,
                                 system_prompt=build_agent_system_prompt(ctx),
                                 model=model,
                                 toolkit=Toolkit(tools=[]),
@@ -531,7 +552,7 @@ class AgentScopeRunner:
                                 revision_msg.get_text_content() or "",
                                 evidences,
                                 "revision",
-                                verify_numbers=not self.settings.ifind_raw_passthrough,
+                                verify_numbers=not self.settings.raw_passthrough,
                                 memory_only=memory_only_ok,
                             )
                             revision_ok = (
@@ -600,7 +621,7 @@ class AgentScopeRunner:
                     evidences,
                     model_timeout=model_timeout,
                 )
-                if self.settings.ifind_raw_passthrough:
+                if self.settings.raw_passthrough:
                     _, final_verify = verify_raw_answer(final_answer, evidences)
                 else:
                     final_verify = verify_answer(final_answer, evidences)

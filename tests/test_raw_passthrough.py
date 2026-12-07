@@ -5,7 +5,7 @@ from agent_service.agents.answer_format import answer_is_complete
 from agent_service.agents.answer_guard import guard_answer
 from agent_service.agents.context import build_agent_system_prompt, degraded_answer
 from agent_service.agents.evidence_collector import EvidenceCollector
-from agent_service.tools.ifind_gateway import ToolOutcome, _result_payload_text
+from agent_service.tools.outcome import ToolOutcome
 
 
 RAW = '{"code":0,"data":{"answer":"|证券代码|证券简称|\\n|603268.SH|松发股份|"}}'
@@ -50,17 +50,16 @@ def test_raw_mode_skips_fact_verification():
 
 def test_raw_prompt_tells_agent_to_read_original_payload():
     ctx = SimpleNamespace(
-        settings=SimpleNamespace(max_tool_calls=4, ifind_raw_passthrough=True),
+        settings=SimpleNamespace(max_tool_calls=4, raw_passthrough=True),
         turn=1,
         allowed_tools=["ifind.stock_financials"],
     )
     prompt = build_agent_system_prompt(ctx)
 
-    assert "iFinD 或公开网页搜索的原始数据" in prompt
-    assert "未经程序解析" in prompt
-    assert "自行阅读原文" in prompt
-    assert "系统会在每次模型调用前注入本轮总时长与剩余时间" in prompt
-    assert "剩余 60 秒时必须立即停止取数并成文" in prompt
+    assert "<tool_observation> 是工具原文" in prompt
+    assert "程序没有抽取字段" in prompt
+    assert "不设工具调用次数上限" not in prompt
+    assert "第" not in prompt or "轮" not in prompt
 
 
 def test_raw_timeout_digest_reports_counts_without_raw_payload():
@@ -78,11 +77,6 @@ def test_raw_timeout_digest_reports_counts_without_raw_payload():
     for section in ("结论：", "依据：", "关键数据：", "待确认："):
         assert section in answer
 
-
-def test_result_payload_text_keeps_content_order_and_newlines():
-    raw = {"result": {"content": [{"text": "A"}, {"text": "B"}]}}
-
-    assert _result_payload_text(raw) == "A\nB"
 
 def test_answer_completeness_requires_four_sections():
     plain = (

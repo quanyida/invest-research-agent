@@ -1,9 +1,11 @@
-# 三进程部署：API Service / Agent API / Agent Worker + PostgreSQL + Redis
+# 三服务部署：API Service / Agent API / Agent Worker + PostgreSQL + Redis
+# 能力注册中心使用外部 Nacos 3.3.1（Skill + MCP），本文件不启动 Nacos。
 #
 # 准备：
 #   Copy-Item deploy/env/api.env.example  deploy/env/api.env
 #   Copy-Item deploy/env/agent.env.example deploy/env/agent.env
-#   两个 env 文件里的 AGENT_INTERNAL_TOKEN 必须一致。
+#   两份文件里的 AGENT_INTERNAL_TOKEN 必须一致。
+#   agent.env 的 NACOS_SERVER_ADDR 指向可访问的 Nacos 3.3.1。
 #
 # 启动：
 #   .\.venv\Scripts\python.exe scripts\bootstrap_db.py     # 建库/角色/迁移（宿主机执行一次）
@@ -74,6 +76,9 @@ services:
       - env/agent.env
     ports:
       - "127.0.0.1:8001:8001"
+    # 便于通过 host.docker.internal 访问宿主机上的 Nacos；Linux 由 host-gateway 提供。
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
@@ -90,6 +95,8 @@ services:
     stop_grace_period: 30s
     env_file:
       - env/agent.env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
