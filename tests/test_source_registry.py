@@ -58,8 +58,8 @@ def test_unknown_domain_falls_back_to_readable_name():
 def test_unknown_domains_render_readable_names():
     cases = {
         "https://www.facebook.com/x": ("facebook.com", "Facebook"),
-        "https://www.reuters.com/x": ("reuters.com", "Reuters"),
-        "https://www.bloomberg.com/x": ("bloomberg.com", "Bloomberg"),
+        "https://www.apnews.com/x": ("apnews.com", "Apnews"),
+        "https://www.spglobal.com/x": ("spglobal.com", "Spglobal"),
         "https://example.com.cn/x": ("example.com.cn", "Example"),
         "https://foo-bar.com/x": ("foo-bar.com", "Foo bar"),
     }

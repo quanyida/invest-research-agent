@@ -56,9 +56,21 @@ WEBSITE_NAMES: dict[str, str] = {
     "tmtpost.com": "钛媒体",
     "zhihu.com": "知乎",
     "ithome.com": "IT之家",
+    "news.google.com": "Google 新闻",
+    "reuters.com": "路透社",
+    "bloomberg.com": "彭博",
+    "coindesk.com": "CoinDesk",
 }
 
 _WEBSITE_SUFFIXES = sorted(WEBSITE_NAMES.items(), key=lambda item: len(item[0]), reverse=True)
+
+# 聚合器域名：链接只是跳转页，真实媒体在 publisher 字段里。
+_AGGREGATOR_HOSTS = {
+    "news.google.com",
+    "google.com",
+    "news.googleusercontent.com",
+    "news.yahoo.com",
+}
 
 _COMMON_SUBDOMAINS = {
     "www",
@@ -182,12 +194,20 @@ def apply_source_naming(evidence: dict[str, Any]) -> dict[str, Any]:
     source_key = str(payload.get("source_key") or "").strip()
 
     if channel.key == "web":
+        publisher = str(payload.get("source_publisher") or "").strip()
         site_key, site_name = resolve_website(
-            payload.get("source_url"), payload.get("source_publisher")
+            payload.get("source_url"), publisher
         )
+        # Google News 之类聚合器的链接只指向自己的跳转页，真实媒体在 publisher 里；
+        # 这种情况按 publisher 命名，避免十条结果全叫“Google 新闻”。
+        host = _host(str(payload.get("source_url") or ""))
+        if publisher and host in _AGGREGATOR_HOSTS and not _host(publisher):
+            site_key, site_name = publisher.lower(), publisher
         payload["source_site"] = site_key or None
         payload["source_key"] = source_key or (f"web:{site_key}" if site_key else "")
-        payload["source_name"] = source_name or site_name or channel.label
+        # 网页搜索按站点区分（Google 新闻 / 雪球 / 某官网），而不是所有结果都叫“网页搜索”；
+        # 识别不出站点时才退回 MCP server 的通用名。
+        payload["source_name"] = site_name or source_name or channel.label
         return payload
 
     source_kind = str(payload.get("source_kind") or channel.kind or "unknown")

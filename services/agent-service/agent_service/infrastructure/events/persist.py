@@ -84,6 +84,9 @@ def _evidence_row(
                 "source_name": evidence.get("source_name"),
                 "source_kind": evidence.get("source_kind"),
                 "source_kind_label": evidence.get("source_kind_label"),
+                # 台账卡片直接渲染这份结构（标题/链接/站点/时间），没有它就会退化成原文 JSON。
+                "source_items": evidence.get("source_items") or [],
+                "results_count": evidence.get("results_count"),
             }
         ),
         facts=json_safe([] if raw_text else (evidence.get("facts") or [])),

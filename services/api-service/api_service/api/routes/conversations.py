@@ -132,6 +132,8 @@ def _evidence_payload(row: Any, turn: int | None = None) -> dict:
         "source_url": _field(row, "source_url"),
         "source_publisher": _field(row, "source_publisher"),
         "source_published_at": _iso(_field(row, "source_published_at")),
+        "source_items": payload.get("source_items") or [],
+        "results_count": payload.get("results_count"),
     }
     return apply_source_naming(evidence_payload)
 

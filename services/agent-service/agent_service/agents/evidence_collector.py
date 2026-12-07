@@ -80,6 +80,73 @@ def _iso_datetime(value: Any) -> str | None:
         return text
 
 
+def _web_source_items(
+    raw_text: str, *, limit: int = 12
+) -> tuple[list[dict[str, str]], int, bool]:
+    """把 web 搜索返回的 JSON 拆成可点击条目：标题、链接、站点、时间、摘要。
+
+    台账与引用胶囊都依赖这份结构。第三个返回值是“明确 0 条命中”——
+    只有载荷真的带了空 ``results``（或 ``count: 0``）才算，避免把
+    别的形状的载荷误判成空结果。
+    """
+
+    try:
+        payload = json.loads(raw_text) if raw_text else None
+    except (TypeError, ValueError):
+        return [], 0, False
+    if not isinstance(payload, dict):
+        return [], 0, False
+    results = payload.get("results")
+    if not isinstance(results, list):
+        explicit_empty = isinstance(payload.get("count"), int) and payload["count"] == 0
+        return [], 0, explicit_empty
+    total = len(results)
+    items: list[dict[str, str]] = []
+    for row in results[:limit]:
+        if not isinstance(row, dict):
+            continue
+        url = str(row.get("url") or "").strip()
+        title = " ".join(str(row.get("title") or "").split())
+        if not url and not title:
+            continue
+        items.append(
+            {
+                "title": title[:300],
+                "url": url[:1000],
+                "site": (str(row.get("source") or "")[:120].strip() or _host(url)),
+                "published_at": str(row.get("published_at") or "").strip()[:64],
+                "snippet": " ".join(str(row.get("snippet") or "").split())[:600],
+            }
+        )
+    return items, total, total == 0
+
+
+def _payload_error(raw_text: str) -> str:
+    """识别“HTTP 成功但业务失败”的载荷，避免把失败结果当成证据引用。
+
+    只在载荷自带 ``status_code`` 且取值不是 0/200 时判定失败，
+    不对 ``code``/``msg`` 做猜测，避免把正常返回误判成错误。
+    """
+
+    try:
+        payload = json.loads(raw_text) if raw_text else None
+    except (TypeError, ValueError):
+        return ""
+    if not isinstance(payload, dict):
+        return ""
+    raw_code = payload.get("status_code")
+    if raw_code is None:
+        return ""
+    try:
+        code = int(raw_code)
+    except (TypeError, ValueError):
+        return ""
+    if code in (0, 200):
+        return ""
+    detail = str(payload.get("status_msg") or payload.get("message") or "").strip()
+    return detail[:160] or f"status_code={code}"
+
+
 def _split_web_evidence(evidence: dict[str, Any]) -> list[dict[str, Any]]:
     items = evidence.get("source_items")
     if not isinstance(items, list) or len(items) <= 1:
@@ -114,6 +181,81 @@ def _split_web_evidence(evidence: dict[str, Any]) -> list[dict[str, Any]]:
     return splits if len(splits) > 1 else []
 
 
+def _structured_rows(envelope: Any) -> list[dict[str, Any]]:
+    """从 MCP 结果信封里取出条目数组。
+
+    iFinD 各工具的外层不统一：``data`` 可能直接是数组、是 JSON 字符串，
+    也可能是再包一层的对象（资讯是 ``data.data`` 字符串）。这里只做逐层解包，
+    取不到数组就返回空，不对内容做猜测。
+    """
+
+    if isinstance(envelope, list):
+        return [row for row in envelope if isinstance(row, dict)]
+    if not isinstance(envelope, dict):
+        return []
+    data: Any = envelope.get("data")
+    if data is None:
+        data = envelope.get("result")
+    for _ in range(4):
+        if isinstance(data, str):
+            try:
+                data = json.loads(data)
+            except (TypeError, ValueError):
+                return []
+            continue
+        if isinstance(data, dict):
+            nxt = data.get("data")
+            if nxt is None:
+                nxt = data.get("tables") or data.get("rows") or data.get("items")
+            if nxt is None:
+                return []
+            data = nxt
+            continue
+        break
+    if isinstance(data, list):
+        return [row for row in data if isinstance(row, dict)]
+    return []
+
+
+def _row_source_fields(item: dict[str, Any]) -> dict[str, Any]:
+    title = (
+        item.get("资讯标题")
+        or item.get("公告标题")
+        or item.get("标题")
+        or item.get("title")
+        or ""
+    )
+    content = (
+        item.get("资讯内容")
+        or item.get("公告片段内容")
+        or item.get("内容")
+        or item.get("content")
+        or ""
+    )
+    url = item.get("URL") or item.get("url") or item.get("链接") or ""
+    publisher = (
+        item.get("来源")
+        or item.get("媒体")
+        or item.get("机构")
+        or item.get("source")
+        or _host(str(url))
+    )
+    published_at = (
+        item.get("日期")
+        or item.get("发布时间")
+        or item.get("时间")
+        or item.get("published_at")
+        or ""
+    )
+    return {
+        "title": str(title).strip()[:300] or None,
+        "url": str(url).strip()[:1000] or None,
+        "site": str(publisher).strip()[:120] or None,
+        "published_at": _iso_datetime(published_at),
+        "snippet": str(content)[:1200],
+    }
+
+
 def _split_structured_evidence(evidence: dict[str, Any]) -> list[dict[str, Any]]:
     raw_text = str(evidence.get("raw_text") or "").strip()
     if not raw_text:
@@ -122,71 +264,50 @@ def _split_structured_evidence(evidence: dict[str, Any]) -> list[dict[str, Any]]
         envelope = json.loads(raw_text)
     except (TypeError, ValueError):
         return []
-    items: Any = None
-    if isinstance(envelope, dict):
-        data = envelope.get("data")
-        if isinstance(data, str):
-            try:
-                items = json.loads(data)
-            except (TypeError, ValueError):
-                return []
-        elif isinstance(data, list):
-            items = data
-        elif isinstance(envelope.get("result"), list):
-            items = envelope["result"]
-    elif isinstance(envelope, list):
-        items = envelope
-    if not isinstance(items, list) or len(items) <= 1:
+    rows = _structured_rows(envelope)
+    # 只保留能标识来源的条目（iFinD 会在数组末尾塞一条“备注”说明）
+    rows = [
+        row
+        for row in rows
+        if _row_source_fields(row)["title"] or _row_source_fields(row)["url"]
+    ]
+    if not rows:
         return []
-    splits: list[dict[str, Any]] = []
-    for item in items:
-        if not isinstance(item, dict):
-            continue
+
+    def enriched(row: dict[str, Any], raw: str) -> dict[str, Any]:
         clone = copy.deepcopy(evidence)
+        fields = _row_source_fields(row)
+        clone["raw_text"] = raw
+        clone["raw_excerpt"] = raw[:2000]
+        clone["source_title"] = fields["title"]
+        clone["source_url"] = fields["url"]
+        clone["source_publisher"] = fields["site"]
+        clone["source_published_at"] = fields["published_at"]
+        clone["source_items"] = [
+            {
+                "title": fields["title"],
+                "url": fields["url"],
+                "site": fields["site"],
+                "published_at": fields["published_at"],
+                "snippet": fields["snippet"],
+            }
+        ]
+        clone["results_count"] = len(rows)
+        return clone
+
+    if len(rows) == 1:
+        return [enriched(rows[0], raw_text)]
+
+    splits: list[dict[str, Any]] = []
+    for item in rows:
         if isinstance(envelope, dict):
             item_envelope = copy.deepcopy(envelope)
             item_envelope["data"] = json.dumps([item], ensure_ascii=False)
             item_text = json.dumps(item_envelope, ensure_ascii=False)
         else:
             item_text = json.dumps([item], ensure_ascii=False)
-        clone["raw_text"] = item_text
-        clone["raw_excerpt"] = item_text[:2000]
-        title = item.get("资讯标题") or item.get("公告标题") or item.get("标题") or ""
-        content = (
-            item.get("资讯内容")
-            or item.get("公告片段内容")
-            or item.get("内容")
-            or ""
-        )
-        url = item.get("URL") or item.get("url") or item.get("链接") or ""
-        publisher = (
-            item.get("来源")
-            or item.get("媒体")
-            or item.get("机构")
-            or _host(str(url))
-        )
-        published_at = (
-            item.get("日期")
-            or item.get("发布时间")
-            or item.get("时间")
-            or ""
-        )
-        clone["source_title"] = str(title)[:300] or None
-        clone["source_url"] = str(url)[:1000] or None
-        clone["source_publisher"] = str(publisher)[:120] or None
-        clone["source_published_at"] = _iso_datetime(published_at)
-        clone["source_items"] = [
-            {
-                "title": clone["source_title"],
-                "url": clone["source_url"],
-                "site": clone["source_publisher"],
-                "published_at": clone["source_published_at"],
-                "snippet": str(content)[:1200],
-            }
-        ]
-        clone["results_count"] = 1
-        splits.append(clone)
-    return splits if len(splits) > 1 else []
+        splits.append(enriched(item, item_text))
+    return splits
 
 
 def _split_evidence(evidence: dict[str, Any]) -> list[dict[str, Any]]:
@@ -264,11 +385,55 @@ class EvidenceCollector:
         display_name = "" if channel == "web" else source_name
         base = copy.deepcopy(outcome.evidence) if outcome.evidence else None
         outcome_raw = str(getattr(outcome, "raw_text", "") or "").strip()
+        if not outcome_raw and isinstance(base, dict):
+            outcome_raw = str(base.get("raw_text") or "").strip()
+
+        # 业务层失败（HTTP 成功但载荷里 status_code 是负数）不能落成可引用证据。
+        if outcome_raw and outcome.status == "ok":
+            failure = _payload_error(outcome_raw)
+            if failure:
+                return self.add_error(
+                    tool,
+                    args,
+                    "TOOL_PAYLOAD_ERROR",
+                    failure,
+                    latency_ms=int(outcome.latency_ms or 0),
+                    channel=channel,
+                    source_type=source_type,
+                    tool_id=tool_id,
+                    source_kind=source_kind,
+                    source_kind_label=source_kind_label,
+                    source_name=source_name,
+                )
+
+        web_items: list[dict[str, str]] = []
+        web_total = 0
+        web_empty = False
+        if channel == "web" and outcome_raw:
+            web_items, web_total, web_empty = _web_source_items(outcome_raw)
+
         if outcome_raw:
             if base is None:
                 base = {"facts": []}
             base.setdefault("raw_text", outcome_raw)
             base.setdefault("raw_excerpt", outcome_raw[:2000])
+        if base is not None:
+            if web_items and not base.get("source_items"):
+                base["source_items"] = web_items
+                base["results_count"] = web_total
+            elif (
+                channel == "web"
+                and web_empty
+                and not base.get("facts")
+                and not (
+                    base.get("source_url")
+                    or base.get("source_title")
+                    or base.get("source_publisher")
+                )
+            ):
+                # 检索成功但没命中：保留 observation 让模型知道“未取到”，
+                # 但不给引用编号，也不进证据台账。
+                base["empty_result"] = True
         evidence_list: list[dict[str, Any] | None] = [None]
         if base is not None:
             base["channel"] = channel
@@ -282,7 +447,8 @@ class EvidenceCollector:
         records: list[ToolRecord] = []
         for index, evidence in enumerate(evidence_list):
             seq = len(self.records) + 1
-            if evidence is not None:
+            # 空结果不占编号：台账里看不到它，正文也就不会出现跳号的引用。
+            if evidence is not None and not evidence.get("empty_result"):
                 evidence["seq"] = seq
                 evidence["id"] = f"E{self.turn}-{seq}"
                 evidence["citation_id"] = evidence["id"]
@@ -406,6 +572,14 @@ class EvidenceCollector:
 
         evidence = record.evidence
         raw_text = str(evidence.get("raw_text") or "").strip()
+        if raw_text and evidence.get("empty_result"):
+            lines = [
+                f'<tool_observation tool="{record.tool}" status="empty" cached="{str(record.cached).lower()}">',
+                raw_text,
+                "本次检索没有命中任何结果，没有可引用的编号；不要为这个话题编造来源或数字。",
+                "</tool_observation>",
+            ]
+            return "\n".join(lines)
         if raw_text:
             eid = _safe(evidence.get("id"), 30)
             lines = [
@@ -455,6 +629,9 @@ class EvidenceCollector:
         result: list[dict[str, Any]] = []
         for record in self.records:
             if record.evidence is None:
+                continue
+            # 空结果只用于告诉模型“未取到”，不构成可展示、可引用的证据。
+            if record.evidence.get("empty_result"):
                 continue
             evidence = copy.deepcopy(record.evidence)
             evidence["channel"] = str(evidence.get("channel") or record.channel or "unknown")

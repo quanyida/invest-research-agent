@@ -1287,7 +1287,12 @@
         factList.appendChild(more);
       }
       card.appendChild(factList);
-    } else if (evidence.raw_excerpt) {
+    } else if (
+      !sourceItems.length &&
+      !evidence.source_title &&
+      !evidence.source_url &&
+      evidence.raw_excerpt
+    ) {
       const excerpt = document.createElement("div");
       excerpt.className = "evidence-excerpt";
       excerpt.textContent = "原文片段：" + String(evidence.raw_excerpt).slice(0, 240);

@@ -142,7 +142,9 @@ class EventBridge:
             records = self.collector.drain()
             if records:
                 for record in records:
-                    if record.evidence is not None:
+                    if record.evidence is not None and not record.evidence.get(
+                        "empty_result"
+                    ):
                         out.append(("evidence", {"evidence": _public_evidence(record)}))
                 for record in records:
                     if not getattr(record, "is_primary", True):
