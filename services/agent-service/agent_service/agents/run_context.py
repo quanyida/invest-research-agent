@@ -57,15 +57,17 @@ def build_run_context(run: Any, settings: Settings) -> RunContext:
     run_type = str(getattr(run, "run_type", "chat") or "chat")
     profile = get_profile(run_type)
     steps = profile.steps(settings)
+    # 注册即能力：暴露 Nacos 里的全部工具与 Skill，不做关键词裁剪；
+    # 单轮调用次数由下面的 Budget.max_tools 兜底。
     selection = discover_capabilities(
         str(getattr(run, "question", "") or ""),
         settings,
         registry=registry,
-        max_tools=profile.max_tools(settings),
     )
     budget = Budget(
         timeout_seconds=profile.timeout_seconds(settings, run),
-        max_tools=min(limits) if limits else None,
+        # 工具不再按关键词裁剪，次数上限就只在这里兜底：显式配置优先，否则用 profile 的档位。
+        max_tools=min(limits) if limits else profile.max_tools(settings),
         max_models=max(4, steps * 2),
         convergence_seconds=profile.convergence_seconds(settings, run),
     )
