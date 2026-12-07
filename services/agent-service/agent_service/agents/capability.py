@@ -224,16 +224,19 @@ def discover_capabilities(
     skill_enabled = bool(getattr(settings, "skill_context_enabled", True))
     skill_registry = get_skill_registry() if skill_enabled else None
     max_skills = max(1, int(getattr(settings, "skill_context_max_items", 3) or 3))
+
+    # 先按关键词选出本轮工具，再让 skill 用“已选工具”做匹配。若这里传全量工具名，
+    # 任何在 frontmatter 里声明了 tools 的 skill 都会恒定命中，挤掉其他同样相关的 skill。
+    keyword_tools = (
+        _select_by_keywords(question, registry, max_tools) if available else []
+    )
     skills = (
-        skill_registry.select(question, tool_names=available, max_items=max_skills)
+        skill_registry.select(question, tool_names=keyword_tools, max_items=max_skills)
         if skill_registry is not None
         else []
     )
 
     skill_tools = _skill_tools(skills, available) if available else []
-    keyword_tools = (
-        _select_by_keywords(question, registry, max_tools) if available else []
-    )
     tools = _unique([*skill_tools, *keyword_tools])
     if not tools:
         tools = list(available)
