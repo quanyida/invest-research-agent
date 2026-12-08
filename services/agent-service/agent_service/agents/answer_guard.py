@@ -43,13 +43,18 @@ def guard_answer(
     *,
     verify_numbers: bool = True,
     memory_only: bool = False,
+    knowledge_only: bool = False,
 ) -> GuardResult:
     text = extract_answer(raw_answer)
     if not evidences:
-        # 纯记忆问答：本轮没有工具证据，但答案来自已召回的用户长期记忆，
-        # 不该被"无证据"兜底清空；只剥掉无依据的 [E..] 引用。
-        if memory_only and text:
+        # 两类"本来就不该有工具证据"的回答不该被兜底清空：
+        #   memory_only   —— 答案来自已召回的用户长期记忆；
+        #   knowledge_only —— 快路的零取数直答（概念、机制、常识）。
+        # 两者都只剥掉无依据的 [E..] 引用，不判"无证据"。
+        if (memory_only or knowledge_only) and text:
             raw_text, raw_result = verify_raw_answer(text, evidences)
+            if knowledge_only and not memory_only:
+                raw_result.mode = "knowledge"
             if raw_text.strip():
                 return GuardResult(
                     answer=raw_text,

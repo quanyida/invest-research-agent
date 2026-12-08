@@ -12,6 +12,7 @@ from typing import Any, AsyncIterator
 from sqlalchemy import text
 
 from agent_service.agents.agentscope_runtime import AgentScopeRunner
+from agent_service.application.dispatchers.dispatch import dispatch_stream
 from agent_service.agents.chat_run import ChatRun
 from agent_service.infrastructure.events.persist import RunFenced
 from agent_service.infrastructure.queue.run_queue import (
@@ -615,7 +616,7 @@ class RunWorker:
         run: ChatRun,
         attempt: int,
     ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
-        async for event, data in AgentScopeRunner().stream(run):
+        async for event, data in dispatch_stream(run, self.settings):
             if event == "meta":
                 data = {**data, "attempt": attempt}
             yield event, data

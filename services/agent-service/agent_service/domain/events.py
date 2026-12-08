@@ -7,6 +7,7 @@ from agentscope.event import (
     ModelCallEndEvent,
     ModelCallStartEvent,
     TextBlockDeltaEvent,
+    ThinkingBlockDeltaEvent,
     ToolCallStartEvent,
     ToolResultEndEvent,
 )
@@ -59,6 +60,15 @@ class EventBridge:
         self.llm_audits: list[dict[str, Any]] = []
         self.prompt_tokens = 0
         self.completion_tokens = 0
+        # 推理模型（如 GLM-5.3-Flash-Event）会先思考 10-30 秒再出正文。
+        # 思考不走 TextBlockDelta，前端原本整段时间收不到任何事件，表现为白屏。
+        self.thinking_chars = 0
+        self.thinking_active = False
+        self.thinking_emitted_at = 0.0
+
+    def _thinking_stop(self) -> tuple[str, dict[str, Any]]:
+        self.thinking_active = False
+        return ("thinking", {"active": False, "chars": self.thinking_chars})
 
     def record_events(self, record: ToolRecord) -> list[tuple[str, dict[str, Any]]]:
         """Publish a record created outside AgentScope's tool-call lifecycle."""
@@ -112,7 +122,24 @@ class EventBridge:
 
     def handle(self, event: Any) -> list[tuple[str, dict[str, Any]]]:
         out: list[tuple[str, dict[str, Any]]] = []
+        if isinstance(event, ThinkingBlockDeltaEvent):
+            delta = getattr(event, "delta", "") or ""
+            if not delta:
+                return out
+            self.thinking_chars += len(delta)
+            now = time.monotonic()
+            # 只关心累加字数，所以节流到 ~1.2s 一条，避免事件表被逐字灌满。
+            if not self.thinking_active or now - self.thinking_emitted_at >= 1.2:
+                self.thinking_active = True
+                self.thinking_emitted_at = now
+                out.append(
+                    ("thinking", {"active": True, "chars": self.thinking_chars})
+                )
+            return out
+
         if isinstance(event, TextBlockDeltaEvent):
+            if self.thinking_active:
+                out.append(self._thinking_stop())
             delta = getattr(event, "delta", "") or ""
             if delta:
                 self.streamed_replies.add(str(getattr(event, "reply_id", "") or ""))
@@ -187,9 +214,14 @@ class EventBridge:
 
         if isinstance(event, ModelCallStartEvent):
             self.model_starts[getattr(event, "reply_id", "")] = time.monotonic()
+            # 每步模型调用重新计数，思考字数不要跨步累加。
+            self.thinking_chars = 0
+            self.thinking_emitted_at = 0.0
             return out
 
         if isinstance(event, ModelCallEndEvent):
+            if self.thinking_active:
+                out.append(self._thinking_stop())
             started = self.model_starts.pop(getattr(event, "reply_id", ""), None)
             latency = int((time.monotonic() - started) * 1000) if started else 0
             prompt = int(event.input_tokens or 0)

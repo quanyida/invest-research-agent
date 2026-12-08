@@ -296,9 +296,18 @@ class AgentScopeRunner:
         # must not throw away the collected tool results before they are stored.
         return await _await_write(persist_task)
 
-    async def stream(self, run: Any) -> AsyncIterator[tuple[str, dict[str, Any]]]:
+    async def stream(
+        self,
+        run: Any,
+        *,
+        seed_records: list[Any] | None = None,
+    ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
         started = time.monotonic()
         ctx = build_run_context(run, self.settings)
+        # 快路升级上来时把它已经取到的证据带进来，避免重复网络调用。
+        # 默认 None，research 侧行为与原来完全一致。
+        if seed_records:
+            ctx.collector.records.extend(seed_records)
         # 两类 Agent：chat 轻量快出，research 深挖多轮，提示词与工具面各自独立。
         profile = profile_of(ctx)
 

@@ -1447,6 +1447,17 @@
       if (evidence) registerLiveEvidence(current, evidence);
       return;
     }
+    if (eventName === "thinking") {
+      // 推理模型先思考后出正文；这段不推 delta，只推思考进度，避免界面长时间无反应。
+      const chars = Number((data && data.chars) || 0);
+      if (data && data.active === false) {
+        setRunProgressPhase(current, "正在组织答案…");
+        return;
+      }
+      setRunProgressPhase(current, "模型正在思考… 已产出 " + formatNumber(chars) + " 字");
+      setAgentStatus("模型正在思考…");
+      return;
+    }
     if (eventName === "delta") {
       setRunProgressPhase(current, "正在组织答案…");
       if (data && typeof data.text === "string") appendDelta(current, data.text);

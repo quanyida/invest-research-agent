@@ -189,7 +189,10 @@ class LlmClient:
             if content:
                 return result
             if attempts < limit:
-                tokens = min(max(tokens * 2, 1024), 8192)
+                # 推理模型的思考 token 会计入 max_tokens：上限必须跟着配置走，
+                # 否则重试时被 8192 卡死，正文永远挤不出来。
+                cap = max(8192, settings.llm_max_tokens)
+                tokens = min(max(tokens * 2, 1024), cap)
                 continue
             raise LlmError("EMPTY_CONTENT", "模型没有返回正文", retryable=False, attempts=attempts)
         raise last_error or LlmError("EMPTY_CONTENT", "模型没有返回正文", retryable=False, attempts=attempts)

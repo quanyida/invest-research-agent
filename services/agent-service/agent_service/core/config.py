@@ -46,6 +46,11 @@ class Settings:
     answer_stream_mode: str
     history_turns: int
     raw_passthrough: bool
+    # 快路：chat 走"路由 → 单跳取数 → 成文"，research 侧行为不变。
+    # 关掉即整条回退到原来的 ReAct loop，不需要回滚代码。
+    fast_path_enabled: bool
+    fast_path_answer_max_tokens: int
+    fast_path_max_tools: int
     tool_result_limit: int
     tool_timeout_seconds: float
     tool_max_calls_per_turn: int
@@ -106,9 +111,9 @@ def get_settings() -> Settings:
         log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
         agent_database_url=database_url("AGENT_DATABASE_URL", DEFAULT_AGENT_DATABASE_URL),
         api_service_url=os.getenv("API_SERVICE_URL", "http://127.0.0.1:8000").rstrip("/"),
-        llm_base_url=os.getenv("LLM_BASE_URL", "http://localhost:20128/v1").rstrip("/"),
+        llm_base_url=os.getenv("LLM_BASE_URL", "https://api.scnet.cn/api/llm/v1").rstrip("/"),
         llm_api_key=os.getenv("LLM_API_KEY", ""),
-        llm_model=os.getenv("LLM_MODEL", "scnet/SCNet-Max"),
+        llm_model=os.getenv("LLM_MODEL", "GLM-5.3-Flash-Event"),
         llm_temperature=env_float("LLM_TEMPERATURE", 0.2),
         llm_max_tokens=env_int("LLM_MAX_TOKENS", 2048),
         llm_timeout_seconds=env_float("LLM_TIMEOUT_SECONDS", 60.0),
@@ -135,6 +140,11 @@ def get_settings() -> Settings:
         answer_stream_mode=os.getenv("ANSWER_STREAM_MODE", "verified").strip().lower(),
         history_turns=max(1, env_int("HISTORY_TURNS", 3)),
         raw_passthrough=env_bool("RAW_PASSTHROUGH", True),
+        fast_path_enabled=env_bool("FAST_PATH_ENABLED", True),
+        fast_path_answer_max_tokens=max(
+            256, env_int("FAST_PATH_ANSWER_MAX_TOKENS", 2048)
+        ),
+        fast_path_max_tools=max(1, env_int("FAST_PATH_MAX_TOOLS", 5)),
         tool_result_limit=env_int("TOOL_RESULT_LIMIT", 32000),
         tool_timeout_seconds=max(1.0, env_float("TOOL_TIMEOUT_SECONDS", 30.0)),
         tool_max_calls_per_turn=max(0, env_int("TOOL_MAX_CALLS_PER_TURN", 0)),
