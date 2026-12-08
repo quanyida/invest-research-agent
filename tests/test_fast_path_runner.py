@@ -16,7 +16,12 @@ from typing import Any
 
 import pytest
 
-from agent_service.agents.evidence_collector import EvidenceCollector, args_hash
+from agent_service.agents.evidence_collector import (
+    EvidenceCollector,
+    ToolRecord,
+    args_hash,
+)
+from agent_service.agents.router import SINGLE_HOP
 from agent_service.application.dispatchers import chat_fast_path
 
 
@@ -259,6 +264,81 @@ def test_agent_loop_route_forwards_directly(monkeypatch: pytest.MonkeyPatch) -> 
     assert events[0][1]["engine"] == "fast_path"
     engines = [data.get("engine") for name, data in events if name == "meta"]
     assert "agentscope" in engines
+
+
+def test_blank_synthesis_falls_back_to_evidence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """成文一个字都没吐时，不能把空白页丢给用户：有证据就退回证据摘录。"""
+
+    scenario = _patch(monkeypatch, question="分析下艾艾精工", chunks=[])
+    record = ToolRecord(
+        seq=1,
+        tool="mcp__ifind-stock__get_stock_summary",
+        args={"query": "艾艾精工"},
+        args_hash="h1",
+        status="ok",
+        error_code=None,
+        latency_ms=1200,
+        cached=False,
+        query_text="艾艾精工",
+        evidence={
+            "channel": "ifind",
+            "raw_text": "艾艾精工 2026-12-08 收盘价 57.93 元",
+            "facts": [
+                {
+                    "metric": "收盘价",
+                    "entity": "艾艾精工",
+                    "period": "2026-12-08",
+                    "value": "57.93",
+                    "unit": "元",
+                    "fact_id": "E1-1",
+                }
+            ],
+        },
+        observation="ok",
+        source_type="mcp",
+        tool_id="mcp:ifind-stock:get_stock_summary",
+        source_kind="structured",
+        source_kind_label="结构化数据",
+        channel="ifind",
+    )
+    scenario.ctx.collector.records = [record]
+
+    async def fake_execute_plan(self: Any, ctx: Any, plan: Any) -> list[Any]:
+        return [record]
+
+    async def fake_make_plan(self: Any, ctx: Any, run: Any) -> Any:
+        return SimpleNamespace(
+            calls=[SimpleNamespace(skill="s", server="ifind-stock", query="艾艾精工")],
+            to_route=lambda allowed: chat_fast_path.Route(
+                SINGLE_HOP, "plan:1call", (), ()
+            ),
+            payload=lambda: {"calls": [], "need_text": False},
+        )
+
+    monkeypatch.setattr(
+        chat_fast_path.ChatFastPathRunner, "_execute_plan", fake_execute_plan
+    )
+    monkeypatch.setattr(chat_fast_path.ChatFastPathRunner, "_make_plan", fake_make_plan)
+    monkeypatch.setattr(
+        chat_fast_path.ChatFastPathRunner, "_evidence_messages", lambda *a, **k: []
+    )
+
+    settings = _settings()
+    settings.fast_path_planner_enabled = True
+    events = _collect(chat_fast_path.ChatFastPathRunner(settings), scenario.run)
+    done = events[-1][1]
+
+    # 空正文会抛 EMPTY_CONTENT；以前没人接，run 就没有终态事件，前端看到空白。
+    assert events[-1][0] == "done"
+    assert done["answer"].strip()
+    assert "57.93" in done["answer"]
+    assert done["status"] == "degraded"
+    deltas = "".join(
+        str(data.get("text") or "") for name, data in events if name == "delta"
+    )
+    assert "57.93" in deltas
 
 
 def test_public_evidences_accepts_record_subset() -> None:

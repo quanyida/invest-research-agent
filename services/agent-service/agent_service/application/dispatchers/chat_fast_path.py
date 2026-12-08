@@ -352,6 +352,22 @@ class ChatFastPathRunner:
             logger.warning("fast path timed out run=%s", getattr(run, "run_id", None))
             for item in self._timeout_tail(ctx, started, run):
                 yield item
+        except LlmError as exc:
+            # 模型空正文（EMPTY_CONTENT）或上游报错会从这里冒出来。之前没人接，
+            # 结果是整条 run 没有终态事件，前端等到连接断开只看到一片空白。
+            logger.warning(
+                "fast path llm failed run=%s code=%s",
+                getattr(run, "run_id", None),
+                getattr(exc, "code", ""),
+            )
+            for item in self._timeout_tail(
+                ctx,
+                started,
+                run,
+                reason="本次成文模型未返回内容",
+                fallback="模型这一轮没有返回内容（可能是限流或上游异常），请稍后重试。",
+            ):
+                yield item
 
     # ------------------------------------------------------------------ 取数
     async def _make_plan(self, ctx: Any, run: Any) -> ExecutionPlan | None:
@@ -939,18 +955,27 @@ class ChatFastPathRunner:
             return False
 
     def _timeout_tail(
-        self, ctx: Any, started: float, run: Any
+        self,
+        ctx: Any,
+        started: float,
+        run: Any,
+        *,
+        reason: str = "本次回答超时未完成",
+        fallback: str = "这次没能在时限内给出回答。可以拆成更具体的一问，或切换到研究模式。",
     ) -> list[tuple[str, dict[str, Any]]]:
-        """超时也必须有终态事件，否则 run 会一直挂在 running 上等租约回收。"""
+        """超时或模型异常也必须有终态事件，否则 run 会一直挂在 running 上等租约回收。
+
+        有证据时退回证据摘录，而不是给一句"没答上来"——用户至少能看到取到的数据。
+        """
 
         evidences = ctx.collector.public_evidences()
         from agent_service.agents.context import degraded_answer
 
-        answer = degraded_answer(evidences, "本次回答超时未完成") if evidences else (
-            "这次没能在时限内给出回答。可以拆成更具体的一问，或切换到研究模式。"
-        )
+        answer = degraded_answer(evidences, reason) if evidences else fallback
         status = "degraded"
         return [
+            ("delta_reset", {"reason": status}),
+            ("delta", {"text": answer}),
             (
                 "done",
                 {
@@ -962,5 +987,5 @@ class ChatFastPathRunner:
                     "run_finalized": False,
                     "answer": answer,
                 },
-            )
+            ),
         ]
