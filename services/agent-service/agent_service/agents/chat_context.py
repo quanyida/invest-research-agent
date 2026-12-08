@@ -35,6 +35,7 @@ from agent_service.agents.history_window import (
     turns_from_history,
     turns_to_messages,
 )
+from agent_service.agents.memory_extractor import query_hints
 from agent_service.clients.history_client import load_history_turns
 
 logger = logging.getLogger(__name__)
@@ -187,6 +188,7 @@ class ChatContextBuilder:
         if not base_url or not user_id or not query:
             return []
         try:
+            hints = query_hints(query)
             items = await search_memories(
                 self._http(),
                 base_url=base_url,
@@ -195,6 +197,9 @@ class ChatContextBuilder:
                 top_k=MEMORY_MAX_ITEMS,
                 min_score=getattr(self.settings, "memory_service_min_score", 0.45),
                 max_item_chars=MEMORY_MAX_CHARS,
+                kinds=hints.get("kinds"),
+                ticker=hints.get("ticker"),
+                tenant_id=str(getattr(run, "tenant_id", "") or "") or None,
             )
         except Exception as exc:  # noqa: BLE001 - 记忆失败只影响召回
             logger.warning("chat context memory failed: %s", exc)

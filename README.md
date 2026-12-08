@@ -299,12 +299,23 @@ Nacos 的用户名、密码、AccessToken 只放 `agent.env` 或密钥管理系�
 cd services/memory-service
 cp .env.example .env          # 填库密码与 embedding key
 psql -h 127.0.0.1 -p 55433 -U invest_agent -d invest_agent -f sql/schema.sql   # 首次建表
+psql -h 127.0.0.1 -p 55433 -U invest_agent -d invest_agent -f sql/002_memory_management.sql  # 老库补列与索引
 python run.py                 # 监听 127.0.0.1:8765
 ```
 
 必须在 Agent 侧配 `MEMORY_SERVICE_URL=http://127.0.0.1:8765` 才会被调用；不配则整条记忆链路跳过，
 主链路不受影响。**不要用 `uvicorn memsvc.main:app` 直接启动**：Windows 上 psycopg 异步模式需要
 `SelectorEventLoop`，`run.py` 已先设好策略。
+
+写入不是"问答原文落库"：Agent 侧先做规则过滤（有没有第一人称/偏好/长期指令），
+再由 LLM 抽成结构化条目（kind + 维度 + 实体 + 方向），最后交给记忆服务做去重与冲突判定。
+快路与慢路都走这一套；抽取在回答之后后台执行，不占用户等待时间。
+
+没有数据库时，可以用仓库里的桩验证 Agent 侧链路：
+
+```bash
+python services/memory-service/scripts/local_stub.py 8765   # 内存版，写日志到同目录 local_stub.log
+```
 
 ### 9. 运维要点
 

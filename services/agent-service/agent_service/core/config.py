@@ -111,6 +111,10 @@ class Settings:
     # 用户投资画像注入（读 API 侧 /internal/v1，只读）
     user_profile_enabled: bool
     user_profile_cache_ttl_seconds: int
+    # 记忆写入：extract=规则过滤+LLM 结构化抽取（默认），raw=旧的问答原文写入
+    memory_extract_mode: str = "extract"
+    memory_extract_max_items: int = 3
+    memory_extract_timeout_seconds: float = 25.0
     # 混合推理模型（Qwen3 等）的思考开关：None 表示不干预，交厂商默认。
     llm_enable_thinking: bool | None = None
 
@@ -225,4 +229,9 @@ def get_settings() -> Settings:
         memory_service_min_score=env_float("MEMORY_SERVICE_MIN_SCORE", 0.45),
         user_profile_enabled=env_bool("USER_PROFILE_ENABLED", True),
         user_profile_cache_ttl_seconds=max(0, env_int("USER_PROFILE_CACHE_TTL_SECONDS", 60)),
+        memory_extract_mode=os.getenv("MEMORY_EXTRACT_MODE", "extract").strip() or "extract",
+        memory_extract_max_items=max(0, env_int("MEMORY_EXTRACT_MAX_ITEMS", 3)),
+        memory_extract_timeout_seconds=max(
+            1.0, env_float("MEMORY_EXTRACT_TIMEOUT_SECONDS", 25.0)
+        ),
     )

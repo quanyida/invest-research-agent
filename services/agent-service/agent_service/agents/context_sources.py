@@ -70,10 +70,13 @@ async def search_memories(
     min_score: float | None = 0.45,
     max_item_chars: int = 200,
     kinds: list[str] | None = None,
+    ticker: str | None = None,
+    tenant_id: str | None = None,
 ) -> list[str]:
     """按当前问题检索相关长期记忆，返回已截断的条目文本。
 
     检索而不是全量注入：记忆是跨轮次累积的，全量塞进去既贵又稀释当前问题。
+    ``kinds`` / ``ticker`` 是结构化过滤，服务端不支持时会忽略（同一份契约）。
     """
 
     body: dict[str, Any] = {
@@ -83,6 +86,10 @@ async def search_memories(
     }
     if kinds:
         body["kinds"] = list(kinds)
+    if ticker:
+        body["ticker"] = str(ticker)
+    if tenant_id:
+        body["tenant_id"] = str(tenant_id)
     if min_score is not None:
         body["min_score"] = float(min_score)
     resp = await client.post(f"{base_url.rstrip('/')}/search", json=body)

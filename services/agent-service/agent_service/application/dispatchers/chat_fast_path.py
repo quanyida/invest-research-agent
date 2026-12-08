@@ -22,6 +22,7 @@ from typing import Any, AsyncIterator
 
 from agent_service.agents.answer_guard import guard_answer, verify_payload
 from agent_service.agents.chat_context import ChatContext, context_builder_for
+from agent_service.agents.memory_service import memory_writer_from_settings
 from agent_service.agents.evidence_collector import args_hash
 from agent_service.agents.evidence_text import is_empty, readable
 from agent_service.agents.history_window import (
@@ -170,6 +171,8 @@ class ChatFastPathRunner:
         # 首字延迟与 run 起点：指标要用，且只统计第一次吐字的时刻。
         self._run_started = 0.0
         self._ttft_ms: int | None = None
+        # 记忆写入的后台任务：持有引用，避免被 GC 掉
+        self._memory_tasks: set[asyncio.Task] = set()
 
     # ------------------------------------------------------------------ 主流程
     async def stream(self, run: Any) -> AsyncIterator[tuple[str, dict[str, Any]]]:
@@ -379,6 +382,7 @@ class ChatFastPathRunner:
             )
             run_finalized = await self._persist(run, ctx, final_answer, status, meta,
                                                 evidences, llm_audits, usage)
+            self._queue_memory_write(run, final_answer)
 
             verdict = verify_payload(guard.verify, final_answer, evidences)
             verdict["repaired"] = guard.repaired
@@ -1011,6 +1015,34 @@ class ChatFastPathRunner:
             task.cancel()
             logger.warning("fast_path persist timed out run=%s", getattr(run, "run_id", None))
             return False
+
+    def _queue_memory_write(self, run: Any, answer: str) -> None:
+        """快路没有中间件钩子，记忆写入在这里补。
+
+        和慢路同一套规则（先规则过滤，再 LLM 结构化抽取），
+        放到后台跑，失败只记 warning，不影响本轮回答与已发出的 done 事件。
+        """
+        question = str(getattr(run, "question", "") or "").strip()
+        user_id = str(getattr(run, "user_id", "") or "").strip()
+        if not question or not user_id or not str(answer or "").strip():
+            return
+        writer = memory_writer_from_settings(
+            self.settings,
+            user_id=user_id,
+            tenant_id=getattr(run, "tenant_id", None),
+        )
+        if writer is None:
+            return
+
+        async def _write() -> None:
+            try:
+                await writer.write_turn(user_id, question, answer)
+            except Exception as exc:  # noqa: BLE001 - 记忆写入失败不该冒泡
+                logger.warning("fast_path memory write failed: %s", exc)
+
+        task = asyncio.create_task(_write())
+        self._memory_tasks.add(task)
+        task.add_done_callback(self._memory_tasks.discard)
 
     def _timeout_tail(
         self,

@@ -11,6 +11,7 @@ import asyncio
 import logging
 import sys
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Any
 
 # psycopg 的异步模式不支持 Windows 默认的 ProactorEventLoop
@@ -67,13 +68,21 @@ app = FastAPI(title="Memory Service", version="0.1.0", lifespan=lifespan)
 
 class MemoryIn(BaseModel):
     user_id: str = Field(..., min_length=1)
+    tenant_id: str | None = None
     content: str = Field(..., min_length=1)
     kind: str = "episode"
+    dimension: str | None = None
+    source: str | None = Field(
+        None, description="user_explicit / user_inferred / agent_generated / external_source"
+    )
     agent_id: str | None = None
     session_id: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
     importance: float = Field(0.5, ge=0.0, le=1.0)
+    event_time: datetime | None = Field(None, description="事件实际发生时间，不是写入时间")
+    valid_from: datetime | None = None
     dedupe_threshold: float | None = Field(0.95, ge=0.0, le=1.0)
+    conflict_policy: str = Field("auto", description="auto 走冲突判定；append 只追加")
 
 
 class BatchIn(BaseModel):
@@ -82,10 +91,16 @@ class BatchIn(BaseModel):
 
 class SearchIn(BaseModel):
     user_id: str = Field(..., min_length=1)
+    tenant_id: str | None = None
     query: str = Field(..., min_length=1)
     top_k: int = Field(5, ge=1, le=50)
     kinds: list[str] | None = None
+    ticker: str | None = Field(None, description="按实体精确过滤（ticker/entity/theme）")
+    source: str | None = None
+    time_from: datetime | None = None
+    time_to: datetime | None = None
     min_score: float | None = Field(None, ge=0.0, le=1.0)
+    over_fetch: int = Field(3, ge=1, le=5)
 
 
 class SupersedeIn(BaseModel):
@@ -133,14 +148,20 @@ async def add_memory(item: MemoryIn) -> dict[str, Any]:
 
     return await store.add(
         user_id=item.user_id,
+        tenant_id=item.tenant_id,
         content=item.content,
         embedding=vector,
         kind=item.kind,
+        dimension=item.dimension,
+        source=item.source,
         agent_id=item.agent_id,
         session_id=item.session_id,
         metadata=item.metadata,
         importance=item.importance,
+        event_time=item.event_time,
+        valid_from=item.valid_from,
         dedupe_threshold=item.dedupe_threshold,
+        conflict_policy=item.conflict_policy,
     )
 
 
@@ -157,21 +178,29 @@ async def add_memories(payload: BatchIn) -> dict[str, Any]:
     for item, vector in zip(payload.items, vectors):
         res = await store.add(
             user_id=item.user_id,
+            tenant_id=item.tenant_id,
             content=item.content,
             embedding=vector,
             kind=item.kind,
+            dimension=item.dimension,
+            source=item.source,
             agent_id=item.agent_id,
             session_id=item.session_id,
             metadata=item.metadata,
             importance=item.importance,
+            event_time=item.event_time,
+            valid_from=item.valid_from,
             dedupe_threshold=item.dedupe_threshold,
+            conflict_policy=item.conflict_policy,
         )
         results.append(res)
 
     return {
         "total": len(results),
-        "inserted": sum(1 for r in results if not r["deduped"]),
-        "deduped": sum(1 for r in results if r["deduped"]),
+        "inserted": sum(1 for r in results if r["action"] == "insert"),
+        "superseded": sum(1 for r in results if r["action"] == "supersede"),
+        "deduped": sum(1 for r in results if r["action"] == "dedupe"),
+        "dropped": sum(1 for r in results if r["action"] == "drop"),
         "results": results,
     }
 
@@ -187,10 +216,17 @@ async def search(payload: SearchIn) -> dict[str, Any]:
 
     hits = await store.search(
         user_id=payload.user_id,
+        tenant_id=payload.tenant_id,
         embedding=vector,
+        query=payload.query,
         top_k=payload.top_k,
         kinds=payload.kinds,
+        ticker=payload.ticker,
+        source=payload.source,
+        time_from=payload.time_from,
+        time_to=payload.time_to,
         min_score=payload.min_score,
+        over_fetch=payload.over_fetch,
     )
     return {"query": payload.query, "count": len(hits), "hits": hits}
 

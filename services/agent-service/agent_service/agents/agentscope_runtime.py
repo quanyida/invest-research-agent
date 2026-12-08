@@ -412,11 +412,21 @@ class AgentScopeRunner:
             memory_middleware = MemoryServiceMiddleware(
                 base_url=memory_service_url,
                 user_id_provider=lambda: getattr(ctx.run, "user_id", None),
+                tenant_id_provider=lambda: getattr(ctx.run, "tenant_id", None),
                 agent_id=profile.agent_name,
                 top_k=int(getattr(self.settings, "memory_service_top_k", 5) or 5),
                 min_score=getattr(self.settings, "memory_service_min_score", 0.45),
                 write_exchange=bool(
                     getattr(self.settings, "memory_service_write", True)
+                ),
+                write_mode=str(
+                    getattr(self.settings, "memory_extract_mode", "extract") or "extract"
+                ),
+                extract_max_items=int(
+                    getattr(self.settings, "memory_extract_max_items", 3) or 3
+                ),
+                extract_timeout=float(
+                    getattr(self.settings, "memory_extract_timeout_seconds", 25) or 25
                 ),
             )
 
