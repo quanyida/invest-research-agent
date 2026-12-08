@@ -27,6 +27,7 @@ from agent_service.application.dispatchers import chat_fast_path
 
 class _Budget:
     timeout_seconds = 60.0
+    convergence_seconds = 30.0
 
     def snapshot(self) -> dict[str, Any]:
         return {"max_tools": 3, "max_models": 4, "tools": 0, "models": 0}
@@ -55,7 +56,7 @@ def _run(question: str) -> SimpleNamespace:
 
 
 def _ctx(run: Any) -> SimpleNamespace:
-    return SimpleNamespace(
+    ctx = SimpleNamespace(
         run=run,
         settings=SimpleNamespace(),
         plan=SimpleNamespace(intent="fast_path", note="", unsupported=False),
@@ -71,7 +72,10 @@ def _ctx(run: Any) -> SimpleNamespace:
         skill_paths=[],
         allowed_permissions=("read",),
         profile=None,
+        capabilities_ready=True,
     )
+    ctx.ensure_capabilities = lambda: ctx
+    return ctx
 
 
 def _settings() -> SimpleNamespace:
@@ -94,7 +98,7 @@ def _settings() -> SimpleNamespace:
 def _patch(monkeypatch: pytest.MonkeyPatch, *, question: str, chunks: list) -> SimpleNamespace:
     run = _run(question)
     ctx = _ctx(run)
-    monkeypatch.setattr(chat_fast_path, "build_run_context", lambda r, s: ctx)
+    monkeypatch.setattr(chat_fast_path, "build_run_context", lambda r, s, **kw: ctx)
 
     async def fake_recent(self: Any, r: Any) -> list[dict[str, Any]]:
         return []
@@ -184,7 +188,7 @@ def test_numeric_claim_rewrites_in_place(monkeypatch: pytest.MonkeyPatch) -> Non
     )
     forwarded: list[str] = []
 
-    async def fake_scope_stream(self: Any, run: Any, *, seed_records=None):
+    async def fake_scope_stream(self: Any, run: Any, **kwargs: Any):
         forwarded.append("agent_loop")
         yield ("done", {"status": "done", "answer": "loop-answer"})
 
@@ -225,7 +229,7 @@ def test_single_hop_without_evidence_escalates(
     async def fake_call_tool(self: Any, ctx: Any, route: Any):
         return None, None
 
-    async def fake_scope_stream(self: Any, run: Any, *, seed_records=None):
+    async def fake_scope_stream(self: Any, run: Any, **kwargs: Any):
         yield ("done", {"status": "done", "answer": "loop-answer"})
 
     monkeypatch.setattr(chat_fast_path.ChatFastPathRunner, "_call_tool", fake_call_tool)
@@ -247,7 +251,7 @@ def test_agent_loop_route_forwards_directly(monkeypatch: pytest.MonkeyPatch) -> 
     scenario = _patch(monkeypatch, question="对比三未信安和国盾量子", chunks=[])
     seen: list[str] = []
 
-    async def fake_scope_stream(self: Any, run: Any, *, seed_records=None):
+    async def fake_scope_stream(self: Any, run: Any, **kwargs: Any):
         seen.append("loop")
         yield ("meta", {"engine": "agentscope"})
         yield ("done", {"status": "done", "answer": "loop"})
@@ -339,6 +343,96 @@ def test_blank_synthesis_falls_back_to_evidence(
         str(data.get("text") or "") for name, data in events if name == "delta"
     )
     assert "57.93" in deltas
+
+
+def test_answer_only_does_not_touch_tool_catalog(monkeypatch: pytest.MonkeyPatch) -> None:
+    """概念题不装配工具：注册表为空也不该报错，更不该去查工具。"""
+
+    scenario = _patch(
+        monkeypatch,
+        question="市盈率TTM是什么",
+        chunks=[("delta", "市盈率是价格与每股收益的比值。")],
+    )
+    scenario.ctx.allowed_tools = []
+    scenario.ctx.capabilities_ready = False
+    ensured: list[str] = []
+
+    def ensure() -> Any:
+        ensured.append("x")
+        scenario.ctx.capabilities_ready = True
+        return scenario.ctx
+
+    scenario.ctx.ensure_capabilities = ensure
+
+    events = _collect(chat_fast_path.ChatFastPathRunner(_settings()), scenario.run)
+
+    assert ensured == []
+    assert events[-1][1]["status"] == "done"
+
+
+def test_upgrade_keeps_single_init_header(monkeypatch: pytest.MonkeyPatch) -> None:
+    """一个 Run 只有一份 meta/plan，换执行器用 route_upgrade 表达。"""
+
+    scenario = _patch(monkeypatch, question="最近半导体行业怎么看", chunks=[])
+    received: dict[str, Any] = {}
+
+    async def fake_scope_stream(self: Any, run: Any, **kwargs: Any):
+        received.update(kwargs)
+        yield ("done", {"status": "done", "answer": "loop"})
+
+    monkeypatch.setattr(
+        "agent_service.agents.agentscope_runtime.AgentScopeRunner.stream",
+        fake_scope_stream,
+    )
+
+    events = _collect(chat_fast_path.ChatFastPathRunner(_settings()), scenario.run)
+    names = [name for name, _ in events]
+
+    assert names.count("meta") == 1
+    assert names.count("plan") == 1
+    assert received["emit_header"] is False
+    assert received["ctx"] is scenario.ctx
+
+
+def test_guard_rewrite_emits_delta_reset(monkeypatch: pytest.MonkeyPatch) -> None:
+    """实时草稿被守卫改写后要显式重置，否则界面与落库是两段话。"""
+
+    scenario = _patch(
+        monkeypatch,
+        question="市盈率TTM是什么",
+        chunks=[("delta", "市盈率是价格与每股收益的比值，见 [E1-9]。")],
+    )
+
+    events = _collect(chat_fast_path.ChatFastPathRunner(_settings()), scenario.run)
+    names = [name for name, _ in events]
+    done = events[-1][1]
+
+    assert "delta_reset" in names
+    assert "[E1-9]" not in done["answer"]
+    reset = dict(events)["delta_reset"]
+    assert reset["reason"] == "final_rewrite"
+    deltas = "".join(
+        str(data.get("text") or "") for name, data in events if name == "delta"
+    )
+    assert deltas.endswith(done["answer"].strip()) or done["answer"].strip() in deltas
+
+
+def test_usage_carries_ttft_and_metrics(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """指标要能算首字延迟：usage 里必须带 ttft_ms。"""
+
+    scenario = _patch(
+        monkeypatch,
+        question="市盈率TTM是什么",
+        chunks=[("delta", "市盈率是价格与每股收益的比值。")],
+    )
+
+    events = _collect(chat_fast_path.ChatFastPathRunner(_settings()), scenario.run)
+    usage = dict(events)["usage"]
+
+    assert "ttft_ms" in usage
+    assert usage["ttft_ms"] is not None and usage["ttft_ms"] >= 0
 
 
 def test_public_evidences_accepts_record_subset() -> None:

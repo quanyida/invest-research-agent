@@ -36,15 +36,49 @@ class RunContext:
     skill_paths: list[str] = field(default_factory=list)
     allowed_permissions: tuple[str, ...] = ("read", "write")
     profile: Any = None
+    # 能力（工具注册表 + 能力发现）是否已经装配。快路的 answer_only 不需要
+    # 任何工具，构造时就别建注册表——49 个工具的 schema 和 runtime 都不是白来的。
+    capabilities_ready: bool = True
 
-def build_run_context(run: Any, settings: Settings) -> RunContext:
+    def ensure_capabilities(self) -> "RunContext":
+        """按需装配工具注册表与能力发现；已装配则直接返回自己。"""
+
+        if self.capabilities_ready and self.tool_registry is not None:
+            return self
+        registry = build_tool_registry(self.settings)
+        selection = discover_capabilities(
+            str(getattr(self.run, "question", "") or ""),
+            self.settings,
+            registry=registry,
+        )
+        self.tool_registry = registry
+        self.domain = selection.domain
+        self.allowed_tools = selection.tools
+        self.allowed_skills = selection.skills
+        self.skill_paths = selection.skill_paths
+        self.capabilities_ready = True
+        return self
+
+
+def build_run_context(
+    run: Any,
+    settings: Settings,
+    *,
+    with_capabilities: bool = True,
+) -> RunContext:
+    """构造 RunContext。
+
+    ``with_capabilities=False`` 时只建"执行必需"的部分（预算、证据收集器、
+    tool runtime），工具注册表与能力发现留到真正要取数时再 ``ensure_capabilities``。
+    深度研究与 AgentScope 路径保持默认值，语义不变。
+    """
+
     plan = Plan(
         "agentscope_auto",
         note="AgentScope 根据问题和工具说明自主选择工具",
     )
     entities: list[str] = []
     turn = max(1, int(getattr(run, "turn", 1) or 1))
-    registry = build_tool_registry(settings)
     timeout = float(getattr(settings, "tool_timeout_seconds", 30.0) or 30.0)
     limits = [
         value
@@ -57,13 +91,6 @@ def build_run_context(run: Any, settings: Settings) -> RunContext:
     run_type = str(getattr(run, "run_type", "chat") or "chat")
     profile = get_profile(run_type)
     steps = profile.steps(settings)
-    # 注册即能力：暴露 Nacos 里的全部工具与 Skill，不做关键词裁剪；
-    # 单轮调用次数由下面的 Budget.max_tools 兜底。
-    selection = discover_capabilities(
-        str(getattr(run, "question", "") or ""),
-        settings,
-        registry=registry,
-    )
     budget = Budget(
         timeout_seconds=profile.timeout_seconds(settings, run),
         # 工具不再按关键词裁剪，次数上限就只在这里兜底：显式配置优先，否则用 profile 的档位。
@@ -71,25 +98,31 @@ def build_run_context(run: Any, settings: Settings) -> RunContext:
         max_models=max(4, steps * 2),
         convergence_seconds=profile.convergence_seconds(settings, run),
     )
-    return RunContext(
+    ctx = RunContext(
         run=run,
         settings=settings,
         plan=plan,
         profile=profile,
-        domain=selection.domain,
+        domain="auto",
         entities=entities,
         turn=turn,
-        allowed_tools=selection.tools,
+        allowed_tools=[],
         budget=budget,
         collector=EvidenceCollector(turn=turn),
         runtime=ToolRuntime(default_timeout=timeout),
-        tool_registry=registry,
-        allowed_skills=selection.skills,
-        skill_paths=selection.skill_paths,
+        tool_registry=None,
+        allowed_skills=[],
+        skill_paths=[],
         allowed_permissions=tuple(
             getattr(settings, "tool_allowed_permissions", None) or ("read", "write")
         ),
+        capabilities_ready=False,
     )
+    if with_capabilities:
+        # 注册即能力：暴露 Nacos 里的全部工具与 Skill，不做关键词裁剪；
+        # 单轮调用次数由 Budget.max_tools 兜底。
+        ctx.ensure_capabilities()
+    return ctx
 
 def plan_payload(ctx: RunContext) -> dict[str, Any]:
     plan = ctx.plan

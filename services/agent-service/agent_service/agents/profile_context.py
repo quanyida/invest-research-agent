@@ -33,6 +33,8 @@ from agentscope.event import (
 from agentscope.message import AssistantMsg, HintBlock, Msg
 from agentscope.middleware import MiddlewareBase
 
+from agent_service.agents.context_sources import fetch_profile_text
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_HEADER = "【用户投资画像】以下内容来自该用户的自述，用于决定回答的组织方式："
@@ -105,24 +107,24 @@ class UserProfileMiddleware(MiddlewareBase):
         return text or None
 
     async def _fetch(self, user_id: str, tenant_id: str) -> str:
-        """返回可直接注入的文本；空字符串表示不注入。"""
+        """返回可直接注入的文本；空字符串表示不注入。
+
+        取数走 ``context_sources``，与快路共用同一份实现——只在这里做
+        "空画像补轻提示"和缓存，注入方式仍归中间件。
+        """
         cached = self._cache.get(user_id)
         now = time.monotonic()
         if cached and cached[0] > now:
             return cached[1]
 
-        resp = await self._http().get(
-            f"/internal/v1/users/{user_id}/profile",
-            headers={
-                "x-internal-token": self._internal_token,
-                "x-tenant-id": tenant_id,
-                "x-user-id": user_id,
-            },
+        rendered = await fetch_profile_text(
+            self._http(),
+            base_url=self._base_url,
+            internal_token=self._internal_token,
+            user_id=user_id,
+            tenant_id=tenant_id,
+            max_chars=self._max_chars,
         )
-        resp.raise_for_status()
-        payload = resp.json()
-
-        rendered = str(payload.get("rendered") or "").strip()
         text = rendered if rendered else EMPTY_HINT
         if len(text) > self._max_chars:
             text = text[: self._max_chars] + "…"

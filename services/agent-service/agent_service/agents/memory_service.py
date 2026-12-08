@@ -128,29 +128,21 @@ class MemoryServiceMiddleware(MiddlewareBase):
         return text or None
 
     async def _search(self, user_id: str, query: str) -> list[str]:
-        body = {
-            "user_id": user_id,
-            "query": query[:2000],
-            "top_k": self._top_k,
-        }
-        if self._kinds:
-            body["kinds"] = self._kinds
-        if self._min_score is not None:
-            body["min_score"] = self._min_score
+        """检索走 ``context_sources``，与快路共用同一份取数与截断规则。
 
-        resp = await self._http().post("/search", json=body)
-        resp.raise_for_status()
-        payload = resp.json()
+        中间件仍负责"什么时候检索、注入到哪、要不要写回"，这里只管发请求。
+        """
 
-        out: list[str] = []
-        for hit in payload.get("hits") or []:
-            text = str(hit.get("content") or "").strip()
-            if not text:
-                continue
-            if len(text) > self._max_item_chars:
-                text = text[: self._max_item_chars] + "…"
-            out.append(text)
-        return out
+        return await search_memories(
+            self._http(),
+            base_url=self._base_url,
+            user_id=user_id,
+            query=query,
+            top_k=self._top_k,
+            min_score=self._min_score,
+            max_item_chars=self._max_item_chars,
+            kinds=self._kinds,
+        )
 
     def _build_memory_message(self, memories: list[str]) -> Msg:
         bullets = "\n".join(f"- {m}" for m in memories)

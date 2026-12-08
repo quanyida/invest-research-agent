@@ -21,12 +21,8 @@ from agent_service.agents.context_probe import ContextProbeMiddleware
 from agent_service.agents.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
 from agent_service.agents.memory_service import MemoryServiceMiddleware
 from agent_service.agents.profile_context import UserProfileMiddleware
+from agent_service.agents.chat_context import ChatContextBuilder
 from agent_service.clients.history_client import load_history_turns
-from agent_service.agents.history_window import (
-    split_history,
-    turns_from_history,
-    turns_to_messages,
-)
 from agent_service.agents.answer_format import answer_is_complete
 from agent_service.agents.answer_guard import (
     digest_answer,
@@ -209,54 +205,41 @@ class AgentScopeRunner:
                     messages.append(AssistantMsg(name="assistant", content=content))
         return messages
 
+    def _history_window(self) -> int:
+        """与快路共用的历史窗口：配置值，封顶 4 轮。"""
+
+        configured = int(getattr(self.settings, "history_turns", 3) or 3)
+        return max(1, min(configured, 4))
+
     async def _load_history_context(
         self,
         run: Any,
-        ctx: Any,
+        ctx: Any = None,
     ) -> tuple[list[Any], dict[str, Any]]:
         """从 Agent DB 读会话历史，只保留最近 N 轮作为上下文。
 
-        早期轮次不再生成业务摘要，超出上下文窗口时交给框架的
-        CompactionMiddleware 做默认压缩。
+        取数与快路共用 ``ChatContextBuilder``；这里只把结果转成
+        AgentScope 消息并整理成 meta 需要的字段。早期轮次不再生成业务摘要，
+        超出上下文窗口时交给框架的 CompactionMiddleware 做默认压缩。
         """
+
+        chat = await ChatContextBuilder(
+            self.settings, history_loader=load_history_turns
+        ).build(
+            run,
+            window=self._history_window(),
+            with_profile=False,
+            with_memory=False,
+        )
         info: dict[str, Any] = {
-            "recent_turns": [],
-            "history_source": "api",
-            "history_complete": False,
-            "history_pages": 0,
+            "recent_turns": [int(item.get("turn") or 0) for item in chat.recent_turns],
+            "history_source": chat.history_source,
+            "history_complete": chat.history_complete,
+            "history_pages": chat.history_pages,
         }
-        turns: list[Any] = []
-        try:
-            result = await asyncio.to_thread(
-                load_history_turns,
-                run.tenant_id,
-                run.user_id,
-                run.conversation_id,
-                run.request_id,
-                settings=self.settings,
-            )
-        except Exception:
-            logger.exception(
-                "history load failed for conversation %s", run.conversation_id
-            )
-            info["history_source"] = "unavailable"
-        else:
-            turns = list(getattr(result, "turns", result) or [])
-            info["history_complete"] = bool(getattr(result, "complete", True))
-            info["history_pages"] = int(getattr(result, "pages", 0) or 0)
-        if not turns and getattr(run, "history", None):
-            turns = turns_from_history(run.history)
-            info["history_source"] = "run_history"
-            info["history_complete"] = False
-        _early, recent = split_history(
-            turns, max(1, int(self.settings.history_turns))
-        )
-        info["recent_turns"] = [int(item["turn"]) for item in recent]
-        messages = (
-            turns_to_messages(recent)
-            if recent
-            else self._history_messages(run.history)
-        )
+        messages = chat.scope_messages()
+        if not messages and getattr(run, "history", None):
+            messages = self._history_messages(run.history)
         return messages, info
 
     async def _persist(
@@ -304,9 +287,24 @@ class AgentScopeRunner:
         run: Any,
         *,
         seed_records: list[Any] | None = None,
+        ctx: Any = None,
+        chat: Any = None,
+        emit_header: bool = True,
+        upgrade_reason: str | None = None,
     ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
+        """执行一条 run。
+
+        ``ctx`` / ``chat``：快路升级上来时把它已经构建好的运行上下文与聊天上下文
+        传进来，避免重跑 ``build_run_context`` 再读一次历史和画像——升级本来是为了
+        更准，不该为此多付一次初始化。
+
+        ``emit_header``：一个 Run 只允许一份初始化事件。快路已经发过 meta/plan 时
+        这里只发 ``route_upgrade``，前端和 SSE 回放就不会看到两套引擎头。
+        """
+
         started = time.monotonic()
-        ctx = build_run_context(run, self.settings)
+        ctx = ctx or build_run_context(run, self.settings)
+        ctx.ensure_capabilities()
         # 快路升级上来时把它已经取到的证据带进来，避免重复网络调用。
         # 默认 None，research 侧行为与原来完全一致。
         if seed_records:
@@ -315,8 +313,17 @@ class AgentScopeRunner:
         profile = profile_of(ctx)
 
         # 上下文无状态：每轮从 Agent DB 读最近 N 轮，更早的轮次交给
-        # 框架自己的上下文压缩处理。
-        recent_messages, history_info = await self._load_history_context(run, ctx)
+        # 框架自己的上下文压缩处理。窗口与快路共用同一个 builder。
+        if chat is None:
+            recent_messages, history_info = await self._load_history_context(run, ctx)
+        else:
+            recent_messages = chat.scope_messages()
+            history_info = {
+                "history_source": chat.history_source,
+                "history_complete": chat.history_complete,
+                "history_pages": chat.history_pages,
+                "recent_turns": [int(item.get("turn") or 0) for item in chat.recent_turns],
+            }
 
         meta: dict[str, Any] = {
             "engine": "agentscope",
@@ -336,8 +343,21 @@ class AgentScopeRunner:
                 "trigger_tokens": int(self.settings.llm_context_size * 0.7),
             },
         }
-        yield ("meta", dict(meta))
-        yield ("plan", plan_payload(ctx))
+        if emit_header:
+            yield ("meta", dict(meta))
+            yield ("plan", plan_payload(ctx))
+        else:
+            # 换执行器不重置事件身份：沿用同一个 Run，只补一条升级说明。
+            yield (
+                "route_upgrade",
+                {
+                    "from": "fast_path",
+                    "to": "agent_loop",
+                    "reason": upgrade_reason or "no_evidence",
+                    "history_source": meta.get("history_source"),
+                    "history_turns": meta.get("history_turns"),
+                },
+            )
 
 
         trace: list[dict[str, Any]] = []
@@ -696,6 +716,17 @@ class AgentScopeRunner:
         verdict = verify_payload(final_verify, final_answer, evidences)
         verdict["repaired"] = revised
         verdict["degraded"] = degraded
+        logger.info(
+            "chat_metrics run=%s engine=agentscope route=agent_loop status=%s "
+            "elapsed_ms=%s llm_calls=%s tool_calls=%s total_tokens=%s upgraded=%s",
+            getattr(run, "run_id", None),
+            status,
+            meta.get("elapsed_ms"),
+            len(llm_audits),
+            len(tool_audits),
+            usage.get("total_tokens"),
+            not emit_header,
+        )
         yield ("verify", verdict)
         # 正文已由模型流式下发（EventBridge 转发 TextBlockDeltaEvent）；
         # 这里只补一份定稿，供前端在 done 时以校验后的文本为准。

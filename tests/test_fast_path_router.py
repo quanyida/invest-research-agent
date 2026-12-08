@@ -58,6 +58,40 @@ def test_compare_does_not_depend_on_entity_count() -> None:
     assert route.reason.startswith("compare")
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        # 没有指标词，但都是"要外部信息才能答"的问题：直答只能靠记忆编。
+        "最近半导体行业怎么看",
+        "光伏产能出清走到哪一步了",
+        "分析下艾艾精工",
+    ],
+)
+def test_unknown_question_goes_up_not_direct(question: str) -> None:
+    """规则全不命中时不允许默认直答——这是与"不确定就往上走"对齐的关键。"""
+
+    route = classify(question)
+    assert route.kind == AGENT_LOOP
+    assert route.reason == "uncertain:no_rule_match"
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["你好", "您好，谢谢！", "在吗", "hello"],
+)
+def test_smalltalk_stays_direct(question: str) -> None:
+    """寒暄不值得起一次 loop。"""
+
+    assert classify(question).kind == ANSWER_ONLY
+
+
+def test_knowledge_question_needs_positive_signal() -> None:
+    """直答要正向证据（问定义/算法/区别），不是"没命中取数信号"。"""
+
+    assert classify("什么是可转债强赎").reason.startswith("concept")
+    assert classify("净利率和毛利率有什么区别").kind == ANSWER_ONLY
+
+
 def test_primary_entity_prefers_code() -> None:
     assert primary_entity("三未信安688489今天收盘多少") == "688489"
     assert primary_entity("三未信安怎么样") == "三未信安"

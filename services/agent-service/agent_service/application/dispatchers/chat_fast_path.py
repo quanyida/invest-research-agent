@@ -16,15 +16,12 @@ evidence/tool_end/verify/usage/done），所以 worker 落库、SSE 网关、前
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import time
-from datetime import date, datetime, timedelta
 from typing import Any, AsyncIterator
 
-import httpx
-
 from agent_service.agents.answer_guard import guard_answer, verify_payload
+from agent_service.agents.chat_context import ChatContext, context_builder_for
 from agent_service.agents.evidence_collector import args_hash
 from agent_service.agents.evidence_text import is_empty, readable
 from agent_service.agents.history_window import (
@@ -35,12 +32,13 @@ from agent_service.agents.planner import FILLABLE_ARGS, ExecutionPlan, make_plan
 from agent_service.agents.router import (
     AGENT_LOOP,
     ANSWER_ONLY,
+    SINGLE_HOP,
     Route,
     classify,
     contains_numeric_claim,
-    primary_entity,
 )
 from agent_service.agents.run_context import build_run_context, plan_payload
+from agent_service.agents.tool_arguments import ToolArgumentResolver
 from agent_service.clients.history_client import load_history_turns
 from agent_service.core.config import Settings
 from agent_service.domain.events import EventBridge
@@ -53,6 +51,9 @@ logger = logging.getLogger(__name__)
 PERSIST_GRACE_SECONDS = 150
 THINKING_THROTTLE_SECONDS = 1.2
 ANSWER_MAX_CHARS = 1400
+# 快路一次能带多少轮历史。窗口由上下文层统一决定，不再按路由分两套
+# （以前 answer_only 2 轮、single_hop 1 轮，"结合刚才的定义"会被截断）。
+MAX_HISTORY_WINDOW = 4
 
 def _schema(tool: Any) -> dict[str, Any]:
     value = getattr(getattr(tool, "definition", None), "schema", None)
@@ -166,34 +167,50 @@ class ChatFastPathRunner:
         self.settings = settings or get_settings()
         # 流式过程中累积的正文；一次 run 一个实例，不能做成类属性。
         self._streamed_text = ""
+        # 首字延迟与 run 起点：指标要用，且只统计第一次吐字的时刻。
+        self._run_started = 0.0
+        self._ttft_ms: int | None = None
 
     # ------------------------------------------------------------------ 主流程
     async def stream(self, run: Any) -> AsyncIterator[tuple[str, dict[str, Any]]]:
         from agent_service.agents.agentscope_runtime import AgentScopeRunner
 
         started = time.monotonic()
-        ctx = build_run_context(run, self.settings)
-
-        route: Route | None = None
-        plan: ExecutionPlan | None = None
-        allowed = list(getattr(ctx, "allowed_tools", []) or [])
+        self._run_started = started
+        # 延迟初始化：概念题不需要任何工具，49 个工具的注册表与能力发现
+        # 只在确定要取数时才装配（见 RunContext.ensure_capabilities）。
+        ctx = build_run_context(run, self.settings, with_capabilities=False)
+        allowed: list[str] = []
         planner_enabled = bool(getattr(self.settings, "fast_path_planner_enabled", False))
-        # 读历史和规划之间没有依赖，串行就是白等——两者都是 I/O，
-        # 规划 13–16s、历史 1–3s，并行能省掉后者。
+
+        # 上下文取数、规划都是 I/O，彼此不依赖：并行。
+        tasks: list[Any] = [self._context(run)]
         if planner_enabled:
-            recent_turns, plan = await asyncio.gather(
-                self._recent_turns(run),
-                self._make_plan(ctx, run),
-            )
-            if plan is not None:
-                route = plan.to_route(allowed)
-        else:
-            recent_turns = await self._recent_turns(run)
+            ctx.ensure_capabilities()
+            allowed = list(getattr(ctx, "allowed_tools", []) or [])
+            tasks.append(self._make_plan(ctx, run))
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+
+        chat = results[0] if isinstance(results[0], ChatContext) else ChatContext()
+        if isinstance(results[0], BaseException):  # noqa: BLE001 - 上下文取不到不该阻断回答
+            logger.warning("fast_path context failed: %s", results[0])
+
+        plan: ExecutionPlan | None = None
+        if planner_enabled and len(results) > 1:
+            candidate = results[1]
+            if candidate is not None and not isinstance(candidate, BaseException):
+                plan = candidate
+
+        route: Route | None = plan.to_route(allowed) if plan is not None else None
         if route is None:
-            route = classify(
-                str(getattr(run, "question", "") or ""),
-                allowed_tools=allowed,
-            )
+            route = classify(str(getattr(run, "question", "") or ""))
+        if route.kind != ANSWER_ONLY and not ctx.capabilities_ready:
+            # 要取数才装配工具；装完再用带工具清单的路由补一次 hint。
+            ctx.ensure_capabilities()
+            allowed = list(getattr(ctx, "allowed_tools", []) or [])
+            if route.kind == SINGLE_HOP and not route.hints and allowed:
+                route = classify(str(getattr(run, "question", "") or ""), allowed_tools=allowed)
+
         meta: dict[str, Any] = {
             "engine": "fast_path",
             "conversation_id": str(run.conversation_id),
@@ -204,13 +221,28 @@ class ChatFastPathRunner:
             "stream_mode": self.settings.answer_stream_mode,
             "route": {"kind": route.kind, "reason": route.reason},
             "planner": plan.payload() if plan is not None else None,
+            "context": {
+                "history_turns": [int(item.get("turn") or 0) for item in chat.recent_turns],
+                "history_source": chat.history_source,
+                "history_complete": chat.history_complete,
+                "window": chat.window,
+                "profile_chars": len(chat.profile_text),
+                "memory_hits": len(chat.memories),
+            },
+            "tool_catalog": len(allowed),
         }
         yield ("meta", dict(meta))
         yield ("plan", self._plan_payload(ctx, route, plan))
 
-        # 路由判为多步：直接交给原来的 loop，事件原样透传。
+        # 路由判为多步：直接交给 loop，并复用已经构建好的上下文。
         if route.kind == AGENT_LOOP:
-            async for item in AgentScopeRunner().stream(run):
+            async for item in AgentScopeRunner().stream(
+                run,
+                ctx=ctx,
+                chat=chat,
+                emit_header=False,
+                upgrade_reason=route.reason,
+            ):
                 yield item
             return
 
@@ -230,7 +262,7 @@ class ChatFastPathRunner:
             if route.kind == ANSWER_ONLY:
                 async for item in self._stream_answer(
                     bridge,
-                    self._answer_messages(run, recent_turns),
+                    self._answer_messages(run, chat),
                     llm_audits,
                     max_tokens=int(
                         getattr(self.settings, "fast_path_answer_max_tokens", 2048)
@@ -286,7 +318,7 @@ class ChatFastPathRunner:
                 else:
                     async for item in self._stream_answer(
                         bridge,
-                        self._evidence_messages(run, recent_turns, evidences),
+                        self._evidence_messages(run, chat, evidences),
                         llm_audits,
                     ):
                         yield item
@@ -298,7 +330,12 @@ class ChatFastPathRunner:
                 meta["route"]["kind"] = f"{route.kind}->agent_loop"
                 yield ("meta", dict(meta))
                 async for item in AgentScopeRunner().stream(
-                    run, seed_records=list(ctx.collector.records)
+                    run,
+                    seed_records=list(ctx.collector.records),
+                    ctx=ctx,
+                    chat=chat,
+                    emit_header=False,
+                    upgrade_reason="no_evidence",
                 ):
                     yield item
                 return
@@ -318,6 +355,11 @@ class ChatFastPathRunner:
                 answer_source = "knowledge_with_numbers"
             elif degraded:
                 answer_source = "degraded"
+
+            # 流式草稿与最终答案必须一致：守卫可能改写过正文（剥引用、降级、
+            # 摘要），而前端已经画完草稿了。不一致就显式重置，别让两处文本打架。
+            for event_name, data in self._align_stream(final_answer):
+                yield event_name, data
 
             usage = self._usage(ctx, llm_audits, started)
             meta.update(
@@ -355,6 +397,7 @@ class ChatFastPathRunner:
                     "answer": final_answer,
                 },
             )
+            self._log_metrics(run, "fast_path", route.kind, status, usage, ctx, chat)
         except (TimeoutError, asyncio.TimeoutError):
             logger.warning("fast path timed out run=%s", getattr(run, "run_id", None))
             for item in self._timeout_tail(ctx, started, run):
@@ -467,35 +510,12 @@ class ChatFastPathRunner:
 
     @staticmethod
     def _args_for(tool: Any, query: str) -> dict[str, Any] | None:
-        """按工具自己的 schema 造参数；补不齐必填项就返回 None（跳过这个工具）。
+        """检索类工具的参数：一句 query + 执行层可补的固定档位。
 
-        日期区间、条数这类由执行层补：新闻/公告要 ``time_start``/``time_end``，
-        网页搜索要 ``count``/``freshness``。字段名从 schema 读，所以接新 server
-        时不用改代码。
+        具体规则在 ``ToolArgumentResolver``，这里只做 schema 取值。
         """
 
-        schema = _schema(tool)
-        props = set(schema.get("properties") or {})
-        required = set(schema.get("required") or [])
-        if "query" not in props:
-            return None
-
-        today = date.today()
-        args: dict[str, Any] = {"query": query}
-        if "time_start" in props:
-            args["time_start"] = (today - timedelta(days=30)).isoformat()
-        if "time_end" in props:
-            args["time_end"] = today.isoformat()
-        if "size" in props:
-            args["size"] = 10
-        if "count" in props:
-            args["count"] = 6
-        if "freshness" in props:
-            args["freshness"] = "oneMonth"
-
-        if required - set(args) or required - _FILLABLE_ARGS:
-            return None
-        return {key: value for key, value in args.items() if key in props}
+        return ToolArgumentResolver().resolve_query_tool(_schema(tool), query)
 
     async def _retry_bare_query(
         self, ctx: Any, jobs: list[tuple[Any, dict[str, Any]]]
@@ -612,47 +632,18 @@ class ChatFastPathRunner:
 
     @staticmethod
     def _build_args(question: str, definition: Any) -> dict[str, Any] | None:
-        """按 schema 的 required 字段尽力构造参数；构造不出就返回 None（交由升级）。"""
+        """按 schema 的 required 字段尽力构造参数；构造不出就返回 None（交由升级）。
+
+        以前所有类日期字段都填今天，区间工具会得到一个空区间（200 + 零条）；
+        现在起点/终点/单点分别按语义补，见 ``ToolArgumentResolver``。
+        """
 
         schema = getattr(definition, "schema", None) or {}
-        props = schema.get("properties") or {}
-        required = [str(item) for item in (schema.get("required") or [])]
-        entity = primary_entity(question)
-
-        def fill(key: str) -> Any:
-            low = key.lower()
-            if any(token in low for token in ("code", "symbol", "ticker", "secu", "wind")):
-                return entity
-            if "name" in low:
-                return entity
-            if any(token in low for token in ("query", "keyword", "search", "question", "text", "q")):
-                return question
-            if any(token in low for token in ("date", "day", "trade", "period", "start", "end")):
-                return datetime.now().strftime("%Y-%m-%d")
-            if any(token in low for token in ("limit", "top", "count", "size", "page")):
-                return None
+        resolver = ToolArgumentResolver()
+        values = resolver.resolve_entity_tool(schema, question)
+        if values is None:
             return None
-
-        args: dict[str, Any] = {}
-        for key in required:
-            value = fill(key)
-            if value is None or value == "":
-                # required 里有填不了或没有值的字段：宁可升级，不要瞎传。
-                return None
-            args[key] = value
-
-        if not args:
-            # required 为空：只补一个最可能被需要的查询字段。
-            for key in props:
-                low = key.lower()
-                if any(token in low for token in ("query", "keyword", "q", "search")):
-                    return {key: question}
-            if entity:
-                for key in props:
-                    if any(token in key.lower() for token in ("code", "symbol")):
-                        return {key: entity}
-            return {}
-        return args
+        return resolver.coerce(schema, values)
 
     # ------------------------------------------------------------------ 模型
     async def _stream_answer(
@@ -684,6 +675,9 @@ class ChatFastPathRunner:
                     if thinking_chars and emitted_at:
                         emitted_at = 0.0
                         yield ("thinking", {"active": False, "chars": thinking_chars})
+                    if self._ttft_ms is None:
+                        origin = self._run_started or started
+                        self._ttft_ms = int((time.monotonic() - origin) * 1000)
                     text_parts.append(payload)
                     yield ("delta", {"text": payload})
                 elif kind == "usage":
@@ -727,78 +721,39 @@ class ChatFastPathRunner:
         *,
         max_tokens: int | None = None,
     ) -> AsyncIterator[tuple[str, Any]]:
-        url = f"{self.settings.llm_base_url.rstrip('/')}/chat/completions"
-        payload = {
-            "model": self.settings.llm_model,
-            "messages": messages,
-            "stream": True,
-            "temperature": self.settings.llm_temperature,
-            "max_tokens": int(max_tokens or self.settings.llm_max_tokens),
-        }
-        headers = {
-            "Authorization": f"Bearer {self.settings.llm_api_key}",
-            "Content-Type": "application/json",
-        }
-        timeout = httpx.Timeout(
-            connect=15.0,
-            read=float(self.settings.llm_timeout_seconds),
-            write=30.0,
-            pool=15.0,
-        )
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            async with client.stream("POST", url, json=payload, headers=headers) as resp:
-                if resp.status_code >= 400:
-                    body = (await resp.aread()).decode("utf-8", "ignore")[:500]
-                    raise LlmError(
-                        f"HTTP_{resp.status_code}", f"模型返回 {resp.status_code}: {body}"
-                    )
-                async for line in resp.aiter_lines():
-                    if not line or not line.startswith("data:"):
-                        continue
-                    chunk = line[5:].strip()
-                    if not chunk or chunk == "[DONE]":
-                        continue
-                    try:
-                        obj = json.loads(chunk)
-                    except json.JSONDecodeError:
-                        continue
-                    usage = obj.get("usage")
-                    if isinstance(usage, dict):
-                        yield "usage", {
-                            "prompt_tokens": int(usage.get("prompt_tokens") or 0),
-                            "completion_tokens": int(usage.get("completion_tokens") or 0),
-                        }
-                    choices = obj.get("choices") or []
-                    if not choices:
-                        continue
-                    delta = choices[0].get("delta") or {}
-                    reasoning = delta.get("reasoning_content") or ""
-                    if reasoning:
-                        yield "thinking", reasoning
-                    content = delta.get("content")
-                    if isinstance(content, list):
-                        content = "".join(
-                            str(item.get("text") or "")
-                            for item in content
-                            if isinstance(item, dict)
-                        )
-                    if content:
-                        yield "delta", str(content)
+        """流式调用交给统一网关：重试、备用模型、超时预算、连接复用都在那边。"""
+
+        async for kind, payload in get_llm_client().stream(
+            messages,
+            purpose="fast_path_answer",
+            max_tokens=int(max_tokens or self.settings.llm_max_tokens),
+            timeout=float(getattr(self.settings, "llm_timeout_seconds", 45.0) or 45.0),
+        ):
+            yield kind, payload
 
     # ------------------------------------------------------------------ prompt
     def _answer_messages(
-        self, run: Any, recent_turns: list[dict[str, Any]]
+        self, run: Any, chat: ChatContext | list[dict[str, Any]]
     ) -> list[dict[str, str]]:
+        """直答的 prompt。
+
+        画像与记忆单独成一条 system 附注：它们回答"给谁答"，基础提示回答
+        "怎么答"，混在一条里会让硬规则被个性化内容稀释。
+        """
+
+        context = self._as_context(chat)
         messages: list[dict[str, str]] = [
             {"role": "system", "content": FAST_SYSTEM_PROMPT}
         ]
-        for item in recent_turns[-2:]:
-            question = str(item.get("question") or "").strip()
-            answer = str(item.get("answer") or "").strip()
-            if question:
-                messages.append({"role": "user", "content": question[:600]})
-            if answer:
-                messages.append({"role": "assistant", "content": answer[:600]})
+        hints = context.hint_block()
+        if hints:
+            messages.append({"role": "system", "content": hints})
+        for item in context.plain_messages():
+            question = str(item.get("content") or "").strip()
+            if not question:
+                continue
+            role = "user" if item.get("role") == "user" else "assistant"
+            messages.append({"role": role, "content": question[:600]})
         messages.append(
             {"role": "user", "content": str(getattr(run, "question", "") or "")}
         )
@@ -827,22 +782,23 @@ class ChatFastPathRunner:
     def _evidence_messages(
         self,
         run: Any,
-        recent_turns: list[dict[str, Any]],
+        chat: ChatContext | list[dict[str, Any]],
         evidences: list[dict[str, Any]],
     ) -> list[dict[str, str]]:
+        context = self._as_context(chat)
         messages: list[dict[str, str]] = [
             {"role": "system", "content": EVIDENCE_SYSTEM_PROMPT}
         ]
-        if recent_turns:
-            last = recent_turns[-1]
-            if last.get("question"):
-                messages.append(
-                    {"role": "user", "content": str(last["question"])[:400]}
-                )
-            if last.get("answer"):
-                messages.append(
-                    {"role": "assistant", "content": str(last["answer"])[:400]}
-                )
+        hints = context.hint_block()
+        if hints:
+            messages.append({"role": "system", "content": hints})
+        # 窗口与直答一致：取数题同样可能是"结合刚才的定义"，只给一轮会丢指代。
+        for item in context.plain_messages():
+            content = str(item.get("content") or "").strip()
+            if not content:
+                continue
+            role = "user" if item.get("role") == "user" else "assistant"
+            messages.append({"role": role, "content": content[:400]})
         blocks: list[str] = []
         for item in evidences[:8]:
             body = str(item.get("raw") or item.get("raw_excerpt") or "").strip()
@@ -866,6 +822,44 @@ class ChatFastPathRunner:
         return messages
 
     # ------------------------------------------------------------------ 杂项
+    async def _context(self, run: Any) -> ChatContext:
+        """历史 + 画像 + 记忆一次取齐，与 AgentScope 共用同一套来源。
+
+        历史仍由 ``_recent_turns`` 取（单测和运行期都只打这一个点），
+        画像/记忆走 ``ChatContextBuilder``，两件事并行。
+        """
+
+        builder = context_builder_for(self.settings)
+        results = await asyncio.gather(
+            self._recent_turns(run),
+            builder.build(run, window=self._window(), with_history=False),
+            return_exceptions=True,
+        )
+        turns = results[0] if isinstance(results[0], list) else []
+        extras = results[1] if isinstance(results[1], ChatContext) else ChatContext()
+        if isinstance(results[0], BaseException):
+            logger.warning("fast_path history failed: %s", results[0])
+        if isinstance(results[1], BaseException):
+            logger.warning("fast_path context extras failed: %s", results[1])
+        extras.recent_turns = list(turns or [])
+        if extras.history_source == "none":
+            # 历史由 _recent_turns 读，builder 只负责画像/记忆，来源标回 api 语义。
+            extras.history_source = "api"
+        extras.window = max(1, int(extras.window or self._window()))
+        return extras
+
+    def _window(self) -> int:
+        configured = int(getattr(self.settings, "history_turns", 3) or 3)
+        return max(1, min(configured, MAX_HISTORY_WINDOW))
+
+    @staticmethod
+    def _as_context(value: ChatContext | list[dict[str, Any]]) -> ChatContext:
+        """兼容旧的"直接传 turns 列表"调用。"""
+
+        if isinstance(value, ChatContext):
+            return value
+        return ChatContext(recent_turns=list(value or []))
+
     async def _recent_turns(self, run: Any) -> list[dict[str, Any]]:
         info_turns: list[Any] = []
         try:
@@ -916,8 +910,65 @@ class ChatFastPathRunner:
             "prompt_tokens": prompt,
             "completion_tokens": completion,
             "total_tokens": prompt + completion,
+            "ttft_ms": self._ttft_ms,
             "elapsed_ms": int((time.monotonic() - started) * 1000),
         }
+
+    def _align_stream(self, final_answer: str) -> list[tuple[str, dict[str, Any]]]:
+        """草稿与最终答案不一致时补一次显式重置。
+
+        前端画的是流式草稿，落库的是守卫处理后的正文。两者不同（剥掉了假引用、
+        被降级、被改写）而只改了 ``done.answer`` 的话，用户看到的和存下来的就是
+        两段话——历史回放和实时界面从此对不上。
+        """
+
+        streamed = "".join((self._streamed_text or "").split())
+        final = "".join((final_answer or "").split())
+        if not streamed or streamed == final:
+            return []
+        logger.info(
+            "fast_path answer rewritten after streaming: streamed=%d final=%d",
+            len(streamed),
+            len(final),
+        )
+        return [
+            ("delta_reset", {"reason": "final_rewrite"}),
+            ("delta", {"text": final_answer}),
+        ]
+
+    def _log_metrics(
+        self,
+        run: Any,
+        engine: str,
+        route_kind: str,
+        status: str,
+        usage: dict[str, Any],
+        ctx: Any,
+        chat: ChatContext,
+    ) -> None:
+        """一条可被日志系统直接聚合的运行指标。
+
+        只记数字，不记问题原文——排障需要的是"哪条路由慢、贵、降级多"，
+        不是又一份聊天记录。
+        """
+
+        logger.info(
+            "chat_metrics run=%s engine=%s route=%s status=%s elapsed_ms=%s "
+            "ttft_ms=%s llm_calls=%s tool_calls=%s total_tokens=%s window=%s "
+            "profile_chars=%s memory_hits=%s",
+            getattr(run, "run_id", None),
+            engine,
+            route_kind,
+            status,
+            usage.get("elapsed_ms"),
+            usage.get("ttft_ms"),
+            usage.get("llm_calls"),
+            usage.get("tool_calls"),
+            usage.get("total_tokens"),
+            chat.window,
+            len(chat.profile_text),
+            len(chat.memories),
+        )
 
     async def _persist(
         self,

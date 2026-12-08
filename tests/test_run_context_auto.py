@@ -111,3 +111,32 @@ def test_plan_payload_marks_agentscope_auto_mode():
     assert payload["intent"] == "agentscope_auto"
     assert payload["tools"] == []
     assert set(payload["allowed"]) == set(ctx.allowed_tools)
+
+
+def test_lazy_context_skips_tool_registry(monkeypatch):
+    """概念题不该建 49 个工具的注册表：构造时不装配，用到时再装。"""
+
+    calls: list[int] = []
+
+    def fake_registry(settings):
+        calls.append(1)
+        return _registry()
+
+    monkeypatch.setattr(
+        "agent_service.agents.run_context.build_tool_registry", fake_registry
+    )
+
+    ctx = build_run_context(_run("市盈率TTM是什么"), _settings(), with_capabilities=False)
+    assert calls == []
+    assert ctx.tool_registry is None
+    assert ctx.allowed_tools == []
+    assert ctx.capabilities_ready is False
+
+    ctx.ensure_capabilities()
+    assert len(calls) == 1
+    assert ctx.capabilities_ready is True
+    assert ctx.tool_registry is not None
+
+    # 再调一次不重复装配
+    ctx.ensure_capabilities()
+    assert len(calls) == 1

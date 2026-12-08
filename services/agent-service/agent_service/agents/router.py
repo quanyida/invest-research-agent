@@ -7,8 +7,9 @@
 - ``agent_loop``：取不全——要多标的对比、要计算、要产出文件、要顺着因果往下追。
 
 判定原则：**不确定就往上走**。两个方向的代价不对称——该 loop 却直答是幻觉，
-该直答却 loop 只是多花二十秒。所以规则命中即短路，全部不命中才落到最低档，
-且最低档在 runner 里还有一道数值兜底（见 ``contains_numeric_claim``）。
+该直答却 loop 只是多花二十秒。所以规则命中即短路；直答需要**正向证据**
+（问定义、问算法、问区别，或纯寒暄），规则全不命中时落到 agent_loop，
+而不是默认直答。直答之后还有一道数值兜底（见 ``contains_numeric_claim``）。
 
 注意指标词（"市盈率"）只说明**话题**，不说明**要不要数**。"市盈率TTM是什么"
 和"三未信安市盈率多少"必须分开，靠的是实体、时间、量化、动作四类信号。
@@ -139,6 +140,50 @@ _ENTITY_QUERY = (
     "最近如何",
 )
 
+# 明确的"知识问题"：问定义、问算法、问区别。这类问题直答是安全的。
+# 反过来"没有取数信号"不等于知识问题——「最近半导体行业怎么看」两者都不命中，
+# 但它要外部信息，必须往上走。
+_KNOWLEDGE_SIGNALS = (
+    "是什么",
+    "什么是",
+    "是什么意思",
+    "指什么",
+    "含义",
+    "定义",
+    "怎么理解",
+    "如何理解",
+    "怎么算",
+    "如何计算",
+    "计算公式",
+    "公式",
+    "区别",
+    "差别",
+    "差异",
+    "原理",
+    "机制",
+    "概念",
+    "术语",
+    "介绍一下",
+    "解释一下",
+    "是什么意思",
+    "怎么用",
+    "如何用",
+)
+
+# 寒暄：短、无实体、无指标。不值得为它起一次 loop。
+_SMALLTALK = (
+    "你好",
+    "您好",
+    "hi",
+    "hello",
+    "在吗",
+    "谢谢",
+    "感谢",
+    "收到",
+    "早上好",
+    "晚上好",
+)
+
 _TICKER_STOP = {
     "PE", "PB", "PS", "ROE", "ROA", "EPS", "ETF", "AI", "IPO", "CPI", "PPI",
     "GDP", "DCF", "NAV", "TTM", "YOY", "QOQ", "CEO", "CFO", "MCP", "API",
@@ -173,6 +218,15 @@ def _entities(text: str) -> set[str]:
     found.update(m.group(0) for m in _CN_TWO_CHAR_FIRM.finditer(text))
     found.update(m.group(0) for m in _NAME_BEFORE_QUERY.finditer(text))
     return found
+
+
+def _is_smalltalk(text: str) -> bool:
+    """短句寒暄：去标点后不超过 8 个字，且整体是一句问候/应答。"""
+
+    stripped = re.sub(r"[\s，。！？,.!?~～]+", "", text or "").lower()
+    if not stripped or len(stripped) > 8:
+        return False
+    return any(stripped.startswith(word) or stripped == word for word in _SMALLTALK)
 
 
 def _hit(text: str, words: tuple[str, ...]) -> str | None:
@@ -271,7 +325,19 @@ def classify(question: str, *, allowed_tools: list[str] | None = None) -> Route:
     if action_hit and entity_count >= 1:
         return Route(SINGLE_HOP, f"action:{action_hit}", (), tuple(hints))
 
-    return Route(ANSWER_ONLY, "no_data_signal")
+    # 明确的"在讲概念"才算直答。判据是正向的：问定义、问算法、问区别。
+    # 仅凭"没有取数信号"就判直答是另一回事——「最近半导体行业怎么看」
+    # 也没有指标词，但它要外部信息，直答只能靠记忆编。
+    hit = _hit(low, _KNOWLEDGE_SIGNALS)
+    if hit:
+        return Route(ANSWER_ONLY, f"concept_word:{hit}")
+
+    if _is_smalltalk(text):
+        return Route(ANSWER_ONLY, "smalltalk")
+
+    # 兜底：规则不认识 → 往上走。
+    # 两个方向的代价不对称——该 loop 却直答是幻觉，该直答却 loop 只是多花二十秒。
+    return Route(AGENT_LOOP, "uncertain:no_rule_match")
 
 
 # ---------- 直答兜底 ----------

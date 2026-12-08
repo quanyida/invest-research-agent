@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import time
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, AsyncIterator
 
 import httpx
 
 from agent_service.core.config import get_settings
+
+logger = logging.getLogger(__name__)
 
 
 class LlmError(RuntimeError):
@@ -196,6 +200,197 @@ class LlmClient:
                 continue
             raise LlmError("EMPTY_CONTENT", "模型没有返回正文", retryable=False, attempts=attempts)
         raise last_error or LlmError("EMPTY_CONTENT", "模型没有返回正文", retryable=False, attempts=attempts)
+
+    # ------------------------------------------------------------------ 流式
+    async def stream(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        purpose: str,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        timeout: float | None = None,
+        max_attempts: int | None = None,
+    ) -> AsyncIterator[tuple[str, Any]]:
+        """流式调用，产出 ``("delta"|"thinking"|"usage", 内容)``。
+
+        与 ``complete()`` 共用同一套策略：主模型失败换备用模型、可重试错误退避、
+        总预算按 ``timeout`` 截止、用量随流回传。区别只有输出形态。
+
+        一个刻意约束：**已经吐出正文之后不再重试。** 重试会让前端的文本重复，
+        宁可让调用方退回 ``complete()`` 重新成文（它自己会做整段替换）。
+        """
+
+        settings = self.settings
+        limit = max(
+            1,
+            min(int(max_attempts or settings.model_max_attempts), settings.model_max_attempts),
+        )
+        budget = float(timeout or settings.llm_timeout_seconds)
+        overall_deadline = time.monotonic() + budget
+        primary = (settings.llm_base_url, settings.llm_api_key, settings.llm_model)
+        fallback = None
+        if settings.llm_fallback_base_url and settings.llm_fallback_model:
+            fallback = (
+                settings.llm_fallback_base_url,
+                settings.llm_fallback_api_key,
+                settings.llm_fallback_model,
+            )
+        target = primary
+        fallback_used = False
+        attempts = 0
+        tokens = int(max_tokens or settings.llm_max_tokens)
+        emitted = False
+
+        while attempts < limit:
+            remaining = overall_deadline - time.monotonic()
+            if remaining <= 0.5:
+                raise LlmError("TIMEOUT", "模型总预算已耗尽", retryable=False, attempts=attempts)
+            attempts += 1
+            try:
+                async for kind, payload in self._stream_once(
+                    base_url=target[0],
+                    api_key=target[1],
+                    model=target[2],
+                    messages=messages,
+                    temperature=(
+                        settings.llm_temperature if temperature is None else temperature
+                    ),
+                    max_tokens=tokens,
+                    timeout=min(remaining, max(1.0, budget)),
+                ):
+                    if kind in {"delta", "thinking"}:
+                        emitted = True
+                    yield kind, payload
+                return
+            except LlmError as exc:
+                exc.attempts = attempts
+                if emitted:
+                    # 已输出正文：不能重放，交给调用方整段重写。
+                    raise
+                if not exc.retryable or attempts >= limit:
+                    raise
+                logger.warning(
+                    "llm stream retry purpose=%s code=%s attempt=%s",
+                    purpose,
+                    exc.code,
+                    attempts,
+                )
+                if fallback and not fallback_used:
+                    target = fallback
+                    fallback_used = True
+                elif exc.code == "RATE_LIMITED":
+                    wait = min(3.0, 1.0 * attempts)
+                    if overall_deadline - time.monotonic() > wait + 0.8:
+                        await asyncio.sleep(wait)
+                continue
+
+    async def _stream_once(
+        self,
+        *,
+        base_url: str,
+        api_key: str,
+        model: str,
+        messages: list[dict[str, str]],
+        temperature: float,
+        max_tokens: int,
+        timeout: float,
+    ) -> AsyncIterator[tuple[str, Any]]:
+        headers = {"Content-Type": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        body = {
+            "model": model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "stream": True,
+        }
+        client = _async_http_client()
+        try:
+            async with client.stream(
+                "POST",
+                f"{base_url.rstrip('/')}/chat/completions",
+                headers=headers,
+                json=body,
+                timeout=httpx.Timeout(
+                    connect=15.0, read=timeout, write=30.0, pool=15.0
+                ),
+            ) as resp:
+                if resp.status_code >= 400:
+                    detail = (await resp.aread()).decode("utf-8", "ignore")[:300]
+                    raise _http_error(resp.status_code, detail)
+                async for line in resp.aiter_lines():
+                    if not line or not line.startswith("data:"):
+                        continue
+                    chunk = line[5:].strip()
+                    if not chunk or chunk == "[DONE]":
+                        continue
+                    try:
+                        obj = json.loads(chunk)
+                    except json.JSONDecodeError:
+                        continue
+                    usage = obj.get("usage")
+                    if isinstance(usage, dict):
+                        yield "usage", {
+                            "prompt_tokens": int(usage.get("prompt_tokens") or 0),
+                            "completion_tokens": int(usage.get("completion_tokens") or 0),
+                        }
+                    choices = obj.get("choices") or []
+                    if not choices:
+                        continue
+                    delta = choices[0].get("delta") or {}
+                    reasoning = delta.get("reasoning_content") or ""
+                    if reasoning:
+                        yield "thinking", str(reasoning)
+                    content = delta.get("content")
+                    if isinstance(content, list):
+                        content = "".join(
+                            str(item.get("text") or "")
+                            for item in content
+                            if isinstance(item, dict)
+                        )
+                    if content:
+                        yield "delta", str(content)
+        except httpx.TimeoutException as exc:
+            raise LlmError("TIMEOUT", "模型流式调用超时", retryable=True) from exc
+        except httpx.NetworkError as exc:
+            raise LlmError(
+                "UPSTREAM_UNAVAILABLE",
+                f"模型网络错误：{type(exc).__name__}",
+                retryable=True,
+            ) from exc
+
+
+def _http_error(status: int, detail: str) -> LlmError:
+    if status == 429:
+        return LlmError("RATE_LIMITED", f"模型限流: {detail}", retryable=True)
+    if status in {401, 403}:
+        return LlmError("AUTH_FAILED", "模型鉴权失败", retryable=False)
+    if status >= 500:
+        return LlmError("UPSTREAM_UNAVAILABLE", f"模型 HTTP {status}: {detail}", retryable=True)
+    return LlmError("BAD_REQUEST", f"模型 HTTP {status}: {detail}", retryable=False)
+
+
+_async_clients: dict[int, httpx.AsyncClient] = {}
+
+
+def _async_http_client() -> httpx.AsyncClient:
+    """按事件循环共享的异步客户端：连接复用，避免每次成文都重新握手。
+
+    httpx 的 AsyncClient 绑定 loop，不能跨 loop 使用；worker 里每个执行任务
+    可能跑在自己的 loop 上，所以按 loop 分别持有。
+    """
+
+    key = id(asyncio.get_running_loop())
+    client = _async_clients.get(key)
+    if client is None or client.is_closed:
+        client = httpx.AsyncClient(
+            trust_env=False,
+            limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+        )
+        _async_clients[key] = client
+    return client
 
 
 _client: LlmClient | None = None
