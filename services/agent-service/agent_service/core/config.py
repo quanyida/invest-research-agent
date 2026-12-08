@@ -51,6 +51,11 @@ class Settings:
     fast_path_enabled: bool
     fast_path_answer_max_tokens: int
     fast_path_max_tools: int
+    # 快路规划：先让模型决定调哪些工具，失败退回规则路由。
+    fast_path_planner_enabled: bool
+    fast_path_plan_max_tokens: int
+    fast_path_plan_timeout_seconds: float
+    fast_path_plan_workers: int
     tool_result_limit: int
     tool_timeout_seconds: float
     tool_max_calls_per_turn: int
@@ -145,6 +150,14 @@ def get_settings() -> Settings:
             256, env_int("FAST_PATH_ANSWER_MAX_TOKENS", 2048)
         ),
         fast_path_max_tools=max(1, env_int("FAST_PATH_MAX_TOOLS", 5)),
+        # 规划默认关：当前主力模型是推理模型，规划一次要 30-45 秒，
+        # 且长时间挂起容易被网关 503。接入非推理小模型后再打开。
+        fast_path_planner_enabled=env_bool("FAST_PATH_PLANNER_ENABLED", False),
+        fast_path_plan_max_tokens=max(256, env_int("FAST_PATH_PLAN_MAX_TOKENS", 2048)),
+        fast_path_plan_timeout_seconds=max(
+            5.0, env_float("FAST_PATH_PLAN_TIMEOUT_SECONDS", 45.0)
+        ),
+        fast_path_plan_workers=max(1, env_int("FAST_PATH_PLAN_WORKERS", 3)),
         tool_result_limit=env_int("TOOL_RESULT_LIMIT", 32000),
         tool_timeout_seconds=max(1.0, env_float("TOOL_TIMEOUT_SECONDS", 30.0)),
         tool_max_calls_per_turn=max(0, env_int("TOOL_MAX_CALLS_PER_TURN", 0)),

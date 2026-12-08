@@ -19,7 +19,7 @@ import asyncio
 import json
 import logging
 import time
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any, AsyncIterator
 
 import httpx
@@ -29,6 +29,7 @@ from agent_service.agents.history_window import (
     split_history,
     turns_from_history,
 )
+from agent_service.agents.planner import ExecutionPlan, make_plan
 from agent_service.agents.router import (
     AGENT_LOOP,
     ANSWER_ONLY,
@@ -50,6 +51,45 @@ logger = logging.getLogger(__name__)
 PERSIST_GRACE_SECONDS = 150
 THINKING_THROTTLE_SECONDS = 1.2
 ANSWER_MAX_CHARS = 1400
+
+# 每类数据默认打的那一个工具。选的都是"一句自然语言 query 就能吃"的入口，
+# 具体工具名会随 MCP 注册版本变，所以只在执行层维护，不写进模型契约。
+_SERVER_TOOL: dict[str, str] = {
+    "stock": "get_stock_summary",
+    "fund": "get_fund_profile",
+    "bond": "bond_basic_info",
+    "global_stock": "global_stock_quotes",
+    "index": "index_data",
+    "edb": "get_edb_data",
+    "news": "search_news",
+    "future": "future_quotes",
+    "law": "case_search",
+}
+
+
+def _server_key(server: str) -> str:
+    """``stock`` → ``ifind-stock``；``global_stock`` → ``ifind-global-stock``。
+
+    MCP 注册名带 ``ifind-`` 前缀且把下划线换成连字符，模型输出用的是 skill
+    里那套 server_type，两边在这里对齐。
+    """
+
+    return "ifind-" + str(server or "").strip().lower().replace("_", "-")
+
+
+def _pick_tool(group: dict[str, Any], short: str) -> Any | None:
+    """按短名在 server 组里找工具。
+
+    工具名注册成全名 ``mcp__ifind-stock__get_stock_summary``，直接拿短名
+    当键查不到，会白白落到组内第一个工具上。
+    """
+
+    if not short:
+        return None
+    for name, tool in group.items():
+        if name == short or name.endswith("__" + short) or name.endswith("." + short):
+            return tool
+    return None
 
 FAST_SYSTEM_PROMPT = """你是投资研究助手的快速应答通道，只回答这一次提问。
 
@@ -122,10 +162,18 @@ class ChatFastPathRunner:
         ctx = build_run_context(run, self.settings)
         recent_turns = await self._recent_turns(run)
 
-        route = classify(
-            str(getattr(run, "question", "") or ""),
-            allowed_tools=list(getattr(ctx, "allowed_tools", []) or []),
-        )
+        route: Route | None = None
+        plan: ExecutionPlan | None = None
+        allowed = list(getattr(ctx, "allowed_tools", []) or [])
+        if bool(getattr(self.settings, "fast_path_planner_enabled", False)):
+            plan = await self._make_plan(ctx, run)
+            if plan is not None:
+                route = plan.to_route(allowed)
+        if route is None:
+            route = classify(
+                str(getattr(run, "question", "") or ""),
+                allowed_tools=allowed,
+            )
         meta: dict[str, Any] = {
             "engine": "fast_path",
             "conversation_id": str(run.conversation_id),
@@ -135,9 +183,10 @@ class ChatFastPathRunner:
             "turn": ctx.turn,
             "stream_mode": self.settings.answer_stream_mode,
             "route": {"kind": route.kind, "reason": route.reason},
+            "planner": plan.payload() if plan is not None else None,
         }
         yield ("meta", dict(meta))
-        yield ("plan", self._plan_payload(ctx, route))
+        yield ("plan", self._plan_payload(ctx, route, plan))
 
         # 路由判为多步：直接交给原来的 loop，事件原样透传。
         if route.kind == AGENT_LOOP:
@@ -193,12 +242,21 @@ class ChatFastPathRunner:
                     if contains_numeric_claim(answer):
                         numeric_residual = True
             else:
-                tool, record = await self._call_tool(ctx, route)
-                if record is not None:
-                    for event_name, data in bridge.record_events(record):
-                        yield event_name, data
+                records: list[Any] = []
+                if plan is not None and plan.calls:
+                    records = await self._execute_plan(ctx, plan)
+                    for record in records:
+                        for event_name, data in bridge.record_events(record):
+                            yield event_name, data
+                else:
+                    tool, record = await self._call_tool(ctx, route)
+                    if record is not None:
+                        records = [record]
+                        for event_name, data in bridge.record_events(record):
+                            yield event_name, data
+
                 evidences = ctx.collector.public_evidences()
-                if tool is None or not evidences:
+                if not records or not evidences:
                     upgraded = True
                     if not evidences:
                         logger.info(
@@ -283,6 +341,112 @@ class ChatFastPathRunner:
                 yield item
 
     # ------------------------------------------------------------------ 取数
+    async def _make_plan(self, ctx: Any, run: Any) -> ExecutionPlan | None:
+        """让模型决定这轮查哪几类数据。失败返回 None，调用方退回规则路由。"""
+
+        tools = create_tools(ctx)
+        if not tools:
+            return None
+        plan = await make_plan(
+            str(getattr(run, "question", "") or ""), tools, self.settings
+        )
+        if plan is not None:
+            logger.info(
+                "plan run=%s calls=%s need_text=%s reason=%s",
+                getattr(run, "run_id", None),
+                [(call.server, call.query) for call in plan.calls],
+                plan.need_text,
+                plan.reason,
+            )
+        return plan
+
+    async def _execute_plan(self, ctx: Any, plan: ExecutionPlan) -> list[Any]:
+        """按清单并发取数，返回本轮新增且真正有证据的记录。
+
+        模型只说"查哪类数据"，具体工具在这里按 server 映射。iFinD 每个
+        server 都有一个能吃的自然语言 query 的入口工具，模型给出的 query
+        直接透传；只有新闻/公告需要补日期区间。
+
+        并发不是必需，但只要清单里有 2 类以上数据，串行就是纯浪费——它们
+        之间没有依赖。单个失败不影响其他，也不触发整体升级。
+        """
+
+        tools = create_tools(ctx)
+        if not tools:
+            return []
+
+        by_server: dict[str, dict[str, Any]] = {}
+        for item in tools:
+            key = str(getattr(item.definition, "server", "") or "")
+            by_server.setdefault(key, {})[item.definition.name] = item
+
+        jobs: list[tuple[Any, dict[str, Any]]] = []
+        for call in plan.calls:
+            group = by_server.get(_server_key(call.server)) or {}
+            if not group:
+                logger.info("plan server unavailable: %s", call.server)
+                continue
+            tool = _pick_tool(group, _SERVER_TOOL.get(call.server, ""))
+            if tool is None:
+                tool = next(iter(group.values()))
+                logger.info(
+                    "plan tool fallback server=%s tool=%s",
+                    call.server,
+                    tool.definition.name,
+                )
+            jobs.append((tool, self._args_for(call.server, call.query)))
+
+        limit = int(getattr(self.settings, "fast_path_plan_workers", 3) or 3)
+        jobs = jobs[: max(1, limit)]
+        if not jobs:
+            return []
+
+        before = len(ctx.collector.records)
+        await asyncio.gather(
+            *(self._safe_call(tool, args) for tool, args in jobs),
+            return_exceptions=True,
+        )
+        # 一次工具调用会切出多条证据记录（同 split_group），事件只发一次，
+        # 这里按组去重，只把每组第一条交给上层。
+        fresh = ctx.collector.records[before:]
+        picked: list[Any] = []
+        seen: set[str] = set()
+        for record in fresh:
+            if getattr(record, "evidence", None) is None or _looks_empty(record.evidence):
+                continue
+            group = getattr(record, "split_group", "") or ""
+            if group:
+                if group in seen:
+                    continue
+                seen.add(group)
+            picked.append(record)
+        return picked
+
+    @staticmethod
+    def _args_for(server: str, query: str) -> dict[str, Any]:
+        """给工具造参数。只有新闻/公告需要显式日期，其余都吃一句 query。"""
+
+        if server == "news":
+            today = date.today()
+            return {
+                "query": query,
+                "time_start": (today - timedelta(days=30)).isoformat(),
+                "time_end": today.isoformat(),
+                "size": 10,
+            }
+        return {"query": query}
+
+    @staticmethod
+    async def _safe_call(tool: Any, args: dict[str, Any]) -> None:
+        try:
+            await tool.call(**args)
+        except Exception:  # noqa: BLE001 - 单个工具失败不影响其他并发调用
+            logger.warning(
+                "plan tool failed: %s",
+                getattr(getattr(tool, "definition", None), "name", "?"),
+                exc_info=True,
+            )
+
     async def _call_tool(self, ctx: Any, route: Route) -> tuple[Any, Any]:
         """按路由提示遍历候选工具，返回第一个真正取到证据的 (tool, record)。
 
@@ -625,7 +789,9 @@ class ChatFastPathRunner:
         )
         return recent
 
-    def _plan_payload(self, ctx: Any, route: Route) -> dict[str, Any]:
+    def _plan_payload(
+        self, ctx: Any, route: Route, plan: ExecutionPlan | None = None
+    ) -> dict[str, Any]:
         payload = plan_payload(ctx)
         payload.update(
             {
@@ -637,6 +803,7 @@ class ChatFastPathRunner:
                 "allowed": list(route.hints) or list(ctx.allowed_tools)[:5],
             }
         )
+        payload["planner"] = plan.payload() if plan is not None else None
         return payload
 
     def _usage(
