@@ -625,9 +625,15 @@ class EvidenceCollector:
             record.emitted = True
         return pending
 
-    def public_evidences(self) -> list[dict[str, Any]]:
+    def public_evidences(self, records: list[Any] | None = None) -> list[dict[str, Any]]:
+        """可展示、可引用的证据。
+
+        ``records`` 传子集时只规范化这批（快路用它把本轮真正取到的内容交给成文，
+        避免"查不到"的返回体混进 prompt 让模型照着写"未取到"）。
+        """
+
         result: list[dict[str, Any]] = []
-        for record in self.records:
+        for record in (self.records if records is None else records):
             if record.evidence is None:
                 continue
             # 空结果只用于告诉模型“未取到”，不构成可展示、可引用的证据。

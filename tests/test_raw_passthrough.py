@@ -101,7 +101,9 @@ def test_synthesis_prompt_keeps_question_and_draft_anchor():
     assert "用户问题：深度分析下安克创新" in prompt
     assert "<draft>" in prompt
     assert "不得写其他公司" in prompt
-    assert RAW in prompt
+    # 证据会被摊平成可读文本（JSON 外壳去掉，字段与数值原样保留）
+    assert "603268.SH" in prompt
+    assert "松发股份" in prompt
 
 def test_synthesis_context_does_not_reuse_tool_history():
     context = _synthesis_context("深度分析下安克创新")

@@ -86,9 +86,11 @@ _SYSTEM_TEMPLATE = """你是取数调度器。读 <agent-skills>，判断回答�
 <rules>
 1. 只能选 <agent-skills> 里出现过的 server，最多 {max_calls} 个，宁少勿多。
 2. 每个给一句 query：主体 + 要看什么，主体和指标合计不超过 5 个。
-3. 概念题、方法题、不需要外部数据 → calls 为空，need_text 为 true。
-4. 实体不确定时 code 留空，不要编造代码。
-5. 今天是 {today}。只输出 JSON 对象，不要解释，不要 markdown 代码块。
+3. 新闻、公告、网页检索的 query 只写「主体 + 1 个关键词」：检索侧是精确匹配，
+   堆同义词会 0 命中（「艾艾精工 收购」有结果，「艾艾精工 并购重组传闻 市场消息」为空）。
+4. 概念题、方法题、不需要外部数据 → calls 为空，need_text 为 true。
+5. 实体不确定时 code 留空，不要编造代码。
+6. 今天是 {today}。只输出 JSON 对象，不要解释，不要 markdown 代码块。
 </rules>
 
 <output_format>

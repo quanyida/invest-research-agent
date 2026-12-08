@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from agent_service.agents.evidence_collector import EvidenceCollector
+from agent_service.agents.evidence_collector import EvidenceCollector, args_hash
 from agent_service.application.dispatchers import chat_fast_path
 
 
@@ -259,3 +259,94 @@ def test_agent_loop_route_forwards_directly(monkeypatch: pytest.MonkeyPatch) -> 
     assert events[0][1]["engine"] == "fast_path"
     engines = [data.get("engine") for name, data in events if name == "meta"]
     assert "agentscope" in engines
+
+
+def test_public_evidences_accepts_record_subset() -> None:
+    """成文只该看到本轮真正取到的记录：空召回不能混进去带偏结论。"""
+
+    empty = SimpleNamespace(
+        evidence={"raw_text": '{"count": 0, "results": []}'},
+        channel="web",
+    )
+    filled = SimpleNamespace(
+        evidence={"raw_text": '{"results": [{"title": "要约收购结果出炉"}]}'},
+        channel="web",
+    )
+    collector = EvidenceCollector(turn=1)
+    collector.records = [empty, filled]
+
+    assert len(collector.public_evidences()) == 2
+    subset = collector.public_evidences([filled])
+    assert len(subset) == 1
+    assert "要约收购" in subset[0]["raw_text"]
+
+
+def test_execute_plan_retries_with_entity_when_search_empty() -> None:
+    """检索 0 条时用主体词补一枪：堆近义词会让精确匹配直接空。"""
+
+    calls: list[dict[str, Any]] = []
+
+    async def fake_call(**kwargs: Any) -> None:
+        calls.append(dict(kwargs))
+
+    tool = SimpleNamespace(
+        definition=SimpleNamespace(name="mcp__web-search__web_search"),
+        call=fake_call,
+    )
+    args = {"query": "艾艾精工 传闻", "count": 6}
+    collector = EvidenceCollector(turn=1)
+    collector.records = [
+        SimpleNamespace(
+            tool="mcp__web-search__web_search",
+            args_hash=args_hash(args),
+            evidence={
+                "raw_text": '{"provider": "google_news", "count": 0, "results": []}'
+            },
+        )
+    ]
+    ctx = SimpleNamespace(collector=collector)
+
+    asyncio.run(
+        chat_fast_path.ChatFastPathRunner(_settings())._retry_bare_query(
+            ctx, [(tool, args)]
+        )
+    )
+
+    assert calls == [{"query": "艾艾精工", "count": 6}]
+
+
+def test_execute_plan_keeps_query_when_search_has_hits() -> None:
+    """已经搜到东西就别再补一枪，避免每轮多打一次工具。"""
+
+    calls: list[dict[str, Any]] = []
+
+    async def fake_call(**kwargs: Any) -> None:
+        calls.append(dict(kwargs))
+
+    tool = SimpleNamespace(
+        definition=SimpleNamespace(name="mcp__web-search__web_search"),
+        call=fake_call,
+    )
+    args = {"query": "艾艾精工 收购", "count": 6}
+    collector = EvidenceCollector(turn=1)
+    collector.records = [
+        SimpleNamespace(
+            tool="mcp__web-search__web_search",
+            args_hash=args_hash(args),
+            evidence={
+                "raw_text": (
+                    '{"provider": "google_news", "count": 1,'
+                    ' "results": [{"title": "控制权易主上海誉升"}]}'
+                )
+            },
+        )
+    ]
+    ctx = SimpleNamespace(collector=collector)
+
+    asyncio.run(
+        chat_fast_path.ChatFastPathRunner(_settings())._retry_bare_query(
+            ctx, [(tool, args)]
+        )
+    )
+
+    assert calls == []

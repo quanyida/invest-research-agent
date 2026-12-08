@@ -25,6 +25,8 @@ from typing import Any, AsyncIterator
 import httpx
 
 from agent_service.agents.answer_guard import guard_answer, verify_payload
+from agent_service.agents.evidence_collector import args_hash
+from agent_service.agents.evidence_text import is_empty, readable
 from agent_service.agents.history_window import (
     split_history,
     turns_from_history,
@@ -139,15 +141,15 @@ EMPTY_RESULT_PATTERNS = (
 
 
 def _looks_empty(evidence: dict[str, Any]) -> bool:
-    """工具返回 200 但正文说"查不到"时，这条证据等同于空。
+    """工具返回 200 但正文里没有一条记录时，这条证据等同于空。
 
     只看 ``empty_result`` 标记不够——不少 MCP 接口用正常返回体表达"没有结果"，
-    如果不识别，快路会拿这句"查不到"去成文，用户看到的是"未取到"，
-    而 loop 里模型本来会换一个工具再取。
+    而且 iFinD 这类接口外面还套一层 ``{"code":1,"data":"<转义 JSON>"}``，长度远超
+    任何字数阈值。所以先解包看结构，再退回关键词判断。
     """
 
     text = str(evidence.get("raw_text") or evidence.get("raw_excerpt") or "")
-    if not text.strip():
+    if is_empty(text):
         return True
     if len(text) > 400:
         return False
@@ -211,6 +213,7 @@ class ChatFastPathRunner:
         llm_audits: list[dict[str, Any]] = []
         answer = ""
         evidences: list[dict[str, Any]] = []
+        records: list[Any] = []
         knowledge_only = route.kind == ANSWER_ONLY
         answer_source = "fast_answer" if knowledge_only else "fast_evidence"
         upgraded = False
@@ -253,7 +256,6 @@ class ChatFastPathRunner:
                     if contains_numeric_claim(answer):
                         numeric_residual = True
             else:
-                records: list[Any] = []
                 if plan is not None and plan.calls:
                     records = await self._execute_plan(ctx, plan)
                     for record in records:
@@ -266,7 +268,7 @@ class ChatFastPathRunner:
                         for event_name, data in bridge.record_events(record):
                             yield event_name, data
 
-                evidences = ctx.collector.public_evidences()
+                evidences = ctx.collector.public_evidences(records) if records else []
                 if not records or not evidences:
                     upgraded = True
                     if not evidences:
@@ -294,7 +296,7 @@ class ChatFastPathRunner:
                     yield item
                 return
 
-            evidences = ctx.collector.public_evidences()
+            evidences = ctx.collector.public_evidences(records) if records else []
             guard = guard_answer(
                 answer,
                 evidences,
@@ -423,6 +425,7 @@ class ChatFastPathRunner:
             *(self._safe_call(tool, args) for tool, args in jobs),
             return_exceptions=True,
         )
+        await self._retry_bare_query(ctx, jobs)
         # 一次工具调用会切出多条证据记录（同 split_group），事件只发一次，
         # 这里按组去重，只把每组第一条交给上层。
         fresh = ctx.collector.records[before:]
@@ -470,6 +473,43 @@ class ChatFastPathRunner:
         if required - set(args) or required - _FILLABLE_ARGS:
             return None
         return {key: value for key, value in args.items() if key in props}
+
+    async def _retry_bare_query(
+        self, ctx: Any, jobs: list[tuple[Any, dict[str, Any]]]
+    ) -> None:
+        """检索 0 条时用主体词补一枪。
+
+        检索侧是精确匹配：模型把近义词堆进 query（实测「艾艾精工 并购」0 条），
+        而单纯的主体名能命中一堆真实新闻。只对已经确认 0 条的工具重试，
+        常态不增加调用成本。
+        """
+
+        for tool, args in jobs:
+            query = str(args.get("query") or "").strip()
+            parts = query.split()
+            if len(parts) < 2:
+                continue
+            name = str(getattr(tool.definition, "name", ""))
+            digest = args_hash(args)
+            matches = [
+                record
+                for record in ctx.collector.records
+                if record.args_hash == digest
+                and (record.tool == name or str(record.tool).endswith(name))
+            ]
+            if not matches or not all(
+                _looks_empty(getattr(record, "evidence", None) or {})
+                for record in matches
+            ):
+                continue
+            bare = parts[0]
+            logger.info(
+                "plan empty recall, retry entity only: %s %r -> %r",
+                name,
+                query,
+                bare,
+            )
+            await self._safe_call(tool, {**args, "query": bare})
 
     @staticmethod
     async def _safe_call(tool: Any, args: dict[str, Any]) -> None:
@@ -787,7 +827,7 @@ class ChatFastPathRunner:
                 continue
             blocks.append(
                 f'<tool_observation tool="{item.get("tool")}" '
-                f'call="{item.get("id")}">\n{body[:8000]}\n</tool_observation>'
+                f'call="{item.get("id")}">\n{readable(body)[:8000]}\n</tool_observation>'
             )
         body = "\n\n".join(blocks)[:24000]
         messages.append(

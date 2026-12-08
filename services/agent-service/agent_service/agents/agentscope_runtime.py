@@ -35,6 +35,7 @@ from agent_service.agents.answer_guard import (
     verify_payload,
 )
 from agent_service.agents.context import build_agent_system_prompt, unsupported_answer
+from agent_service.agents.evidence_text import readable
 from agent_service.agents.profiles import profile_of
 from agent_service.domain.events import EventBridge
 from agent_service.infrastructure.events.persist import persist_turn
@@ -97,7 +98,9 @@ def _synthesis_prompt(
             continue
         eid = str(evidence.get("id") or f"E{evidence.get('seq', 1)}")
         tool = str(evidence.get("tool") or "tool")
-        blocks.append(f'<tool_observation tool="{tool}" call="{eid}">\n{raw}\n</tool_observation>')
+        blocks.append(
+            f'<tool_observation tool="{tool}" call="{eid}">\n{readable(raw)}\n</tool_observation>'
+        )
     body = "\n\n".join(blocks)
     if len(body) > 60000:
         body = body[:60000] + "\n[原始证据过长，已截断]"
