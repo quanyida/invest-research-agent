@@ -25,7 +25,9 @@ from agent_service.infrastructure.llm.client import get_llm_client
 logger = logging.getLogger(__name__)
 
 MAX_CALLS = 3
-
+# 执行层会按 schema 自动补的参数。规划与执行共用这一份：
+# 规划用它判断"这个入口能不能直连"，执行用它决定"参数补不补得齐"。
+FILLABLE_ARGS = frozenset({"query", "size", "time_start", "time_end", "count", "freshness"})
 _JSON_BLOCK = re.compile(r"\{.*\}", re.S)
 _FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
 
@@ -88,13 +90,15 @@ _SYSTEM_TEMPLATE = """你是取数调度器。读 <agent-skills>，判断回答�
 2. 每个给一句 query：主体 + 要看什么，主体和指标合计不超过 5 个。
 3. 新闻、公告、网页检索的 query 只写「主体 + 1 个关键词」：检索侧是精确匹配，
    堆同义词会 0 命中（「艾艾精工 收购」有结果，「艾艾精工 并购重组传闻 市场消息」为空）。
-4. 概念题、方法题、不需要外部数据 → calls 为空，need_text 为 true。
-5. 实体不确定时 code 留空，不要编造代码。
-6. 今天是 {today}。只输出 JSON 对象，不要解释，不要 markdown 代码块。
+4. 带 * 的工具需要额外业务参数，执行层补不出来，不要选。
+5. 概念题、方法题、不需要外部数据 → calls 为空，need_text 为 true。
+6. 不要输出股票/基金代码。你无法核实代码，写错会让下游查错标的；
+   需要代码时由执行层按工具接口自己解析。
+7. 今天是 {today}。只输出 JSON 对象，不要解释，不要 markdown 代码块。
 </rules>
 
 <output_format>
-{{"calls": [{{"skill": "ifind-finance-data", "server": "ifind-stock", "query": "艾艾精工 行情 财务 估值"}}], "entity": "", "code": "", "need_text": false, "reason": ""}}
+{{"calls": [{{"skill": "ifind-finance-data", "server": "ifind-stock", "query": "艾艾精工 行情 财务 估值"}}], "entity": "", "need_text": false, "reason": ""}}
 </output_format>
 
 {skills}"""
@@ -115,7 +119,11 @@ def _head(name: str) -> str:
 
 
 def server_index(tools: Iterable[Any] | None) -> dict[str, list[str]]:
-    """注册表里每个 MCP server 提供了哪些工具。只读注册信息，不写死清单。"""
+    """注册表里每个 MCP server 提供了哪些工具。只读注册信息，不写死清单。
+
+    执行层只会补这几类参数；必填项超出这个范围的工具（典型是
+    ``discover → call`` 两步协议）在目录里标 ``*``，避免模型选了一个必然跑不通的入口。
+    """
 
     index: dict[str, list[str]] = {}
     for tool in tools or []:
@@ -124,13 +132,17 @@ def server_index(tools: Iterable[Any] | None) -> dict[str, list[str]]:
         name = str(getattr(definition, "name", "") or "").strip()
         if not server or not name:
             continue
-        index.setdefault(server, []).append(_short_name(name))
+        schema = getattr(definition, "schema", None) or {}
+        required = set(schema.get("required") or ())
+        short = _short_name(name)
+        if required - FILLABLE_ARGS:
+            short += "*"
+        index.setdefault(server, []).append(short)
     return {key: sorted(set(value)) for key, value in sorted(index.items())}
 
 
 def _server_line(server: str, names: list[str]) -> str:
     return f'<server name="{server}">{", ".join(names)}</server>'
-
 
 def build_skill_catalog(
     tools: Iterable[Any] | None,
@@ -255,7 +267,9 @@ def parse_plan(
     return ExecutionPlan(
         calls=tuple(calls),
         entity=str(data.get("entity") or "")[:40],
-        code=str(data.get("code") or "")[:20],
+        # 模型给的代码一律不收：实测同一只票它会编成 300596（实际 603580）。
+        # 代码由执行层按工具接口解析，规划阶段只负责"查哪类数据"。
+        code="",
         need_text=bool(data.get("need_text")),
         reason=str(data.get("reason") or "")[:120],
         source="llm",

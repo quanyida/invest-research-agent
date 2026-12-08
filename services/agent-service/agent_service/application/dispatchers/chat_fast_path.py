@@ -31,7 +31,7 @@ from agent_service.agents.history_window import (
     split_history,
     turns_from_history,
 )
-from agent_service.agents.planner import ExecutionPlan, make_plan
+from agent_service.agents.planner import FILLABLE_ARGS, ExecutionPlan, make_plan
 from agent_service.agents.router import (
     AGENT_LOOP,
     ANSWER_ONLY,
@@ -60,7 +60,7 @@ def _schema(tool: Any) -> dict[str, Any]:
 
 
 # 执行层能自己补齐的参数：清单之外的必填项，说明这个工具需要外部输入，不适合直接打。
-_FILLABLE_ARGS = {"query", "size", "time_start", "time_end", "count", "freshness"}
+_FILLABLE_ARGS = FILLABLE_ARGS
 
 
 def _affinity(tool: Any, query: str) -> int:
@@ -173,15 +173,22 @@ class ChatFastPathRunner:
 
         started = time.monotonic()
         ctx = build_run_context(run, self.settings)
-        recent_turns = await self._recent_turns(run)
 
         route: Route | None = None
         plan: ExecutionPlan | None = None
         allowed = list(getattr(ctx, "allowed_tools", []) or [])
-        if bool(getattr(self.settings, "fast_path_planner_enabled", False)):
-            plan = await self._make_plan(ctx, run)
+        planner_enabled = bool(getattr(self.settings, "fast_path_planner_enabled", False))
+        # 读历史和规划之间没有依赖，串行就是白等——两者都是 I/O，
+        # 规划 13–16s、历史 1–3s，并行能省掉后者。
+        if planner_enabled:
+            recent_turns, plan = await asyncio.gather(
+                self._recent_turns(run),
+                self._make_plan(ctx, run),
+            )
             if plan is not None:
                 route = plan.to_route(allowed)
+        else:
+            recent_turns = await self._recent_turns(run)
         if route is None:
             route = classify(
                 str(getattr(run, "question", "") or ""),

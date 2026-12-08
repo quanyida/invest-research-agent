@@ -105,6 +105,25 @@ def test_server_index_groups_by_registered_server():
     assert index["web-search"] == ["web_search"]
 
 
+def test_server_index_marks_tools_needing_extra_args():
+    """必填项补不齐的入口（如 discover→call 两步协议）在目录里标 *，模型就不会白选。"""
+
+    tools = TOOLS + [
+        _tool(
+            "mcp__ifind-enterprise__kuaicha_tool_call",
+            "ifind-enterprise",
+            {
+                "type": "object",
+                "properties": {"tool_name": {"type": "string"}, "params": {"type": "object"}},
+                "required": ["tool_name", "params"],
+            },
+        )
+    ]
+    index = server_index(tools)
+    assert index["ifind-enterprise"] == ["kuaicha_tool_call*"]
+    assert "get_stock_summary*" not in index["ifind-stock"]
+
+
 def test_skill_catalog_carries_nacos_descriptions(monkeypatch):
     """描述原样来自 skill 注册表，不是代码里手写的清单。"""
 
@@ -154,18 +173,31 @@ def test_skill_catalog_without_registry_still_lists_servers(monkeypatch):
 
 def test_parse_plan_happy_path():
     text = (
-        '{"entity": "艾艾精工", "code": "603580", "calls": [{"skill": '
+        '{"entity": "艾艾精工", "calls": [{"skill": '
         '"ifind-finance-data", "server": "ifind-stock", "query": "艾艾精工 财务 估值"}], '
         '"need_text": false, "reason": "要基本面"}'
     )
     plan = parse_plan(text, TOOLS)
     assert plan is not None
     assert plan.entity == "艾艾精工"
-    assert plan.code == "603580"
     assert len(plan.calls) == 1
     assert plan.calls[0].server == "ifind-stock"
     assert plan.calls[0].skill == "ifind-finance-data"
     assert plan.calls[0].query == "艾艾精工 财务 估值"
+
+
+def test_parse_plan_drops_hallucinated_code():
+    """模型给的代码一律不收：实测同一只票会被编成 300596（实际 603580）。"""
+
+    text = (
+        '{"entity": "艾艾精工", "code": "300596", "calls": [{"skill": '
+        '"ifind-finance-data", "server": "ifind-stock", "query": "艾艾精工 财务"}], '
+        '"need_text": false, "reason": "要基本面"}'
+    )
+    plan = parse_plan(text, TOOLS)
+    assert plan is not None
+    assert plan.code == ""
+    assert plan.payload()["code"] == ""
 
 
 def test_parse_plan_resolves_short_server_name():

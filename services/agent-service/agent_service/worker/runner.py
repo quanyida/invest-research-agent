@@ -117,6 +117,9 @@ class RunWorker:
         self._tasks: list[asyncio.Task[None]] = []
         self._stopping = asyncio.Event()
         self._mcp_manager: Any = None
+        # Nacos 慢的时候（单次 4–8s，比轮询间隔还长）不能继续按固定间隔打，
+        # 否则请求层层叠上去，日志也会被"没变化"的应用结果刷满。
+        self._nacos_backoff = 0.0
 
     async def _start_mcp(self) -> None:
         try:
@@ -143,23 +146,39 @@ class RunWorker:
                 return
             await asyncio.to_thread(source.refresh, force=force)
             stats = await manager.apply_configs(source.mcp_configs())
-            logger.info("nacos_mcp_applied %s", stats)
+            changed = sum(
+                int(stats.get(key) or 0)
+                for key in ("added", "updated", "removed", "failed")
+            )
+            if changed:
+                logger.info("nacos_mcp_applied %s", stats)
+            else:
+                logger.debug("nacos_mcp_applied %s", stats)
         except Exception:  # noqa: BLE001 - 控制面故障不能中断 Worker
             logger.warning("nacos_mcp_apply_failed", exc_info=True)
 
     async def _nacos_watch(self) -> None:
-        """按 TTL 周期检查 Nacos 目录，负责 MCP 的热切换。"""
+        """按 TTL 周期检查 Nacos 目录，负责 MCP 的热切换。
 
-        interval = max(
-            1.0, float(getattr(self.settings, "nacos_catalog_ttl_seconds", 5) or 5)
-        )
+        单次刷新只要不是"秒回"，就把下一轮往后推。固定间隔碰上慢服务端，
+        请求会一直排在同一时刻，日志里只能看到连续的 ReadTimeout。
+        """
+
+        base = max(1.0, float(getattr(self.settings, "nacos_catalog_ttl_seconds", 5) or 5))
         while not self._stopping.is_set():
+            interval = base + self._nacos_backoff
             try:
                 await asyncio.wait_for(self._stopping.wait(), timeout=interval)
                 return
             except asyncio.TimeoutError:
                 pass
+            started = time.monotonic()
             await self._apply_nacos_mcp()
+            spent = time.monotonic() - started
+            if spent >= base:
+                self._nacos_backoff = min(base * 4, max(base, self._nacos_backoff * 2))
+            else:
+                self._nacos_backoff = 0.0
 
     async def _stop_mcp(self) -> None:
         manager = getattr(self, "_mcp_manager", None)
