@@ -16,6 +16,9 @@ from typing import Iterable, Mapping
 RRF_K = 60
 W_IMPORTANCE = 0.12
 W_RECENCY = 0.08
+# 关键词路的 RRF 权重。ILIKE 命中数不是相关性，只能当"有精确词"的弱信号，
+# 与向量路等权会把时间序当相关性（实测 recall@1 从 0.48 掉到 0.16）。
+W_KEYWORD_RRF = 0.15
 
 # 半衰期（天）。None 表示不随时间衰减。
 RECENCY_HALF_LIFE_DAYS: dict[str, float | None] = {
@@ -27,16 +30,28 @@ RECENCY_HALF_LIFE_DAYS: dict[str, float | None] = {
 DEFAULT_HALF_LIFE_DAYS = 180.0
 
 
-def rrf_fuse(*rankings: Iterable[str], k: int = RRF_K) -> dict[str, float]:
+def rrf_fuse(
+    *rankings: Iterable[str],
+    k: int = RRF_K,
+    weights: Iterable[float] | None = None,
+) -> dict[str, float]:
     """多路有序 id 列表融合成 ``{id: rrf_score}``。
 
     只按名词融合：同一个 id 在多路都排前面会累加，单路命中也能进候选。
+
+    ``weights`` 让各路不等权。关键词路只能排序命中数、排不出真正的相关性，
+    与向量路等权会把时间序当相关性，必须降权。
     """
     fused: dict[str, float] = {}
-    for ranking in rankings:
+    ws = list(weights) if weights is not None else [1.0] * len(rankings)
+    if len(ws) != len(rankings):
+        raise ValueError("weights 数量必须与 rankings 一致")
+    for ranking, weight in zip(rankings, ws):
+        if not weight:
+            continue
         for rank, item in enumerate(ranking, start=1):
             key = str(item)
-            fused[key] = fused.get(key, 0.0) + 1.0 / (k + rank)
+            fused[key] = fused.get(key, 0.0) + weight / (k + rank)
     return fused
 
 
@@ -97,6 +112,7 @@ __all__ = [
     "RRF_K",
     "W_IMPORTANCE",
     "W_RECENCY",
+    "W_KEYWORD_RRF",
     "cosine_from_distance",
     "decay_half_life_days",
     "final_score",

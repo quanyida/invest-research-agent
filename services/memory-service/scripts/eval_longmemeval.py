@@ -142,8 +142,16 @@ def ingest(user_id: str, sessions: list[list[dict]], dates: list[str],
     }
 
 
-def search(user_id: str, question: str, top_k: int) -> list[dict]:
-    return post("/search", {"user_id": user_id, "query": question, "top_k": top_k})["hits"]
+def search(
+    user_id: str, question: str, top_k: int, min_score: float | None = None,
+    hybrid: bool = True,
+) -> list[dict]:
+    body: dict = {"user_id": user_id, "query": question, "top_k": top_k}
+    if min_score is not None:
+        body["min_score"] = min_score
+    if not hybrid:
+        body["hybrid"] = False
+    return post("/search", body)["hits"]
 
 
 def rank_sessions(hits: list[dict]) -> list[str]:
@@ -159,22 +167,38 @@ def rank_sessions(hits: list[dict]) -> list[str]:
 
 # ---------------- 评测 ----------------
 
-def evaluate(example: dict, run_tag: str, top_k: int, chunk_chars: int) -> dict:
+def evaluate(
+    example: dict,
+    run_tag: str,
+    top_k: int,
+    chunk_chars: int,
+    *,
+    reuse: bool = False,
+    min_score: float | None = None,
+    hybrid: bool = True,
+) -> dict:
     qid = str(example["question_id"])
     user_id = f"lme-{run_tag}-{qid}"
     sessions = example.get("haystack_sessions") or []
     gold = [str(x) for x in (example.get("answer_session_ids") or [])]
 
-    info = ingest(
-        user_id, sessions,
-        example.get("haystack_dates") or [],
-        [str(x) for x in (example.get("haystack_session_ids") or [])],
-        chunk_chars,
-    )
+    if reuse:
+        # 只检索：沿用库里已有向量，不重复写入（省 embedding 费用）
+        info = {"sessions": len(sessions), "chunks": 0, "written": 0,
+                "failed": 0, "seconds": 0.0, "reused": True}
+    else:
+        info = ingest(
+            user_id, sessions,
+            example.get("haystack_dates") or [],
+            [str(x) for x in (example.get("haystack_session_ids") or [])],
+            chunk_chars,
+        )
 
     started = time.monotonic()
     # 多取一些块，聚合后仍能凑够 top_k 个 session
-    hits = search(user_id, example["question"], min(50, top_k * 5))
+    hits = search(
+        user_id, example["question"], min(50, top_k * 5), min_score, hybrid,
+    )
     ranked = rank_sessions(hits)[:top_k]
     search_ms = (time.monotonic() - started) * 1000
 
@@ -236,7 +260,16 @@ def main() -> int:
                         help="超过该字符数的 session 切块；0 表示不切")
     parser.add_argument("--out", default="")
     parser.add_argument("--run-tag", default="")
+    parser.add_argument("--reuse", action="store_true",
+                        help="只检索不写入：复用库里 lme-<run-tag>-* 的既有向量（必须显式给 --run-tag）")
+    parser.add_argument("--min-score", type=float, default=None,
+                        help="向量软门槛，不传则用服务端默认")
+    parser.add_argument("--no-hybrid", action="store_true",
+                        help="只走向量路（关掉关键词融合），用于 A/B 对照")
     args = parser.parse_args()
+
+    if args.reuse and not args.run_tag:
+        parser.error("--reuse 必须配合 --run-tag（库里已有的那批 user_id 前缀）")
 
     project = Path(__file__).resolve().parents[3]
     data_path = Path(args.data)
@@ -284,7 +317,11 @@ def main() -> int:
             if qid in done:
                 continue
             try:
-                row =  (example, run_tag, args.top_k, args.chunk_chars)
+                row = evaluate(
+                    example, run_tag, args.top_k, args.chunk_chars,
+                    reuse=args.reuse, min_score=args.min_score,
+                    hybrid=not args.no_hybrid,
+                )
             except Exception as exc:  # noqa: BLE001
                 print(f"[{i}/{len(subset)}] {qid} 失败: {exc}", flush=True)
                 continue

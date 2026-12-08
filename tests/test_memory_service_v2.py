@@ -298,11 +298,29 @@ def test_merge_filters_pure_vector_rows_below_gate():
     assert _merge(vector_rows, [], top_k=5, min_score=0.45) == []
 
 
-def test_merge_scores_both_route_hit_highest_and_caps_top_k():
+def test_merge_keeps_vector_order_and_only_backfills_keyword():
+    """关键词命中不参与排序竞争：向量序优先，只在不足 top_k 时补位。
+
+    LongMemEval-S 实测：关键词路与向量路等权 RRF 会把 recall@1 从 0.4807
+    打到 0.1624，所以这里锁死「补位而非融合」的语义。
+    """
     rows = [_row(f"x{i}", distance=0.2 + i * 0.05) for i in range(6)]
     keyword_rows = [_row("x3")]
     merged = _merge(rows, keyword_rows, top_k=3, min_score=None)
-    assert len(merged) == 3
-    assert merged[0]["id"] == "x3"
-    assert merged[0]["matched_keyword"] is True
+    assert [item["id"] for item in merged] == ["x0", "x1", "x2"]
+    assert merged[0]["matched_keyword"] is False
     assert all(item["score"] >= merged[-1]["score"] for item in merged)
+
+
+def test_merge_backfills_keyword_when_vector_not_enough():
+    rows = [_row("v1", distance=0.1)]
+    keyword_rows = [_row("k1"), _row("k2")]
+    merged = _merge(rows, keyword_rows, top_k=3, min_score=None)
+    assert [item["id"] for item in merged] == ["v1", "k1", "k2"]
+    assert merged[1]["matched_keyword"] is True
+
+
+def test_merge_backfill_can_be_disabled():
+    rows = [_row("v1", distance=0.1)]
+    merged = _merge(rows, [_row("k1")], top_k=3, min_score=None, keyword_backfill=False)
+    assert [item["id"] for item in merged] == ["v1"]

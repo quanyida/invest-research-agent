@@ -101,6 +101,7 @@ class SearchIn(BaseModel):
     time_to: datetime | None = None
     min_score: float | None = Field(None, ge=0.0, le=1.0)
     over_fetch: int = Field(3, ge=1, le=5)
+    hybrid: bool = Field(True, description="关掉则退化为纯向量检索，用于 A/B 对比")
 
 
 class SupersedeIn(BaseModel):
@@ -227,6 +228,7 @@ async def search(payload: SearchIn) -> dict[str, Any]:
         time_to=payload.time_to,
         min_score=payload.min_score,
         over_fetch=payload.over_fetch,
+        hybrid=payload.hybrid,
     )
     return {"query": payload.query, "count": len(hits), "hits": hits}
 

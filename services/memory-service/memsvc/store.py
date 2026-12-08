@@ -18,7 +18,12 @@ import psycopg
 from psycopg.rows import dict_row
 
 from .manager import DEFAULT_IMPORTANCE_FLOOR, Candidate, decide, normalize_candidate
-from .ranking import cosine_from_distance, final_score, normalize, rrf_fuse
+from .ranking import (
+    cosine_from_distance,
+    final_score,
+    normalize,
+    rrf_fuse,
+)
 from .text import keyword_terms, like_patterns
 
 logger = logging.getLogger(__name__)
@@ -92,7 +97,22 @@ WHERE user_id = %(user_id)s
   AND valid_until IS NULL
   AND content ILIKE ANY(%(patterns)s::text[])
 {_FILTERS_SQL}
-ORDER BY created_at DESC
+ORDER BY kw_hits DESC, created_at DESC
+LIMIT %(limit)s
+"""
+
+# 关键词路必须有相关性排序：ILIKE 命中数就是它唯一能提供的"相关度"，
+# 只按 created_at 排等于按时间冒充相关性。
+_KEYWORD_SQL_TPL = f"""
+SELECT id, content, kind, dimension, source, agent_id, session_id, metadata,
+       importance, created_at, valid_from, event_time,
+       ({{hits_expr}}) AS kw_hits
+FROM memories
+WHERE user_id = %(user_id)s
+  AND valid_until IS NULL
+  AND content ILIKE ANY(%(patterns)s::text[])
+{_FILTERS_SQL}
+ORDER BY kw_hits DESC, created_at DESC
 LIMIT %(limit)s
 """
 
@@ -336,6 +356,7 @@ class MemoryStore:
         time_to: datetime | str | None = None,
         min_score: float | None = None,
         over_fetch: int = 3,
+        hybrid: bool = True,
     ) -> list[dict[str, Any]]:
         """混合检索：向量 + 关键词 → RRF → 重要性/时间加权。
 
@@ -354,7 +375,7 @@ class MemoryStore:
             "time_from": time_from,
             "time_to": time_to,
         }
-        terms = keyword_terms(query) if query else []
+        terms = keyword_terms(query) if (query and hybrid) else []
 
         async with self._lock:
             conn = await self._ensure_conn()
@@ -368,10 +389,15 @@ class MemoryStore:
 
             keyword_rows: list[dict[str, Any]] = []
             if terms:
+                patterns = like_patterns(terms)
+                hit_params = {f"t{i}": p for i, p in enumerate(patterns)}
+                hits_expr = " + ".join(
+                    f"(content ILIKE %(t{i})s)::int" for i in range(len(patterns))
+                )
                 async with conn.cursor(row_factory=dict_row) as cur:
                     await cur.execute(
-                        _KEYWORD_SQL,
-                        {**params, "patterns": like_patterns(terms)},
+                        _KEYWORD_SQL_TPL.format(hits_expr=hits_expr),
+                        {**params, "patterns": patterns, **hit_params},
                     )
                     keyword_rows = [dict(row) for row in await cur.fetchall()]
 
@@ -409,8 +435,16 @@ def _merge(
     *,
     top_k: int,
     min_score: float | None,
+    keyword_backfill: bool = True,
 ) -> list[dict[str, Any]]:
-    """两路召回融合。向量行带 distance，关键词行只有排序位次。"""
+    """向量序为主，关键词命中只补位、不参与排序竞争。
+
+    ILIKE 命中数撑不起相关性排序：与向量路等权做 RRF 会把时间序当相关性，
+    LongMemEval-S 实测 recall@1 从 0.4807 掉到 0.1624。改成只在向量候选
+    不足 ``top_k`` 时按关键词顺序补位——既守住精度，又兜住「软门槛过滤后
+    只剩一两条」的老问题。
+    """
+    limit = max(1, int(top_k))
     by_id: dict[str, dict[str, Any]] = {}
     for row in keyword_rows:
         by_id[str(row["id"])] = dict(row)
@@ -426,27 +460,40 @@ def _merge(
     vector_ranking = [str(row["id"]) for row in vector_rows]
     keyword_ranking = [str(row["id"]) for row in keyword_rows]
     keyword_hits = set(keyword_ranking)
-    fused = normalize(rrf_fuse(vector_ranking, keyword_ranking))
+    vec_norm = normalize(rrf_fuse(vector_ranking))
 
-    out: list[dict[str, Any]] = []
-    for key, row in by_id.items():
+    def build(key: str) -> dict[str, Any]:
+        row = dict(by_id[key])
         sem = semantic.get(key, 0.0)
-        in_keyword = key in keyword_hits
-        # 语义门槛只作用于纯向量命中；关键词命中说明有精确匹配，保留
-        if min_score is not None and sem < float(min_score) and not in_keyword:
-            continue
-        score = final_score(
-            rrf_norm=fused.get(key, 0.0),
-            importance=row.get("importance"),
-            created_at=row.get("created_at"),
-            kind=row.get("kind"),
-        )
-        row = dict(row)
         row["id"] = key
         row["semantic"] = round(sem, 4)
-        row["score"] = round(score, 6)
-        row["matched_keyword"] = in_keyword
-        out.append(row)
+        row["matched_keyword"] = key in keyword_hits
+        row["score"] = round(
+            final_score(
+                rrf_norm=vec_norm.get(key, 0.0),
+                importance=row.get("importance"),
+                created_at=row.get("created_at"),
+                kind=row.get("kind"),
+            ),
+            6,
+        )
+        return row
 
-    out.sort(key=lambda item: (item["score"], item["semantic"]), reverse=True)
-    return out[: max(1, int(top_k))]
+    primary = [
+        build(key)
+        for key in vector_ranking
+        if not (min_score is not None and semantic.get(key, 0.0) < float(min_score))
+    ]
+    primary.sort(key=lambda item: (item["score"], item["semantic"]), reverse=True)
+    out = primary[:limit]
+
+    if len(out) < limit and keyword_backfill:
+        seen = {item["id"] for item in out}
+        for key in keyword_ranking:
+            if len(out) >= limit:
+                break
+            if key in seen:
+                continue
+            out.append(build(key))
+            seen.add(key)
+    return out
