@@ -330,7 +330,9 @@ python run.py                 # 监听 127.0.0.1:8765
 配置从 `.env` 读取，模板见 `.env.example`。最常用的几项：
 
 - `API_DATABASE_URL` / `AGENT_DATABASE_URL`：两个服务各自的 PostgreSQL 连接串（互不回落）
-- `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`：OpenAI 兼容接口
+- `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`：OpenAI 兼容接口。`LLM_BASE_URL` 只填到版本根（如 `https://api.siliconflow.cn/v1`），代码自己拼 `/chat/completions`
+- `LLM_ENABLE_THINKING`：混合推理模型（Qwen3 等）的思考开关。留空按厂商默认；填 `false` 关闭，避免先吐大段 reasoning 再出正文
+- `LLM_CONTEXT_SIZE`：模型上下文窗口，用于压缩阈值（`0.7 × context_size` 触发），必须按模型真实窗口填
 - `NACOS_ENABLED` / `NACOS_SERVER_ADDR` / `NACOS_CONTEXT_PATH`：Nacos 3.3 能力控制面；默认 `true` / `127.0.0.1:8848` / `/nacos`
 - `NACOS_NAMESPACE` / `NACOS_USERNAME` / `NACOS_PASSWORD` / `NACOS_ACCESS_TOKEN`：命名空间与认证；Token 优先于用户名密码
 - `NACOS_CATALOG_TTL_SECONDS` / `NACOS_DETAIL_TTL_SECONDS`：目录与 MCP 详情缓存，默认 `5` / `300` 秒

@@ -9,7 +9,16 @@ import os
 from dataclasses import dataclass
 from functools import lru_cache
 
-from packages.env import ROOT, database_url, env_bool, env_float, env_int, load_dotenv, sanitize_no_proxy
+from packages.env import (
+    ROOT,
+    database_url,
+    env_bool,
+    env_float,
+    env_int,
+    env_optional_bool,
+    load_dotenv,
+    sanitize_no_proxy,
+)
 
 DEFAULT_AGENT_DATABASE_URL = (
     "postgresql+psycopg://invest_agent:ira_dev_9f3c@127.0.0.1:55432/invest_agent"
@@ -102,6 +111,8 @@ class Settings:
     # 用户投资画像注入（读 API 侧 /internal/v1，只读）
     user_profile_enabled: bool
     user_profile_cache_ttl_seconds: int
+    # 混合推理模型（Qwen3 等）的思考开关：None 表示不干预，交厂商默认。
+    llm_enable_thinking: bool | None = None
 
     @property
     def is_dev(self) -> bool:
@@ -123,6 +134,8 @@ def get_settings() -> Settings:
         llm_max_tokens=env_int("LLM_MAX_TOKENS", 2048),
         llm_timeout_seconds=env_float("LLM_TIMEOUT_SECONDS", 60.0),
         llm_context_size=max(4096, env_int("LLM_CONTEXT_SIZE", 1000000)),
+        # 三态：不填按厂商默认；填 false 表示显式关闭思考（Qwen3 等混合推理模型）。
+        llm_enable_thinking=env_optional_bool("LLM_ENABLE_THINKING"),
         llm_fallback_base_url=os.getenv("LLM_FALLBACK_BASE_URL", "").rstrip("/"),
         llm_fallback_api_key=os.getenv("LLM_FALLBACK_API_KEY", ""),
         llm_fallback_model=os.getenv("LLM_FALLBACK_MODEL", ""),

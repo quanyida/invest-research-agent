@@ -81,6 +81,17 @@ class LlmClient:
     def __init__(self) -> None:
         self.settings = get_settings()
 
+    def _thinking_params(self) -> dict[str, Any]:
+        """混合推理模型的开关；未配置时不发这个字段，交给厂商默认。
+
+        Qwen3 这类模型默认开思考，一句「只回复 OK」也会先产出几百个推理 token，
+        流式首字要等好几秒。业务上不需要链式推理时必须显式关掉。
+        """
+        flag = getattr(self.settings, "llm_enable_thinking", None)
+        if flag is None:
+            return {}
+        return {"enable_thinking": bool(flag)}
+
     def _request_once(
         self,
         *,
@@ -103,6 +114,7 @@ class LlmClient:
             "temperature": temperature,
             "max_tokens": max_tokens,
             "stream": False,
+            **self._thinking_params(),
         }
         started = time.monotonic()
         try:
@@ -305,6 +317,7 @@ class LlmClient:
             "temperature": temperature,
             "max_tokens": max_tokens,
             "stream": True,
+            **self._thinking_params(),
         }
         client = _async_http_client()
         try:

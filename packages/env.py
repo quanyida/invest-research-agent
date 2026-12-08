@@ -46,6 +46,14 @@ def env_bool(name: str, default: bool) -> bool:
         return default
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
+def env_optional_bool(name: str) -> bool | None:
+    """三态开关：未设置返回 None，其余按布尔解析。"""
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return None
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
 def env_float(name: str, default: float) -> float:
     try:
         return float(os.getenv(name, str(default)))

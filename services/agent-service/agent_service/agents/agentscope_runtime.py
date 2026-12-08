@@ -153,6 +153,12 @@ class AgentScopeRunner:
             ),
             stream=stream,
             max_retries=max(0, min(1, self.settings.model_max_attempts - 1)),
+            # 与快路同一口径：混合推理模型默认开思考，ReAct 多步会把 token 烧在推理上。
+            extra_body=(
+                {"enable_thinking": bool(self.settings.llm_enable_thinking)}
+                if getattr(self.settings, "llm_enable_thinking", None) is not None
+                else None
+            ),
             client_kwargs={
                 "timeout": timeout
                 if timeout is not None
