@@ -52,44 +52,55 @@ PERSIST_GRACE_SECONDS = 150
 THINKING_THROTTLE_SECONDS = 1.2
 ANSWER_MAX_CHARS = 1400
 
-# 每类数据默认打的那一个工具。选的都是"一句自然语言 query 就能吃"的入口，
-# 具体工具名会随 MCP 注册版本变，所以只在执行层维护，不写进模型契约。
-_SERVER_TOOL: dict[str, str] = {
-    "stock": "get_stock_summary",
-    "fund": "get_fund_profile",
-    "bond": "bond_basic_info",
-    "global_stock": "global_stock_quotes",
-    "index": "index_data",
-    "edb": "get_edb_data",
-    "news": "search_news",
-    "future": "future_quotes",
-    "law": "case_search",
-}
+def _schema(tool: Any) -> dict[str, Any]:
+    value = getattr(getattr(tool, "definition", None), "schema", None)
+    return value if isinstance(value, dict) else {}
 
 
-def _server_key(server: str) -> str:
-    """``stock`` → ``ifind-stock``；``global_stock`` → ``ifind-global-stock``。
+# 执行层能自己补齐的参数：清单之外的必填项，说明这个工具需要外部输入，不适合直接打。
+_FILLABLE_ARGS = {"query", "size", "time_start", "time_end", "count", "freshness"}
 
-    MCP 注册名带 ``ifind-`` 前缀且把下划线换成连字符，模型输出用的是 skill
-    里那套 server_type，两边在这里对齐。
+
+def _affinity(tool: Any, query: str) -> int:
+    """工具描述与 query 的双字重合度。只用来在同一组里排先后，不做过滤。"""
+
+    desc = str(getattr(getattr(tool, "definition", None), "description", "") or "")
+    text = "".join(str(query or "").split())
+    if not desc or len(text) < 2:
+        return 0
+    return sum(1 for i in range(len(text) - 1) if text[i : i + 2] in desc)
+
+
+def _pick_tool(group: dict[str, Any], query: str = "") -> Any | None:
+    """在 server 组里挑一个"一句 query 就能吃"的入口工具。
+
+    先用工具自己的 JSON Schema 过滤掉需要额外必填项（文件路径之类）的；同一组里
+    有多个候选时，按描述与 query 的字面重合度取最高，平手按注册顺序。工具改名、
+    新增工具都不用改这里。
     """
 
-    return "ifind-" + str(server or "").strip().lower().replace("_", "-")
+    candidates = []
+    for tool in group.values():
+        schema = _schema(tool)
+        props = set(schema.get("properties") or {})
+        required = set(schema.get("required") or [])
+        if "query" not in props or required - _FILLABLE_ARGS:
+            continue
+        candidates.append(tool)
 
+    if not candidates:
+        return next(iter(group.values()), None)
+    if len(candidates) == 1:
+        return candidates[0]
 
-def _pick_tool(group: dict[str, Any], short: str) -> Any | None:
-    """按短名在 server 组里找工具。
-
-    工具名注册成全名 ``mcp__ifind-stock__get_stock_summary``，直接拿短名
-    当键查不到，会白白落到组内第一个工具上。
-    """
-
-    if not short:
-        return None
-    for name, tool in group.items():
-        if name == short or name.endswith("__" + short) or name.endswith("." + short):
-            return tool
-    return None
+    order = {name: index for index, name in enumerate(group)}
+    return max(
+        candidates,
+        key=lambda tool: (
+            _affinity(tool, query),
+            -order.get(tool.definition.name, 0),
+        ),
+    )
 
 FAST_SYSTEM_PROMPT = """你是投资研究助手的快速应答通道，只回答这一次提问。
 
@@ -348,13 +359,16 @@ class ChatFastPathRunner:
         if not tools:
             return None
         plan = await make_plan(
-            str(getattr(run, "question", "") or ""), tools, self.settings
+            str(getattr(run, "question", "") or ""),
+            tools,
+            self.settings,
+            skill_paths=getattr(ctx, "skill_paths", None),
         )
         if plan is not None:
             logger.info(
                 "plan run=%s calls=%s need_text=%s reason=%s",
                 getattr(run, "run_id", None),
-                [(call.server, call.query) for call in plan.calls],
+                [(call.skill, call.server, call.query) for call in plan.calls],
                 plan.need_text,
                 plan.reason,
             )
@@ -363,9 +377,9 @@ class ChatFastPathRunner:
     async def _execute_plan(self, ctx: Any, plan: ExecutionPlan) -> list[Any]:
         """按清单并发取数，返回本轮新增且真正有证据的记录。
 
-        模型只说"查哪类数据"，具体工具在这里按 server 映射。iFinD 每个
-        server 都有一个能吃的自然语言 query 的入口工具，模型给出的 query
-        直接透传；只有新闻/公告需要补日期区间。
+        模型给的是 ``definition.server`` 的真实取值（``ifind-stock``、``web-search``
+        这类），这里按注册名精确分组；具体打哪个工具、参数怎么填，全看工具自己的
+        JSON Schema，不维护任何工具名映射表。
 
         并发不是必需，但只要清单里有 2 类以上数据，串行就是纯浪费——它们
         之间没有依赖。单个失败不影响其他，也不触发整体升级。
@@ -382,19 +396,22 @@ class ChatFastPathRunner:
 
         jobs: list[tuple[Any, dict[str, Any]]] = []
         for call in plan.calls:
-            group = by_server.get(_server_key(call.server)) or {}
+            group = by_server.get(call.server) or {}
             if not group:
                 logger.info("plan server unavailable: %s", call.server)
                 continue
-            tool = _pick_tool(group, _SERVER_TOOL.get(call.server, ""))
+            tool = _pick_tool(group, call.query)
             if tool is None:
-                tool = next(iter(group.values()))
+                continue
+            args = self._args_for(tool, call.query)
+            if args is None:
                 logger.info(
-                    "plan tool fallback server=%s tool=%s",
+                    "plan cannot fill args server=%s tool=%s",
                     call.server,
                     tool.definition.name,
                 )
-            jobs.append((tool, self._args_for(call.server, call.query)))
+                continue
+            jobs.append((tool, args))
 
         limit = int(getattr(self.settings, "fast_path_plan_workers", 3) or 3)
         jobs = jobs[: max(1, limit)]
@@ -423,18 +440,36 @@ class ChatFastPathRunner:
         return picked
 
     @staticmethod
-    def _args_for(server: str, query: str) -> dict[str, Any]:
-        """给工具造参数。只有新闻/公告需要显式日期，其余都吃一句 query。"""
+    def _args_for(tool: Any, query: str) -> dict[str, Any] | None:
+        """按工具自己的 schema 造参数；补不齐必填项就返回 None（跳过这个工具）。
 
-        if server == "news":
-            today = date.today()
-            return {
-                "query": query,
-                "time_start": (today - timedelta(days=30)).isoformat(),
-                "time_end": today.isoformat(),
-                "size": 10,
-            }
-        return {"query": query}
+        日期区间、条数这类由执行层补：新闻/公告要 ``time_start``/``time_end``，
+        网页搜索要 ``count``/``freshness``。字段名从 schema 读，所以接新 server
+        时不用改代码。
+        """
+
+        schema = _schema(tool)
+        props = set(schema.get("properties") or {})
+        required = set(schema.get("required") or [])
+        if "query" not in props:
+            return None
+
+        today = date.today()
+        args: dict[str, Any] = {"query": query}
+        if "time_start" in props:
+            args["time_start"] = (today - timedelta(days=30)).isoformat()
+        if "time_end" in props:
+            args["time_end"] = today.isoformat()
+        if "size" in props:
+            args["size"] = 10
+        if "count" in props:
+            args["count"] = 6
+        if "freshness" in props:
+            args["freshness"] = "oneMonth"
+
+        if required - set(args) or required - _FILLABLE_ARGS:
+            return None
+        return {key: value for key, value in args.items() if key in props}
 
     @staticmethod
     async def _safe_call(tool: Any, args: dict[str, Any]) -> None:

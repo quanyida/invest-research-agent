@@ -1,15 +1,14 @@
-"""执行计划：先决定"要取哪些数据"，再并发去取。
+"""执行计划：先按注册的 skill 目录决定取哪类数据，再并发去取。
 
-规则路由（``router.classify``）靠关键词白名单判断"要不要取数"，覆盖不到
-"分析下某某"这类说法，就会掉进直答档凭空作答。这一步交给模型：它读 skill
-给出的数据服务清单，输出"要查哪几类数据"，执行器照单并发取数，再一次成文。
+路由的输入不是手写的工具清单，而是 Nacos 物化下来的 skill 目录：skill 的
+``name`` / ``description`` 直接取自 ``SKILL.md`` front matter，结构与 AgentScope
+``Toolkit(skills_or_loaders=...)`` 渲染出的 ``<agent-skills>`` 提示块一致；每个
+skill 下面挂的 ``<servers>`` 来自工具注册表里 ``definition.server`` 的实际取值
+和该 server 下的工具名。skill 或 MCP server 增删，提示词跟着变，代码不用动。
 
-模型不选具体工具、不填工具参数、不负责成文：
-
-- 工具由执行层按 server 映射（``server_type`` 是 skill 里稳定的一层抽象，
-  具体工具名会随 MCP 注册版本变，不适合写进模型输出）；
-- 参数由执行层按工具 schema 构造，模型只给一句自然语言 query；
-- 成文仍走 ``EVIDENCE_SYSTEM_PROMPT``，每个数字必须挂 observation 编号。
+模型只输出 ``{skill, server, query}``：选哪个入口、要什么。具体工具和参数由执行
+层按注册信息决定（server 精确匹配、JSON Schema 决定必填项），所以工具改名也不
+会让路由失效。
 """
 from __future__ import annotations
 
@@ -17,9 +16,9 @@ import asyncio
 import json
 import logging
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Iterable
 
 from agent_service.infrastructure.llm.client import get_llm_client
 
@@ -27,31 +26,17 @@ logger = logging.getLogger(__name__)
 
 MAX_CALLS = 3
 
-# skill ``ifind-finance-data`` 里的数据服务清单（server_type）。
-# 工商企业（enterprise）刻意不在内：它的两个工具是"先 discover 再 call"的
-# 两步协议，第二步的 tool_id 与参数结构要等第一步返回，无法并发下发。
-SERVERS: dict[str, str] = {
-    "stock": "A股个股：行情走势、财务指标、股东结构、公司资料、风险指标、ESG、重大事件",
-    "fund": "公募基金：净值与业绩、基金资料、持仓明细、持有人结构、基金财务",
-    "bond": "债券：基本信息、行情、财务与特殊指标",
-    "global_stock": "港股与美股：行情、基本资料、财务、公告事件",
-    "index": "指数与行业板块：指数行情、成分股、板块数据",
-    "edb": "宏观与行业经济指标：GDP、CPI、产量、销量、库存、价格",
-    "news": "财经新闻、上市公司公告、热点事件",
-    "future": "期货期权：合约资料、行情、持仓",
-    "law": "司法案例、法律法规与法条",
-}
-
 _JSON_BLOCK = re.compile(r"\{.*\}", re.S)
 _FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
 
 
 @dataclass(frozen=True)
 class PlanCall:
-    """一条数据需求：查哪类数据、要什么。"""
+    """一条数据需求：走哪个 skill 的哪个入口、要什么。"""
 
     server: str
     query: str
+    skill: str = ""
 
 
 @dataclass(frozen=True)
@@ -90,41 +75,117 @@ class ExecutionPlan:
             "need_text": self.need_text,
             "reason": self.reason,
             "calls": [
-                {"server": call.server, "query": call.query} for call in self.calls
+                {"skill": call.skill, "server": call.server, "query": call.query}
+                for call in self.calls
             ],
         }
 
 
-_SYSTEM_TEMPLATE = """你是投研取数调度器。用户问一个问题，你只判断一件事：为了回答它，需要取哪几类数据。
+_SYSTEM_TEMPLATE = """你是取数调度器。读 <agent-skills>，判断回答用户问题要调用哪些取数入口。
 
 <rules>
-1. 只能从 <data_servers> 里选，最多 {max_calls} 类，宁少勿多；不必覆盖所有方面。
-2. 每类给一句 query，写清"主体 + 要看什么"，主体和方面合计不要超过 5 个词。
-   例：{{"server": "stock", "query": "艾艾精工 基础信息 财务 估值"}}
-3. 概念题、方法题（如"市盈率TTM是什么""DCF 和相对估值的区别"）→ calls 为空，need_text 为 true。
-4. 问某个具体公司/标的的数字，或要求分析它 → 选 1-{max_calls} 类，need_text 为 false。
-5. 不确定股票代码时 code 留空，只填 entity，绝对不要编造代码。
-6. 今天是 {today}。涉及"今天/最新"的，按这个日期理解。
-7. 只输出 JSON 对象，不要解释，不要 markdown 代码块。
+1. 只能选 <agent-skills> 里出现过的 server，最多 {max_calls} 个，宁少勿多。
+2. 每个给一句 query：主体 + 要看什么，主体和指标合计不超过 5 个。
+3. 概念题、方法题、不需要外部数据 → calls 为空，need_text 为 true。
+4. 实体不确定时 code 留空，不要编造代码。
+5. 今天是 {today}。只输出 JSON 对象，不要解释，不要 markdown 代码块。
 </rules>
 
 <output_format>
-{{"entity": "公司名或空", "code": "股票代码或空", "calls": [{{"server": "stock", "query": "艾艾精工 基础信息 财务 估值"}}], "need_text": false, "reason": "一句话说明依据"}}
+{{"calls": [{{"skill": "ifind-finance-data", "server": "ifind-stock", "query": "艾艾精工 行情 财务 估值"}}], "entity": "", "code": "", "need_text": false, "reason": ""}}
 </output_format>
 
-<data_servers>
-{servers}
-</data_servers>"""
+{skills}"""
 
 
-def build_catalog() -> str:
-    """把数据服务清单拼成一行一个，供 prompt 使用。
+def _short_name(name: str) -> str:
+    """``mcp__ifind-stock__get_stock_summary`` → ``get_stock_summary``。"""
 
-    这是 skill 里最稳定的一层：10 个 server_type，不随 MCP 工具增删而变。
-    比按工具列目录短一个数量级，也不会因为工具改名而让模型选不中。
+    text = str(name or "")
+    _, sep, tail = text.rpartition("__")
+    return tail if sep else text
+
+
+def _head(name: str) -> str:
+    """取名字的第一段，用来判断 server 归哪个 skill：``ifind-stock`` → ``ifind``。"""
+
+    return re.split(r"[-_]", str(name or "").strip().lower())[0]
+
+
+def server_index(tools: Iterable[Any] | None) -> dict[str, list[str]]:
+    """注册表里每个 MCP server 提供了哪些工具。只读注册信息，不写死清单。"""
+
+    index: dict[str, list[str]] = {}
+    for tool in tools or []:
+        definition = getattr(tool, "definition", None)
+        server = str(getattr(definition, "server", "") or "").strip()
+        name = str(getattr(definition, "name", "") or "").strip()
+        if not server or not name:
+            continue
+        index.setdefault(server, []).append(_short_name(name))
+    return {key: sorted(set(value)) for key, value in sorted(index.items())}
+
+
+def _server_line(server: str, names: list[str]) -> str:
+    return f'<server name="{server}">{", ".join(names)}</server>'
+
+
+def build_skill_catalog(
+    tools: Iterable[Any] | None,
+    skill_paths: Iterable[str] | None = None,
+) -> str:
+    """拼出 ``<agent-skills>`` 提示块。
+
+    skill 描述取自注册表（与 AgentScope 的 skill 目录同源），server 与工具名取自
+    工具注册表。挂不到任何 skill 的 server 单独列在末尾，避免新增 MCP 之后模型
+    看不见它。
     """
 
-    return "\n".join(f"- {key}：{text}" for key, text in SERVERS.items())
+    from agent_service.skills.registry import get_skill_registry
+
+    servers = server_index(tools)
+    wanted = {str(item) for item in (skill_paths or []) if str(item).strip()}
+    try:
+        skills = [
+            skill
+            for skill in get_skill_registry().list()
+            if not wanted or skill.directory in wanted
+        ]
+    except Exception:  # noqa: BLE001 - 目录坏了退化成"只有 server"
+        logger.warning("skill catalog unavailable", exc_info=True)
+        skills = []
+
+    claimed: set[str] = set()
+    blocks: list[str] = ["<agent-skills>"]
+    for skill in skills:
+        head = _head(skill.name)
+        owned = [
+            (server, names)
+            for server, names in servers.items()
+            if head and _head(server) == head
+        ]
+        claimed.update(server for server, _ in owned)
+        lines = [
+            "<skill>",
+            f"<name>{skill.name}</name>",
+            f"<description>{' '.join(skill.description.split())}</description>",
+            f"<dir>{skill.directory}</dir>",
+        ]
+        if owned:
+            lines.append("<servers>")
+            lines.extend(_server_line(server, names) for server, names in owned)
+            lines.append("</servers>")
+        lines.append("</skill>")
+        blocks.append("\n".join(lines))
+
+    rest = [(server, names) for server, names in servers.items() if server not in claimed]
+    if rest:
+        blocks.append("<unassigned_servers>")
+        blocks.extend(_server_line(server, names) for server, names in rest)
+        blocks.append("</unassigned_servers>")
+
+    blocks.append("</agent-skills>")
+    return "\n".join(blocks)
 
 
 def _extract_json(text: str) -> dict[str, Any] | None:
@@ -139,24 +200,50 @@ def _extract_json(text: str) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
-def parse_plan(text: str, tools: list[Any] | None = None) -> ExecutionPlan | None:
-    """解析模型输出。一条 data server 都没命中时返回 None，交给规则兜底。"""
+def _resolve_server(value: str, known: dict[str, list[str]]) -> str:
+    """把模型给的 server 对到注册名上；允许省略前缀（``stock`` → ``ifind-stock``）。"""
+
+    key = str(value or "").strip().lower()
+    if not key:
+        return ""
+    if not known:
+        return key
+    if key in known:
+        return key
+    suffix = [item for item in known if item.endswith("-" + key) or item == key]
+    if len(suffix) == 1:
+        return suffix[0]
+    return ""
+
+
+def parse_plan(
+    text: str,
+    tools: Iterable[Any] | None = None,
+) -> ExecutionPlan | None:
+    """解析模型输出。一条取数入口都没命中时返回 None，交给调用方处理。"""
 
     data = _extract_json(text)
     if data is None:
         return None
 
+    known = server_index(tools)
     raw_calls = [item for item in (data.get("calls") or []) if isinstance(item, dict)]
     calls: list[PlanCall] = []
     for item in raw_calls[:MAX_CALLS]:
-        server = str(item.get("server") or "").strip().lower()
+        server = _resolve_server(item.get("server") or "", known)
         query = " ".join(str(item.get("query") or "").split())
-        if server not in SERVERS or not query:
+        if not server or not query:
             continue
-        calls.append(PlanCall(server=server, query=query[:200]))
+        calls.append(
+            PlanCall(
+                server=server,
+                query=query[:200],
+                skill=str(item.get("skill") or "")[:60],
+            )
+        )
 
     if raw_calls and not calls:
-        # 模型给了清单，但一类数据都对不上：清单没同步，不猜，交回规则。
+        # 模型给了清单，但一个入口都对不上：目录没同步，不猜。
         logger.warning(
             "planner servers unknown: %s",
             [item.get("server") for item in raw_calls][:5],
@@ -175,14 +262,17 @@ def parse_plan(text: str, tools: list[Any] | None = None) -> ExecutionPlan | Non
 
 async def make_plan(
     question: str,
-    tools: list[Any] | None,
+    tools: Iterable[Any] | None,
     settings: Any,
+    *,
+    skill_paths: Iterable[str] | None = None,
 ) -> ExecutionPlan | None:
-    """调模型产出一份数据需求清单；任何失败都返回 None，由调用方回退。"""
+    """调模型产出一份取数计划；任何失败都返回 None，由调用方回退。"""
 
     if not (question or "").strip():
         return None
-    if tools is not None and not tools:
+    tools = list(tools or [])
+    if not tools:
         return None
 
     messages = [
@@ -191,11 +281,12 @@ async def make_plan(
             "content": _SYSTEM_TEMPLATE.format(
                 max_calls=MAX_CALLS,
                 today=datetime.now().strftime("%Y-%m-%d"),
-                servers=build_catalog(),
+                skills=build_skill_catalog(tools, skill_paths),
             ),
         },
         {"role": "user", "content": question[:2000]},
     ]
+    logger.debug("plan prompt:\n%s", messages[0]["content"])
 
     try:
         result = await asyncio.to_thread(
@@ -210,7 +301,7 @@ async def make_plan(
             max_attempts=1,
         )
     except Exception:  # noqa: BLE001 - 规划失败不能影响主流程
-        logger.warning("planner call failed, fallback to rule router", exc_info=True)
+        logger.warning("planner call failed", exc_info=True)
         return None
 
     content = str(getattr(result, "content", "") or "")
