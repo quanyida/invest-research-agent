@@ -45,8 +45,12 @@ async def lifespan(app: FastAPI):
         batch_size=settings.embed_batch_size,
         timeout=settings.embed_timeout,
     )
-    store = MemoryStore(settings.database_url, hnsw_ef_search=settings.hnsw_ef_search)
-    await store._ensure_conn()
+    store = MemoryStore(
+        settings.database_url,
+        hnsw_ef_search=settings.hnsw_ef_search,
+        pool_size=settings.db_pool_size,
+    )
+    await store.start()
 
     _state["settings"] = settings
     _state["embedder"] = embedder

@@ -38,6 +38,7 @@ class Settings:
     embed_batch_size: int
     embed_timeout: float
     hnsw_ef_search: int
+    db_pool_size: int
 
 
 def load_settings() -> Settings:
@@ -67,4 +68,6 @@ def load_settings() -> Settings:
         embed_batch_size=int(os.environ.get("MEMSVC_EMBED_BATCH_SIZE", "16")),
         embed_timeout=float(os.environ.get("MEMSVC_EMBED_TIMEOUT", "30")),
         hnsw_ef_search=int(os.environ.get("MEMSVC_HNSW_EF_SEARCH", "100")),
+        # PG 每条连接是一个进程，池开太大会把时间浪费在进程切换上
+        db_pool_size=int(os.environ.get("MEMSVC_DB_POOL_SIZE", "5")),
     )

@@ -3,14 +3,16 @@
 
 写入走「候选 → 管理器判定 → 执行」，检索走「向量 + 关键词 → RRF 融合 → 加权排序」。
 
-仍然只维护一条异步连接（用 asyncio.Lock 串行化）。换成连接池属于工程项，
-不在这一轮改造范围内；embedding 的网络调用依旧放在锁外。
+并发交给 PostgreSQL：固定大小的连接池 + 队列分发，读操作完全并行；
+写入用事务包住「查重 → 查旧 → 插入 → 标记失效」，让 PG 看得见这四步是一体的。
+应用层不再持有任何跨请求的锁。embedding 的网络调用在调用方，不占连接。
 """
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any, Mapping, Sequence
 
@@ -147,6 +149,74 @@ _METADATA_FIELDS = (
 )
 
 
+class _ConnectionPool:
+    """固定大小的异步连接池。
+
+    不引入 psycopg_pool，只解决「一条连接不能并发使用」这一个问题。
+    取用走 asyncio.Queue，空闲连接归还即复用；连接断开时按需重建。
+    """
+
+    def __init__(self, dsn: str, size: int, ef_search: int) -> None:
+        self._dsn = dsn
+        self._size = max(1, int(size))
+        self._ef = int(ef_search)
+        self._queue: asyncio.Queue[psycopg.AsyncConnection] = asyncio.Queue()
+        self._all: list[psycopg.AsyncConnection] = []
+        self._init_lock: asyncio.Lock | None = None
+        self._ready = False
+
+    async def _new_conn(self) -> psycopg.AsyncConnection:
+        conn = await psycopg.AsyncConnection.connect(self._dsn, autocommit=True)
+        async with conn.cursor() as cur:
+            # 会话级参数：池里每条连接都必须设，否则新连接会退回默认值
+            await cur.execute(f"SET hnsw.ef_search = {self._ef}")
+        return conn
+
+    def _get_init_lock(self) -> asyncio.Lock:
+        if self._init_lock is None:
+            self._init_lock = asyncio.Lock()
+        return self._init_lock
+
+    async def start(self) -> None:
+        """预建全部连接。失败会直接抛出，让服务启动阶段就暴露问题。"""
+        if self._ready:
+            return
+        async with self._get_init_lock():
+            if self._ready:
+                return
+            for _ in range(self._size):
+                conn = await self._new_conn()
+                self._all.append(conn)
+                self._queue.put_nowait(conn)
+            self._ready = True
+        logger.info("记忆库连接池就绪：%d 条连接", self._size)
+
+    @asynccontextmanager
+    async def acquire(self):
+        await self.start()
+        conn = await self._queue.get()
+        rebuilt = False
+        try:
+            if conn.closed:
+                conn = await self._new_conn()
+                self._all.append(conn)
+                rebuilt = True
+            yield conn
+        finally:
+            self._queue.put_nowait(conn)
+        if rebuilt:
+            logger.warning("连接已断开，已重建一条")
+
+    async def close(self) -> None:
+        while not self._queue.empty():
+            self._queue.get_nowait()
+        for conn in self._all:
+            if not conn.closed:
+                await conn.close()
+        self._all.clear()
+        self._ready = False
+
+
 def to_pg_vector(vec: Sequence[float]) -> str:
     """把浮点序列转成 pgvector 的文本字面量。"""
     return "[" + ",".join(f"{float(x):.7g}" for x in vec) + "]"
@@ -171,32 +241,26 @@ def clean_metadata(metadata: Mapping[str, Any] | None) -> dict[str, Any]:
 
 
 class MemoryStore:
-    def __init__(self, dsn: str, *, hnsw_ef_search: int = 100) -> None:
-        self._dsn = dsn
-        self._ef = int(hnsw_ef_search)
-        self._conn: psycopg.AsyncConnection | None = None
-        self._lock = asyncio.Lock()
+    def __init__(
+        self,
+        dsn: str,
+        *,
+        hnsw_ef_search: int = 100,
+        pool_size: int = 5,
+    ) -> None:
+        self._pool = _ConnectionPool(dsn, pool_size, hnsw_ef_search)
 
     # ---------------- 连接管理 ----------------
 
-    async def _ensure_conn(self) -> psycopg.AsyncConnection:
-        if self._conn is not None and not self._conn.closed:
-            return self._conn
-        conn = await psycopg.AsyncConnection.connect(self._dsn, autocommit=True)
-        async with conn.cursor() as cur:
-            await cur.execute(f"SET hnsw.ef_search = {self._ef}")
-        self._conn = conn
-        logger.info("已连接记忆库")
-        return conn
+    async def start(self) -> None:
+        """预建连接池。服务启动时调用，连不上就别对外提供服务。"""
+        await self._pool.start()
 
     async def aclose(self) -> None:
-        if self._conn is not None and not self._conn.closed:
-            await self._conn.close()
-        self._conn = None
+        await self._pool.close()
 
     async def ping(self) -> bool:
-        async with self._lock:
-            conn = await self._ensure_conn()
+        async with self._pool.acquire() as conn:
             async with conn.cursor() as cur:
                 await cur.execute("SELECT 1")
                 row = await cur.fetchone()
@@ -242,86 +306,86 @@ class MemoryStore:
 
         vec = to_pg_vector(embedding)
 
-        async with self._lock:
-            conn = await self._ensure_conn()
+        async with self._pool.acquire() as conn:
+            # 四步在同一个事务里，PG 才知道「查重 → 查旧 → 插入 → 标记失效」是一体的
+            async with conn.transaction():
+                near_id: str | None = None
+                near_score: float | None = None
+                if dedupe_threshold is not None:
+                    async with conn.cursor(row_factory=dict_row) as cur:
+                        await cur.execute(
+                            _DEDUPE_SQL,
+                            {"vec": vec, "user_id": user_id, "kind": candidate.kind},
+                        )
+                        hit = await cur.fetchone()
+                    if hit:
+                        near_id = str(hit["id"])
+                        near_score = float(hit["score"])
 
-            near_id: str | None = None
-            near_score: float | None = None
-            if dedupe_threshold is not None:
+                existing: list[Mapping[str, Any]] = []
+                if conflict_policy != "append" and candidate.kind in {"viewpoint", "fact", "profile"}:
+                    async with conn.cursor(row_factory=dict_row) as cur:
+                        await cur.execute(
+                            _EXISTING_SQL,
+                            {
+                                "user_id": user_id,
+                                "kinds": [candidate.kind],
+                                "entity": candidate.entity,
+                            },
+                        )
+                        existing = list(await cur.fetchall())
+
+                decision = decide(
+                    candidate,
+                    existing,
+                    near_duplicate_id=near_id,
+                    near_duplicate_score=near_score,
+                    importance_floor=importance_floor,
+                )
+                if conflict_policy == "append" and decision.action == "supersede":
+                    decision = type(decision)("insert", "调用方要求追加")
+
+                if decision.action == "drop":
+                    return {"id": None, "action": "drop", "reason": decision.reason}
+                if decision.action == "dedupe":
+                    return {
+                        "id": decision.dedupe_id,
+                        "action": "dedupe",
+                        "reason": decision.reason,
+                        "score": near_score,
+                    }
+
                 async with conn.cursor(row_factory=dict_row) as cur:
                     await cur.execute(
-                        _DEDUPE_SQL,
-                        {"vec": vec, "user_id": user_id, "kind": candidate.kind},
-                    )
-                    hit = await cur.fetchone()
-                if hit:
-                    near_id = str(hit["id"])
-                    near_score = float(hit["score"])
-
-            existing: list[Mapping[str, Any]] = []
-            if conflict_policy != "append" and candidate.kind in {"viewpoint", "fact", "profile"}:
-                async with conn.cursor(row_factory=dict_row) as cur:
-                    await cur.execute(
-                        _EXISTING_SQL,
+                        _INSERT_SQL,
                         {
+                            "tenant_id": tenant_id,
                             "user_id": user_id,
-                            "kinds": [candidate.kind],
-                            "entity": candidate.entity,
+                            "agent_id": agent_id,
+                            "session_id": session_id,
+                            "kind": candidate.kind,
+                            "dimension": meta.get("dimension") or None,
+                            "source": candidate.source,
+                            "content": candidate.content,
+                            "vec": vec,
+                            "metadata": json.dumps(meta, ensure_ascii=False),
+                            "importance": candidate.importance,
+                            "event_time": event_time,
+                            "valid_from": valid_from,
                         },
                     )
-                    existing = list(await cur.fetchall())
+                    row = await cur.fetchone()
+                    new_id = str(row["id"])
 
-            decision = decide(
-                candidate,
-                existing,
-                near_duplicate_id=near_id,
-                near_duplicate_score=near_score,
-                importance_floor=importance_floor,
-            )
-            if conflict_policy == "append" and decision.action == "supersede":
-                decision = type(decision)("insert", "调用方要求追加")
-
-            if decision.action == "drop":
-                return {"id": None, "action": "drop", "reason": decision.reason}
-            if decision.action == "dedupe":
-                return {
-                    "id": decision.dedupe_id,
-                    "action": "dedupe",
-                    "reason": decision.reason,
-                    "score": near_score,
-                }
-
-            async with conn.cursor(row_factory=dict_row) as cur:
-                await cur.execute(
-                    _INSERT_SQL,
-                    {
-                        "tenant_id": tenant_id,
-                        "user_id": user_id,
-                        "agent_id": agent_id,
-                        "session_id": session_id,
-                        "kind": candidate.kind,
-                        "dimension": meta.get("dimension") or None,
-                        "source": candidate.source,
-                        "content": candidate.content,
-                        "vec": vec,
-                        "metadata": json.dumps(meta, ensure_ascii=False),
-                        "importance": candidate.importance,
-                        "event_time": event_time,
-                        "valid_from": valid_from,
-                    },
-                )
-                row = await cur.fetchone()
-                new_id = str(row["id"])
-
-                superseded: list[str] = []
-                if decision.action == "supersede":
-                    for old_id in decision.supersede_ids:
-                        await cur.execute(
-                            _SUPERSEDE_SQL,
-                            {"old_id": old_id, "new_id": new_id, "user_id": user_id},
-                        )
-                        if await cur.fetchone():
-                            superseded.append(old_id)
+                    superseded: list[str] = []
+                    if decision.action == "supersede":
+                        for old_id in decision.supersede_ids:
+                            await cur.execute(
+                                _SUPERSEDE_SQL,
+                                {"old_id": old_id, "new_id": new_id, "user_id": user_id},
+                            )
+                            if await cur.fetchone():
+                                superseded.append(old_id)
 
         return {
             "id": new_id,
@@ -377,8 +441,7 @@ class MemoryStore:
         }
         terms = keyword_terms(query) if (query and hybrid) else []
 
-        async with self._lock:
-            conn = await self._ensure_conn()
+        async with self._pool.acquire() as conn:
             vector_rows: list[dict[str, Any]] = []
             if embedding is not None:
                 async with conn.cursor(row_factory=dict_row) as cur:
@@ -408,8 +471,7 @@ class MemoryStore:
     async def supersede(
         self, *, old_id: str, new_id: str, user_id: str,
     ) -> bool:
-        async with self._lock:
-            conn = await self._ensure_conn()
+        async with self._pool.acquire() as conn:
             async with conn.cursor() as cur:
                 await cur.execute(
                     _SUPERSEDE_SQL,
@@ -419,8 +481,7 @@ class MemoryStore:
         return row is not None
 
     async def delete(self, *, memory_id: str, user_id: str) -> bool:
-        async with self._lock:
-            conn = await self._ensure_conn()
+        async with self._pool.acquire() as conn:
             async with conn.cursor() as cur:
                 await cur.execute(
                     _DELETE_SQL, {"id": memory_id, "user_id": user_id},
