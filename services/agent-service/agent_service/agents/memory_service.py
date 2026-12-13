@@ -239,12 +239,16 @@ class MemoryServiceMiddleware(MiddlewareBase):
         return count
 
     async def _write_turn(self, user_id: str, query: str, answer: str) -> dict[str, Any] | None:
-        """写 L1 轮次索引。
+        """登记 L1 引用（不是写入原文）。
 
-        不做摘要：原文本身就是原文，再压一遍只是有损替代品。摘要那条路
-        每 N 轮要一次额外 LLM 调用、还会把"两个请求合成一个块"，检索时
-        定位不到某一轮的原话——块表因此整个删掉。
+        原文只存 api_db.messages，记忆库只留 request_id / message_id 指针，
+        L2 抽取时由记忆服务按 request_id 回读。所以这里不再发文本：
+        ``user_text`` / ``assistant_text`` 一旦发过去，就等于把原文又抄一份，
+        抄的还是有截断的副本——检索会命中副本，引用却要回原文，两处不一致。
+
+        ``query`` / ``answer`` 保留在签名里只为调用方不改动，函数内不读取。
         """
+        del query, answer
         request_id = self._resolve_request_id()
         conversation_id = self._resolve_conversation_id()
         if not request_id or not conversation_id:
@@ -257,8 +261,6 @@ class MemoryServiceMiddleware(MiddlewareBase):
             "request_id": request_id,
             "user_id": user_id,
             "conversation_id": conversation_id,
-            "user_text": query,
-            "assistant_text": answer,
             "turn": self._resolve_turn(),
         }
         tenant_id = self._resolve_tenant_id()

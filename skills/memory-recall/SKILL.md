@@ -2,7 +2,7 @@
 name: "memory-recall"
 description: "记忆与会话历史召回。用户提到「前面/上次/之前/刚才说过」「你记得吗」「我们讨论过的」，或问题明显承接前文、回答依赖用户偏好与既往筛选条件时使用。自述条件与偏好用 memory_search，问「聊过什么」用 conversation_search，问「讨论过哪些标的」用 session_overview。"
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   author: "doubao"
   tags: ["记忆", "召回", "会话历史", "偏好", "跨轮", "上下文"]
   tools: ["mcp__memory__*", "conversation_read"]
@@ -30,7 +30,7 @@ metadata:
 
 ---
 
-## 五个工具怎么选
+## 六个工具怎么选
 
 | 要查的东西 | 工具 | 关键参数 |
 | --- | --- | --- |
@@ -39,6 +39,7 @@ metadata:
 | 「我们之前聊过什么」「前面讨论过的个股」 | `conversation_search` | `query`；默认 `scope=current`，跨会话才用 `all` |
 | 「讨论过哪些标的」「上次结论是什么」这类集合事实 | `session_overview` | 不需要参数，也不用检索 |
 | 「你原话怎么说的」「当时为什么这么判断」 | `conversation_search` → `conversation_read` | 先拿 `request_id`，再按 request_id 回读完整原文 |
+| 已给出 page_key，要看某个主题页的完整正文 | `memory_page` | `page_key`；不要凭猜的 key 调 |
 
 `session_overview` 直接给集合。**不要用 `conversation_search` 检索完自己汇总**——汇总会漏，而且更慢。
 

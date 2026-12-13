@@ -6,6 +6,7 @@ Memory Service 的抽取与 Dreaming 按 request_id 回读完整原文；
 """
 from __future__ import annotations
 
+import re
 import secrets
 import uuid
 from typing import Any
@@ -209,4 +210,106 @@ def messages_by_ids(payload: MessagesByIdsIn, request: Request) -> dict[str, Any
         }
         for row in rows
     ]
+    return {"count": len(items), "items": items}
+
+
+_TOKEN_SPLIT = re.compile(r"[^0-9A-Za-z\u4e00-\u9fff]+")
+
+
+def _tokens(query: str) -> list[str]:
+    """把问句切成检索词。整句 LIKE 几乎不可能命中，必须按词拆。"""
+    out: list[str] = []
+    for part in _TOKEN_SPLIT.split(query or ""):
+        part = part.strip()
+        if len(part) >= 2 and part not in out:
+            out.append(part)
+    return out[:8]
+
+
+def _like_pattern(token: str) -> str:
+    escaped = token.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+def _snippet(content: str, tokens: list[str], width: int = 80) -> str:
+    body = content or ""
+    low = body.lower()
+    hits = [low.find(t.lower()) for t in tokens]
+    hits = [h for h in hits if h >= 0]
+    if not hits:
+        return body[:width]
+    pos = min(hits)
+    start = max(0, pos - width // 3)
+    prefix = "…" if start else ""
+    suffix = "…" if start + width < len(body) else ""
+    return prefix + body[start:start + width] + suffix
+
+
+class MessagesSearchIn(BaseModel):
+    query: str = Field(..., min_length=1, max_length=500)
+    conversation_id: uuid.UUID | None = None
+    limit: int = Field(20, ge=1, le=100)
+
+
+@router.post("/messages/search")
+def messages_search(payload: MessagesSearchIn, request: Request) -> dict[str, Any]:
+    """会话历史全文检索。
+
+    记忆库只留引用，正文在这里。按词 OR 命中，再按命中词数与时间排在
+    Python 侧做一次细排；返回 request_id，调用方要全文再走 by-ids。
+    """
+    tenant_id, user_id = _scope(request)
+    tokens = _tokens(payload.query)
+    if not tokens:
+        return {"count": 0, "items": []}
+
+    patterns = [_like_pattern(t) for t in tokens]
+    clauses = " or ".join(
+        f"content ilike :p{i} escape '\\'" for i in range(len(patterns))
+    )
+    params: dict[str, Any] = {f"p{i}": patterns[i] for i in range(len(patterns))}
+    params["limit"] = min(MAX_LIMIT, max(1, int(payload.limit)) * 4)
+    scope_clause = ""
+    if payload.conversation_id is not None:
+        scope_clause = " and conversation_id = cast(:conversation_id as uuid)"
+        params["conversation_id"] = str(payload.conversation_id)
+
+    with tenant_scope(tenant_id, user_id) as db:
+        rows = db.execute(
+            text(
+                "select id, request_id, role, content, meta, created_at"
+                "  from messages"
+                " where (" + clauses + ")"
+                + scope_clause +
+                "   and role in ('user', 'assistant')"
+                "   and status in ('done', 'degraded')"
+                "   and request_id is not null"
+                " order by created_at desc"
+                " limit :limit"
+            ),
+            params,
+        ).mappings().all()
+
+    low_tokens = [t.lower() for t in tokens]
+    ranked: list[tuple[int, Any, dict[str, Any]]] = []
+    for row in rows:
+        body = str(row["content"] or "")
+        low = body.lower()
+        hit_count = sum(1 for t in low_tokens if t in low)
+        ranked.append((hit_count, row["created_at"], row))
+    ranked.sort(key=lambda item: (item[0], item[1]), reverse=True)
+
+    items: list[dict[str, Any]] = []
+    for hit_count, _, row in ranked[: int(payload.limit)]:
+        body = str(row["content"] or "")
+        items.append(
+            {
+                "request_id": str(row["request_id"]),
+                "role": str(row["role"]),
+                "turn": _turn_of(row["meta"]),
+                "snippet": _snippet(body, tokens),
+                "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+                "matched_terms": hit_count,
+            }
+        )
     return {"count": len(items), "items": items}

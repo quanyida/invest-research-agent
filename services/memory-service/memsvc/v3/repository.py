@@ -461,6 +461,42 @@ class MemoryV3Repository:
                   ORDER BY d.created_at DESC LIMIT %s""",(user_id,tenant_id,tenant_id,max(1,int(limit))))
                 return [dict(r) for r in await cur.fetchall()]
 
+    async def conversation_overview(self, *, user_id: str, tenant_id: str | None,
+                                    conversation_id: str) -> dict[str,Any]:
+        """会话集合事实：轮次数、讨论过的标的、最近一条结论。
+
+        全部来自 V3：轮次用 ``transcript_refs``，标的与结论用 ``memory_items_v3``。
+        不依赖已删除的 V2 表。
+        """
+        async with self.store._pool.acquire() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute("""SELECT count(*) AS turn_count, max(created_at) AS last_turn_at
+                  FROM transcript_refs
+                  WHERE user_id=%s AND conversation_id=%s AND tenant_id IS NOT DISTINCT FROM %s::text""",
+                  (user_id,conversation_id,tenant_id))
+                counts = dict(await cur.fetchone() or {})
+                await cur.execute("""SELECT subject, max(dimension) AS dimension, count(*) AS note_count
+                  FROM memory_items_v3
+                  WHERE user_id=%s AND conversation_id=%s AND status='active'
+                    AND tenant_id IS NOT DISTINCT FROM %s::text AND coalesce(subject,'') <> ''
+                  GROUP BY subject ORDER BY count(*) DESC, subject LIMIT 40""",
+                  (user_id,conversation_id,tenant_id))
+                subjects = [dict(r) for r in await cur.fetchall()]
+                await cur.execute("""SELECT memory_type, subject, content, created_at
+                  FROM memory_items_v3
+                  WHERE user_id=%s AND conversation_id=%s AND status='active'
+                    AND tenant_id IS NOT DISTINCT FROM %s::text
+                    AND memory_type IN ('episode','research_conclusion','hypothesis')
+                  ORDER BY created_at DESC LIMIT 1""",
+                  (user_id,conversation_id,tenant_id))
+                conclusion = await cur.fetchone()
+        return {
+            "turn_count": int(counts.get("turn_count") or 0),
+            "last_turn_at": counts.get("last_turn_at"),
+            "topics": subjects,
+            "last_conclusion": dict(conclusion) if conclusion else None,
+        }
+
     async def add_knowledge_edges(self, *, user_id: str, tenant_id: str | None,
                                   from_node_key: str, edges: list[dict[str,Any]]) -> int:
         count=0

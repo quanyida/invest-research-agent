@@ -1,172 +1,179 @@
--- 记忆服务表结构 v2（四层：transcript 索引 / notes / 页 / 注入层由代码合成）
--- 依赖：pgvector 0.8.x、pg_trgm（均为 CREATE EXTENSION 自带）
--- 目标库：memory
---
--- 设计依据：Anthropic《The components of agent memory》(2026-11-06)
---   L1 = transcript 的检索索引，原文仍在 api_db.messages，这里只存截断副本 + 指针
---   L2 = notes，只有模型判断"不写下来就会消失"的内容才落到这里
---   L3 = 页，dreaming 跨会话整理出的当前状态，不是 wiki（不建链接图）
---   L4 = 不落表，/context 每次按预算从 L2、L3 现拼，保持小
---
--- 幂等：可重复执行。彻底重建请先跑 sql/reset.sql。
-
+-- Memory V3 建库脚本：全新建库只需要跑这一个文件。
+-- V2 遗留的七张表（mem_turns / memories / memory_pages / memory_page_events /
+-- pending_jobs / dream_state / session_blocks）已废弃并从库中删除，这里只建 V3 的十张表。
+-- 安全可重复执行（全部 IF NOT EXISTS）。
 CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
--- ---------------------------------------------------------------- L1 事件日志
--- 一行 = 一轮对话。原文的权威副本在 api_db，这里存截断副本供检索，
--- 命中后用 request_id 回 api-service 取全文（conversation_read）。
--- 不存 tickers 列：按标的过滤走 memories.topic 或 memory_pages，不在这里做语义固化。
-
-CREATE TABLE IF NOT EXISTS mem_turns (
-    request_id      uuid PRIMARY KEY,
-    tenant_id       text,
-    user_id         text        NOT NULL,
-    conversation_id text        NOT NULL,
-    turn            integer     NOT NULL DEFAULT 0,
-    user_text       text        NOT NULL,
-    assistant_text  text        NOT NULL DEFAULT '',
-    message_ids     uuid[]      NOT NULL DEFAULT '{}',
-    embedding       vector(1024),
-    created_at      timestamptz NOT NULL DEFAULT now()
+CREATE TABLE IF NOT EXISTS memory_v3_schema_version (
+  version integer PRIMARY KEY,
+  applied_at timestamptz NOT NULL DEFAULT now()
 );
 
-COMMENT ON TABLE mem_turns IS 'L1：轮次级 transcript 索引，原文在 api_db，靠 request_id 回读';
-COMMENT ON COLUMN mem_turns.user_text IS '用户原话，超长截断尾部；截断不影响回读原文';
-COMMENT ON COLUMN mem_turns.assistant_text IS '回答前段截断，只用于检索，不用于引用';
+-- L1: references only. api_db.messages remains the sole transcript source of truth.
+CREATE TABLE IF NOT EXISTS transcript_refs (
+  request_id uuid PRIMARY KEY,
+  user_id text NOT NULL,
+  tenant_id text,
+  conversation_id text NOT NULL,
+  turn integer NOT NULL DEFAULT 0,
+  user_message_id uuid,
+  assistant_message_id uuid,
+  source_service text NOT NULL DEFAULT 'api-service',
+  source_version bigint,
+  content_hash text,
+  indexed_at timestamptz NOT NULL DEFAULT now(),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_transcript_refs_user_conv ON transcript_refs(user_id, conversation_id, turn DESC);
+CREATE INDEX IF NOT EXISTS ix_transcript_refs_tenant ON transcript_refs(tenant_id, user_id);
 
-CREATE INDEX IF NOT EXISTS idx_turns_user_time
-    ON mem_turns (user_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_turns_user_conv
-    ON mem_turns (user_id, conversation_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_turns_user_text_trgm
-    ON mem_turns USING gin (user_text gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS idx_turns_embedding
-    ON mem_turns USING hnsw (embedding vector_cosine_ops)
-    WITH (m = 16, ef_construction = 64);
+-- L2: immutable memory versions. A correction inserts a new row and supersedes the previous row.
+CREATE TABLE IF NOT EXISTS memory_items_v3 (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  logical_key text NOT NULL,
+  version integer NOT NULL DEFAULT 1,
+  user_id text NOT NULL,
+  tenant_id text,
+  conversation_id text,
+  memory_type text NOT NULL CHECK (memory_type IN ('user_profile','investment_preference','user_viewpoint','research_conclusion','hypothesis','episode','fact')),
+  subject text NOT NULL DEFAULT '',
+  dimension text NOT NULL DEFAULT '',
+  stance text NOT NULL DEFAULT '',
+  content text NOT NULL,
+  confidence real NOT NULL DEFAULT 0.8 CHECK (confidence >= 0 AND confidence <= 1),
+  source_kind text NOT NULL DEFAULT 'user_explicit',
+  source_request uuid,
+  evidence jsonb NOT NULL DEFAULT '[]'::jsonb,
+  valid_from timestamptz NOT NULL DEFAULT now(),
+  valid_until timestamptz,
+  supersedes_id uuid REFERENCES memory_items_v3(id),
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','superseded','retracted','disputed')),
+  embedding vector(1024),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(user_id, logical_key, version)
+);
+CREATE INDEX IF NOT EXISTS ix_memv3_user_active ON memory_items_v3(user_id, memory_type, created_at DESC) WHERE status='active';
+CREATE INDEX IF NOT EXISTS ix_memv3_subject ON memory_items_v3(user_id, subject, dimension) WHERE status='active';
+CREATE INDEX IF NOT EXISTS ix_memv3_content_trgm ON memory_items_v3 USING gin(content gin_trgm_ops) WHERE status='active';
+CREATE INDEX IF NOT EXISTS ix_memv3_embedding ON memory_items_v3 USING hnsw(embedding vector_cosine_ops) WITH (m=16, ef_construction=64);
 
--- ---------------------------------------------------------------- L2 notes
--- 一列 = 一件事，不再用 jsonb 装三件事。
--- topic      归一化锚点（NVDA / 光模块 / 筛选条件），空串表示没有锚点
--- dimension  观点维度，与 topic 一起构成"同一件事"的判定键
--- stance     方向：bullish/bearish/neutral，空串表示不是观点
--- reason     为什么记（判定的依据），dreaming 靠它判真伪
--- source_request 指向 mem_turns.request_id，故意不建外键：允许指针悬空
+-- Immutable audit stream: every create/correct/retire is reconstructable.
+CREATE TABLE IF NOT EXISTS memory_events_v3 (
+  event_id bigserial PRIMARY KEY,
+  event_key text NOT NULL UNIQUE,
+  user_id text NOT NULL,
+  tenant_id text,
+  item_id uuid REFERENCES memory_items_v3(id),
+  event_type text NOT NULL CHECK (event_type IN ('created','superseded','retracted','verified','disputed','linked','dream_completed')),
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_mem_events_user_id ON memory_events_v3(user_id,event_id);
 
-CREATE TABLE IF NOT EXISTS memories (
-    id              uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id         text        NOT NULL,
-    tenant_id       text,
-    conversation_id text,
-    kind            text        NOT NULL DEFAULT 'episode'
-                    CHECK (kind IN ('profile', 'viewpoint', 'fact', 'episode')),
-    topic           text        NOT NULL DEFAULT '',
-    dimension       text        NOT NULL DEFAULT '',
-    stance          text        NOT NULL DEFAULT '',
-    content         text        NOT NULL,
-    reason          text        NOT NULL DEFAULT '',
-    source          text        NOT NULL DEFAULT 'user_explicit',
-    event_time      timestamptz,
-    valid_from      timestamptz NOT NULL DEFAULT now(),
-    valid_until     timestamptz,
-    superseded_by   uuid        REFERENCES memories (id) ON DELETE SET NULL,
-    source_request  uuid,
-    embedding       vector(1024) NOT NULL,
-    created_at      timestamptz NOT NULL DEFAULT now(),
-    updated_at      timestamptz NOT NULL DEFAULT now()
+-- L3: wiki-like representation. Documents are versioned; nodes and edges are stable identities.
+CREATE TABLE IF NOT EXISTS knowledge_nodes_v3 (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id text NOT NULL,
+  tenant_id text,
+  node_key text NOT NULL,
+  node_type text NOT NULL CHECK (node_type IN ('stock','industry','theme','strategy','profile','concept','portfolio')),
+  title text NOT NULL,
+  aliases text[] NOT NULL DEFAULT '{}',
+  properties jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(user_id,node_key)
+);
+CREATE TABLE IF NOT EXISTS knowledge_edges_v3 (
+  id bigserial PRIMARY KEY,
+  user_id text NOT NULL,
+  tenant_id text,
+  from_node uuid NOT NULL REFERENCES knowledge_nodes_v3(id) ON DELETE CASCADE,
+  to_node uuid NOT NULL REFERENCES knowledge_nodes_v3(id) ON DELETE CASCADE,
+  relation text NOT NULL,
+  confidence real NOT NULL DEFAULT 0.8 CHECK(confidence>=0 AND confidence<=1),
+  evidence jsonb NOT NULL DEFAULT '[]'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(from_node,to_node,relation)
+);
+CREATE TABLE IF NOT EXISTS knowledge_documents_v3 (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id text NOT NULL,
+  tenant_id text,
+  node_id uuid NOT NULL REFERENCES knowledge_nodes_v3(id) ON DELETE CASCADE,
+  version integer NOT NULL,
+  title text NOT NULL,
+  body text NOT NULL,
+  summary text NOT NULL DEFAULT '',
+  evidence jsonb NOT NULL DEFAULT '[]'::jsonb,
+  embedding vector(1024),
+  source_batch_key text,
+  is_current boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(node_id,version)
+);
+ALTER TABLE knowledge_documents_v3 ADD COLUMN IF NOT EXISTS source_batch_key text;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_knowdoc_node_batch ON knowledge_documents_v3(node_id,source_batch_key) WHERE source_batch_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_knowdoc_user_current ON knowledge_documents_v3(user_id,node_id) WHERE is_current;
+CREATE INDEX IF NOT EXISTS ix_knowdoc_body_trgm ON knowledge_documents_v3 USING gin(body gin_trgm_ops) WHERE is_current;
+CREATE INDEX IF NOT EXISTS ix_knowdoc_embedding ON knowledge_documents_v3 USING hnsw(embedding vector_cosine_ops) WITH(m=16,ef_construction=64);
+CREATE TABLE IF NOT EXISTS knowledge_evidence_v3 (
+  id bigserial PRIMARY KEY,
+  document_id uuid NOT NULL REFERENCES knowledge_documents_v3(id) ON DELETE CASCADE,
+  memory_item_id uuid REFERENCES memory_items_v3(id),
+  request_id uuid,
+  evidence_role text NOT NULL DEFAULT 'supports',
+  excerpt text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(document_id,memory_item_id,request_id,evidence_role)
 );
 
-COMMENT ON TABLE memories IS 'L2：notes，原子事实/观点/偏好，每条自带主语';
-COMMENT ON COLUMN memories.topic IS '归一化锚点，用于"同一件事"的合并与精确过滤';
-COMMENT ON COLUMN memories.dimension IS 'viewpoint 的维度：fundamental/valuation/buy_intent/horizon/risk';
-COMMENT ON COLUMN memories.reason IS '为什么记；dreaming 对照原文时用它判断这条是否还成立';
-COMMENT ON COLUMN memories.valid_until IS '非空表示已被取代，检索时过滤';
+-- Durable work queue: leases, idempotency, bounded retries and a dead-letter state.
+CREATE TABLE IF NOT EXISTS knowledge_events_v3 (
+  event_id bigserial PRIMARY KEY,
+  event_key text NOT NULL UNIQUE,
+  user_id text NOT NULL,
+  tenant_id text,
+  node_id uuid NOT NULL REFERENCES knowledge_nodes_v3(id) ON DELETE CASCADE,
+  event_type text NOT NULL CHECK (event_type IN ('published','updated','archived')),
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_knowledge_events_user ON knowledge_events_v3(user_id,event_id);
 
-CREATE INDEX IF NOT EXISTS idx_mem_active
-    ON memories (user_id, kind, created_at DESC)
-    WHERE valid_until IS NULL;
-CREATE INDEX IF NOT EXISTS idx_mem_topic
-    ON memories (user_id, kind, topic, dimension)
-    WHERE valid_until IS NULL;
-CREATE INDEX IF NOT EXISTS idx_mem_content_trgm
-    ON memories USING gin (content gin_trgm_ops)
-    WHERE valid_until IS NULL;
-CREATE INDEX IF NOT EXISTS idx_mem_embedding
-    ON memories USING hnsw (embedding vector_cosine_ops)
-    WITH (m = 16, ef_construction = 64);
+CREATE TABLE IF NOT EXISTS memory_jobs_v3 (
+  id bigserial PRIMARY KEY,
+  job_type text NOT NULL,
+  idempotency_key text NOT NULL UNIQUE,
+  user_id text NOT NULL,
+  tenant_id text,
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','running','done','dead')),
+  attempts integer NOT NULL DEFAULT 0,
+  max_attempts integer NOT NULL DEFAULT 8,
+  available_at timestamptz NOT NULL DEFAULT now(),
+  locked_until timestamptz,
+  locked_by text,
+  checkpoint jsonb NOT NULL DEFAULT '{}'::jsonb,
+  last_error text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_memjobs_due ON memory_jobs_v3(available_at,id) WHERE status='pending';
+CREATE INDEX IF NOT EXISTS ix_memjobs_lease ON memory_jobs_v3(locked_until) WHERE status='running';
+CREATE UNIQUE INDEX IF NOT EXISTS uq_memjobs_one_dream_per_user
+  ON memory_jobs_v3(user_id) WHERE job_type IN ('dream_candidate','dream_reconcile') AND status IN ('pending','running');
 
--- ---------------------------------------------------------------- L3 页
--- 一个页 = 一个主题的"当前状态"。dreaming 重写 body，不追加。
--- 不建页间链接：文章里的 wiki 在纯文本语料上会长成原文的 1.77 倍，
--- 而我们没有模型可点开的导航工具，链接只是死指针。
-
-CREATE TABLE IF NOT EXISTS memory_pages (
-    id               bigserial   PRIMARY KEY,
-    user_id          text        NOT NULL,
-    page_key         text        NOT NULL,
-    page_type        text        NOT NULL DEFAULT 'topic'
-                     CHECK (page_type IN ('stock', 'theme', 'strategy', 'profile')),
-    title            text        NOT NULL,
-    body             text        NOT NULL DEFAULT '',
-    meta             jsonb       NOT NULL DEFAULT '{}'::jsonb,
-    memory_count     integer     NOT NULL DEFAULT 0,
-    version          integer     NOT NULL DEFAULT 1,
-    last_dreamed_at  timestamptz,
-    created_at       timestamptz NOT NULL DEFAULT now(),
-    updated_at       timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT uq_memory_page UNIQUE (user_id, page_key)
+-- Dreaming consumes monotonic event IDs, never timestamp watermarks.
+CREATE TABLE IF NOT EXISTS dreaming_cursors_v3 (
+  user_id text PRIMARY KEY,
+  last_event_id bigint NOT NULL DEFAULT 0,
+  last_run_at timestamptz,
+  last_success_at timestamptz,
+  status text NOT NULL DEFAULT 'idle',
+  last_error text,
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-COMMENT ON TABLE memory_pages IS 'L3：主题页，dreaming 维护的当前状态，注入层只引用标题与 key';
-COMMENT ON COLUMN memory_pages.meta IS '轻量附加信息（stance/来源计数等），不建索引、不做过滤键';
-
--- 事件流：页的每次变更记一行，便于回答"什么时候改的、因为哪条记忆"
-CREATE TABLE IF NOT EXISTS memory_page_events (
-    id          bigserial   PRIMARY KEY,
-    page_id     bigint      NOT NULL REFERENCES memory_pages (id) ON DELETE CASCADE,
-    request_id  uuid,
-    memory_id   uuid,
-    delta       text        NOT NULL,
-    created_at  timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS idx_page_events_page
-    ON memory_page_events (page_id, created_at DESC);
-
--- ---------------------------------------------------------------- 作业与断点
--- 进程内 create_task 一重启就没，写入排队走这张表。
-
-CREATE TABLE IF NOT EXISTS pending_jobs (
-    id          bigserial   PRIMARY KEY,
-    job_type    text        NOT NULL,
-    user_id     text,
-    payload     jsonb       NOT NULL DEFAULT '{}'::jsonb,
-    status      text        NOT NULL DEFAULT 'pending'
-                CHECK (status IN ('pending', 'running', 'done', 'failed')),
-    attempts    integer     NOT NULL DEFAULT 0,
-    next_run_at timestamptz NOT NULL DEFAULT now(),
-    last_error  text,
-    created_at  timestamptz NOT NULL DEFAULT now(),
-    updated_at  timestamptz NOT NULL DEFAULT now()
-);
-
--- 同一 request 的同类作业只能有一条在途：注意这是独立索引，
--- 表约束里不合法（payload->>'request_id' 是表达式，不是列）
-CREATE UNIQUE INDEX IF NOT EXISTS uq_pending_job
-    ON pending_jobs (job_type, (payload ->> 'request_id'))
-    WHERE status IN ('pending', 'running') AND payload ? 'request_id';
-
-CREATE INDEX IF NOT EXISTS idx_pending_due
-    ON pending_jobs (next_run_at)
-    WHERE status = 'pending';
-
-CREATE TABLE IF NOT EXISTS dream_state (
-    user_id        text        PRIMARY KEY,
-    last_dream_at  timestamptz,
-    last_turn_at   timestamptz,
-    last_memory_at timestamptz,
-    runs           integer     NOT NULL DEFAULT 0,
-    notes          text
-);
-
-COMMENT ON TABLE dream_state IS 'dreaming 断点：按时间水位续跑，不用 id 列表';
+INSERT INTO memory_v3_schema_version(version) VALUES (3) ON CONFLICT DO NOTHING;

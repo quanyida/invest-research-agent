@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""记忆服务 HTTP 契约测试：请求字段是否真的透传到 store。
+"""记忆服务 HTTP 契约测试：V3 之后只剩"登记引用 + 排抽取"。
 
-不连库、不调 embedding 服务——用假 store / 假 embedder 替换 ``memsvc.main._state``。
+不连库、不调 embedding 服务——用假 store / 假 v3 替换 ``memsvc.main._state``。
 生命周期钩子不跑（不进入 TestClient 的上下文管理器），所以不会真的建连。
 """
 from __future__ import annotations
@@ -19,118 +19,94 @@ if str(MEM_DIR) not in sys.path:
 from memsvc import main as mem_main  # noqa: E402
 
 
-class FakeEmbedder:
-    async def embed_one(self, text: str) -> list[float]:
-        return [0.1] * 8
-
-    async def embed(self, texts):
-        return [[0.1] * 8 for _ in texts]
-
-
 class FakeStore:
-    def __init__(self) -> None:
-        self.add_calls: list[dict] = []
-        self.search_calls: list[dict] = []
-        self.actions = ["insert", "supersede", "dedupe", "drop"]
-
-    async def add(self, **kwargs):
-        self.add_calls.append(kwargs)
-        action = self.actions.pop(0) if self.actions else "insert"
-        return {"id": f"id-{len(self.add_calls)}", "action": action, "reason": "fake"}
-
-    async def search(self, **kwargs):
-        self.search_calls.append(kwargs)
-        return [{"id": "m1", "content": "用户看好英伟达", "score": 0.9}]
-
     async def ping(self) -> bool:
         return True
+
+    async def stats(self) -> dict[str, int]:
+        return {"transcript_refs": 1, "memory_items_v3": 1}
+
+
+class FakeV3:
+    def __init__(self) -> None:
+        self.refs: list[dict] = []
+        self.jobs: list[dict] = []
+
+    async def add_transcript_ref(self, **kwargs):
+        self.refs.append(kwargs)
+        return {"ok": True}
+
+    async def enqueue(self, **kwargs) -> int:
+        self.jobs.append(dict(kwargs))
+        return 1
+
+    async def stats(self) -> dict[str, int]:
+        return {"memory_items_v3": 1}
 
 
 class FakeSettings:
     embedding_model = "fake"
     embedding_dim = 8
+    dream_enabled = True
+    api_service_url = "http://127.0.0.1:8000"
+    api_internal_token = "t"
 
 
-def _client(store: FakeStore) -> TestClient:
-    mem_main._state["store"] = store
-    mem_main._state["embedder"] = FakeEmbedder()
+def _client() -> tuple[TestClient, FakeV3]:
+    v3 = FakeV3()
+    mem_main._state["store"] = FakeStore()
+    mem_main._state["v3"] = v3
     mem_main._state["settings"] = FakeSettings()
-    return TestClient(mem_main.app)
+    mem_main._state["embedder"] = None
+    mem_main._state["llm"] = None
+    return TestClient(mem_main.app), v3
 
 
-def test_add_passes_new_contract_fields():
-    store = FakeStore()
-    client = _client(store)
+def test_turn_registers_reference_only():
+    client, v3 = _client()
     resp = client.post(
-        "/memories",
+        "/turns",
         json={
+            "request_id": "req-1",
             "user_id": "u1",
             "tenant_id": "t1",
-            "content": "用户看好英伟达未来两年",
-            "kind": "viewpoint",
-            "dimension": "horizon",
-            "source": "user_explicit",
-            "metadata": {"ticker": "NVDA", "dimension": "horizon", "sentiment": "bullish"},
-            "importance": 0.8,
-            "event_time": "2026-12-08T00:00:00+08:00",
+            "conversation_id": "c1",
+            "turn": 3,
+            # 旧调用方仍可能发文本，服务端不采用、不落库
+            "user_text": "原文",
+            "assistant_text": "回答",
         },
-    )
-    assert resp.status_code == 200
-    call = store.add_calls[0]
-    assert call["tenant_id"] == "t1"
-    assert call["dimension"] == "horizon"
-    assert call["source"] == "user_explicit"
-    assert call["metadata"]["ticker"] == "NVDA"
-    assert call["event_time"] is not None
-    assert call["conflict_policy"] == "auto"
-
-
-def test_batch_reports_each_action():
-    store = FakeStore()
-    client = _client(store)
-    resp = client.post(
-        "/memories/batch",
-        json={"items": [{"user_id": "u1", "content": f"记忆{i}"} for i in range(4)]},
     )
     assert resp.status_code == 200
     body = resp.json()
-    assert body["total"] == 4
-    assert body["inserted"] == 1
-    assert body["superseded"] == 1
-    assert body["deduped"] == 1
-    assert body["dropped"] == 1
+    assert body["l1_reference_written"] is True
+    assert body["extraction_job_id"] == 1
+
+    ref = v3.refs[0]
+    assert ref["request_id"] == "req-1"
+    assert ref["tenant_id"] == "t1"
+    assert "user_text" not in ref and "assistant_text" not in ref
+
+    job = v3.jobs[0]
+    assert job["job_type"] == "memory_extract"
+    assert job["payload"] == {"request_id": "req-1"}
 
 
-def test_search_passes_filters_and_query_text():
-    store = FakeStore()
-    client = _client(store)
+def test_turn_requires_tenant():
+    client, _ = _client()
     resp = client.post(
-        "/search",
-        json={
-            "user_id": "u1",
-            "tenant_id": "t1",
-            "query": "688981 怎么看",
-            "top_k": 7,
-            "kinds": ["viewpoint"],
-            "ticker": "688981",
-            "source": "user_explicit",
-            "time_from": "2026-01-01T00:00:00+08:00",
-            "over_fetch": 4,
-        },
+        "/turns",
+        json={"request_id": "req-2", "user_id": "u1", "conversation_id": "c1"},
     )
-    assert resp.status_code == 200
-    assert resp.json()["count"] == 1
-    call = store.search_calls[0]
-    assert call["query"] == "688981 怎么看"
-    assert call["ticker"] == "688981"
-    assert call["tenant_id"] == "t1"
-    assert call["kinds"] == ["viewpoint"]
-    assert call["over_fetch"] == 4
-    assert call["top_k"] == 7
+    assert resp.status_code == 422
 
 
-def test_health_reports_model_and_ping():
-    store = FakeStore()
-    client = _client(store)
+def test_health_reports_l1_reader_and_tables():
+    client, _ = _client()
     body = client.get("/health").json()
-    assert body == {"ok": True, "model": "fake", "dim": 8}
+    assert body["ok"] is True
+    assert body["model"] == "fake"
+    assert body["dim"] == 8
+    assert body["l1_reader_configured"] is True
+    assert "transcript_refs" in body["tables"]
+    assert body["memory_v3_stats"]["memory_items_v3"] == 1

@@ -1,5 +1,7 @@
 -- One-time, idempotent data migration from V2 tables to V3.
 -- Run after 003_memory_v3.sql and after taking a database backup.
+-- 必须在 005_drop_legacy_v2_tables.sql 之前执行：005 会删掉这里读的 V2 表。
+-- 已在 2026-12-13 执行完毕，历史库无需重跑。
 
 -- L1: retain stable pointers to API Service source messages. No transcript body is copied here.
 INSERT INTO transcript_refs(request_id,user_id,tenant_id,conversation_id,turn,user_message_id,assistant_message_id,indexed_at)

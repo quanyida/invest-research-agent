@@ -195,3 +195,35 @@ MEMSVC_API_INTERNAL_TOKEN=<与 API Service 内部认证一致的 token>
 - `memory_extract` 必然先失败一次：agent 在 `on_reply` 就提交 L1，此时助手消息还没写进 API DB，作业要等退避重试才成功（实测 attempts=2）。可在 enqueue 时给初始 `available_at = now + 8s`，或让 agent 在 persist 确认后再提交。
 - `hybrid_search` / `search_knowledge` 的关键词分支用整句 `ILIKE '%query%'`，长查询基本不命中，实际召回全靠向量；embedding 一挂就全空。
 - `_v3_job_worker` 单进程串行，dream（60–90 秒）会阻塞 extract。
+
+## 12. 删除 V2 遗留表（2026-12-14）
+
+V2 表在 V3 上线后仍被部分读取路径依赖（`session_overview` 读冻结的 `memories`、`conversation_search` 读截断的 `mem_turns`），导致同一问题两套答案。12-14 一次性删除七张表并清理全部引用代码。
+
+被删与替换：
+
+| 删掉 | 换成 |
+|---|---|
+| `mem_turns` | `transcript_refs`（只留指针，原文回 API 库读） |
+| `memories` | `memory_items_v3`（`logical_key + version` 追加式） |
+| `memory_pages` | `knowledge_nodes_v3` + `knowledge_documents_v3` |
+| `memory_page_events` | `knowledge_events_v3` |
+| `pending_jobs` | `memory_jobs_v3` |
+| `dream_state` | `dreaming_cursors_v3`（event_id 游标） |
+| `session_blocks` | V1 残留，代码早已无引用 |
+
+代码侧改动：
+
+1. `store.py` 从 1093 行压到 190 行：只剩连接池、`ping`、V3 `stats`，旧的 `add/search/get_page/list_pages/search_turns/_merge` 全部随表删除。
+2. `main.py` 从 676 行压到 370 行：删掉 `/memories`、`/memories/batch`、`/memories/{id}/supersede`、`DELETE /memories/{id}`、`/pages`、`/search`、`/turns/search`、`/context`、`/tools/conversations/{id}/overview`、`/dream`；`/turns` 只写引用并排 `memory_extract`；`TurnIn` 里的 `user_text` / `assistant_text` 保留为兼容字段但不再落库。
+3. `dream.py`（V2 dreaming，含 `MIN_NOTES=5` 与 IDLE 3h 那套参数互锁）整个删除，dreaming 只走 `v3/dreaming.py`。
+4. MCP 六个工具：`conversation_search` 不再查记忆库，改调 API Service 新增的 `POST /internal/v1/messages/search`（按词 ILIKE 命中 + 命中词数细排）；新增 `conversation_read`（按 `request_id` 调 `/messages/by-ids` 回原文），原来文档里引用但不存在；`session_overview` 改走 `v3.conversation_overview()`；`memory_page` 去掉 V2 回落。
+5. `schema.sql` 直接就是 V3 建表；`reset.sql` 先 DROP V3 再重建；新增 `migrations/005_drop_legacy_v2_tables.sql`。
+
+删除前做了整库备份：`.pg/backup_memory_pre_v2drop.sql`（793 KB，含六张旧表的 COPY 数据）。
+
+验证：`\dt` 只剩 11 张 V3 表；`/health` 的 `l1_reader_configured=true`；MCP 六工具逐个实测拿到数据（`conversation_search` 命中「记一下我的筛选口径…」原文，`conversation_read` 回读完整一问一答，`session_overview` 返回 15 轮 / 3 个主题 / 上次结论）；`conversation_overview()` 在真实会话上返回 15 轮、300866.SZ 等主题；真实聊天事件流仍含 `memory_context` 且 `transcript_refs` 从 26 增至 27；单测 30 项通过（`test_memory_service_api.py` 已按新契约重写，`test_memory_service_v2.py` 删除）。
+
+新增遗留：
+
+- `memory_extract` 仍会先失败一次（见上一节），删表不影响该问题，但删掉 `mem_turns` 后这个「等原文落库再抽」的等待变得更容易复现。
