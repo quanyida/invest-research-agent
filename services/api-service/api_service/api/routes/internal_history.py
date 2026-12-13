@@ -1,8 +1,8 @@
-"""API Service 内部历史导出接口。
+"""API Service 内部只读历史导出接口。
 
-Agent 只在记忆初始化/重建时按需调用；正常对话不经过这里。
-鉴权复用与 Agent Service 相同的内部令牌，但实现留在 API 侧，
-避免 API 导入 Agent 业务模块。
+Memory Service 的抽取与 Dreaming 按 request_id 回读完整原文；
+正常聊天请求不经过这里。鉴权复用 Agent Service 内部令牌，
+接口和数据访问仍由 API Service 自己拥有。
 """
 from __future__ import annotations
 
@@ -166,8 +166,8 @@ def conversation_history(
 def messages_by_ids(payload: MessagesByIdsIn, request: Request) -> dict[str, Any]:
     """按 id 批量取会话原文。
 
-    两条入口各有来源：``message_ids`` 是会话块里存的 id，
-    ``request_ids`` 是 ``memories.episode_id`` 存的"一轮请求"id。
+    两条入口各有来源：``message_ids`` 是轮次索引里的 message id，
+    ``request_ids`` 是 V3 transcript_refs / memory_items_v3.source_request 的一轮请求 id。
     少了这个接口，模型拿到 message_ids 也只能看 200 字摘要，
     "用户追问原话"就没法核验。
     """
@@ -205,6 +205,7 @@ def messages_by_ids(payload: MessagesByIdsIn, request: Request) -> dict[str, Any
             "content": str(row["content"] or ""),
             "turn": _turn_of(row["meta"]),
             "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+            "request_id": str(row["request_id"]) if row.get("request_id") else None,
         }
         for row in rows
     ]

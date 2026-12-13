@@ -106,15 +106,9 @@ class Settings:
     event_purge_interval_seconds: float
     # 外部记忆服务（pgvector + bge-m3）。地址为空则整条链路不挂载。
     memory_service_url: str
-    memory_service_top_k: int
-    memory_service_min_score: float
     # 用户投资画像注入（读 API 侧 /internal/v1，只读）
     user_profile_enabled: bool
     user_profile_cache_ttl_seconds: int
-    # 记忆写入：extract=规则过滤+LLM 结构化抽取（默认），raw=旧的问答原文写入
-    memory_extract_mode: str = "extract"
-    memory_extract_max_items: int = 3
-    memory_extract_timeout_seconds: float = 25.0
     # 混合推理模型（Qwen3 等）的思考开关：None 表示不干预，交厂商默认。
     llm_enable_thinking: bool | None = None
     # 记忆服务 MCP 工具面（读链路）。为空则用默认 http://127.0.0.1:8766/mcp
@@ -228,15 +222,8 @@ def get_settings() -> Settings:
         event_retention_research_hours=max(1, env_int("EVENT_RETENTION_RESEARCH_HOURS", 24)),
         event_purge_interval_seconds=max(1.0, env_float("EVENT_PURGE_INTERVAL_SECONDS", 600.0)),
         memory_service_url=os.getenv("MEMORY_SERVICE_URL", "").strip(),
-        memory_service_top_k=max(1, env_int("MEMORY_SERVICE_TOP_K", 5)),
-        memory_service_min_score=env_float("MEMORY_SERVICE_MIN_SCORE", 0.45),
         user_profile_enabled=env_bool("USER_PROFILE_ENABLED", True),
         user_profile_cache_ttl_seconds=max(0, env_int("USER_PROFILE_CACHE_TTL_SECONDS", 60)),
-        memory_extract_mode=os.getenv("MEMORY_EXTRACT_MODE", "extract").strip() or "extract",
-        memory_extract_max_items=max(0, env_int("MEMORY_EXTRACT_MAX_ITEMS", 3)),
-        memory_extract_timeout_seconds=max(
-            1.0, env_float("MEMORY_EXTRACT_TIMEOUT_SECONDS", 25.0)
-        ),
         memory_mcp_url=os.getenv("MEMORY_MCP_URL", "").strip(),
         memory_mcp_timeout_seconds=max(
             1.0, env_float("MEMORY_MCP_TIMEOUT_SECONDS", 30.0)

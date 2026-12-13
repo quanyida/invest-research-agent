@@ -42,14 +42,14 @@ class Settings:
     mcp_enabled: bool
     mcp_host: str
     mcp_port: int
-    # dreaming 需要一个 LLM 才能做"对照原文纠错"，没配就不启用
+    # LLM 用于完整原文抽取与离线 Dreaming；未配置时相关作业会失败重试并进入 dead 状态
     llm_base_url: str
     llm_api_key: str
     llm_model: str
     dream_enabled: bool
     dream_hour: int
-    dream_min_new_notes: int
-    dream_idle_hours: int
+    api_service_url: str
+    api_internal_token: str
 
 
 def load_settings() -> Settings:
@@ -68,13 +68,13 @@ def load_settings() -> Settings:
     return Settings(
         database_url=database_url,
         embedding_base_url=os.environ.get(
-            "MEMSVC_EMBEDDING_BASE_URL", "https://api.siliconflow.cn/v1",
+            "MEMSVC_EMBEDDING_BASE_URL", "https://api.scnet.cn/api/llm/v1",
         ).rstrip("/"),
         embedding_api_key=api_key,
         embedding_model=os.environ.get(
-            "MEMSVC_EMBEDDING_MODEL", "BAAI/bge-m3",
+            "MEMSVC_EMBEDDING_MODEL", "Qwen3-Embedding-8B",
         ),
-        # bge-m3 固定 1024，表结构已按此建
+        # Qwen3-Embedding-8B 原生 4096 维；本项目按 HNSW 上限统一截断并归一化到 1024
         embedding_dim=int(os.environ.get("MEMSVC_EMBEDDING_DIM", "1024")),
         embed_batch_size=int(os.environ.get("MEMSVC_EMBED_BATCH_SIZE", "16")),
         embed_timeout=float(os.environ.get("MEMSVC_EMBED_TIMEOUT", "30")),
@@ -89,10 +89,10 @@ def load_settings() -> Settings:
         llm_base_url=os.environ.get("MEMSVC_LLM_BASE_URL", "").strip(),
         llm_api_key=os.environ.get("MEMSVC_LLM_API_KEY", "").strip(),
         llm_model=os.environ.get("MEMSVC_LLM_MODEL", "qwen3.6-flash").strip(),
-        # 默认开：LLM 没配时 run_user_dream 自己会跳过，不用开关兜底
+        # 默认启用 V3 Dreaming；关闭时只执行 durable L2 抽取，不消费 Dreaming 作业
         dream_enabled=os.environ.get("MEMSVC_DREAM_ENABLED", "1").strip().lower()
         not in ("0", "false", "no", ""),
         dream_hour=int(os.environ.get("MEMSVC_DREAM_HOUR", "3")),
-        dream_min_new_notes=int(os.environ.get("MEMSVC_DREAM_MIN_NOTES", "5")),
-        dream_idle_hours=int(os.environ.get("MEMSVC_DREAM_IDLE_HOURS", "3")),
+        api_service_url=os.environ.get("MEMSVC_API_SERVICE_URL", "").rstrip("/"),
+        api_internal_token=os.environ.get("MEMSVC_API_INTERNAL_TOKEN", "").strip(),
     )

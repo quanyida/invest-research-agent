@@ -63,7 +63,6 @@ async def main() -> None:
 
     from agent_service.agents.agentscope_runtime import AgentScopeRunner
     from agent_service.agents.context import build_agent_system_prompt
-    from agent_service.agents.memory_service import memory_writer_from_settings
     from agent_service.agents.profiles import CHAT_PROFILE
 
     import _fake_api  # noqa: PLC0415 - 同目录脚本
@@ -100,14 +99,7 @@ async def main() -> None:
         history_msgs, history_info = await runner._load_history_context(run)  # noqa: SLF001
         print(f"窗口内历史：{len(history_msgs)} 条  turns={history_info.get('recent_turns')}")
 
-        writer = memory_writer_from_settings(
-            settings,
-            user_id=state["user_id"],
-            tenant_id=state["tenant_id"],
-            conversation_id_provider=lambda: state["conversation_id"],
-            turn_provider=lambda: turn,
-            request_id_provider=lambda: request_id,
-        )
+        # Probe 是只读评测轮次，不写入 L1/L2，避免在 fake API 未持久化当前答案时制造孤立来源。
 
         agent = Agent(
             name="invest_chat_agent",
@@ -116,7 +108,7 @@ async def main() -> None:
             toolkit=runner._toolkit(ctx),  # noqa: SLF001
             context_config=runner._context_config(),  # noqa: SLF001
             react_config=runner._react_config(ctx),  # noqa: SLF001
-            middlewares=[writer] if writer else [],
+            middlewares=[],
         )
         if history_msgs:
             await agent.observe(history_msgs)

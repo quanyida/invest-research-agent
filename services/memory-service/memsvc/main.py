@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""记忆服务 HTTP 接口（v2）。
+"""记忆服务 HTTP 接口（Memory V3 主链路，V2 兼容）。
 
-三组写入（turn / memory / page）、三组读取（search / context / overview），
-加一个 dreaming 触发口。MCP 工具面挂在同进程、同一个 store 上。
+V3 提供 L1-L4、持久化抽取队列和 event-cursor Dreaming；V2 接口保留用于数据迁移与回滚。
+MCP 工具面挂在同进程、同一个 Memory DB 上。
 
 启动：
     cd services/memory-service && python run.py
@@ -14,9 +14,10 @@ import asyncio
 import contextlib
 import logging
 import sys
+import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 # psycopg 的异步模式不支持 Windows 默认的 ProactorEventLoop
 if sys.platform == "win32":  # pragma: no cover
@@ -29,6 +30,9 @@ from .config import load_settings
 from .dream import run_user_dream, sweep
 from .embedding import EmbeddingError, SiliconFlowEmbedder
 from .store import MemoryStore, normalize_topic
+from .v3.repository import MemoryV3Repository
+from .v3.dreaming import run_dreaming_v3
+from .v3.extraction import process_extraction_job
 
 logging.basicConfig(
     level=logging.INFO,
@@ -85,8 +89,49 @@ async def _job_worker(store: MemoryStore, embedder: SiliconFlowEmbedder) -> None
         await asyncio.sleep(2.0)
 
 
-async def _dream_timer(store: MemoryStore, embedder: SiliconFlowEmbedder) -> None:
-    """每天在设定钟点跑一次批量整理；到点才跑，不在请求路径上。"""
+async def _v3_job_worker(v3: MemoryV3Repository, embedder: SiliconFlowEmbedder) -> None:
+    """Durable V3 worker: leased jobs, retries, and per-user event-cursor Dreaming."""
+    worker_id = f"memsvc-{uuid.uuid4().hex[:10]}"
+    settings = _state["settings"]
+    while True:
+        try:
+            allowed_jobs = ["memory_extract"]
+            if settings.dream_enabled:
+                allowed_jobs.extend(["dream_candidate", "dream_reconcile"])
+            jobs = await v3.claim_jobs(worker_id=worker_id, limit=1, lease_seconds=900,
+                                       job_types=allowed_jobs)
+            for job in jobs:
+                ok, error = True, None
+                try:
+                    if job["job_type"] == "memory_extract":
+                        await process_extraction_job(
+                            repo=v3, embedder=embedder, llm=_state.get("llm"),
+                            api_url=settings.api_service_url, api_token=settings.api_internal_token,
+                            user_id=str(job["user_id"]), tenant_id=job.get("tenant_id"),
+                            request_id=str((job.get("payload") or {}).get("request_id") or ""),
+                        )
+                    elif job["job_type"] in ("dream_candidate", "dream_reconcile"):
+                        await run_dreaming_v3(
+                            repo=v3, embedder=embedder, llm=_state.get("llm"),
+                            api_url=settings.api_service_url, api_token=settings.api_internal_token,
+                            user_id=str(job["user_id"]), tenant_id=job.get("tenant_id"),
+                        )
+                    else:
+                        raise RuntimeError(f"未知 V3 job_type: {job['job_type']}")
+                except Exception as exc:  # noqa: BLE001
+                    ok, error = False, str(exc)
+                    logger.exception("V3 作业失败 id=%s type=%s: %s", job["id"], job["job_type"], exc)
+                await v3.finish_job(job_id=int(job["id"]), ok=ok, error=error,
+                                    retry_seconds=min(3600, 30 * (2 ** min(int(job.get("attempts") or 1), 6))))
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("V3 作业循环异常: %s", exc)
+        await asyncio.sleep(1.5)
+
+
+async def _v3_dream_timer(v3: MemoryV3Repository) -> None:
+    """Daily safety sweep: re-enqueue any user with unconsumed append-only events."""
     settings = _state["settings"]
     hour = int(getattr(settings, "dream_hour", 3))
     while True:
@@ -94,14 +139,14 @@ async def _dream_timer(store: MemoryStore, embedder: SiliconFlowEmbedder) -> Non
         delay = (hour - now.hour - 1) % 24 * 3600 + (3600 - now.minute * 60 - now.second)
         await asyncio.sleep(max(60.0, float(delay)))
         try:
-            result = await sweep(
-                store=store, embedder=embedder, llm=_state.get("llm"),
-                min_new_notes=int(getattr(settings, "dream_min_new_notes", 5)),
-                idle_hours=int(getattr(settings, "dream_idle_hours", 3)),
-            )
-            logger.info("dream 批量完成 users=%d", len(result))
+            for row in await v3.users_with_pending_events(limit=500):
+                user_id = str(row["user_id"])
+                await v3.enqueue(job_type="dream_reconcile",
+                    idempotency_key=f"dream-daily:{user_id}:{datetime.utcnow().date().isoformat()}",
+                    user_id=user_id, tenant_id=row.get("tenant_id"),
+                    payload={"user_id":user_id,"mode":"catch_up"})
         except Exception as exc:  # noqa: BLE001
-            logger.warning("dream 批量失败: %s", exc)
+            logger.warning("V3 Dreaming 定时补偿失败: %s", exc)
 
 
 @asynccontextmanager
@@ -121,6 +166,9 @@ async def lifespan(app: FastAPI):
         pool_size=settings.db_pool_size,
     )
     await store.start()
+    v3 = MemoryV3Repository(store)
+    # V3 schema is additive and idempotent; V2 endpoints remain available during shadow migration.
+    await v3.apply_schema()
 
     llm = None
     if settings.llm_base_url and settings.llm_api_key:
@@ -131,7 +179,7 @@ async def lifespan(app: FastAPI):
         }
 
     _state.update(
-        settings=settings, embedder=embedder, store=store, llm=llm,
+        settings=settings, embedder=embedder, store=store, llm=llm, v3=v3,
     )
 
     # 重启后把上次没跑完的 running 放回队列
@@ -140,17 +188,18 @@ async def lifespan(app: FastAPI):
         logger.info("已回收孤儿作业 %d 条", requeued)
 
     tasks: list[asyncio.Task] = [
-        asyncio.create_task(_job_worker(store, embedder), name="memsvc-jobs"),
+        asyncio.create_task(_job_worker(store, embedder), name="memsvc-v2-compat-jobs"),
+        asyncio.create_task(_v3_job_worker(v3, embedder), name="memsvc-v3-jobs"),
     ]
     if settings.dream_enabled:
-        tasks.append(asyncio.create_task(_dream_timer(store, embedder), name="memsvc-dream"))
-        logger.info("dreaming 已启用，每日 %02d:00 跑批", settings.dream_hour)
+        tasks.append(asyncio.create_task(_v3_dream_timer(v3), name="memsvc-v3-dream"))
+        logger.info("Memory V3 Dreaming 已启用，每日 %02d:00 补偿扫描", settings.dream_hour)
 
     mcp_task: asyncio.Task | None = None
     if settings.mcp_enabled:
         from . import mcp_server
 
-        mcp_server.bind(store=store, embedder=embedder)
+        mcp_server.bind(store=store, embedder=embedder, v3=v3)
         mcp_task = asyncio.create_task(
             mcp_server.build_server().run_streamable_http_async(
                 host=settings.mcp_host,
@@ -180,7 +229,7 @@ async def lifespan(app: FastAPI):
         _state.clear()
 
 
-app = FastAPI(title="Memory Service", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Memory Service", version="0.3.0", lifespan=lifespan)
 
 
 # ---------------- 请求模型 ----------------
@@ -269,6 +318,43 @@ class SupersedeIn(BaseModel):
     new_id: str
 
 
+class MemoryV3In(BaseModel):
+    user_id: str = Field(..., min_length=1)
+    tenant_id: str = Field(..., min_length=1)
+    conversation_id: str | None = None
+    memory_type: str = "episode"
+    subject: str = ""
+    dimension: str = ""
+    stance: str = ""
+    content: str = Field(..., min_length=1, max_length=4000)
+    confidence: float = Field(0.8, ge=0, le=1)
+    source_kind: Literal["user_explicit", "user_inferred", "agent_generated", "external_source"] = "user_explicit"
+    source_request: str | None = None
+    evidence: list[dict[str, Any]] = Field(default_factory=list)
+    event_key: str = Field(..., min_length=8, max_length=200)
+
+
+class KnowledgeV3In(BaseModel):
+    user_id: str = Field(..., min_length=1)
+    tenant_id: str = Field(..., min_length=1)
+    node_key: str = Field(..., min_length=1, max_length=300)
+    node_type: Literal["stock", "industry", "theme", "strategy", "profile", "concept", "portfolio"] = "concept"
+    title: str = Field(..., min_length=1, max_length=300)
+    body: str = Field(..., min_length=1, max_length=12000)
+    summary: str = Field("", max_length=2000)
+    aliases: list[str] = Field(default_factory=list, max_length=50)
+    evidence: list[dict[str, Any]] = Field(default_factory=list)
+    edges: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class ContextV3In(BaseModel):
+    user_id: str = Field(..., min_length=1)
+    tenant_id: str = Field(..., min_length=1)
+    query: str = ""
+    task_type: str = "chat"
+    budget: int = Field(1800, ge=200, le=12000)
+
+
 # ---------------- 路由辅助 ----------------
 
 
@@ -308,13 +394,17 @@ async def health() -> dict[str, Any]:
     settings = _state["settings"]
     ok = await store.ping()
     stats = await store.stats() if ok else {}
+    v3_stats = await _state["v3"].stats() if ok and _state.get("v3") else {}
     return {
         "ok": ok,
         "model": settings.embedding_model,
         "dim": settings.embedding_dim,
         "dream": bool(settings.dream_enabled),
         "llm": bool(_state.get("llm")),
+        "memory_v3": True,
+        "l1_reader_configured": bool(getattr(settings, "api_service_url", "") and getattr(settings, "api_internal_token", "")),
         "tables": stats,
+        "memory_v3_stats": v3_stats,
     }
 
 
@@ -342,7 +432,35 @@ async def add_turn(payload: TurnIn) -> dict[str, Any]:
         user_id=payload.user_id,
         payload={"request_id": payload.request_id},
     )
-    return result
+    # L1 V3 keeps stable message references; api_db.messages remains authoritative.
+    v3 = _state.get("v3")
+    l1_reference_written = False
+    try:
+        if v3 is not None:
+            await v3.add_transcript_ref(
+                request_id=payload.request_id,
+                user_id=payload.user_id,
+                tenant_id=payload.tenant_id,
+                conversation_id=payload.conversation_id,
+                turn=payload.turn,
+                message_ids=payload.message_ids,
+            )
+            l1_reference_written = True
+    except Exception as exc:  # noqa: BLE001 - legacy indexing remains available during rollout
+        logger.warning("L1 V3 transcript ref 写入失败 request_id=%s: %s", payload.request_id, exc)
+    extraction_job_id = None
+    if v3 is not None and payload.tenant_id:
+        extraction_job_id = await v3.enqueue(
+            job_type="memory_extract", idempotency_key=f"extract-turn:{payload.request_id}",
+            user_id=payload.user_id, tenant_id=payload.tenant_id,
+            payload={"request_id": payload.request_id},
+        )
+    elif v3 is not None:
+        logger.warning("跳过 L2 抽取：request_id=%s 缺少 tenant_id", payload.request_id)
+    response = dict(result) if isinstance(result, dict) else {"result": result}
+    response["extraction_job_id"] = extraction_job_id
+    response["l1_reference_written"] = l1_reference_written
+    return response
 
 
 @app.post("/memories")
@@ -538,6 +656,103 @@ async def tool_session_overview(
     return await store.conversation_overview(
         user_id=user_id, conversation_id=conversation_id,
     )
+
+
+@app.get("/v3/jobs/{job_id}")
+async def get_memory_job_v3(job_id: int, user_id: str = Query(..., min_length=1),
+                            tenant_id: str = Query(..., min_length=1)) -> dict[str, Any]:
+    job = await _state["v3"].get_job(job_id=job_id,user_id=user_id,tenant_id=tenant_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="作业不存在")
+    return job
+
+
+# ---------------- Memory V3: L1-L4 ----------------
+
+
+@app.post("/v3/memories")
+async def add_memory_v3(item: MemoryV3In) -> dict[str, Any]:
+    """Append an immutable L2 memory version and its audit event."""
+    allowed = {"user_profile", "investment_preference", "user_viewpoint", "research_conclusion", "hypothesis", "episode", "fact"}
+    if item.memory_type not in allowed:
+        raise HTTPException(status_code=422, detail=f"memory_type 必须属于 {sorted(allowed)}")
+    vector = None
+    try:
+        vector = await _embedder().embed_one(item.content)
+    except EmbeddingError as exc:
+        raise HTTPException(status_code=502, detail=f"embedding 失败: {exc}") from exc
+    return await _state["v3"].append_memory(
+        event_key=item.event_key, user_id=item.user_id, tenant_id=item.tenant_id,
+        conversation_id=item.conversation_id, memory_type=item.memory_type,
+        subject=normalize_topic(item.subject), dimension=item.dimension, stance=item.stance,
+        content=item.content, confidence=item.confidence, source_kind=item.source_kind,
+        source_request=item.source_request, evidence=item.evidence, embedding=vector,
+    )
+
+
+@app.delete("/v3/memories/{memory_id}")
+async def retract_memory_v3(memory_id: str, user_id: str = Query(..., min_length=1),
+                            tenant_id: str = Query(..., min_length=1),
+                            event_key: str | None = Query(None)) -> dict[str, Any]:
+    key = event_key or f"user-retract:{user_id}:{memory_id}"
+    if not await _state["v3"].retract_item(item_id=memory_id,user_id=user_id,tenant_id=tenant_id,event_key=key):
+        raise HTTPException(status_code=404, detail="记忆不存在或已失效")
+    return {"retracted": memory_id}
+
+
+@app.post("/v3/search")
+async def search_v3(payload: ContextV3In) -> dict[str, Any]:
+    if not payload.query.strip():
+        return {"query": payload.query, "count": 0, "hits": []}
+    vector = None
+    try:
+        vector = await _embedder().embed_one(payload.query)
+    except EmbeddingError:
+        logger.warning("V3 search embedding 失败，退化到 lexical")
+    hits = await _state["v3"].hybrid_search(
+        user_id=payload.user_id, tenant_id=payload.tenant_id,
+        query=payload.query, embedding=vector, top_k=12,
+    )
+    return {"query": payload.query, "count": len(hits), "hits": hits}
+
+
+@app.post("/v3/context")
+async def assemble_context_v3(payload: ContextV3In) -> dict[str, Any]:
+    vector = None
+    if payload.query.strip():
+        try:
+            vector = await _embedder().embed_one(payload.query)
+        except EmbeddingError:
+            logger.warning("V3 context embedding 失败，使用关键词召回")
+    return await _state["v3"].assemble_context(
+        user_id=payload.user_id, tenant_id=payload.tenant_id,
+        query=payload.query, embedding=vector, budget=payload.budget,
+        task_type=payload.task_type,
+    )
+
+
+@app.post("/v3/knowledge")
+async def upsert_knowledge_v3(payload: KnowledgeV3In) -> dict[str, Any]:
+    vector = None
+    try:
+        vector = await _embedder().embed_one(payload.title + "\n" + payload.summary + "\n" + payload.body)
+    except EmbeddingError:
+        logger.warning("Knowledge 文档 embedding 失败，仍保留 lexical 文档")
+    return await _state["v3"].upsert_knowledge(
+        user_id=payload.user_id, tenant_id=payload.tenant_id,
+        node_key=payload.node_key, node_type=payload.node_type, title=payload.title,
+        body=payload.body, summary=payload.summary, embedding=vector,
+        evidence=payload.evidence, edges=payload.edges, aliases=payload.aliases,
+    )
+
+
+@app.post("/v3/dream/enqueue")
+async def enqueue_dream_v3(user_id: str = Query(..., min_length=1), tenant_id: str = Query(..., min_length=1)) -> dict[str, Any]:
+    job_id = await _state["v3"].enqueue(
+        job_type="dream_reconcile", idempotency_key=f"dream-manual:{user_id}:{uuid.uuid4().hex}",
+        user_id=user_id, tenant_id=tenant_id, payload={"user_id": user_id, "mode": "full"},
+    )
+    return {"job_id": job_id, "enqueued": job_id is not None}
 
 
 # ---------------- dreaming ----------------

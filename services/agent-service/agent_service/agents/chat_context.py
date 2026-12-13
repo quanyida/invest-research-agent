@@ -29,7 +29,6 @@ from agent_service.agents.context_sources import (
     MEMORY_HEADER,
     fetch_memory_context,
     fetch_profile_text,
-    search_memories,
 )
 from agent_service.agents.history_window import (
     split_history,
@@ -43,8 +42,6 @@ logger = logging.getLogger(__name__)
 # 单轮上下文里注入的画像/记忆上限，按字符算——两者都是补充信息，不能挤掉
 # 用户这一轮的问题本身。
 PROFILE_MAX_CHARS = 1200
-MEMORY_MAX_ITEMS = 4
-MEMORY_MAX_CHARS = 160
 
 
 @dataclass
@@ -54,6 +51,7 @@ class ChatContext:
     recent_turns: list[dict[str, Any]] = field(default_factory=list)
     profile_text: str = ""
     memories: list[str] = field(default_factory=list)
+    memory_context: str = ""
     history_source: str = "api"
     history_complete: bool = False
     history_pages: int = 0
@@ -61,7 +59,7 @@ class ChatContext:
 
     @property
     def has_extras(self) -> bool:
-        return bool(self.profile_text or self.memories)
+        return bool(self.profile_text or self.memories or self.memory_context)
 
     def hint_block(self) -> str:
         """拼成可插入 system prompt 的一段附注；没有内容时返回空串。
@@ -73,11 +71,10 @@ class ChatContext:
         parts: list[str] = []
         if self.profile_text:
             parts.append(f"{PROFILE_HEADER}\n{self.profile_text}")
+        if self.memory_context:
+            parts.append(f"{MEMORY_HEADER}\n{self.memory_context}")
         if self.memories:
-            parts.append(
-                f"{MEMORY_HEADER}\n"
-                + "\n".join(f"- {item}" for item in self.memories)
-            )
+            parts.append(f"{MEMORY_HEADER}\n" + "\n".join(f"- {item}" for item in self.memories))
         return "\n\n".join(parts)
 
     def plain_messages(self, limit: int | None = None) -> list[dict[str, str]]:
@@ -110,7 +107,7 @@ class ChatContextBuilder:
         # 历史读取默认走内部历史接口；注入点留给"按模块打桩"的运行期
         # （AgentScope 侧一直按模块名打桩，统一后仍然有效）。
         self._history_loader = history_loader or load_history_turns
-        self._profile_cache: dict[str, tuple[float, str]] = {}
+        self._profile_cache: dict[tuple[str, str], tuple[float, str]] = {}
         self._client: httpx.AsyncClient | None = None
 
     # ------------------------------------------------------------------ HTTP
@@ -152,7 +149,7 @@ class ChatContextBuilder:
             info["history_source"] = "run_history"
         return turns, info
 
-    async def _profile(self, run: Any) -> str:
+    async def _profile(self, run: Any, query: str = "") -> str:
         if not bool(getattr(self.settings, "user_profile_enabled", False)):
             return ""
         user_id = str(getattr(run, "user_id", "") or "")
@@ -161,59 +158,37 @@ class ChatContextBuilder:
             return ""
         ttl = float(getattr(self.settings, "user_profile_cache_ttl_seconds", 60) or 0)
         now = time.monotonic()
-        cached = self._profile_cache.get(user_id)
+        cache_key = (tenant_id, user_id)
+        cached = self._profile_cache.get(cache_key)
         if cached and cached[0] > now:
             return cached[1]
         try:
             text = await fetch_profile_text(
-                self._http(),
-                base_url=str(getattr(self.settings, "api_service_url", "") or ""),
-                internal_token=str(
-                    getattr(self.settings, "agent_internal_token", "") or ""
-                ),
-                user_id=user_id,
-                tenant_id=tenant_id,
-                max_chars=PROFILE_MAX_CHARS,
+                self._http(), base_url=str(getattr(self.settings, "api_service_url", "") or ""),
+                internal_token=str(getattr(self.settings, "agent_internal_token", "") or ""),
+                user_id=user_id, tenant_id=tenant_id, max_chars=PROFILE_MAX_CHARS,
             )
         except Exception as exc:  # noqa: BLE001 - 画像失败只影响个性化
             logger.warning("chat context profile failed: %s", exc)
             return ""
-        # 记忆索引与慢路同一份：画像 + 页索引 + 最近结论，服务端按预算拼好
-        memory_text = await fetch_memory_context(
-            self._http(),
-            base_url=str(getattr(self.settings, "memory_service_url", "") or ""),
-            user_id=user_id,
-        )
-        if text and memory_text:
-            text = f"{text}\n\n{memory_text}"
-        elif memory_text:
-            text = memory_text
         if ttl > 0:
-            self._profile_cache[user_id] = (now + ttl, text)
+            self._profile_cache[cache_key] = (now + ttl, text)
         return text
 
-    async def _memories(self, run: Any, query: str) -> list[str]:
-        base_url = str(getattr(self.settings, "memory_service_url", "") or "").strip()
+    async def _memory_context(self, run: Any, query: str = "") -> str:
         user_id = str(getattr(run, "user_id", "") or "")
-        if not base_url or not user_id or not query:
-            return []
+        tenant_id = str(getattr(run, "tenant_id", "") or "")
+        base_url = str(getattr(self.settings, "memory_service_url", "") or "")
+        if not user_id or not tenant_id or not base_url:
+            return ""
         try:
-            # 快路没有工具循环，仍走预注入；但不做关键词猜 ticker/kind——
-            # 让向量召回 + min_score 决定，猜错标的比不猜更糟。
-            items = await search_memories(
-                self._http(),
-                base_url=base_url,
-                user_id=user_id,
-                query=query,
-                top_k=MEMORY_MAX_ITEMS,
-                min_score=getattr(self.settings, "memory_service_min_score", 0.45),
-                max_item_chars=MEMORY_MAX_CHARS,
-                tenant_id=str(getattr(run, "tenant_id", "") or "") or None,
+            return await fetch_memory_context(
+                self._http(), base_url=base_url, user_id=user_id, tenant_id=tenant_id,
+                query=query, task_type="chat", budget=1800,
             )
-        except Exception as exc:  # noqa: BLE001 - 记忆失败只影响召回
-            logger.warning("chat context memory failed: %s", exc)
-            return []
-        return items
+        except Exception as exc:  # noqa: BLE001 - memory failure must not block the answer
+            logger.warning("chat context memory V3 failed: %s", exc)
+            return ""
 
     # ------------------------------------------------------------------ 组装
     async def build(
@@ -236,15 +211,17 @@ class ChatContextBuilder:
         question = (query if query is not None else str(getattr(run, "question", "") or "")).strip()
         tasks = [
             self._history(run) if with_history else _empty_history(),
-            self._profile(run) if with_profile else _empty_text(),
-            self._memories(run, question) if with_memory else _empty_list(),
+            self._profile(run, question) if with_profile else _empty_text(),
+            self._memory_context(run, question) if with_memory else _empty_text(),
         ]
-        (turns, info), profile_text, memories = await asyncio.gather(*tasks)
+        (turns, info), profile_text, memory_context = await asyncio.gather(*tasks)
+        memories: list[str] = []
         _early, recent = split_history(turns, size)
         return ChatContext(
             recent_turns=recent,
             profile_text=profile_text,
             memories=list(memories),
+            memory_context=memory_context,
             history_source=str(info.get("history_source", "api")),
             history_complete=bool(info.get("history_complete", False)),
             history_pages=int(info.get("history_pages", 0) or 0),
@@ -254,10 +231,6 @@ class ChatContextBuilder:
 
 async def _empty_text() -> str:
     return ""
-
-
-async def _empty_list() -> list[str]:
-    return []
 
 
 async def _empty_history() -> tuple[list[dict[str, Any]], dict[str, Any]]:

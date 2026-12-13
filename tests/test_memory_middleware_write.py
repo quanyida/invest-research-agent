@@ -1,8 +1,4 @@
-# -*- coding: utf-8 -*-
-"""中间件写入路径：规则过滤 + 抽取 + 冲突契约透传。
-
-用 httpx.MockTransport 拦下真实 HTTP，不发网络请求；LLM 由假 complete 注入。
-"""
+"""Memory V3：Agent 只提交轮次，LLM 抽取由 Memory Service 持久队列执行。"""
 from __future__ import annotations
 
 import json
@@ -13,32 +9,18 @@ import pytest
 from agent_service.agents.memory_service import MemoryServiceMiddleware
 
 
-class FakeLlm:
-    def __init__(self, content: str) -> None:
-        self.content = content
-        self.calls: list[list[dict]] = []
-
-    def complete(self, messages, **kwargs):
-        self.calls.append(messages)
-
-        class Result:
-            content = self.content
-
-        return Result()
-
-
-def _middleware(posts: list[dict], *, llm=None, mode="extract") -> MemoryServiceMiddleware:
+def _middleware(posts: list[tuple[str, dict]]) -> MemoryServiceMiddleware:
     async def handler(request: httpx.Request) -> httpx.Response:
-        posts.append(json.loads(request.content.decode("utf-8")))
-        return httpx.Response(200, json={"id": "m1", "action": "insert"})
+        posts.append((request.url.path, json.loads(request.content.decode("utf-8"))))
+        return httpx.Response(200, json={"request_id": "r1", "enqueued": True})
 
     mw = MemoryServiceMiddleware(
         base_url="http://memory.test",
         user_id_provider=lambda: "u1",
         tenant_id_provider=lambda: "t1",
-        llm=llm,
-        write_mode=mode,
-        await_write=True,
+        conversation_id_provider=lambda: "c1",
+        request_id_provider=lambda: "r1",
+        turn_provider=lambda: 7,
     )
     mw._client = httpx.AsyncClient(
         base_url="http://memory.test", transport=httpx.MockTransport(handler)
@@ -47,80 +29,18 @@ def _middleware(posts: list[dict], *, llm=None, mode="extract") -> MemoryService
 
 
 @pytest.mark.asyncio
-async def test_extract_mode_writes_structured_items():
-    posts: list[dict] = []
-    llm = FakeLlm(
-        '[{"kind":"viewpoint","content":"用户看好英伟达未来两年",'
-        '"importance":0.85,"metadata":{"ticker":"NVDA","dimension":"horizon",'
-        '"sentiment":"bullish"}}]'
-    )
-    mw = _middleware(posts, llm=llm)
-    await mw._dispatch_write("u1", "我比较看好英伟达未来两年", "英伟达的分析……")
-    await mw.aclose()
+async def test_agent_writes_l1_turn_and_delegates_durable_extraction():
+    posts: list[tuple[str, dict]] = []
+    mw = _middleware(posts)
+    await mw.write_turn("u1", "我偏好低估值蓝筹", "助手提出一个研究结论")
 
     assert len(posts) == 1
-    body = posts[0]
-    assert body["kind"] == "viewpoint"
-    assert body["source"] == "user_explicit"
-    assert body["tenant_id"] == "t1"
-    assert body["metadata"]["ticker"] == "NVDA"
-    assert body["content"] == "用户看好英伟达未来两年"
-
-
-@pytest.mark.asyncio
-async def test_extract_mode_always_asks_llm():
-    """规则过滤已删：判断交给模型，模型回空数组就是不写。"""
-    posts: list[dict] = []
-    llm = FakeLlm("[]")
-    mw = _middleware(posts, llm=llm)
-    await mw._dispatch_write("u1", "什么是市盈率？", "市盈率是……")
+    path, body = posts[0]
+    assert path == "/turns"
+    assert body["request_id"] == "r1"
+    assert body["conversation_id"] == "c1"
+    assert body["user_text"] == "我偏好低估值蓝筹"
+    assert body["assistant_text"] == "助手提出一个研究结论"
+    # L2 extraction is not run in a fire-and-forget Agent process task.
     await mw.aclose()
 
-    assert len(llm.calls) == 1
-    assert posts == []
-
-
-@pytest.mark.asyncio
-async def test_extract_failure_writes_nothing():
-    posts: list[dict] = []
-    mw = _middleware(posts, llm=FakeLlm("不是 JSON"))
-    await mw._dispatch_write("u1", "我偏好低估值蓝筹", "好的……")
-    await mw.aclose()
-
-    assert posts == []
-
-
-@pytest.mark.asyncio
-async def test_raw_mode_keeps_legacy_exchange():
-    posts: list[dict] = []
-    mw = _middleware(posts, mode="raw")
-    await mw._dispatch_write("u1", "什么是市盈率？", "市盈率是……")
-    await mw.aclose()
-
-    assert len(posts) == 1
-    assert posts[0]["content"].startswith("问：什么是市盈率？")
-    assert posts[0]["kind"] == "episode"
-
-
-@pytest.mark.asyncio
-async def test_search_is_noop_after_moving_read_to_mcp():
-    """读链路改走 MCP：中间件不再预取记忆，_search 恒返回空且不发请求。"""
-    seen: list[dict] = []
-
-    async def handler(request: httpx.Request) -> httpx.Response:
-        seen.append({"url": str(request.url)})
-        return httpx.Response(200, json={"count": 0, "hits": []})
-
-    mw = MemoryServiceMiddleware(
-        base_url="http://memory.test",
-        user_id_provider=lambda: "u1",
-        tenant_id_provider=lambda: "t1",
-    )
-    mw._client = httpx.AsyncClient(
-        base_url="http://memory.test", transport=httpx.MockTransport(handler)
-    )
-    hits = await mw._search("u1", "688981 这只票你怎么看")
-    await mw.aclose()
-
-    assert hits == []
-    assert seen == []

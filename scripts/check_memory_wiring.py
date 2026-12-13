@@ -1,67 +1,57 @@
-"""验证 agent 侧两条新接线：L1 轮次写入 + L4 注入文本拉取。
+"""Memory V3 read-path smoke check.
 
-不启整个 agent-service，只把两个真实函数拿真实服务跑一遍：
-    .venv\\Scripts\\python.exe scripts\\check_memory_wiring.py
+Set MEMORY_SERVICE_URL, CHECK_USER_ID and CHECK_TENANT_ID. Optionally set
+API_SERVICE_URL, AGENT_INTERNAL_TOKEN and CHECK_REQUEST_ID to verify L1 source read.
 """
+from __future__ import annotations
+
 import asyncio
 import os
-import sys
-import uuid
 
 import httpx
 
-ROOT = r"F:\个人知识库\projects\投研Agent"
-
-# 根 .env 里是 API/Agent 两个库的连接串与模型 key，手工灌进环境，不依赖 python-dotenv
-ENV_PATH = os.path.join(ROOT, ".env")
-if os.path.exists(ENV_PATH):
-    for line in open(ENV_PATH, "r", encoding="utf-8", errors="ignore"):
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, _, value = line.partition("=")
-        key = key.strip()
-        value = value.strip().strip('"').strip("'")
-        if key and key not in os.environ:
-            os.environ[key] = value
-
-sys.path.insert(0, ROOT)
-sys.path.insert(0, os.path.join(ROOT, "services", "agent-service"))
-
-from agent_service.agents.context_sources import fetch_memory_context  # noqa: E402
-from agent_service.agents.memory_service import MemoryServiceMiddleware  # noqa: E402
-
-BASE = "http://127.0.0.1:8765"
-USER = "u-v2-test"
-
 
 async def main() -> None:
-    client = httpx.AsyncClient(trust_env=False, timeout=10.0)
-    text = await fetch_memory_context(client, base_url=BASE, user_id=USER, budget=840)
-    print("FETCH_MEMORY_CONTEXT:", len(text), "chars")
-    print(text)
-    await client.aclose()
+    base = os.getenv("MEMORY_SERVICE_URL", "http://127.0.0.1:8765").rstrip("/")
+    user_id = os.getenv("CHECK_USER_ID", "").strip()
+    tenant_id = os.getenv("CHECK_TENANT_ID", "").strip()
+    if not user_id or not tenant_id:
+        raise SystemExit("请设置 CHECK_USER_ID 和 CHECK_TENANT_ID（必须是项目中的真实 UUID）")
 
-    turn_id = str(uuid.uuid4())
-    mw = MemoryServiceMiddleware(
-        base_url=BASE,
-        user_id_provider=lambda: USER,
-        tenant_id_provider=lambda: "t-v2-test",
-        conversation_id_provider=lambda: "c-v2-test",
-        request_id_provider=lambda: turn_id,
-        turn_provider=lambda: 2,
-        write_mode="off",
-        await_write=True,
-        timeout=10.0,
-    )
-    await mw._write_turn(
-        USER, "第二轮测试：光模块还有机会吗", "看 CPO 和 800G 出货节奏，别只看概念。",
-    )
-    print("WRITE_TURN ok request_id=", turn_id)
+    async with httpx.AsyncClient(timeout=20.0, trust_env=False) as client:
+        health = await client.get(f"{base}/health")
+        health.raise_for_status()
+        print("HEALTH:", health.json())
 
-    hits = await mw._search(USER, "筛票条件")
-    print("SEARCH via middleware:", len(hits), "hits; first=", hits[0][:80] if hits else "")
-    await mw.aclose()
+        context = await client.post(f"{base}/v3/context", json={
+            "user_id": user_id, "tenant_id": tenant_id,
+            "query": "用户的投资风格、风险偏好和最近关注的股票",
+            "task_type": "chat", "budget": 1800,
+        })
+        context.raise_for_status()
+        payload = context.json()
+        print("L4 CONTEXT:", payload.get("counts"), "chars=", len(payload.get("text") or ""))
+        print(payload.get("text") or "<empty>")
+
+        search = await client.post(f"{base}/v3/search", json={
+            "user_id": user_id, "tenant_id": tenant_id,
+            "query": "NVDA 投资观点",
+            "task_type": "chat", "budget": 1800,
+        })
+        search.raise_for_status()
+        print("L2 SEARCH:", search.json().get("count"), "hits")
+
+    request_id = os.getenv("CHECK_REQUEST_ID", "").strip()
+    api_base = os.getenv("API_SERVICE_URL", "http://127.0.0.1:8000").rstrip("/")
+    token = os.getenv("AGENT_INTERNAL_TOKEN", "").strip()
+    if request_id and token:
+        async with httpx.AsyncClient(timeout=20.0, trust_env=False) as client:
+            response = await client.post(f"{api_base}/internal/v1/messages/by-ids",
+                json={"request_ids": [request_id], "limit": 100}, headers={
+                    "x-internal-token": token, "x-tenant-id": tenant_id, "x-user-id": user_id})
+            response.raise_for_status()
+            print("L1 SOURCE READ:", response.json().get("count"), "messages")
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

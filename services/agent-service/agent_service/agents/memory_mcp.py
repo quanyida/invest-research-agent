@@ -17,7 +17,7 @@ DEFAULT_MCP_URL = "http://127.0.0.1:8766/mcp"
 
 # 记忆工具的四个名字：守卫靠它判断本轮有没有查过记忆
 MEMORY_TOOL_NAMES = frozenset(
-    {"memory_search", "conversation_search", "conversation_read", "session_overview"}
+    {"memory_search", "knowledge_search", "conversation_search", "conversation_read", "session_overview"}
 )
 
 
