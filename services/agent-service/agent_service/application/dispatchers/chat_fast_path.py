@@ -438,10 +438,11 @@ class ChatFastPathRunner:
         )
         if plan is not None:
             logger.info(
-                "plan run=%s calls=%s need_text=%s reason=%s",
+                "plan run=%s calls=%s retrieval=%s recall=%s reason=%s",
                 getattr(run, "run_id", None),
                 [(call.skill, call.server, call.query) for call in plan.calls],
-                plan.need_text,
+                plan.needs_retrieval,
+                plan.needs_recall,
                 plan.reason,
             )
         return plan
@@ -827,16 +828,26 @@ class ChatFastPathRunner:
 
     # ------------------------------------------------------------------ 杂项
     async def _context(self, run: Any) -> ChatContext:
-        """历史 + 画像 + 记忆一次取齐，与 AgentScope 共用同一套来源。
+        """历史 + 画像一次取齐，与 AgentScope 共用同一套来源。
 
         历史仍由 ``_recent_turns`` 取（单测和运行期都只打这一个点），
-        画像/记忆走 ``ChatContextBuilder``，两件事并行。
+        画像走 ``ChatContextBuilder``，两件事并行。
+
+        **不预取记忆**：要回溯既往对话的问题由 planner 判成 ``needs_recall``，
+        直接转 Agent（那边有记忆工具，模型自己查）；留在快路的都是不需要回溯的，
+        预取反而多一次 embedding + 向量检索，取回来也用不上。画像保留——它回答
+        "给谁答"，与是否回溯无关。
         """
 
         builder = context_builder_for(self.settings)
         results = await asyncio.gather(
             self._recent_turns(run),
-            builder.build(run, window=self._window(), with_history=False),
+            builder.build(
+                run,
+                window=self._window(),
+                with_history=False,
+                with_memory=False,
+            ),
             return_exceptions=True,
         )
         turns = results[0] if isinstance(results[0], list) else []
@@ -1019,7 +1030,7 @@ class ChatFastPathRunner:
     def _queue_memory_write(self, run: Any, answer: str) -> None:
         """快路没有中间件钩子，记忆写入在这里补。
 
-        和慢路同一套规则（先规则过滤，再 LLM 结构化抽取），
+        和慢路同一入口（抽取交给模型判断，写入后按轮次触发会话块），
         放到后台跑，失败只记 warning，不影响本轮回答与已发出的 done 事件。
         """
         question = str(getattr(run, "question", "") or "").strip()
@@ -1030,6 +1041,9 @@ class ChatFastPathRunner:
             self.settings,
             user_id=user_id,
             tenant_id=getattr(run, "tenant_id", None),
+            conversation_id_provider=lambda: getattr(run, "conversation_id", None),
+            turn_provider=lambda: getattr(run, "turn", None),
+            request_id_provider=lambda: getattr(run, "request_id", None),
         )
         if writer is None:
             return

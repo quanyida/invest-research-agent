@@ -96,11 +96,21 @@ def _viewpoint(ticker="NVDA", dimension="valuation", sentiment="bearish", import
     )
 
 
-def test_agent_generated_viewpoint_is_dropped():
+def test_agent_generated_viewpoint_is_allowed():
     cand = Candidate(
         kind="viewpoint",
-        content="模型自己的结论",
+        content="助手提出：毛利率不适合单独作为因子",
         metadata={"ticker": "NVDA", "dimension": "valuation"},
+        source="agent_generated",
+    )
+    assert decide(cand, []).action == "insert"
+
+
+def test_agent_generated_profile_is_dropped():
+    cand = Candidate(
+        kind="profile",
+        content="助手认为用户偏好科技股",
+        metadata={},
         source="agent_generated",
     )
     assert decide(cand, []).action == "drop"
@@ -158,32 +168,6 @@ def test_normalize_candidate_rejects_unknown_kind():
 # ---------------- 抽取器 ----------------
 
 
-@pytest.mark.parametrize(
-    "question",
-    [
-        "什么是ROE？",
-        "刚才你说的第二点是什么意思？",
-        "NVDA 现在多少倍PE",
-        "嗯",
-    ],
-)
-def test_rule_filter_skips_non_memory(question):
-    assert extractor.worth_extracting(question) is False
-
-
-@pytest.mark.parametrize(
-    "question",
-    [
-        "我主要关注科技股，不太碰周期",
-        "以后分析股票时优先考虑现金流",
-        "我比较看好英伟达未来两年，但觉得现在估值太高",
-        "帮我记住我只做A股",
-    ],
-)
-def test_rule_filter_accepts_memory_signals(question):
-    assert extractor.worth_extracting(question) is True
-
-
 def test_parse_extraction_handles_fence_and_clamps():
     raw = """```json
     [{"kind": "viewpoint", "content": "用户看好英伟达未来两年",
@@ -197,10 +181,20 @@ def test_parse_extraction_handles_fence_and_clamps():
     assert items[0]["metadata"]["dimension"] == "valuation"
 
 
-def test_parse_extraction_rejects_garbage_and_assistant_voice():
+def test_parse_extraction_rejects_garbage():
     assert extractor.parse_extraction("抱歉，我不能") == []
     assert extractor.parse_extraction('```{"kind":"profile"}```') == []
-    raw = '[{"kind":"profile","content":"助手认为用户偏好科技股"}]'
+
+
+def test_agent_viewpoint_kept_with_subject_prefix():
+    raw = '[{"kind":"viewpoint","content":"毛利率不适合单独作为因子","source":"agent_generated"}]'
+    item = extractor.parse_extraction(raw)[0]
+    assert item["content"].startswith("助手提出：")
+    assert item["source"] == "agent_generated"
+
+
+def test_agent_profile_dropped():
+    raw = '[{"kind":"profile","content":"用户偏好科技股","source":"agent_generated"}]'
     assert extractor.parse_extraction(raw) == []
 
 
@@ -215,14 +209,7 @@ def test_parse_extraction_caps_items():
     assert len(extractor.parse_extraction(raw, max_items=1)) == 1
 
 
-def test_query_hints_extracts_ticker_and_kind():
-    hints = extractor.query_hints("688981 这只票你怎么看")
-    assert hints["ticker"] == "688981"
-    assert hints["kinds"] == ["viewpoint"]
-    assert extractor.query_hints("帮我看看今天的行情") == {}
-
-
-def test_extract_memories_skips_llm_when_rule_filter_rejects():
+def test_extract_memories_skips_llm_when_input_empty():
     calls: list[Any] = []
 
     def fake_complete(*args, **kwargs):
@@ -232,7 +219,7 @@ def test_extract_memories_skips_llm_when_rule_filter_rejects():
     import asyncio
 
     result = asyncio.run(
-        extractor.extract_memories(object(), "什么是PE？", "市盈率。", complete=fake_complete)
+        extractor.extract_memories(object(), "", "", complete=fake_complete)
     )
     assert result == []
     assert calls == []

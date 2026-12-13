@@ -64,6 +64,16 @@ def _check_rate(user_id: uuid.UUID) -> None:
             )
         window.append(now)
 
+# 自动化回归账号不受日配额约束。一套 S01 就是 15 轮 × 多轮独立跑批，
+# 日限 50 会把回归本身挡在门外，还容易被误读成"记忆服务出问题"。
+_QUOTA_EXEMPT_SUFFIXES = ("@pytest.local",)
+
+
+def _quota_exempt(email: str | None) -> bool:
+    value = (email or "").strip().lower()
+    return any(value.endswith(suffix) for suffix in _QUOTA_EXEMPT_SUFFIXES)
+
+
 def _check_daily_quota(db: Any, user_id: uuid.UUID) -> None:
     row = db.scalar(
         select(UsageDaily).where(
@@ -190,7 +200,8 @@ def _prepare_turn(
         if existing is not None:
             return existing
 
-    _check_daily_quota(db, principal.user_id)
+    if not _quota_exempt(principal.email):
+        _check_daily_quota(db, principal.user_id)
 
     if body.conversation_id is None:
         conversation = Conversation(
@@ -555,16 +566,28 @@ async def _watch_run(
     started = time.monotonic()
     last_seq = 0
     detached = False
+    seen: list[str] = []
     async for chunk in _replay_run(principal, prepared.message_id, 0):
         # 跟踪最后事件 id，断流时告诉前端从哪续
         if chunk.startswith("id: "):
             head = chunk.split("\n", 1)[0][4:]
             if head.isdigit():
                 last_seq = int(head)
+        for line in chunk.splitlines():
+            if line.startswith("event:"):
+                seen.append(line[6:].strip())
+                break
         yield chunk
         if time.monotonic() - started > detach_seconds:
             detached = True
             break
+    logger.debug(
+        "watch stream message=%s detached=%s elapsed=%.1fs events=%s",
+        prepared.message_id,
+        detached,
+        time.monotonic() - started,
+        seen,
+    )
     if detached:
         yield _sse(
             "run_detached",

@@ -20,6 +20,8 @@ from agent_service.agents.context_pruning import ContextPruningMiddleware
 from agent_service.agents.context_probe import ContextProbeMiddleware
 from agent_service.agents.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
 from agent_service.agents.memory_service import MemoryServiceMiddleware
+from agent_service.agents.memory_mcp import build_memory_mcp
+from agent_service.tools.memory_tools import ConversationReadTool
 from agent_service.agents.profile_context import UserProfileMiddleware
 from agent_service.agents.chat_context import ChatContextBuilder
 from agent_service.clients.history_client import load_history_turns
@@ -75,6 +77,30 @@ def _reason_value(value: Any) -> str | None:
         return value.value
     raw = getattr(value, "value", value)
     return str(raw).lower()
+
+
+def _final_text(msg: Any) -> str:
+    """取本轮最终答复：最后一次工具调用之后的正文。
+
+    一轮 reply 内模型可能先写一版过程稿、调工具、再重写终稿，
+    `Msg.get_text_content()` 会把所有 TextBlock 拼起来，正文出现整段重复。
+    没有工具调用时退回全量文本，行为与原来一致。
+    """
+    if msg is None:
+        return ""
+    blocks = list(getattr(msg, "content", None) or [])
+    start = 0
+    for index, block in enumerate(blocks):
+        if getattr(block, "type", "") == "tool_use":
+            start = index + 1
+    texts = [
+        block.text
+        for block in blocks[start:]
+        if getattr(block, "type", "") == "text" and (getattr(block, "text", "") or "").strip()
+    ]
+    if texts:
+        return "\n".join(texts)
+    return msg.get_text_content() or ""
 
 
 def _synthesis_context(question: str) -> list[Any]:
@@ -173,7 +199,22 @@ class AgentScopeRunner:
             if str(path).strip()
         ]
         tools = list(create_tools(ctx))
-        return Toolkit(tools=tools, skills_or_loaders=skill_paths)
+        # 原文回读留在本地：api_db 只有 api-service 能查
+        tools.append(ConversationReadTool(ctx))
+
+        # 记忆检索走 MCP：身份按 run 注入 headers，模型看不到 user_id
+        mcps: list[Any] = []
+        run = getattr(ctx, "run", None)
+        memory_mcp = build_memory_mcp(
+            settings=self.settings,
+            user_id=getattr(run, "user_id", None),
+            tenant_id=getattr(run, "tenant_id", None),
+            conversation_id=getattr(run, "conversation_id", None),
+        )
+        if memory_mcp is not None:
+            mcps.append(memory_mcp)
+
+        return Toolkit(tools=tools, skills_or_loaders=skill_paths, mcps=mcps)
 
     def _context_config(self) -> ContextConfig:
         return ContextConfig(
@@ -389,7 +430,15 @@ class AgentScopeRunner:
             ctx.budget.convergence_seconds or CONVERGENCE_SECONDS,
         )
 
-        # 用户投资画像：读 API 侧内部接口，只读、失败不阻断
+        # 记忆服务：只在配置了地址时启用，未配置则整条链路与原来一致
+        memory_middleware: MemoryServiceMiddleware | None = None
+        memory_service_url = str(
+            getattr(self.settings, "memory_service_url", "")
+            or os.environ.get("MEMORY_SERVICE_URL", "")
+        ).strip()
+
+        # 用户投资画像：读 API 侧内部接口，只读、失败不阻断。
+        # 注入层两段拼在一条消息里：画像（用户自述）+ 记忆索引（记忆服务现拼）。
         profile_middleware: UserProfileMiddleware | None = None
         if bool(getattr(self.settings, "user_profile_enabled", True)):
             profile_middleware = UserProfileMiddleware(
@@ -400,14 +449,9 @@ class AgentScopeRunner:
                 cache_ttl=float(
                     getattr(self.settings, "user_profile_cache_ttl_seconds", 60) or 0
                 ),
+                memory_base_url=memory_service_url,
             )
 
-        # 记忆服务：只在配置了地址时启用，未配置则整条链路与原来一致
-        memory_middleware: MemoryServiceMiddleware | None = None
-        memory_service_url = str(
-            getattr(self.settings, "memory_service_url", "")
-            or os.environ.get("MEMORY_SERVICE_URL", "")
-        ).strip()
         if memory_service_url:
             memory_middleware = MemoryServiceMiddleware(
                 base_url=memory_service_url,
@@ -428,6 +472,10 @@ class AgentScopeRunner:
                 extract_timeout=float(
                     getattr(self.settings, "memory_extract_timeout_seconds", 25) or 25
                 ),
+                conversation_id_provider=lambda: getattr(ctx.run, "conversation_id", None),
+                turn_provider=lambda: getattr(ctx, "turn", None),
+                request_id_provider=lambda: getattr(ctx.run, "request_id", None),
+                settings=self.settings,
             )
 
         if ctx.plan.unsupported:
@@ -501,7 +549,7 @@ class AgentScopeRunner:
                         else:
                             yield event_name, data
 
-                    raw_answer = final_msg.get_text_content() if final_msg is not None else ""
+                    raw_answer = _final_text(final_msg)
                     evidences = ctx.collector.public_evidences()
                     # 本轮召回命中过长期记忆 → 允许"只靠记忆"的回答通过守卫
                     memory_only_ok = bool(
@@ -712,6 +760,14 @@ class AgentScopeRunner:
                 "context_compression": context_middleware.snapshot(),
                 "context_prompt_probe": probe.snapshot(),
                 "time_budget": time_budget.snapshot(),
+                # 注入层的真实体积：模型没调记忆工具也能答出跨会话事实时，
+                # 这里是唯一能区分"注进去了"和"它自己编对了"的证据。
+                "memory_context_chars": int(
+                    getattr(profile_middleware, "last_injected_chars", 0) or 0
+                ),
+                "memory_recall_chars": int(
+                    getattr(profile_middleware, "last_memory_chars", 0) or 0
+                ),
                 "elapsed_ms": int((time.monotonic() - started) * 1000),
             }
         )
@@ -747,6 +803,15 @@ class AgentScopeRunner:
         # 正文已由模型流式下发（EventBridge 转发 TextBlockDeltaEvent）；
         # 这里只补一份定稿，供前端在 done 时以校验后的文本为准。
         yield ("usage", usage)
+        # 注入层自报体积。meta 事件在模型开始跑之前就发了，那时还不知道注入多少；
+        # 没有这条，外部无法判断"没调记忆工具却引用旧结论"是召回还是幻觉。
+        yield (
+            "memory_context",
+            {
+                "chars": meta.get("memory_context_chars", 0),
+                "recall_chars": meta.get("memory_recall_chars", 0),
+            },
+        )
         yield (
             "done",
             {

@@ -195,6 +195,23 @@ AGENT_TOOL_RULES = """
 - 一次检索不超过 15 条；接近上限先补最薄弱的子问题。"""
 
 
+MEMORY_RULES = """
+【记忆】
+- 你的上下文只有最近 3 轮对话，更早的原文和结论都不在。问「前面/上次说过什么」时只能靠记忆工具取；
+  不要用窗口里的相似话题顶替，也不要编「我们之前聊过」。
+- 默认查。出现历史指代（前面、上次、之前、刚才、你记得、说过的）、问题明显承接前文、
+  或答案依赖用户偏好与既往结论时，先查再答；不确定就查。
+- 纯概念、纯翻译、纯格式化、只看当前行情且无历史指代，可以不查。
+- 工具选择先看要找的是什么：条件、标准、偏好、约束、判断、结论，一律先用 memory_search，
+  即使问法里带「前面讨论过的」也先查它；要原话或当时的上下文原文，才用 conversation_search；
+  问「讨论过哪些标的」用 session_overview，它直接给集合，不要检索后自己汇总。
+- memory_search 为空再换 conversation_search 或 session_overview 补一次；仍然为空才说没找到，
+  不要让用户重新提供条件。
+- 一轮最多 3 次检索；没命中就换说法再试一次，仍没有就说没查到。
+- 记忆是背景不是结论，与本次数据冲突时以本次为准，并说明判断变化。
+"""
+
+
 RESEARCH_SYSTEM_PROMPT = """你是投研研究员，负责产出可复核、可追溯的研究结论。
 
 【事实】
@@ -244,21 +261,26 @@ def build_agent_system_prompt(ctx: Any) -> str:
 
     profile = profile_of(ctx)
     research = profile.key == "research"
-    allowed = list(getattr(ctx, "allowed_tools", None) or [])
-    header = (
-        "<tool_observation> 是工具原文，程序没有抽取字段。"
-        if allowed
-        else "本次没有可用工具，只能基于对话内容回答或说明取不到数据。"
-    )
+    # 工具是否可用由 Toolkit 下发的 schema 决定，这里不按 allowed_tools 下结论：
+    # 该字段来自 discover_capabilities，Nacos 不可用时恒为空，按它判断会把
+    # 「没有工具」错报成事实，反而让模型不敢调用实际可用的工具。
+    header = "<tool_observation> 是工具原文，程序没有抽取字段。"
     blocks = (
         [
             RESEARCH_SYSTEM_PROMPT,
             RESEARCH_TOOL_RULES,
+            MEMORY_RULES,
             RESEARCH_REACT_RULES,
             RESEARCH_SECTION_RULES,
         ]
         if research
-        else [SYSTEM_PROMPT, AGENT_TOOL_RULES, AGENT_REACT_RULES, SECTION_RULES]
+        else [
+            SYSTEM_PROMPT,
+            AGENT_TOOL_RULES,
+            MEMORY_RULES,
+            AGENT_REACT_RULES,
+            SECTION_RULES,
+        ]
     )
     blocks = [*blocks, header]
     return "\n\n".join(block.strip() for block in blocks if block.strip())

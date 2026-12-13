@@ -33,7 +33,8 @@ def test_agent_prompt_is_compact_and_turn_free():
     assert "ifind.stock_financials" not in prompt
     assert "取财务指标" not in prompt
     assert "【工具】" not in prompt
-    assert len(prompt) < 1000
+    # 记忆规则占约 100 字，上限放到 1200：再多就说明有内容该挪进工具描述
+    assert len(prompt) < 1200
 
 def test_prompt_does_not_impose_answer_skeleton():
     for head in ("核心逻辑：", "业务与财务：", "驱动与催化：", "可比与估值：", "跟踪指标："):

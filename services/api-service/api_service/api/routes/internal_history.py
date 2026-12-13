@@ -11,6 +11,7 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from api_service.core.config import get_settings
@@ -22,6 +23,20 @@ router = APIRouter(prefix="/internal/v1", tags=["internal"])
 ROLE_RANK_SQL = "case when role = 'user' then 0 else 1 end"
 DEFAULT_LIMIT = 200
 MAX_LIMIT = 500
+MAX_IDS = 100
+
+
+class MessagesByIdsIn(BaseModel):
+    """按 id 批量取原文。
+
+    两条入口：``message_ids`` 是会话块里存的 message_ids，
+    ``request_ids`` 是 ``memories.episode_id`` 存的一轮请求 id。两者可同时给，
+    结果按时间序合并去重。
+    """
+
+    message_ids: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_IDS)
+    request_ids: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_IDS)
+    limit: int = Field(default=40, ge=1, le=MAX_LIMIT)
 
 def _unauthorized() -> HTTPException:
     return HTTPException(
@@ -89,7 +104,7 @@ def conversation_history(
     tenant_id, user_id = _scope(request)
     with tenant_scope(tenant_id, user_id) as db:
         query = (
-            "select id, role, content, status, meta, created_at"
+            "select id, role, content, status, meta, created_at, request_id"
             "  from messages"
             " where conversation_id = :conversation_id"
             "   and role in ('user', 'assistant')"
@@ -136,6 +151,7 @@ def conversation_history(
             status=str(row["status"]),
             turn=_turn_of(row["meta"]),
             created_at=row["created_at"],
+            request_id=row.get("request_id"),
         )
         for row in page_rows
     ]
@@ -144,3 +160,52 @@ def conversation_history(
         next_after_message_id=items[-1].message_id if has_more and items else None,
         has_more=has_more,
     )
+
+
+@router.post("/messages/by-ids")
+def messages_by_ids(payload: MessagesByIdsIn, request: Request) -> dict[str, Any]:
+    """按 id 批量取会话原文。
+
+    两条入口各有来源：``message_ids`` 是会话块里存的 id，
+    ``request_ids`` 是 ``memories.episode_id`` 存的"一轮请求"id。
+    少了这个接口，模型拿到 message_ids 也只能看 200 字摘要，
+    "用户追问原话"就没法核验。
+    """
+    tenant_id, user_id = _scope(request)
+    if not payload.message_ids and not payload.request_ids:
+        return {"count": 0, "items": []}
+
+    clauses: list[str] = []
+    params: dict[str, Any] = {"limit": int(payload.limit)}
+    if payload.message_ids:
+        clauses.append("id = any(cast(:message_ids as uuid[]))")
+        params["message_ids"] = [str(item) for item in payload.message_ids]
+    if payload.request_ids:
+        clauses.append("request_id = any(cast(:request_ids as uuid[]))")
+        params["request_ids"] = [str(item) for item in payload.request_ids]
+
+    with tenant_scope(tenant_id, user_id) as db:
+        rows = db.execute(
+            text(
+                "select id, role, content, status, meta, created_at, request_id"
+                "  from messages"
+                " where (" + " or ".join(clauses) + ")"
+                "   and role in ('user', 'assistant')"
+                "   and status in ('done', 'degraded')"
+                " order by created_at, " + ROLE_RANK_SQL + ", id"
+                " limit :limit"
+            ),
+            params,
+        ).mappings().all()
+
+    items = [
+        {
+            "id": str(row["id"]),
+            "role": str(row["role"]),
+            "content": str(row["content"] or ""),
+            "turn": _turn_of(row["meta"]),
+            "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+        }
+        for row in rows
+    ]
+    return {"count": len(items), "items": items}

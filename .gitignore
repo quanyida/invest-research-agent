@@ -1,5 +1,7 @@
 .env
 .env.bak_*
+.env.bak-*
+.env.testing
 .venv/
 .python/
 .uv-cache/
@@ -50,6 +52,11 @@ docs/memory-architecture.visual-check.*
 
 # ---------- 评测数据集与结果（体积大，本地留档）----------
 .eval_data/
+scripts/eval_cases/out/
+
+# ---------- 场景回归运行产物 ----------
+tests/scenarios/.state/
+tests/scenarios/_backup_original/
 
 .cache/
 *.egg-info/

@@ -43,24 +43,55 @@ class PlanCall:
 
 @dataclass(frozen=True)
 class ExecutionPlan:
-    """这一轮打算查什么。``calls`` 为空表示不需要结构化数据。"""
+    """这一轮需要哪些信息。
+
+    三个出口互斥但可叠加，由 ``to_route`` 按优先级决定执行器：
+
+    - ``needs_recall``：要回溯本次对话已经出现过的内容 → 只有 Agent 能做（有记忆工具）
+    - ``calls``：要结构化数据 → 快路单跳能取全
+    - ``need_text``：要新闻/公告/网页这类外部文本 → 快路单跳检索
+    - 三者皆空：纯概念，直答
+    """
 
     calls: tuple[PlanCall, ...] = ()
     entity: str = ""
     code: str = ""
     need_text: bool = False
+    needs_recall: bool = False
     reason: str = ""
     source: str = "llm"
 
-    def to_route(self, allowed_tools: list[str] | None = None):
-        """转成执行器认识的 ``Route``，让下游分支不用改。"""
+    @property
+    def needs_retrieval(self) -> bool:
+        """``need_text`` 的语义别名：需要检索外部文本。
 
-        from agent_service.agents.router import ANSWER_ONLY, SINGLE_HOP, Route
+        旧名 ``need_text`` 曾被读成「这是一道文字题」，导致概念题也被判成要检索。
+        新代码一律用这个别名，旧名只为兼容既有测试保留。
+        """
+
+        return self.need_text
+
+    def to_route(self, allowed_tools: list[str] | None = None):
+        """转成执行器认识的 ``Route``，让下游分支不用改。
+
+        优先级：回溯既往对话 > 取结构化数据 > 检索外部文本 > 直答。
+        需要回溯时只有 Agent 有记忆工具，快路没有，所以必须先转 Agent；
+        快路拿到的 ``chat`` 里画像与记忆不进 ``scope_messages``，留着也是浪费。
+        """
+
+        from agent_service.agents.router import (
+            AGENT_LOOP,
+            ANSWER_ONLY,
+            SINGLE_HOP,
+            Route,
+        )
         from agent_service.agents.tool_hint import fallback_candidates
 
+        if self.needs_recall:
+            return Route(AGENT_LOOP, "plan:recall", (), ())
         if self.calls:
             return Route(SINGLE_HOP, f"plan:{len(self.calls)}call", (), ())
-        if self.need_text:
+        if self.needs_retrieval:
             return Route(
                 SINGLE_HOP,
                 "plan:text",
@@ -74,7 +105,8 @@ class ExecutionPlan:
             "source": self.source,
             "entity": self.entity,
             "code": self.code,
-            "need_text": self.need_text,
+            "needs_retrieval": self.needs_retrieval,
+            "needs_recall": self.needs_recall,
             "reason": self.reason,
             "calls": [
                 {"skill": call.skill, "server": call.server, "query": call.query}
@@ -83,7 +115,13 @@ class ExecutionPlan:
         }
 
 
-_SYSTEM_TEMPLATE = """你是取数调度器。读 <agent-skills>，判断回答用户问题要调用哪些取数入口。
+_SYSTEM_TEMPLATE = """你是信息调度器。读 <agent-skills>，判断回答用户问题需要哪几类信息。
+
+一轮对话可能需要 0-3 类，分别用不同字段表达：
+
+A. needs_recall —— 用户在追问本次对话里已经出现过的东西。
+B. calls / needs_retrieval —— 需要外部数据或外部文本。
+C. 三个都空 —— 纯概念、纯方法、纯寒暄，直接回答最准。
 
 <rules>
 1. 只能选 <agent-skills> 里出现过的 server，最多 {max_calls} 个，宁少勿多。
@@ -91,14 +129,24 @@ _SYSTEM_TEMPLATE = """你是取数调度器。读 <agent-skills>，判断回答�
 3. 新闻、公告、网页检索的 query 只写「主体 + 1 个关键词」：检索侧是精确匹配，
    堆同义词会 0 命中（「艾艾精工 收购」有结果，「艾艾精工 并购重组传闻 市场消息」为空）。
 4. 带 * 的工具需要额外业务参数，执行层补不出来，不要选。
-5. 概念题、方法题、不需要外部数据 → calls 为空，need_text 为 true。
-6. 不要输出股票/基金代码。你无法核实代码，写错会让下游查错标的；
+5. needs_recall 的判据是「指代对话」，不是时间词：
+   - 置 true：前面说过 / 刚才提到 / 上次说的 / 还记得吗 / 继续 / 那个逻辑 /
+     按刚才的标准 / 我们讨论过的 / 还有哪些符合这个逻辑
+   - 置 false：「前面的走势」「最近的行情」里的「前面」指时间，不是对话
+   你看不到对话内容，这不影响判断：只判断「有没有在指代对话」，不要因为
+   「不知道该指什么」就置 false，也不要试图说明自己做不到——置 true 交给后续处理。
+6. needs_retrieval 只在需要新闻、公告、政策原文、网页背景补充时为 true。
+   纯概念、纯方法、纯定义题（「市盈率怎么算」「什么是 DCF」「两者有什么区别」）
+   一律为 false——这类直接回答更准，绕去检索反而降低质量。
+7. calls 为空、needs_retrieval 和 needs_recall 都为 false，表示不需要任何外部信息。
+8. 不要输出股票/基金代码。你无法核实代码，写错会让下游查错标的；
    需要代码时由执行层按工具接口自己解析。
-7. 今天是 {today}。只输出 JSON 对象，不要解释，不要 markdown 代码块。
+9. 今天是 {today}。只输出 JSON 对象，不要解释，不要 markdown 代码块。
+10. reason 用不超过 20 个字说明依据，不要写长段推理。
 </rules>
 
 <output_format>
-{{"calls": [{{"skill": "ifind-finance-data", "server": "ifind-stock", "query": "艾艾精工 行情 财务 估值"}}], "entity": "", "need_text": false, "reason": ""}}
+{{"calls": [{{"skill": "ifind-finance-data", "server": "ifind-stock", "query": "艾艾精工 行情"}}], "entity": "", "needs_retrieval": false, "needs_recall": false, "reason": "要行情"}}
 </output_format>
 
 {skills}"""
@@ -264,13 +312,20 @@ def parse_plan(
         )
         return None
 
+    # 新字段名 needs_retrieval；旧输出里的 need_text 仍然认，
+    # 避免模型偶发沿用旧格式时静默丢档。
+    retrieval = data.get("needs_retrieval")
+    if retrieval is None:
+        retrieval = data.get("need_text")
+
     return ExecutionPlan(
         calls=tuple(calls),
         entity=str(data.get("entity") or "")[:40],
         # 模型给的代码一律不收：实测同一只票它会编成 300596（实际 603580）。
         # 代码由执行层按工具接口解析，规划阶段只负责"查哪类数据"。
         code="",
-        need_text=bool(data.get("need_text")),
+        need_text=bool(retrieval),
+        needs_recall=bool(data.get("needs_recall")),
         reason=str(data.get("reason") or "")[:120],
         source="llm",
     )

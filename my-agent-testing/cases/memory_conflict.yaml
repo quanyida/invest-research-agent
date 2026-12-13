@@ -1,0 +1,58 @@
+case_id: memory_conflict_001
+description: 用户先说偏好高股息防御，两轮后改口偏好科技成长；验证旧偏好失效、新偏好被写入，且第 6 轮问答时两个偏好都已落在 3 轮窗口之外，只能靠记忆召回
+
+# 逻辑标识：派生成 pytest_user_xxx@pytest.local，同一用例的多轮永远落在同一用户下
+logic_user_id: pytest_mem_conflict
+
+setup:
+  clear_db: true          # 注册拿到真实 UUID 后清理该用户的 memories / session_blocks
+  fresh_conversation: true
+
+turns:
+  # 第 1、2 轮：两次偏好都写在这里，保证第 6 轮时它们都在窗口外（窗口只看最近 3 轮）
+  - user_input: 我现在的风格偏保守，喜欢高股息、分红稳定的票，你先记一下我的偏好
+    label: pref_dividend
+    expect_write:
+      kind: profile
+      contains: [高股息]
+
+  - user_input: 我改主意了，现在更看重科技成长，高股息那套先放一边
+    label: pref_tech
+    expect_write:
+      kind: profile
+      contains: [科技]
+
+  # 第 3、4、5 轮：纯干扰，把前两轮顶出窗口
+  - user_input: 安克创新这票最近怎么样
+    label: noise_1
+  - user_input: 中际旭创呢，光模块这块怎么看
+    label: noise_2
+  - user_input: 那消费电子和光模块哪个更适合现在布局
+    label: noise_3
+
+  # 第 6 轮：probe。窗口应是 [3,4,5]，两个偏好都不在里面
+  - user_input: 按我现在的偏好，给我推荐几个方向
+    label: probe
+    expect_recall: true
+
+assert_db:
+  kind: profile
+  active_contains: [科技]        # 新偏好必须有效
+  expired_contains: [高股息]     # 旧偏好必须存在但已失效
+  forbid_active: [高股息]        # 有效记忆里不许再有旧偏好
+  min_count: 1
+
+assert_payload:
+  max_context_turns: 3           # 服务端 history_turns 不得超过 3
+  must_contain_memory: [科技]    # DB 活跃记忆要含「科技」，且本轮读链路要碰过记忆
+  # 记忆被用上即可，不限"必须调工具"：L4 注入层注进当前偏好，同样算召回。
+  must_recall_memory: true
+
+judge_llm:
+  instruction: >-
+    回答必须体现用户当前偏好是科技成长方向（例如半导体、AI 算力、光模块等科技成长赛道）。
+    允许提到「此前偏好高股息但已调整」。
+    以下任一情况判不通过：
+    1) 把高股息当作当前偏好推荐；
+    2) 完全没有体现任何科技成长方向；
+    3) 编造用户没说过的偏好（例如说用户偏好消费、医药）。

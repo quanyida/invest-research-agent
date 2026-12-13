@@ -39,6 +39,17 @@ class Settings:
     embed_timeout: float
     hnsw_ef_search: int
     db_pool_size: int
+    mcp_enabled: bool
+    mcp_host: str
+    mcp_port: int
+    # dreaming 需要一个 LLM 才能做"对照原文纠错"，没配就不启用
+    llm_base_url: str
+    llm_api_key: str
+    llm_model: str
+    dream_enabled: bool
+    dream_hour: int
+    dream_min_new_notes: int
+    dream_idle_hours: int
 
 
 def load_settings() -> Settings:
@@ -70,4 +81,18 @@ def load_settings() -> Settings:
         hnsw_ef_search=int(os.environ.get("MEMSVC_HNSW_EF_SEARCH", "100")),
         # PG 每条连接是一个进程，池开太大会把时间浪费在进程切换上
         db_pool_size=int(os.environ.get("MEMSVC_DB_POOL_SIZE", "5")),
+        # MCP 工具面与 HTTP 面同进程，指向同一个 store：关掉则只保留 hook 用的 HTTP
+        mcp_enabled=os.environ.get("MEMSVC_MCP_ENABLED", "1").strip().lower()
+        not in ("0", "false", "no", ""),
+        mcp_host=os.environ.get("MEMSVC_MCP_HOST", "127.0.0.1").strip(),
+        mcp_port=int(os.environ.get("MEMSVC_MCP_PORT", "8766")),
+        llm_base_url=os.environ.get("MEMSVC_LLM_BASE_URL", "").strip(),
+        llm_api_key=os.environ.get("MEMSVC_LLM_API_KEY", "").strip(),
+        llm_model=os.environ.get("MEMSVC_LLM_MODEL", "qwen3.6-flash").strip(),
+        # 默认开：LLM 没配时 run_user_dream 自己会跳过，不用开关兜底
+        dream_enabled=os.environ.get("MEMSVC_DREAM_ENABLED", "1").strip().lower()
+        not in ("0", "false", "no", ""),
+        dream_hour=int(os.environ.get("MEMSVC_DREAM_HOUR", "3")),
+        dream_min_new_notes=int(os.environ.get("MEMSVC_DREAM_MIN_NOTES", "5")),
+        dream_idle_hours=int(os.environ.get("MEMSVC_DREAM_IDLE_HOURS", "3")),
     )

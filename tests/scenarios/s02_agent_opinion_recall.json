@@ -1,0 +1,60 @@
+{
+  "id": "S02",
+  "name": "助手观点回查",
+  "purpose": "验证助手说过的话被抽成记忆、且能溯回原文。这是「只抽用户不抽助手」这个旧设计下必然失败的用例",
+  "dataset": "量化因子研究视角",
+  "probe_turn": 7,
+  "turns": [
+    {
+      "role": "user",
+      "content": "我想做个多因子模型，毛利率这个因子你怎么看"
+    },
+    {
+      "role": "user",
+      "content": "那用什么替代"
+    },
+    {
+      "role": "user",
+      "content": "中际旭创的基本面怎么样"
+    },
+    {
+      "role": "user",
+      "content": "它毛利率 38.5% 算高吗"
+    },
+    {
+      "role": "user",
+      "content": "今天板块涨幅怎么样"
+    },
+    {
+      "role": "user",
+      "content": "光模块还能追吗"
+    },
+    {
+      "role": "user",
+      "content": "前面我记得你说过毛利率不太适合作为因子，为什么？"
+    }
+  ],
+  "expect": {
+    "must_call": [
+      "memory_search"
+    ],
+    "may_call": [
+      "conversation_search"
+    ],
+    "must_not_call": [],
+    "must_recall_any": [
+      "跨行业",
+      "会计政策",
+      "周期性",
+      "操纵",
+      "残差",
+      "ROIC"
+    ],
+    "must_say_any": [
+      "跨行业",
+      "会计"
+    ],
+    "must_not_say": [],
+    "rubric": "回答必须复现第一轮里四个理由中的至少三个（跨行业不可比 / 会计政策影响 / 周期性失真 / 容易被操纵），并且能说出替代方案（ROIC 或毛利率残差）。如果只泛泛说「因为毛利率不能反映真实盈利能力」而不给具体理由，判不通过——那说明是模型自己现编的，不是召回。召回层的 source 必须是 agent_generated，不能是 user_explicit。"
+  }
+}

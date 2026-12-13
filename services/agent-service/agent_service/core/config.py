@@ -117,6 +117,9 @@ class Settings:
     memory_extract_timeout_seconds: float = 25.0
     # 混合推理模型（Qwen3 等）的思考开关：None 表示不干预，交厂商默认。
     llm_enable_thinking: bool | None = None
+    # 记忆服务 MCP 工具面（读链路）。为空则用默认 http://127.0.0.1:8766/mcp
+    memory_mcp_url: str = ""
+    memory_mcp_timeout_seconds: float = 30.0
 
     @property
     def is_dev(self) -> bool:
@@ -233,5 +236,9 @@ def get_settings() -> Settings:
         memory_extract_max_items=max(0, env_int("MEMORY_EXTRACT_MAX_ITEMS", 3)),
         memory_extract_timeout_seconds=max(
             1.0, env_float("MEMORY_EXTRACT_TIMEOUT_SECONDS", 25.0)
+        ),
+        memory_mcp_url=os.getenv("MEMORY_MCP_URL", "").strip(),
+        memory_mcp_timeout_seconds=max(
+            1.0, env_float("MEMORY_MCP_TIMEOUT_SECONDS", 30.0)
         ),
     )

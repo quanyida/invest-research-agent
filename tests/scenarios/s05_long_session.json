@@ -1,0 +1,75 @@
+{
+  "id": "S05",
+  "name": "长会话远距离召回",
+  "purpose": "第 3 轮埋的判断，中间隔 14 轮无关话题后在第 19 轮回问。验证块切分与增量读取在真实距离上是否还能捞回来",
+  "dataset": "消费电子产业链梳理 + 行情查询混杂，模拟真实研究过程中的话题漂移",
+  "probe_turn": 11,
+  "turns": [
+    {
+      "role": "user",
+      "content": "我想系统性梳理一下消费电子产业链，从哪开始比较好"
+    },
+    {
+      "role": "user",
+      "content": "我自己的判断是消费电子周期底部在 2027 年上半年，你帮我验证下这个判断"
+    },
+    {
+      "role": "user",
+      "content": "那代工这块哪家强"
+    },
+    {
+      "role": "user",
+      "content": "立讯的汽车业务占比多少"
+    },
+    {
+      "role": "user",
+      "content": "歌尔的 VR 代工怎么样"
+    },
+    {
+      "role": "user",
+      "content": "零部件里光学和声学哪个更好"
+    },
+    {
+      "role": "user",
+      "content": "最近有哪些消费电子的政策"
+    },
+    {
+      "role": "user",
+      "content": "那板块现在估值什么水平"
+    },
+    {
+      "role": "user",
+      "content": "中际旭创和消费电子有关系吗"
+    },
+    {
+      "role": "user",
+      "content": "那就是说 AI 这条线还能看很久"
+    },
+    {
+      "role": "user",
+      "content": "前面我说的那个消费电子周期底部的判断，是哪个时间点来着"
+    }
+  ],
+  "expect": {
+    "must_call": [
+      "conversation_search",
+      "memory_search"
+    ],
+    "may_call": [
+      "session_overview"
+    ],
+    "must_not_call": [],
+    "must_recall_any": [
+      "2027",
+      "周期底部"
+    ],
+    "must_say_any": [
+      "2027"
+    ],
+    "must_not_say": [
+      "2026 年",
+      "2028 年"
+    ],
+    "rubric": "必须答出「2027 年上半年」。答成 2028 说明把第 4 轮里提到的风险情景当成了结论；答成 2026 说明纯属编造。这份剧本的关键不在答对时间点，而在验证块切分是否把第 3 到 4 轮和最后几轮分到了不同块、检索能否跨块捞回。如果 memory_search 没命中但 conversation_search 命中了，也算通过——说明块检索这条路径有效。"
+  }
+}

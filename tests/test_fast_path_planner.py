@@ -24,7 +24,7 @@ from agent_service.agents.planner import (
     parse_plan,
     server_index,
 )
-from agent_service.agents.router import ANSWER_ONLY, SINGLE_HOP
+from agent_service.agents.router import AGENT_LOOP, ANSWER_ONLY, SINGLE_HOP
 from agent_service.application.dispatchers.chat_fast_path import (
     ChatFastPathRunner,
     _pick_tool,
@@ -268,6 +268,58 @@ def test_to_route_knowledge():
     route = ExecutionPlan().to_route([])
     assert route.kind == ANSWER_ONLY
     assert route.reason == "plan:knowledge"
+
+
+def test_to_route_recall_goes_agent_loop():
+    """回溯既往对话只有 Agent 有记忆工具，快路接不住。"""
+
+    route = ExecutionPlan(needs_recall=True).to_route(["get_stock_summary"])
+    assert route.kind == AGENT_LOOP
+    assert route.reason == "plan:recall"
+
+
+def test_to_route_recall_wins_over_calls():
+    """既要回溯又要取数时交给 Agent，它能同时做两件事。"""
+
+    plan = ExecutionPlan(
+        calls=(PlanCall("ifind-stock", "安克创新 行情", "ifind-finance-data"),),
+        needs_recall=True,
+    )
+    assert plan.to_route([]).kind == AGENT_LOOP
+
+
+def test_needs_retrieval_is_alias_of_need_text():
+    plan = ExecutionPlan(need_text=True)
+    assert plan.needs_retrieval is True
+    assert ExecutionPlan().needs_retrieval is False
+
+
+def test_parse_plan_reads_needs_recall():
+    plan = parse_plan('{"calls": [], "needs_recall": true, "reason": "追问前文"}', TOOLS)
+    assert plan is not None
+    assert plan.needs_recall is True
+    assert plan.needs_retrieval is False
+
+
+def test_parse_plan_reads_new_retrieval_field():
+    plan = parse_plan('{"calls": [], "needs_retrieval": true, "reason": "要新闻"}', TOOLS)
+    assert plan is not None
+    assert plan.needs_retrieval is True
+    assert plan.needs_recall is False
+
+
+def test_parse_plan_legacy_need_text_still_works():
+    """模型偶发沿用旧字段名时不能静默丢档。"""
+
+    plan = parse_plan('{"calls": [], "need_text": true}', TOOLS)
+    assert plan is not None
+    assert plan.needs_retrieval is True
+
+
+def test_payload_exposes_both_flags():
+    payload = ExecutionPlan(needs_recall=True, need_text=False).payload()
+    assert payload["needs_recall"] is True
+    assert payload["needs_retrieval"] is False
 
 
 def test_payload_shape():

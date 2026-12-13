@@ -1,138 +1,137 @@
 # memory-service
 
-投研 Agent 的长期记忆服务。核心只有两个动作：**写入** 和 **检索**。
+投研 Agent 的记忆服务。按 Anthropic《The components of agent memory》的四层组织：
 
-存储用阿里云上的 PostgreSQL 16 + pgvector，向量来自硅基流动的 `BAAI/bge-m3`（1024 维）。
+| 层 | 落点 | 写什么 | 谁写 |
+|---|---|---|---|
+| L1 transcript 索引 | `mem_turns` | 每轮的原话截断副本 + `request_id` 指针 | Agent 侧每轮写，不调 LLM |
+| L2 notes | `memories` | 一句一个原子事实，自带主语与「为什么记」 | Agent 侧抽取 |
+| L3 页 | `memory_pages` + `memory_page_events` | 一个主题的**当前状态**，不是 wiki | dreaming 重写 |
+| L4 注入层 | 不落表 | 画像 + 页索引 + 最近结论，≤840 字 | `/context` 现拼 |
+
+原文的权威副本始终在 `api_db.messages`；L1 只是检索索引，命中后拿 `request_id` 回 api-service 取全文。
 
 ## 启动
 
 ```bash
-# 1. 先确保 SSH 隧道通（库在阿里云，5432 不对外）
-ssh -N -L 55433:127.0.0.1:5432 root@<你的服务器>
+# 1. SSH 隧道（库在阿里云，5432 不对外）
+ssh -N -L 55433:127.0.0.1:5432 root@8.163.5.209
 
-# 2. 配置
-cp .env.example .env   # 填数据库密码和 embedding key
+# 2. 配置：cp .env.example .env，填库密码、embedding key、LLM key
 
-# 3. 建表（首次）
-psql -h 127.0.0.1 -p 55433 -U invest_agent -d invest_agent -f sql/schema.sql
+# 3. 建表（首次或彻底重建）
+psql -h 127.0.0.1 -p 55433 -U invest_agent -d memory -f sql/reset.sql   # 破坏性
+psql -h 127.0.0.1 -p 55433 -U invest_agent -d memory -f sql/schema.sql
 
-# 4. 起服务
+# 4. 起服务（8765 HTTP + 8766 MCP 同进程）
 python run.py
 ```
 
-**不要用 `uvicorn memsvc.main:app` 直接启动。** Windows 上 psycopg 的异步模式必须跑在 `SelectorEventLoop`，而 uvicorn 默认建 `ProactorEventLoop`，会在 startup 阶段抛 `InterfaceError`。`run.py` 先设好事件循环策略再交给 uvicorn。
+**不要用 `uvicorn memsvc.main:app` 直接启动**：Windows 上 psycopg 的异步模式必须在 `SelectorEventLoop`，uvicorn 默认建 `ProactorEventLoop`，startup 阶段会抛 `InterfaceError`。`run.py` 先设策略再交给 uvicorn。
 
 ## 接口
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/health` | 连通性 + 当前模型 |
-| POST | `/memories` | 写一条，命中近重复时返回已有记录 |
+| GET | `/health` | 连通性、模型、dream 开关、各表行数 |
+| POST | `/turns` | 写一轮索引，立即返回；向量由 worker 补 |
+| POST | `/memories` | 写一条 notes；重复命中返回已有 id |
 | POST | `/memories/batch` | 批量写，最多 100 条 |
-| POST | `/search` | 语义检索 |
-| POST | `/memories/{id}/supersede` | 标记旧记忆失效，指向新记录 |
-| DELETE | `/memories/{id}?user_id=` | 软删除 |
+| POST | `/search` | notes 检索（向量 + 关键词） |
+| POST | `/turns/search` | 轮次检索，返回 `request_id` |
+| GET | `/context?user_id=&budget=` | L4 注入文本 |
+| GET | `/pages` / `/pages/{page_key}` | 列页 / 读页 |
+| POST | `/pages` | 手写一页（dreaming 也走这个） |
+| GET | `/tools/conversations/{id}/overview` | 会话集合事实 |
+| POST | `/dream?user_id=` | 手动整理；不带 user_id 跑一批 |
 
-### 写
+MCP（8766，同一进程）：`memory_search`、`conversation_search`、`session_overview`、`memory_page`。
+身份不进模型视野，全部从请求头 `x-user-id` / `x-tenant-id` / `x-conversation-id` 取。
+
+### 写一条 notes
 
 ```json
 POST /memories
 {
-  "user_id": "4e2dae59-4188-42ba-bdb6-8dc93d6b88f9",
-  "tenant_id": "a33235dd-...",
-  "content": "用户认为英伟达当前估值偏高",
+  "user_id": "4e2dae59-...",
+  "conversation_id": "0b6f...",
   "kind": "viewpoint",
+  "topic": "NVDA",
   "dimension": "valuation",
+  "stance": "bearish",
+  "content": "用户认为英伟达当前估值偏高",
+  "reason": "用户自述「涨太多了，估值撑不住」",
   "source": "user_explicit",
-  "agent_id": "research-agent",
-  "metadata": {"ticker": "NVDA", "sentiment": "bearish", "time_horizon": "2Y"},
-  "importance": 0.8,
-  "event_time": "2026-12-08T00:00:00+08:00",
-  "dedupe_threshold": 0.95,
-  "conflict_policy": "auto"
+  "source_request": "6a1c..." 
 }
 ```
 
-返回里带 `action`，取值 `insert / supersede / dedupe / drop`：
+返回 `action`：
 
 | action | 含义 |
 |---|---|
-| `insert` | 新记忆 |
-| `supersede` | 同实体同维度的旧判断已失效，`superseded` 里是旧 id |
-| `dedupe` | 与已有记录几乎重复（余弦 ≥ `dedupe_threshold`），`id` 返回旧记录 |
-| `drop` | 判定不该写（如 `agent_generated` 想写观点、重要性低于阈值） |
+| `insert` | 新记忆，没有可比的旧条 |
+| `supersede` | 同 `kind + topic + dimension` 的活跃旧条已失效，`superseded` 是旧 id 列表 |
+| `dedupe` | 与已有记录余弦 ≥ `dedupe_threshold`（默认 0.95），`id` 是旧记录 |
 
-`dedupe_threshold` 传 `null` 关闭去重；`conflict_policy="append"` 关闭冲突覆盖、只追加。
+`topic` 是"同一件事"的判定键：`NVDA`、`光模块`、`筛选条件`。代码类自动大写。
+`dimension` 让同一标的的不同维度并存（长期看好 ≠ 当前估值贵），这也是不合并维度的原因。
+
+**没有 `topic` 就没有"同一件事"**：只能追加，永不覆盖。所以抽取时能给出锚点就要给。
 
 ### 查
 
 ```json
 POST /search
-{
-  "user_id": "4e2dae59-...",
-  "tenant_id": "a33235dd-...",
-  "query": "英伟达后面还能涨吗",
-  "top_k": 5,
-  "kinds": ["viewpoint", "fact"],
-  "ticker": "NVDA",
-  "source": "user_explicit",
-  "time_from": "2026-01-01T00:00:00+08:00",
-  "min_score": 0.45,
-  "over_fetch": 3
-}
+{ "user_id": "...", "query": "英伟达还能不能拿", "top_k": 5, "kinds": ["viewpoint"], "topic": "NVDA" }
 ```
 
-检索是两路融合：向量（cosine）+ 关键词（`content ILIKE` 多个词元），用 RRF 合成名次分，
-再叠加 `重要性` 与 `按类型的时间衰减`（`profile` 不衰减，`viewpoint` 半衰期 180 天）。
-`min_score` 只作用于纯向量命中，关键词精确命中的记忆不会被它筛掉。
+向量序为主，关键词命中只在向量候选不足 `top_k` 时补位。等权 RRF 在 LongMemEval 上把
+recall@1 从 0.48 打到 0.16，所以关键词不参与排序竞争，只兜底。
+内容归一后重复的条目会被去掉——同一件事同时存在于 `profile` 和 `fact` 时，不要复读两遍。
 
-返回按 `score` 降序，条目里带 `semantic`（余弦相似度）与 `matched_keyword`（是否关键词命中），
-便于排查"为什么这条被召回"。
+## dreaming
 
-## 记忆管理与冲突
+`memsvc/dream.py`，离线跑，不改在线路径：
 
-分类之外，服务端还做三件事，都在 `memsvc/manager.py`，不碰数据库：
+1. 取上次水位之后的新 notes，连同它们的 `source_request` 对应的轮次原文
+2. 一次 LLM 调用：原文否证的 → 改或删；没被否证的 → 保持（"原文没提到"不等于错）
+3. 同一主题跨会话的结论 → 重写成一页，正文 ≤600 字
+4. 推进 `dream_state` 水位
 
-1. **来源约束**：`source=agent_generated` 的记忆不允许写 `viewpoint` / `profile`。模型自己的判断不进用户记忆。
-2. **维度并存**：「长期看好 NVDA」属于 `horizon`，「当前估值太高」属于 `valuation`，两条并存，互不覆盖。
-3. **真有冲突才覆盖**：只有*同一实体 + 同一维度 + 方向相反*（bullish vs bearish）的观点才 `supersede`；
-   同一维度同方向视为补充，追加。`fact` 按同一 `period` 覆盖。`episode` 重要性低于 0.3 直接丢。
+触发：每天 `MEMSVC_DREAM_HOUR`（默认 03:00）跑批，同时满足三个门——新增 notes ≥5、
+距该用户最后一条消息 ≥3 小时、全局串行。`POST /dream?user_id=` 可手动触发单个用户。
 
-实体归一键固定为 `ticker → entity → theme → symbol`，大小写归一。
+不做 wiki、不建页间链接：文章里 wiki 在纯文本语料上会长成原文的 1.77 倍，而且模型没有
+可点开的导航工具，链接只会变成死指针。页的用途是"一次拿全的当前状态"。
 
-## kind / source / dimension
+## 作业队列
 
-| 字段 | 取值 | 说明 |
+`pending_jobs` 三个字段决定行为：`status`（pending/running/done/failed）、`attempts`、`next_run_at`。
+
+- 进程内不再用 `create_task` 承载写入：一重启就丢。
+- 启动时把上次残留的 `running` 放回 `pending`（`requeue_orphans`）。
+- 同一 `request_id` 的同类作业在途时唯一索引冲突、静默跳过。
+- 失败退避 60 秒，三次后置 `failed`，不再重试。
+
+当前只有两类作业：`turn_embed`（补轮次向量）、`dream`（异步整理）。
+
+## 与 v1 的差别
+
+| v1 | v2 | 原因 |
 |---|---|---|
-| `kind` | `profile` / `viewpoint` / `fact` / `episode` | 记忆类型，决定衰减策略 |
-| `source` | `user_explicit` / `user_inferred` / `agent_generated` / `external_source` | 来源，决定该不该写 |
-| `dimension` | `fundamental` / `valuation` / `buy_intent` / `horizon` / `risk` | 观点维度，决定是否算冲突 |
+| `session_blocks` 每 4 轮写一块摘要 | `mem_turns` 每轮一行原文截断副本 | 摘要每 N 轮一次 LLM、两个请求合成一块，检索定位不到某一轮 |
+| `memories` 17 列 + jsonb `metadata` 装 ticker/dimension/sentiment | `topic` / `dimension` / `stance` 三个单义列 | jsonb 当过滤键，索引是表达式、脏键静默失效 |
+| `manager.py` 用代码判冲突 | 同 `topic + dimension` 直接取代 | 语义判断交给写它的那个 LLM，代码只做键匹配 |
+| 无注入层 | `/context` 现拼 ≤840 字 | 文章：注入层要小，细节往下推 |
+| 进程内 `create_task` | `pending_jobs` | 重启不丢 |
 
-## 迁移
-
-```bash
-# 新库：直接建表
-psql "$DATABASE_URL" -f sql/schema.sql
-# 老库：补列、回填、建索引（幂等，可重复执行）
-psql "$DATABASE_URL" -f sql/002_memory_management.sql
-```
-
-迁移把历史行的 `valid_from` 回填为 `created_at`（不是 `now()`），否则旧记忆会全部显示成"刚刚生效"。
-关键词索引依赖 `pg_trgm`，扩展装不上时脚本只 `RAISE NOTICE` 跳过，不影响其它变更。
+v1 的迁移脚本留在 `sql/legacy_v1/`，仅作参考，不要在新库上执行。
 
 ## 当前限制
 
-1. **单连接**。为了不引入 `psycopg-pool`，服务只维持一条异步连接，用 `asyncio.Lock` 串行化。本地开发够用，多实例部署前必须换连接池。
-2. **没有 LLM 抽取**。抽取在 agent-service 侧做（`agents/memory_extractor.py`），本服务只负责判定与存储。这样记忆库保持"纯事实存储"，换模型不影响存量数据。
-3. **关键词不是分词器**。中文按双字切片 + 停用表，够捞股票代码与专有名词；真正的分词（zhparser）留到检索效果不够时再上。
-4. **去重靠阈值**。`0.95` 是经验值，对短句偏严、对长句偏松，需要拿真实数据校准。
-
-## 运维
-
-```bash
-tail -f logs/app.err.log     # 运行日志
-python scripts/smoke_test.py # 冒烟测试（会写入 test 数据）
-# 没有数据库时验证 agent 侧链路：起本地桩，把 MEMORY_SERVICE_URL 指过去
-python scripts/local_stub.py 8765
-```
-
+1. **页不建向量索引**。页靠 `page_key` 取，不参与语义检索；如果后面出现"想不起来 key"的
+   场景，再给 `body` 补 gin，而不是 HNSW。
+2. **dreaming 一次只调一次 LLM**。notes 多时 prompt 会变长，`max_notes` 默认 60，超出留给下一轮。
+3. **关键词不是分词器**。中文按双字切片 + 停用表，够捞代码与专有名词。
+4. **`sql/legacy_v1/` 与 `scripts/eval_longmemeval*.py` 是 v1 遗留**，改接口后未同步，跑之前先看代码。

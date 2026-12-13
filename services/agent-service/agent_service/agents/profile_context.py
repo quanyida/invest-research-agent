@@ -33,7 +33,7 @@ from agentscope.event import (
 from agentscope.message import AssistantMsg, HintBlock, Msg
 from agentscope.middleware import MiddlewareBase
 
-from agent_service.agents.context_sources import fetch_profile_text
+from agent_service.agents.context_sources import fetch_memory_context, fetch_profile_text
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +68,8 @@ class UserProfileMiddleware(MiddlewareBase):
         enabled: bool = True,
         header: str = DEFAULT_HEADER,
         max_chars: int = 2400,
+        memory_base_url: str = "",
+        memory_budget: int = 840,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._internal_token = internal_token
@@ -78,9 +80,17 @@ class UserProfileMiddleware(MiddlewareBase):
         self._enabled = bool(enabled)
         self._header = header
         self._max_chars = int(max_chars)
+        # 注入层的第二段：记忆索引（画像摘要 + 主题页 + 最近结论），服务端已按预算拼好
+        self._memory_base_url = str(memory_base_url or "").rstrip("/")
+        self._memory_budget = int(memory_budget)
         self._client: httpx.AsyncClient | None = None
-        # user_id -> (expire_at, injected_text)
+        # user_id -> (expire_at, 画像文本)；记忆段每轮现取，不进缓存
         self._cache: dict[str, tuple[float, str]] = {}
+        # 本轮实际注入了多少字。给 runtime 上报用——"没调记忆工具却答对了"
+        # 必须能证明是注入层给的，否则测试无法区分"召回到了"和"模型猜对了"。
+        self.last_injected_chars = 0
+        self.last_memory_chars = 0
+        self._last_memory_text = ""
 
     def _http(self) -> httpx.AsyncClient:
         if self._client is None or self._client.is_closed:
@@ -111,26 +121,49 @@ class UserProfileMiddleware(MiddlewareBase):
 
         取数走 ``context_sources``，与快路共用同一份实现——只在这里做
         "空画像补轻提示"和缓存，注入方式仍归中间件。
-        """
-        cached = self._cache.get(user_id)
-        now = time.monotonic()
-        if cached and cached[0] > now:
-            return cached[1]
 
-        rendered = await fetch_profile_text(
-            self._http(),
-            base_url=self._base_url,
-            internal_token=self._internal_token,
-            user_id=user_id,
-            tenant_id=tenant_id,
-            max_chars=self._max_chars,
-        )
-        text = rendered if rendered else EMPTY_HINT
+        **画像进缓存，记忆段不进**。画像以天为单位变化，记忆以轮为单位变化：
+        同一会话里第 3 轮还没有任何记忆、第 5 轮刚抽出来一条，缓存会把第 3 轮
+        的"空"锁 60 秒，注入层就永远慢半拍（实测 S01 第 15 轮 chars=114 全是
+        空画像提示、recall_chars=0，就是这个原因）。记忆段是本机 HTTP，代价可忽略。
+        """
+        now = time.monotonic()
+        cached = self._cache.get(user_id)
+        if cached and cached[0] > now:
+            rendered = cached[1]
+        else:
+            rendered = await fetch_profile_text(
+                self._http(),
+                base_url=self._base_url,
+                internal_token=self._internal_token,
+                user_id=user_id,
+                tenant_id=tenant_id,
+                max_chars=self._max_chars,
+            )
+            if self._cache_ttl > 0:
+                self._cache[user_id] = (now + self._cache_ttl, rendered)
+
+        # 注入层两段：用户自述（画像）+ 记忆索引。记忆索引拿不到就不加，
+        # 但画像为空时不再补"请询问偏好"——有记忆说明这不是新用户。
+        memory_text = ""
+        if self._memory_base_url:
+            memory_text = await fetch_memory_context(
+                self._http(),
+                base_url=self._memory_base_url,
+                user_id=user_id,
+                budget=self._memory_budget,
+            )
+        self._last_memory_text = memory_text
+        if rendered and memory_text:
+            text = f"{rendered}\n\n{memory_text}"
+        elif rendered:
+            text = rendered
+        elif memory_text:
+            text = memory_text
+        else:
+            text = EMPTY_HINT
         if len(text) > self._max_chars:
             text = text[: self._max_chars] + "…"
-
-        if self._cache_ttl > 0:
-            self._cache[user_id] = (now + self._cache_ttl, text)
         return text
 
     def _build_message(self, text: str) -> Msg:
@@ -154,6 +187,8 @@ class UserProfileMiddleware(MiddlewareBase):
             return
 
         text = ""
+        self.last_injected_chars = 0
+        self.last_memory_chars = 0
         try:
             text = await self._fetch(user_id, tenant_id)
         except Exception as exc:  # noqa: BLE001
@@ -165,9 +200,12 @@ class UserProfileMiddleware(MiddlewareBase):
                 if injected_msg is None and text and isinstance(item, ReplyStartEvent):
                     injected_msg = self._build_message(text)
                     agent.state.context.append(injected_msg)
+                    self.last_injected_chars = len(text)
+                    # 记忆索引段单独计：只有它才是"跨会话召回"，画像可能是用户手填的
+                    self.last_memory_chars = len(self._last_memory_text)
                     logger.info(
-                        "user_profile 注入 user_id=%s chars=%d head=%r",
-                        user_id, len(text), text[:40],
+                        "user_profile 注入 user_id=%s chars=%d memory_chars=%d head=%r",
+                        user_id, len(text), self.last_memory_chars, text[:40],
                     )
                 yield item
         finally:

@@ -63,6 +63,8 @@ def _row(item: Any) -> dict[str, Any]:
         "role": item.role,
         "content": item.content,
         "status": item.status,
+        "created_at": getattr(item, "created_at", None),
+        "request_id": str(getattr(item, "request_id", "") or ""),
         "meta": {"turn": int(turn)} if turn else {},
     }
 

@@ -68,15 +68,16 @@ async def test_extract_mode_writes_structured_items():
 
 
 @pytest.mark.asyncio
-async def test_extract_mode_skips_llm_without_signals():
+async def test_extract_mode_always_asks_llm():
+    """规则过滤已删：判断交给模型，模型回空数组就是不写。"""
     posts: list[dict] = []
     llm = FakeLlm("[]")
     mw = _middleware(posts, llm=llm)
     await mw._dispatch_write("u1", "什么是市盈率？", "市盈率是……")
     await mw.aclose()
 
+    assert len(llm.calls) == 1
     assert posts == []
-    assert llm.calls == []
 
 
 @pytest.mark.asyncio
@@ -102,15 +103,13 @@ async def test_raw_mode_keeps_legacy_exchange():
 
 
 @pytest.mark.asyncio
-async def test_search_passes_ticker_and_kind_filters():
+async def test_search_is_noop_after_moving_read_to_mcp():
+    """读链路改走 MCP：中间件不再预取记忆，_search 恒返回空且不发请求。"""
     seen: list[dict] = []
 
     async def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(json.loads(request.content.decode("utf-8")))
-        return httpx.Response(
-            200,
-            json={"query": "q", "count": 1, "hits": [{"content": "用户看好中芯国际"}]},
-        )
+        seen.append({"url": str(request.url)})
+        return httpx.Response(200, json={"count": 0, "hits": []})
 
     mw = MemoryServiceMiddleware(
         base_url="http://memory.test",
@@ -123,8 +122,5 @@ async def test_search_passes_ticker_and_kind_filters():
     hits = await mw._search("u1", "688981 这只票你怎么看")
     await mw.aclose()
 
-    assert hits == ["用户看好中芯国际"]
-    body = seen[0]
-    assert body["ticker"] == "688981"
-    assert body["kinds"] == ["viewpoint"]
-    assert body["tenant_id"] == "t1"
+    assert hits == []
+    assert seen == []

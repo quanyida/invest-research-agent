@@ -12,9 +12,12 @@ prompt。这样两边读的是同一份数据，只有摆放位置不同。
 """
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import httpx
+
+logger = logging.getLogger(__name__)
 
 # 画像注入头与空画像轻提示，与 AgentScope 侧保持同一份文案。
 PROFILE_HEADER = "【用户投资画像】以下内容来自该用户的自述，用于决定回答的组织方式："
@@ -60,6 +63,34 @@ async def fetch_profile_text(
     return text
 
 
+async def fetch_memory_context(
+    client: httpx.AsyncClient,
+    *,
+    base_url: str,
+    user_id: str,
+    budget: int = 840,
+) -> str:
+    """取注入层的记忆索引文本。
+
+    服务端已经按预算拼好（画像摘要 + 主题页索引 + 最近结论），这里不再裁剪，
+    也不再做"要不要注入"的判断：注入层就该是每轮都有的、很小的一段。
+    失败返回空串，调用方照常只用画像。
+    """
+    if not base_url:
+        return ""
+    try:
+        resp = await client.get(
+            f"{base_url.rstrip('/')}/context",
+            params={"user_id": user_id, "budget": int(budget)},
+        )
+        resp.raise_for_status()
+        payload: dict[str, Any] = resp.json()
+    except Exception as exc:  # noqa: BLE001 - 注入失败不该影响回答
+        logger.warning("memory context 拉取失败 user_id=%s: %s", user_id, exc)
+        return ""
+    return str(payload.get("text") or "").strip()
+
+
 async def search_memories(
     client: httpx.AsyncClient,
     *,
@@ -87,7 +118,7 @@ async def search_memories(
     if kinds:
         body["kinds"] = list(kinds)
     if ticker:
-        body["ticker"] = str(ticker)
+        body["topic"] = str(ticker)
     if tenant_id:
         body["tenant_id"] = str(tenant_id)
     if min_score is not None:

@@ -63,17 +63,24 @@ async def _tail_run(
         if state is None:
             return
         if state in {"done", "failed", "cancelled"}:
-            events = await asyncio.to_thread(
-                run_queue.read_events_by_run, tenant_id, user_id, run_id, cursor
-            )
-            for item in events:
-                cursor = item["id"]
-                yield format_sse(item["event"], item["data"], cursor)
-                if item["event"] in terminal:
-                    return
-            yield format_sse(
-                "done", {"status": state, "run_id": str(run_id)}
-            )
+            # run 的状态落库和事件落库不在同一个事务里：状态可能先可见，
+            # 此刻库中最后几条（usage / memory_context / 真正的 done）还没提交。
+            # 原先这里读完一遍就发一个合成的 done 返回，客户端会永久丢掉这几条
+            # ——表现是直播流里 done 前少事件、done 不带 answer，而事后回放完整。
+            # 给一个短暂的补读窗口：有新事件就继续读，读空了才退到合成 done。
+            for _ in range(10):
+                events = await asyncio.to_thread(
+                    run_queue.read_events_by_run, tenant_id, user_id, run_id, cursor
+                )
+                if events:
+                    for item in events:
+                        cursor = item["id"]
+                        yield format_sse(item["event"], item["data"], cursor)
+                        if item["event"] in terminal:
+                            return
+                    continue
+                await asyncio.sleep(0.1)
+            yield format_sse("done", {"status": state, "run_id": str(run_id)})
             return
 
         now = time.monotonic()

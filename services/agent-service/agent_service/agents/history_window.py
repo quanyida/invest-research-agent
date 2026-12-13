@@ -22,17 +22,23 @@ def group_history(
     """
     by_turn: dict[int, dict[str, Any]] = {}
     pending = ""
+    pending_id = ""
+    pending_request_id = ""
     fallback = 0
     for row in rows:
         role = str(row.get("role") or "")
         content = str(row.get("content") or "")
         if role == "user":
             pending = content
+            pending_id = str(row.get("message_id") or "")
+            pending_request_id = str(row.get("request_id") or "")
             continue
         if role != "assistant":
             continue
         if str(row.get("status") or "") not in {"done", "degraded"} or not content.strip():
             pending = ""
+            pending_id = ""
+            pending_request_id = ""
             continue
         meta = row.get("meta") if isinstance(row.get("meta"), dict) else {}
         try:
@@ -46,8 +52,16 @@ def group_history(
             "question": pending,
             "answer": content,
             "message_id": str(row.get("message_id") or ""),
+            # 会话块要把一轮的两条消息都记下来，否则"我当时怎么问的"取不回原文
+            "user_message_id": pending_id,
+            # 块批次的边界：from_request 用它，缺了会退化成 conversation_id
+            # 导致同会话所有块的唯一键撞车
+            "request_id": pending_request_id or str(row.get("request_id") or ""),
+            "created_at": row.get("created_at"),
         }
         pending = ""
+        pending_id = ""
+        pending_request_id = ""
     turns = [by_turn[key] for key in sorted(by_turn)]
     if max_turns is None:
         return turns

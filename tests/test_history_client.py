@@ -2,6 +2,7 @@
 """Agent 侧历史导出客户端：内部头、分页游标与错误传播。"""
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 
 import httpx
@@ -18,7 +19,8 @@ SECOND = uuid.UUID('66666666-6666-6666-6666-666666666666')
 TOKEN = 'unit-test-token'
 
 
-def _item(message_id: uuid.UUID, role: str, content: str, turn: int | None = None):
+def _item(message_id: uuid.UUID, role: str, content: str, turn: int | None = None,
+          request_id: str | None = None):
     return {
         'message_id': str(message_id),
         'role': role,
@@ -26,6 +28,7 @@ def _item(message_id: uuid.UUID, role: str, content: str, turn: int | None = Non
         'status': 'done',
         'turn': turn,
         'created_at': '2026-01-01T12:00:00+00:00',
+        'request_id': request_id,
     }
 
 
@@ -87,6 +90,8 @@ def test_fetch_rows_sends_internal_scope_and_follows_cursor():
             'status': 'done',
             'meta': {},
             'message_id': str(FIRST),
+            'created_at': dt.datetime(2026, 1, 1, 12, 0, tzinfo=dt.timezone.utc),
+            'request_id': '',
         },
         {
             'role': 'assistant',
@@ -94,6 +99,8 @@ def test_fetch_rows_sends_internal_scope_and_follows_cursor():
             'status': 'done',
             'meta': {'turn': 1},
             'message_id': str(SECOND),
+            'created_at': dt.datetime(2026, 1, 1, 12, 0, tzinfo=dt.timezone.utc),
+            'request_id': '',
         },
     ]
 

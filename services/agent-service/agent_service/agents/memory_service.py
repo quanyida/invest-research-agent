@@ -27,17 +27,11 @@ from agentscope.event import (
 from agentscope.message import AssistantMsg, HintBlock, Msg
 from agentscope.middleware import MiddlewareBase
 
-from agent_service.agents.context_sources import search_memories
-from agent_service.agents.memory_extractor import (
-    extract_memories,
-    query_hints,
-    summarize_candidates,
-    worth_extracting,
-)
+from agent_service.agents.memory_extractor import extract_memories, summarize_candidates
+from agent_service.agents.memory_mcp import MEMORY_TOOL_NAMES
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_HEADER = "【长期记忆】以下是与当前问题相关的历史记忆，仅供参考，与本次回答冲突时以本次分析为准："
 DEFAULT_INTRO = ""
 
 
@@ -47,6 +41,9 @@ def memory_writer_from_settings(
     user_id: str | None,
     tenant_id: str | None,
     agent_id: str | None = None,
+    conversation_id_provider: Callable[[], str | None] | None = None,
+    turn_provider: Callable[[], int | None] | None = None,
+    request_id_provider: Callable[[], str | None] | None = None,
 ) -> "MemoryServiceMiddleware | None":
     """按配置造一个「只写不读」的中间件实例，给没有钩子的快路用。
 
@@ -68,6 +65,10 @@ def memory_writer_from_settings(
         extract_timeout=float(
             getattr(settings, "memory_extract_timeout_seconds", 25) or 25
         ),
+        conversation_id_provider=conversation_id_provider,
+        turn_provider=turn_provider,
+        request_id_provider=request_id_provider,
+        settings=settings,
     )
 
 
@@ -106,7 +107,7 @@ class MemoryServiceMiddleware(MiddlewareBase):
         kinds: list[str] | None = None,
         enabled: bool = True,
         timeout: float = 3.0,
-        memory_header: str = DEFAULT_HEADER,
+        memory_header: str = "",
         memory_intro: str = DEFAULT_INTRO,
         max_item_chars: int = 200,
         write_exchange: bool = True,
@@ -118,6 +119,10 @@ class MemoryServiceMiddleware(MiddlewareBase):
         llm: Any | None = None,
         extract_max_items: int = 3,
         extract_timeout: float = 25.0,
+        conversation_id_provider: Callable[[], str | None] | None = None,
+        turn_provider: Callable[[], int | None] | None = None,
+        request_id_provider: Callable[[], str | None] | None = None,
+        settings: Any | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._user_id_provider = user_id_provider
@@ -143,8 +148,13 @@ class MemoryServiceMiddleware(MiddlewareBase):
         self._client: httpx.AsyncClient | None = None
         self._bg_tasks: set[asyncio.Task] = set()
         self._bg_remaining = 0
-        # 最近一轮召回条数：回答守卫据此判断能否保留"只靠记忆"的回答
+        # 本轮是否调用过记忆工具（不是召回条数）：答案守卫据此放行"只靠记忆"的回答
         self._last_hits = 0
+        # 写入需要的三个标识：会话、轮次、本轮请求。读取侧走 MCP，不需要它们。
+        self._conversation_id_provider = conversation_id_provider
+        self._turn_provider = turn_provider
+        self._request_id_provider = request_id_provider
+        self._settings = settings
 
     @property
     def last_hits(self) -> int:
@@ -200,48 +210,67 @@ class MemoryServiceMiddleware(MiddlewareBase):
         return self._llm
 
     async def _search(self, user_id: str, query: str) -> list[str]:
-        """检索走 ``context_sources``，与快路共用同一份取数与截断规则。
+        """读取已交给 Agent 侧的记忆工具，这里只保留向下兼容的空实现。
 
-        中间件仍负责"什么时候检索、注入到哪、要不要写回"，这里只管发请求。
+        方案定的读链路是「工具面由记忆服务声明、模型自己决定何时调」，
+        中间件不再预取记忆塞进 context——预取等于用代码替模型做了"要不要查历史"
+        的判断。留着这个方法是为了老的调用点不炸，返回空列表。
         """
+        return []
 
-        hints = query_hints(query)
-        kinds = hints.get("kinds") or self._kinds
-        return await search_memories(
-            self._http(),
-            base_url=self._base_url,
-            user_id=user_id,
-            query=query,
-            top_k=self._top_k,
-            min_score=self._min_score,
-            max_item_chars=self._max_item_chars,
-            kinds=kinds,
-            ticker=hints.get("ticker"),
-            tenant_id=self._resolve_tenant_id(),
-        )
+    def _resolve_conversation_id(self) -> str | None:
+        return self._call_provider(self._conversation_id_provider, "conversation_id")
 
-    def _build_memory_message(self, memories: list[str]) -> Msg:
-        bullets = "\n".join(f"- {m}" for m in memories)
-        parts = [self._header]
-        if self._intro:
-            parts.append(self._intro)
-        parts.append(bullets)
-        return AssistantMsg(
-            name="memory",
-            content=[HintBlock(hint="\n".join(parts))],
-        )
+    def _resolve_request_id(self) -> str | None:
+        return self._call_provider(self._request_id_provider, "request_id")
+
+    def _resolve_turn(self) -> int:
+        if self._turn_provider is None:
+            return 0
+        try:
+            return max(0, int(self._turn_provider() or 0))
+        except Exception:  # noqa: BLE001
+            logger.warning("memory_service: turn provider 失败", exc_info=True)
+            return 0
+
+    @staticmethod
+    def _call_provider(provider: Callable[[], str | None] | None, label: str) -> str | None:
+        if provider is None:
+            return None
+        try:
+            value = provider()
+        except Exception:  # noqa: BLE001
+            logger.warning("memory_service: %s provider 失败", label, exc_info=True)
+            return None
+        text = str(value or "").strip()
+        return text or None
 
     async def _post_memory(self, user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         body: dict[str, Any] = {"user_id": user_id, "content": payload["content"]}
         body["kind"] = payload.get("kind") or self._write_kind
-        body["importance"] = float(payload.get("importance", self._write_importance))
         body["source"] = payload.get("source") or "user_explicit"
-        if payload.get("metadata"):
-            body["metadata"] = payload["metadata"]
-        if payload.get("dimension"):
-            body["dimension"] = payload["dimension"]
+        # v2 的覆盖键是 topic + dimension：没有 topic 就只能追加，永远不会取代旧条。
+        # 抽取器保证 profile 一定带 topic，这里原样透传，不做二次猜测。
+        meta = payload.get("metadata") or {}
+        topic = payload.get("topic") or meta.get("topic")
+        if topic:
+            body["topic"] = str(topic)
+        if payload.get("dimension") or meta.get("dimension"):
+            body["dimension"] = payload.get("dimension") or meta.get("dimension")
+        if meta.get("sentiment"):
+            body["stance"] = meta["sentiment"]
+        if payload.get("reason"):
+            body["reason"] = payload["reason"]
         if self._agent_id:
             body["agent_id"] = self._agent_id
+        # 会话 ID 不补的话，生产数据全是 NULL，"按会话取集合"整条链路失效
+        conversation_id = self._resolve_conversation_id()
+        if conversation_id:
+            body["conversation_id"] = conversation_id
+        # 指针：一条记忆指向产生它的那一轮请求，据此能回溯原文
+        episode_id = str(payload.get("episode_id") or "").strip() or self._resolve_request_id()
+        if episode_id:
+            body["source_request"] = episode_id
         tenant_id = self._resolve_tenant_id()
         if tenant_id:
             body["tenant_id"] = tenant_id
@@ -322,9 +351,8 @@ class MemoryServiceMiddleware(MiddlewareBase):
         if self._write_mode == "raw":
             runner = lambda: self._post_raw_exchange(user_id, query, answer)  # noqa: E731
         else:
-            if not worth_extracting(query):
-                logger.info("memory_service 规则过滤：本轮无记忆信号 user_id=%s", user_id)
-                return
+            # 过滤交给模型：原来那套 worth_extracting 字符串规则已删，
+            # "有没有值得记的东西"不该由关键词决定。
             runner = lambda: self._extract_and_write(user_id, query, answer)  # noqa: E731
 
         if self._await_write:
@@ -360,6 +388,7 @@ class MemoryServiceMiddleware(MiddlewareBase):
     async def write_turn(self, user_id: str, query: str, answer: str) -> None:
         """独立写入入口：调用方自己负责放到后台，这里写完就关连接。"""
         try:
+            await self._write_turn(user_id, query, answer)
             await self._dispatch_write(user_id, query, answer)
         finally:
             await self.aclose()
@@ -379,43 +408,84 @@ class MemoryServiceMiddleware(MiddlewareBase):
         user_id = self._resolve_user_id()
         query_text = extract_query_text(input_kwargs.get("inputs"))
         self._last_hits = 0
-
-        memories: list[str] = []
-        if user_id and query_text:
-            try:
-                memories = await self._search(user_id, query_text)
-                self._last_hits = len(memories)
-                logger.info(
-                    "memory_service 召回 user_id=%s hits=%d query=%r",
-                    user_id, len(memories), query_text[:40],
-                )
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("memory_service 召回失败 user_id=%s: %s", user_id, exc)
-
-        injected_msg: Msg | None = None
         final_msg: Msg | None = None
 
         try:
             async for item in next_handler(**input_kwargs):
-                if injected_msg is None and memories and isinstance(item, ReplyStartEvent):
-                    injected_msg = self._build_memory_message(memories)
-                    agent.state.context.append(injected_msg)
                 if isinstance(item, Msg) and getattr(item, "role", "") == "assistant":
                     final_msg = item
                 yield item
         finally:
-            # 每轮清理，避免 hint 在 context 里逐轮累积
-            if injected_msg is not None:
-                try:
-                    agent.state.context.remove(injected_msg)
-                except ValueError:
-                    # 已被压缩阶段移走，忽略
-                    pass
+            # 不再预取记忆塞进 context：查不查历史由模型通过 MCP 工具自己决定。
+            # 这里只统计"本轮调过几次记忆工具"，供答案守卫放行"只靠记忆"的回答。
+            self._last_hits = self._count_memory_calls(agent)
 
             if user_id and query_text and final_msg is not None:
                 answer = final_msg.get_text_content() or ""
                 if answer.strip():
+                    # 轮次索引先落：一句 HTTP，不调 LLM。原文由此可按 request_id 回读，
+                    # 是四层里唯一"当轮必达"的写。抽取在它之后，异步。
+                    try:
+                        await self._write_turn(user_id, query_text, answer)
+                    except Exception as exc:  # noqa: BLE001 - 索引失败不该拖垮回答
+                        logger.warning(
+                            "memory_service 轮次索引失败 user_id=%s: %s", user_id, exc,
+                        )
                     await self._dispatch_write(user_id, query_text, answer)
 
             if self._bg_remaining == 0:
                 await self.aclose()
+
+    # ---------------- 轮次索引 ----------------
+
+    @staticmethod
+    def _count_memory_calls(agent: Any) -> int:
+        """数本轮 context 里出现过多少次记忆工具调用。"""
+        try:
+            messages = list(getattr(getattr(agent, "state", None), "context", None) or [])
+        except Exception:  # noqa: BLE001
+            return 0
+        count = 0
+        for message in messages:
+            content = getattr(message, "content", None)
+            if not isinstance(content, (list, tuple)):
+                continue
+            for block in content:
+                name = getattr(block, "name", None)
+                if not name:
+                    continue
+                # AgentScope 会把 MCP 工具名加前缀：mcp__memory__memory_search
+                text = str(name)
+                core = text.split("__")[-1] if text.startswith("mcp__") else text
+                if core in MEMORY_TOOL_NAMES:
+                    count += 1
+        return count
+
+    async def _write_turn(self, user_id: str, query: str, answer: str) -> None:
+        """写 L1 轮次索引。
+
+        不做摘要：原文本身就是原文，再压一遍只是有损替代品。摘要那条路
+        每 N 轮要一次额外 LLM 调用、还会把"两个请求合成一个块"，检索时
+        定位不到某一轮的原话——块表因此整个删掉。
+        """
+        request_id = self._resolve_request_id()
+        conversation_id = self._resolve_conversation_id()
+        if not request_id or not conversation_id:
+            logger.info(
+                "memory_service 跳过轮次索引：request_id=%s conversation_id=%s",
+                request_id, conversation_id,
+            )
+            return
+        body: dict[str, Any] = {
+            "request_id": request_id,
+            "user_id": user_id,
+            "conversation_id": conversation_id,
+            "user_text": query,
+            "assistant_text": answer,
+            "turn": self._resolve_turn(),
+        }
+        tenant_id = self._resolve_tenant_id()
+        if tenant_id:
+            body["tenant_id"] = tenant_id
+        resp = await self._http().post("/turns", json=body)
+        resp.raise_for_status()

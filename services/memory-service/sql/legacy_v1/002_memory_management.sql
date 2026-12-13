@@ -1,5 +1,5 @@
 -- 记忆服务：v2 记忆管理与混合检索所需的列与索引（幂等，可反复执行）
--- 目标库：invest_agent（与 schema.sql 同一个库）
+-- 目标库: memory（与 schema.sql 同一个库）
 --
 -- 用法：
 --   psql "$MEMSVC_DATABASE_URL" -f sql/002_memory_management.sql

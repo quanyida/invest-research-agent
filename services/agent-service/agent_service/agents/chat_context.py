@@ -27,6 +27,7 @@ import httpx
 from agent_service.agents.context_sources import (
     PROFILE_HEADER,
     MEMORY_HEADER,
+    fetch_memory_context,
     fetch_profile_text,
     search_memories,
 )
@@ -35,7 +36,6 @@ from agent_service.agents.history_window import (
     turns_from_history,
     turns_to_messages,
 )
-from agent_service.agents.memory_extractor import query_hints
 from agent_service.clients.history_client import load_history_turns
 
 logger = logging.getLogger(__name__)
@@ -178,6 +178,16 @@ class ChatContextBuilder:
         except Exception as exc:  # noqa: BLE001 - 画像失败只影响个性化
             logger.warning("chat context profile failed: %s", exc)
             return ""
+        # 记忆索引与慢路同一份：画像 + 页索引 + 最近结论，服务端按预算拼好
+        memory_text = await fetch_memory_context(
+            self._http(),
+            base_url=str(getattr(self.settings, "memory_service_url", "") or ""),
+            user_id=user_id,
+        )
+        if text and memory_text:
+            text = f"{text}\n\n{memory_text}"
+        elif memory_text:
+            text = memory_text
         if ttl > 0:
             self._profile_cache[user_id] = (now + ttl, text)
         return text
@@ -188,7 +198,8 @@ class ChatContextBuilder:
         if not base_url or not user_id or not query:
             return []
         try:
-            hints = query_hints(query)
+            # 快路没有工具循环，仍走预注入；但不做关键词猜 ticker/kind——
+            # 让向量召回 + min_score 决定，猜错标的比不猜更糟。
             items = await search_memories(
                 self._http(),
                 base_url=base_url,
@@ -197,8 +208,6 @@ class ChatContextBuilder:
                 top_k=MEMORY_MAX_ITEMS,
                 min_score=getattr(self.settings, "memory_service_min_score", 0.45),
                 max_item_chars=MEMORY_MAX_CHARS,
-                kinds=hints.get("kinds"),
-                ticker=hints.get("ticker"),
                 tenant_id=str(getattr(run, "tenant_id", "") or "") or None,
             )
         except Exception as exc:  # noqa: BLE001 - 记忆失败只影响召回

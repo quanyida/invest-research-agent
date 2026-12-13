@@ -15,6 +15,9 @@ class HistoryMessage(BaseModel):
     status: str
     turn: int | None = None
     created_at: datetime
+    # 一轮请求的 id：会话块用它作为批次边界（唯一键的一部分），
+    # 也是 memories.episode_id 指向的那一轮
+    request_id: uuid.UUID | None = None
 
 class HistoryPage(BaseModel):
     items: list[HistoryMessage] = Field(default_factory=list)
