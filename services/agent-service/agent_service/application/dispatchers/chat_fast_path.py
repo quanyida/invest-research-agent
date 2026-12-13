@@ -382,6 +382,7 @@ class ChatFastPathRunner:
             )
             run_finalized = await self._persist(run, ctx, final_answer, status, meta,
                                                 evidences, llm_audits, usage)
+            # L1 提交放到后台：这一句 HTTP 不能夹在 done 之前，否则记忆服务慢会拖慢收尾
             self._queue_memory_write(run, final_answer)
 
             verdict = verify_payload(guard.verify, final_answer, evidences)
@@ -1028,11 +1029,7 @@ class ChatFastPathRunner:
             return False
 
     def _queue_memory_write(self, run: Any, answer: str) -> None:
-        """快路没有中间件钩子，记忆写入在这里补。
-
-        和慢路同一入口（抽取交给模型判断，写入后按轮次触发会话块），
-        放到后台跑，失败只记 warning，不影响本轮回答与已发出的 done 事件。
-        """
+        """后台提交本轮 L1；L2 抽取由记忆服务的持久队列执行，失败只记 warning。"""
         question = str(getattr(run, "question", "") or "").strip()
         user_id = str(getattr(run, "user_id", "") or "").strip()
         if not question or not user_id or not str(answer or "").strip():
@@ -1051,7 +1048,7 @@ class ChatFastPathRunner:
         async def _write() -> None:
             try:
                 await writer.write_turn(user_id, question, answer)
-            except Exception as exc:  # noqa: BLE001 - 记忆写入失败不该冒泡
+            except Exception as exc:  # noqa: BLE001 - 轮次索引失败不该冒泡
                 logger.warning("fast_path memory write failed: %s", exc)
 
         task = asyncio.create_task(_write())

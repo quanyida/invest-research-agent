@@ -27,7 +27,6 @@ def _settings(**kwargs):
         agent_internal_token="t",
         user_profile_cache_ttl_seconds=0,
         memory_service_url="",
-        memory_service_min_score=0.45,
     )
     base.update(kwargs)
     return SimpleNamespace(**base)
@@ -54,41 +53,42 @@ def test_builder_keeps_window_and_merges_sources(monkeypatch) -> None:
         seen["kwargs"] = kwargs
         return _Result(_turns(6))
 
-    async def fake_profile(self, run):
+    async def fake_profile(self, run, query=""):
         return "偏好中长期，风险承受能力中等"
 
-    async def fake_memories(self, run, query):
-        return ["上次聊过 CPO 光模块", "关注过半导体设备"]
+    async def fake_memory_context(self, run, query=""):
+        return "[KNOWLEDGE_INDEX]\nCPO 光模块；关注半导体设备"
 
     builder = ChatContextBuilder(_settings(), history_loader=fake_history)
     monkeypatch.setattr(ChatContextBuilder, "_profile", fake_profile)
-    monkeypatch.setattr(ChatContextBuilder, "_memories", fake_memories)
-
+    monkeypatch.setattr(ChatContextBuilder, "_memory_context", fake_memory_context)
     chat = asyncio.run(builder.build(_run(), window=3))
 
     assert [item["turn"] for item in chat.recent_turns] == [4, 5, 6]
     assert chat.window == 3
     assert chat.history_complete is True
     assert "中长期" in chat.profile_text
-    assert len(chat.memories) == 2
+    # L4 V3 is a separate context block; a second L2 prefetch would duplicate notes.
+    assert chat.memories == []
+    assert "CPO 光模块" in chat.memory_context
     assert seen["kwargs"]["settings"] is not None
 
 
 def test_builder_without_history_still_gets_extras(monkeypatch) -> None:
     """快路历史另有取法时，builder 不该多读一次库。"""
 
-    async def fake_profile(self, run):
+    async def fake_profile(self, run, query=""):
         return "只投科技股"
-
-    async def fake_memories(self, run, query):
-        return []
 
     def boom(*_args, **_kwargs):
         raise AssertionError("history should not be loaded")
 
     builder = ChatContextBuilder(_settings(), history_loader=boom)
+    async def empty_memory_context(self, run, query=""):
+        return ""
+
     monkeypatch.setattr(ChatContextBuilder, "_profile", fake_profile)
-    monkeypatch.setattr(ChatContextBuilder, "_memories", fake_memories)
+    monkeypatch.setattr(ChatContextBuilder, "_memory_context", empty_memory_context)
 
     chat = asyncio.run(builder.build(_run(), window=2, with_history=False))
 
@@ -139,7 +139,7 @@ def test_failed_sources_degrade_to_empty(monkeypatch) -> None:
         raise RuntimeError("memory down")
 
     monkeypatch.setattr("agent_service.agents.chat_context.fetch_profile_text", bad_profile)
-    monkeypatch.setattr("agent_service.agents.chat_context.search_memories", bad_memory)
+    monkeypatch.setattr("agent_service.agents.chat_context.fetch_memory_context", bad_memory)
 
     builder = ChatContextBuilder(
         _settings(memory_service_url="http://memory.local"),

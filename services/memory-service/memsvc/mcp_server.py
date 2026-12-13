@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """记忆服务的 MCP 工具面（只读）。
 
-四个工具，对应四层的读入口：
+五个工具，对应四层的读入口：
   memory_search        L2 notes：用户说过的条件、判断、偏好
   conversation_search  L1 轮次索引：找原话，命中后拿 request_id 去 conversation_read
   session_overview     会话集合事实：讨论过哪些标的、上次结论
-  memory_page          L3 主题页：注入文本里出现 page_key 时读完整结论
+  memory_page          V2 兼容主题页
+  knowledge_search     L3 V3 Wiki 页面与关系检索
 
 身份不进模型视野：user_id / tenant_id / conversation_id 全部从请求头取，
 工具签名里没有这些参数。写入不在这一侧，模型没有写记忆的权限。
@@ -28,10 +29,11 @@ _MAX_TOP_K = 20
 _deps: dict[str, Any] = {}
 
 
-def bind(*, store: Any, embedder: Any) -> None:
+def bind(*, store: Any, embedder: Any, v3: Any | None = None) -> None:
     """在 FastAPI 的 lifespan 里注入依赖。"""
     _deps["store"] = store
     _deps["embedder"] = embedder
+    _deps["v3"] = v3
 
 
 def _headers(ctx: Context) -> dict[str, str]:
@@ -56,21 +58,21 @@ def _clip(value: Any, default: int = 5) -> int:
 
 def _hit(row: dict[str, Any]) -> dict[str, Any]:
     """notes 收成模型看得懂的窄结构：不带向量、不带内部字段。"""
-    kind = str(row.get("kind") or "")
+    kind = str(row.get("kind") or row.get("memory_type") or "")
     return {
         "id": str(row.get("id")),
         "content": str(row.get("content") or ""),
         "kind": kind,
-        "topic": row.get("topic") or None,
+        "topic": row.get("topic") or row.get("subject") or None,
         "dimension": row.get("dimension") or None,
         "stance": row.get("stance") or None,
-        "source": row.get("source"),
-        "score": row.get("score"),
+        "source": row.get("source") or row.get("source_kind"),
+        "score": row.get("score") or row.get("rrf_score"),
         "matched_keyword": bool(row.get("matched_keyword")),
         "created_at": row.get("created_at"),
         # 指向产生它的那一轮，可直接交给 conversation_read 取原话
         "request_id": str(row["source_request"]) if row.get("source_request") else None,
-        "is_background": kind == "profile",
+        "is_background": kind in ("profile", "user_profile", "investment_preference"),
     }
 
 
@@ -98,7 +100,8 @@ INSTRUCTIONS = """投研记忆服务的只读检索面。
 - conversation_search：会话轮次索引。找原话、还原当时的上下文；命中的 request_id
   可以交给 conversation_read 取全文。
 - session_overview：本会话的集合事实，讨论过哪些标的、上次结论是什么。
-- memory_page：主题页。注入内容里出现 page_key 时，用它读完整结论。
+- knowledge_search：L3 Wiki 页面与关系；需要主题综合理解时调用。
+- memory_page：V2 兼容读取，V3 新页面优先使用 knowledge_search。
 
 约定：
 1. 返回的都是背景，不是本轮结论。与本次查到的数据冲突时以本次为准，并说明变化。
@@ -139,9 +142,9 @@ def build_server() -> MCPServer:
     ) -> dict[str, Any]:
         user_id, tenant_id, _ = _identity(ctx)
         logger.info("mcp memory_search user=%s query=%r", user_id, (query or "")[:60])
-        if not user_id:
-            return {"count": 0, "hits": [], "error": "缺少用户身份，无法检索"}
-        store, embedder = _deps.get("store"), _deps.get("embedder")
+        if not user_id or not tenant_id:
+            return {"count": 0, "hits": [], "error": "缺少用户或租户身份，无法检索"}
+        store, embedder, v3 = _deps.get("store"), _deps.get("embedder"), _deps.get("v3")
         if store is None or embedder is None:
             return {"count": 0, "hits": [], "error": "记忆服务未就绪"}
 
@@ -154,18 +157,20 @@ def build_server() -> MCPServer:
             logger.warning("mcp memory_search 向量化失败，退化为关键词: %s", exc)
 
         try:
-            hits = await store.search(
-                user_id=user_id,
-                tenant_id=tenant_id,
-                embedding=vector,
-                query=query,
-                top_k=_clip(top_k),
-                kinds=kinds or None,
-                topic=topic,
-                sources=sources or None,
-                time_from=time_from,
-                time_to=time_to,
-            )
+            if v3 is not None:
+                kind_map={"profile":"user_profile","viewpoint":"user_viewpoint","episode":"episode","fact":"fact"}
+                mapped_kinds=[kind_map.get(str(k),str(k)) for k in (kinds or [])]
+                hits = await v3.hybrid_search(
+                    user_id=user_id, tenant_id=tenant_id, embedding=vector,
+                    query=query, top_k=_clip(top_k), kinds=mapped_kinds or None,
+                    topic=topic, sources=sources or None, time_from=time_from, time_to=time_to,
+                )
+            else:
+                hits = await store.search(
+                    user_id=user_id, tenant_id=tenant_id, embedding=vector, query=query,
+                    top_k=_clip(top_k), kinds=kinds or None, topic=topic,
+                    sources=sources or None, time_from=time_from, time_to=time_to,
+                )
         except Exception as exc:  # noqa: BLE001
             logger.warning("mcp memory_search 查询失败: %s", exc)
             return {"count": 0, "hits": [], "error": f"检索失败: {exc}"}
@@ -176,6 +181,38 @@ def build_server() -> MCPServer:
                 tried,
             )
         return {"count": len(hits), "hits": [_hit(h) for h in hits]}
+
+    @server.tool(
+        description=(
+            "检索 L3 知识表示层：主题 Wiki、个股/行业/策略页面及其关系。\n"
+            "当需要跨多个记忆条目理解某个标的、行业或投资策略的当前状态时使用。"
+            "返回内容带 evidence 与邻接主题；引用具体历史原话前仍需调用 conversation_read。"
+        ),
+        annotations=_READ_ONLY,
+    )
+    async def knowledge_search(ctx: Context, query: str, top_k: int = 5) -> dict[str, Any]:
+        user_id, tenant_id, _ = _identity(ctx)
+        if not user_id or not tenant_id:
+            return {"count": 0, "pages": [], "error": "缺少用户或租户身份"}
+        v3, embedder = _deps.get("v3"), _deps.get("embedder")
+        if v3 is None or embedder is None:
+            return {"count": 0, "pages": [], "error": "Memory V3 未就绪"}
+        vector = None
+        try:
+            vector = await embedder.embed_one(query)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("knowledge_search embedding 失败，退化为关键词: %s", exc)
+        try:
+            pages = await v3.search_knowledge(user_id=user_id,tenant_id=tenant_id,
+                query=query,embedding=vector,limit=_clip(top_k))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("knowledge_search 失败: %s", exc)
+            return {"count": 0, "pages": [], "error": "知识页检索失败"}
+        return {"count":len(pages),"pages":[{
+            "node_key":p.get("node_key"),"node_type":p.get("node_type"),
+            "title":p.get("title"),"summary":p.get("summary"),"body":p.get("body"),
+            "evidence":p.get("evidence") or [],"related":p.get("neighbors") or []
+        } for p in pages]}
 
     @server.tool(
         description=(
@@ -198,8 +235,8 @@ def build_server() -> MCPServer:
             "mcp conversation_search user=%s conv=%s scope=%s query=%r",
             user_id, header_conv, scope, (query or "")[:60],
         )
-        if not user_id:
-            return {"count": 0, "hits": [], "error": "缺少用户身份"}
+        if not user_id or not tenant_id:
+            return {"count": 0, "hits": [], "error": "缺少用户或租户身份"}
         store, embedder = _deps.get("store"), _deps.get("embedder")
         if store is None or embedder is None:
             return {"count": 0, "hits": [], "error": "记忆服务未就绪"}
@@ -254,17 +291,23 @@ def build_server() -> MCPServer:
         annotations=_READ_ONLY,
     )
     async def session_overview(ctx: Context) -> dict[str, Any]:
-        user_id, _, conversation_id = _identity(ctx)
+        user_id, tenant_id, conversation_id = _identity(ctx)
         logger.info("mcp session_overview user=%s conv=%s", user_id, conversation_id)
-        if not user_id or not conversation_id:
-            return {"error": "缺少用户身份或会话标识"}
+        if not user_id or not tenant_id or not conversation_id:
+            return {"error": "缺少用户、租户身份或会话标识"}
         store = _deps.get("store")
         if store is None:
             return {"error": "记忆服务未就绪"}
         try:
-            return await store.conversation_overview(
-                user_id=user_id, conversation_id=conversation_id,
+            overview = await store.conversation_overview(
+                user_id=user_id, conversation_id=conversation_id, tenant_id=tenant_id,
             )
+            v3 = _deps.get("v3")
+            if v3 is not None:
+                overview["knowledge_pages"] = await v3.list_knowledge_pages(
+                    user_id=user_id, tenant_id=tenant_id, limit=20,
+                )
+            return overview
         except Exception as exc:  # noqa: BLE001
             logger.warning("mcp session_overview 失败: %s", exc)
             return {"error": f"取概览失败: {exc}"}
@@ -279,25 +322,31 @@ def build_server() -> MCPServer:
         annotations=_READ_ONLY,
     )
     async def memory_page(ctx: Context, page_key: str = "") -> dict[str, Any]:
-        user_id, _, _ = _identity(ctx)
-        if not user_id:
-            return {"error": "缺少用户身份"}
+        user_id, tenant_id, _ = _identity(ctx)
+        if not user_id or not tenant_id:
+            return {"error": "缺少用户或租户身份"}
         store = _deps.get("store")
         if store is None:
             return {"error": "记忆服务未就绪"}
+        v3 = _deps.get("v3")
         key = str(page_key or "").strip()
         try:
             if not key:
-                pages = await store.list_pages(user_id=user_id, limit=20)
+                pages = await v3.list_knowledge_pages(user_id=user_id,tenant_id=tenant_id,limit=20) if v3 is not None else []
+                if not pages:
+                    pages = await store.list_pages(user_id=user_id, limit=20)
                 return {
                     "count": len(pages),
                     "pages": [
-                        {"page_key": p["page_key"], "title": p["title"],
-                         "updated_at": p["updated_at"]}
+                        {"page_key": p.get("node_key") or p.get("page_key"), "title": p["title"],
+                         "updated_at": p.get("created_at") or p.get("updated_at"),
+                         "summary": p.get("summary") or ""}
                         for p in pages
                     ],
                 }
-            page = await store.get_page(user_id=user_id, page_key=key)
+            page = await v3.get_knowledge_page(user_id=user_id,tenant_id=tenant_id,node_key=key) if v3 is not None else None
+            if page is None:
+                page = await store.get_page(user_id=user_id, page_key=key)
         except Exception as exc:  # noqa: BLE001
             logger.warning("mcp memory_page 失败: %s", exc)
             return {"error": f"读页失败: {exc}"}

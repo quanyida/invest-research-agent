@@ -37,7 +37,7 @@ from agent_service.agents.context_sources import fetch_memory_context, fetch_pro
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_HEADER = "【用户投资画像】以下内容来自该用户的自述，用于决定回答的组织方式："
+DEFAULT_HEADER = "【用户画像与长期记忆】以下内容用于个性化回答；记忆条目带有来源与置信度，仅供参考："
 
 # 画像为空时的轻提示。只问一个，不追问，且只在任务确实需要时问。
 EMPTY_HINT = (
@@ -66,10 +66,12 @@ class UserProfileMiddleware(MiddlewareBase):
         timeout: float = 2.0,
         cache_ttl: float = 60.0,
         enabled: bool = True,
+        profile_enabled: bool = True,
         header: str = DEFAULT_HEADER,
         max_chars: int = 2400,
         memory_base_url: str = "",
-        memory_budget: int = 840,
+        memory_budget: int = 1800,
+        task_type_provider: Callable[[], str | None] | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._internal_token = internal_token
@@ -78,14 +80,16 @@ class UserProfileMiddleware(MiddlewareBase):
         self._timeout = float(timeout)
         self._cache_ttl = float(cache_ttl)
         self._enabled = bool(enabled)
+        self._profile_enabled = bool(profile_enabled)
         self._header = header
         self._max_chars = int(max_chars)
         # 注入层的第二段：记忆索引（画像摘要 + 主题页 + 最近结论），服务端已按预算拼好
         self._memory_base_url = str(memory_base_url or "").rstrip("/")
         self._memory_budget = int(memory_budget)
+        self._task_type_provider = task_type_provider
         self._client: httpx.AsyncClient | None = None
         # user_id -> (expire_at, 画像文本)；记忆段每轮现取，不进缓存
-        self._cache: dict[str, tuple[float, str]] = {}
+        self._cache: dict[tuple[str, str], tuple[float, str]] = {}
         # 本轮实际注入了多少字。给 runtime 上报用——"没调记忆工具却答对了"
         # 必须能证明是注入层给的，否则测试无法区分"召回到了"和"模型猜对了"。
         self.last_injected_chars = 0
@@ -116,7 +120,7 @@ class UserProfileMiddleware(MiddlewareBase):
         text = str(value or "").strip()
         return text or None
 
-    async def _fetch(self, user_id: str, tenant_id: str) -> str:
+    async def _fetch(self, user_id: str, tenant_id: str, query: str = "", task_type: str = "chat") -> str:
         """返回可直接注入的文本；空字符串表示不注入。
 
         取数走 ``context_sources``，与快路共用同一份实现——只在这里做
@@ -128,20 +132,20 @@ class UserProfileMiddleware(MiddlewareBase):
         空画像提示、recall_chars=0，就是这个原因）。记忆段是本机 HTTP，代价可忽略。
         """
         now = time.monotonic()
-        cached = self._cache.get(user_id)
-        if cached and cached[0] > now:
-            rendered = cached[1]
-        else:
-            rendered = await fetch_profile_text(
-                self._http(),
-                base_url=self._base_url,
-                internal_token=self._internal_token,
-                user_id=user_id,
-                tenant_id=tenant_id,
-                max_chars=self._max_chars,
-            )
-            if self._cache_ttl > 0:
-                self._cache[user_id] = (now + self._cache_ttl, rendered)
+        cache_key = (tenant_id, user_id)
+        rendered = ""
+        if self._profile_enabled:
+            cached = self._cache.get(cache_key)
+            if cached and cached[0] > now:
+                rendered = cached[1]
+            else:
+                rendered = await fetch_profile_text(
+                    self._http(), base_url=self._base_url,
+                    internal_token=self._internal_token, user_id=user_id,
+                    tenant_id=tenant_id, max_chars=self._max_chars,
+                )
+                if self._cache_ttl > 0:
+                    self._cache[cache_key] = (now + self._cache_ttl, rendered)
 
         # 注入层两段：用户自述（画像）+ 记忆索引。记忆索引拿不到就不加，
         # 但画像为空时不再补"请询问偏好"——有记忆说明这不是新用户。
@@ -151,7 +155,10 @@ class UserProfileMiddleware(MiddlewareBase):
                 self._http(),
                 base_url=self._memory_base_url,
                 user_id=user_id,
-                budget=self._memory_budget,
+                tenant_id=tenant_id,
+                query=query,
+                task_type=task_type,
+                budget=max(self._memory_budget, 1800),
             )
         self._last_memory_text = memory_text
         if rendered and memory_text:
@@ -161,7 +168,7 @@ class UserProfileMiddleware(MiddlewareBase):
         elif memory_text:
             text = memory_text
         else:
-            text = EMPTY_HINT
+            text = EMPTY_HINT if self._profile_enabled else ""
         if len(text) > self._max_chars:
             text = text[: self._max_chars] + "…"
         return text
@@ -189,8 +196,22 @@ class UserProfileMiddleware(MiddlewareBase):
         text = ""
         self.last_injected_chars = 0
         self.last_memory_chars = 0
+        inputs = input_kwargs.get("inputs")
+        messages = inputs if isinstance(inputs, list) else [inputs]
+        query = "\n".join(
+            str(message.get_text_content() or "")
+            for message in messages
+            if isinstance(message, Msg) and getattr(message, "role", "") == "user"
+        )
+        task_type = "chat"
+        if self._task_type_provider is not None:
+            try:
+                raw_task = str(self._task_type_provider() or "chat").lower()
+                task_type = "research" if any(x in raw_task for x in ("research", "deep")) else ("portfolio" if "portfolio" in raw_task else "chat")
+            except Exception:
+                task_type = "chat"
         try:
-            text = await self._fetch(user_id, tenant_id)
+            text = await self._fetch(user_id, tenant_id, query, task_type)
         except Exception as exc:  # noqa: BLE001
             logger.warning("user_profile 拉取失败 user_id=%s: %s", user_id, exc)
 

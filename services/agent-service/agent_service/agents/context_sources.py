@@ -1,8 +1,6 @@
 """画像与长期记忆的取数原语。
 
-这两类上下文原先只存在于 AgentScope 的两个中间件里（``UserProfileMiddleware``
-``MemoryServiceMiddleware``），快路用不到。中间件是框架钩子，快路没有钩子，
-于是同一个人走不同路由会拿到不同厚度的上下文。
+画像由 API Service 提供；L4 记忆上下文由 Memory Service V3 提供。AgentScope 与快路共用本模块，避免不同路由拿到不同厚度的上下文。
 
 把**取数**从**注入**里拆出来：本模块只管发请求、清洗、截断，返回纯文本；
 注入方式由调用方决定——AgentScope 塞进 ``state.context``，快路拼进 system
@@ -68,81 +66,24 @@ async def fetch_memory_context(
     *,
     base_url: str,
     user_id: str,
-    budget: int = 840,
+    budget: int = 1800,
+    tenant_id: str,
+    query: str = "",
+    task_type: str = "chat",
 ) -> str:
-    """取注入层的记忆索引文本。
-
-    服务端已经按预算拼好（画像摘要 + 主题页索引 + 最近结论），这里不再裁剪，
-    也不再做"要不要注入"的判断：注入层就该是每轮都有的、很小的一段。
-    失败返回空串，调用方照常只用画像。
-    """
-    if not base_url:
+    """L4 context: compact profile + query-relevant L2/L3, assembled per task."""
+    if not base_url or not tenant_id:
         return ""
     try:
-        resp = await client.get(
-            f"{base_url.rstrip('/')}/context",
-            params={"user_id": user_id, "budget": int(budget)},
+        resp = await client.post(
+            f"{base_url.rstrip('/')}/v3/context",
+            json={"user_id": user_id, "tenant_id": tenant_id, "query": (query or "")[:2000],
+                  "task_type": task_type, "budget": int(budget)},
         )
         resp.raise_for_status()
         payload: dict[str, Any] = resp.json()
     except Exception as exc:  # noqa: BLE001 - 注入失败不该影响回答
-        logger.warning("memory context 拉取失败 user_id=%s: %s", user_id, exc)
+        logger.warning("Memory V3 context 拉取失败 user_id=%s: %s", user_id, exc)
         return ""
     return str(payload.get("text") or "").strip()
 
-
-async def search_memories(
-    client: httpx.AsyncClient,
-    *,
-    base_url: str,
-    user_id: str,
-    query: str,
-    top_k: int = 5,
-    min_score: float | None = 0.45,
-    max_item_chars: int = 200,
-    kinds: list[str] | None = None,
-    ticker: str | None = None,
-    tenant_id: str | None = None,
-) -> list[str]:
-    """按当前问题检索相关长期记忆，返回已截断的条目文本。
-
-    检索而不是全量注入：记忆是跨轮次累积的，全量塞进去既贵又稀释当前问题。
-    ``kinds`` / ``ticker`` 是结构化过滤，服务端不支持时会忽略（同一份契约）。
-    """
-
-    body: dict[str, Any] = {
-        "user_id": user_id,
-        "query": (query or "")[:2000],
-        "top_k": int(top_k),
-    }
-    if kinds:
-        body["kinds"] = list(kinds)
-    if ticker:
-        body["topic"] = str(ticker)
-    if tenant_id:
-        body["tenant_id"] = str(tenant_id)
-    if min_score is not None:
-        body["min_score"] = float(min_score)
-    resp = await client.post(f"{base_url.rstrip('/')}/search", json=body)
-    resp.raise_for_status()
-    payload: dict[str, Any] = resp.json()
-
-    out: list[str] = []
-    for hit in payload.get("hits") or []:
-        text = str(hit.get("content") or "").strip()
-        if not text:
-            continue
-        if len(text) > int(max_item_chars):
-            text = text[: int(max_item_chars)] + "…"
-        out.append(text)
-    return out
-
-
-def render_memory(text: str) -> str:
-    return f"{MEMORY_HEADER}\n" + "\n".join(f"- {item}" for item in text.split("\n"))
-
-
-def render_profile(text: str) -> str:
-    if not text:
-        return PROFILE_EMPTY_HINT
-    return f"{PROFILE_HEADER}\n{text}"

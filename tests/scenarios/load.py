@@ -108,7 +108,7 @@ async def main() -> None:
 
     import _fake_api  # noqa: PLC0415 - 同目录脚本
 
-    # 块摘要要从 api-service 拉最近几轮对话，所以假服务必须起来。
+    # V3 抽取/Dreaming 会按 request_id 回读 API 原文，所以假服务必须起来。
     live_messages: list[dict] = []
     server = _fake_api.serve(live_messages, port=8000)
     settings = get_settings()
@@ -124,7 +124,7 @@ async def main() -> None:
             user_msg, asst_msg = pair[0], pair[1]
             cursor["turn"] = user_msg["turn"]
             cursor["request_id"] = user_msg["request_id"]
-            # 先落"会话库"，块摘要才能拉到当前这轮
+            # 先让 API 侧原文可读，再向 Memory Service 提交 L1 轮次
             live_messages.extend(pair)
 
             writer = memory_writer_from_settings(
@@ -140,8 +140,26 @@ async def main() -> None:
                     "memory_writer_from_settings 返回 None：检查 MEMORY_SERVICE_URL"
                 )
 
-            await writer.write_turn(ids["user_id"], user_msg["content"], asst_msg["content"])
-            await writer._write_block(ids["user_id"])  # noqa: SLF001 - 复刻 on_reply 的块触发
+            receipt = await writer.write_turn(ids["user_id"], user_msg["content"], asst_msg["content"])
+            job_id = (receipt or {}).get("extraction_job_id")
+            if job_id:
+                import httpx  # noqa: PLC0415
+                deadline = asyncio.get_running_loop().time() + 180
+                async with httpx.AsyncClient(timeout=5.0) as client:
+                    while asyncio.get_running_loop().time() < deadline:
+                        status = await client.get(
+                            f"{settings.memory_service_url.rstrip('/')}/v3/jobs/{job_id}",
+                            params={"user_id": ids["user_id"], "tenant_id": ids["tenant_id"]},
+                        )
+                        status.raise_for_status()
+                        state = status.json().get("status")
+                        if state == "done":
+                            break
+                        if state == "dead":
+                            raise RuntimeError(f"memory_extract 作业进入 dead：{status.json().get('last_error')}")
+                        await asyncio.sleep(0.5)
+                    else:
+                        raise TimeoutError(f"等待 memory_extract 超时 job_id={job_id}")
             written += 1
             print(f"  turn {cursor['turn']:>2} 写入完成  q={user_msg['content'][:24]}")
     finally:

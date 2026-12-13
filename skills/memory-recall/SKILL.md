@@ -2,7 +2,7 @@
 name: "memory-recall"
 description: "记忆与会话历史召回。用户提到「前面/上次/之前/刚才说过」「你记得吗」「我们讨论过的」，或问题明显承接前文、回答依赖用户偏好与既往筛选条件时使用。自述条件与偏好用 memory_search，问「聊过什么」用 conversation_search，问「讨论过哪些标的」用 session_overview。"
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
   author: "doubao"
   tags: ["记忆", "召回", "会话历史", "偏好", "跨轮", "上下文"]
   tools: ["mcp__memory__*", "conversation_read"]
@@ -30,14 +30,15 @@ metadata:
 
 ---
 
-## 四个工具怎么选
+## 五个工具怎么选
 
 | 要查的东西 | 工具 | 关键参数 |
 | --- | --- | --- |
-| 用户偏好、既往判断、自述约束、既往研究结论 | `memory_search` | `query`；能确定标的就带 `ticker` |
+| 用户偏好、既往判断、自述约束、既往研究结论 | `memory_search` | `query`；能确定标的就带 `topic`（如 NVDA / 300866） |
+| 跨多轮综合理解个股、行业、策略主题 | `knowledge_search` | `query`；读取 L3 Wiki 页面与关联主题 |
 | 「我们之前聊过什么」「前面讨论过的个股」 | `conversation_search` | `query`；默认 `scope=current`，跨会话才用 `all` |
 | 「讨论过哪些标的」「上次结论是什么」这类集合事实 | `session_overview` | 不需要参数，也不用检索 |
-| 「你原话怎么说的」「当时为什么这么判断」 | `conversation_search` → `conversation_read` | 先拿 `message_ids` / `source_message_id`，再回原文 |
+| 「你原话怎么说的」「当时为什么这么判断」 | `conversation_search` → `conversation_read` | 先拿 `request_id`，再按 request_id 回读完整原文 |
 
 `session_overview` 直接给集合。**不要用 `conversation_search` 检索完自己汇总**——汇总会漏，而且更慢。
 
@@ -50,7 +51,8 @@ metadata:
 例：用户问「前面我们讨论的个股还有哪些符合这个逻辑」
 
 - 先调 `session_overview` 拿讨论过的标的集合；
-- 再用「讨论过的个股 筛选条件」去检索，而不是拿整句去搜。
+- 对需要跨多轮综合的主题调用 `knowledge_search`；
+- 对需要确认用户原话或偏好来源的内容调用 `memory_search`，不要拿整句去搜。
 
 三条规则：
 

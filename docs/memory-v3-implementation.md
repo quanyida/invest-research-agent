@@ -1,0 +1,197 @@
+# Memory V3：Anthropic 四层记忆落地实现
+
+> 本文描述当前代码中的 V3 实现与上线步骤。V3 是增量重构：V2 表和旧 HTTP 接口暂时保留，Agent 新写入链路切换到 V3；完成数据迁移、影子验证后再删除 V2。
+
+## 1. 目标与边界
+
+Memory V3 将 Anthropic《The components of agent memory》的四层拆成四个职责明确的层：
+
+| 层 | 本项目实现 | 权威数据位置 | 主要职责 |
+|---|---|---|---|
+| L1 Transcripts | `transcript_refs` + `mem_turns` 检索索引 | API Service `api_db.messages` | 原文唯一真源；Memory DB 只保存稳定指针和检索索引 |
+| L2 Memory Notes | `memory_items_v3` + `memory_events_v3` | Memory DB | 原子记忆、版本、来源、置信度、有效状态和审计事件 |
+| L3 Memory Representations | `knowledge_nodes_v3` / `knowledge_documents_v3` / `knowledge_edges_v3` / `knowledge_evidence_v3` | Memory DB | Wiki 式主题知识、页面版本、节点关系和证据链 |
+| L4 Injected Context | `MemoryV3Repository.assemble_context()` | 不单独落表 | 每轮按任务、当前 query 和预算动态选择少量 L2/L3 内容 |
+
+服务边界：
+
+- API Service 仍然拥有用户消息、会话及原文。
+- Agent Service 仍然拥有 Agent loop，并负责把每轮完成结果交给 Memory Service。
+- Memory Service 拥有记忆数据、检索、异步抽取和 Dreaming。
+- Memory Service 通过 API Service 已有的只读内部接口 `/internal/v1/messages/by-ids` 回读原文；不会把 API DB 连接串交给 Memory Service。
+- Agent 的写入不再通过进程内 `asyncio.create_task()` 做 LLM 抽取。`POST /turns` 只登记轮次并投递持久化 `memory_extract` 作业。
+
+## 2. 数据模型
+
+### 2.1 L1：原文与索引分离
+
+`transcript_refs` 每轮一行，保存 `request_id`、用户/租户/会话、轮次、可选 message UUID 和来源服务。它不保存正文。`mem_turns` 是面向搜索的索引副本，允许截断；命中后必须通过 `request_id` 调 API Service 取完整消息。
+
+API Service 的 `messages/by-ids` 响应增加 `request_id` 字段，供 Dreaming 将完整原文按轮次分组。L1 索引文本不允许作为 Dreaming 的事实核验依据，也不允许作为正式引用文本。
+
+### 2.2 L2：追加式版本，不覆盖正文
+
+`memory_items_v3` 一行代表一个逻辑记忆的一个版本。核心字段：
+
+- `logical_key + version`：同一用户下的逻辑记忆版本。
+- `memory_type`：`user_profile`、`investment_preference`、`user_viewpoint`、`research_conclusion`、`hypothesis`、`episode`、`fact`。
+- `source_kind`：`user_explicit`、`user_inferred`、`agent_generated`、`external_source`。
+- `source_request` + `evidence`：来源轮次与证据。
+- `confidence`、`valid_from`、`valid_until`、`status`。
+- `supersedes_id`：新版本指向被替代的旧版本。
+
+内容修正通过插入新版本完成，旧版本只更新生命周期状态，不原地改写内容。`memory_events_v3` 是追加式审计流。用户明确自述的画像/偏好不能被助手推断覆盖；相同内容会幂等去重。
+
+### 2.3 L3：知识节点、文档版本、关系和证据
+
+- `knowledge_nodes_v3`：稳定主题节点，如 `stock:NVDA`、`theme:AI算力`、`strategy:低估值成长`。
+- `knowledge_documents_v3`：节点当前文档及历史版本，旧版本标记 `is_current=false`。
+- `knowledge_edges_v3`：节点间关系，包含置信度和证据。
+- `knowledge_events_v3`：知识页发布、更新、归档事件。
+- `knowledge_evidence_v3`：知识文档与 L2 记忆/原始轮次之间的证据关联。
+
+初期继续使用 PostgreSQL + pgvector，不增加 Neo4j。图关系规模和查询复杂度未达到独立图数据库的必要条件。
+
+### 2.4 L4：每轮动态组装
+
+`POST /v3/context` 输入 `user_id`、`tenant_id`、`query`、`task_type`、`budget`。组装顺序：
+
+1. 少量稳定用户画像和投资偏好；
+2. 当前 query 相关的 L3 页面及一跳关系；
+3. 当前 query 相关的 L2 原子记忆；
+4. 按字符预算裁剪，并保留来源 request_id。
+
+L4 不把整个投资画像、所有主题页或所有历史对话全量注入。普通聊天默认 1800 字符预算；深度研究可传入更高预算。L4 只是一轮的上下文视图，不是新的事实存储。
+
+## 3. 写入链路
+
+```text
+Agent 回答完成
+   │
+   └── POST Memory Service /turns
+          ├── V2 mem_turns：兼容检索索引 + turn_embed 旧作业
+          ├── V3 transcript_refs：L1 稳定指针
+          └── memory_jobs_v3：memory_extract（request_id 幂等）
+                    │
+                    ▼
+             V3 持久化 Worker
+                    │
+                    ├── API Service /internal/v1/messages/by-ids 取完整原文
+                    ├── LLM 抽取结构化 L2
+                    ├── Embedding
+                    ├── append_memory：版本 + event 原子写入
+                    └── 投递 dream_candidate
+```
+
+抽取器只处理完整原文。API 回读失败、身份缺失、LLM 失败或 embedding 失败时，作业进入重试；不会退回使用截断的 `mem_turns` 文本继续抽取。
+
+## 4. Dreaming 链路
+
+```text
+memory_events_v3（单调 event_id）
+          │
+          ▼
+memory_jobs_v3（lease / retry / dead-letter）
+          │
+          ▼
+Dreaming V3
+   ├── 读取 dreaming_cursors_v3.last_event_id 之后的事件
+   ├── 对 source_request 批量回读 L1 完整原文
+   ├── LLM 核验 L2：keep / fix / retract，并处理 superseded 旧版本
+   ├── fix：追加新 L2 版本；retract：写审计事件并触发页面 reconciliation
+   ├── 读取已有 L3 页面，增量整合而不是每次从零生成
+   ├── 生成/更新 L3 Wiki 文档、证据、关系；无有效证据的页面归档
+   └── 全部成功后推进 event cursor
+```
+
+Dreaming 使用 event ID 游标，不使用 `created_at` 时间水位；不会因旧记忆被更新而漏处理，也不会因单批上限推进水位而跳过后续记录。若原文读取或 LLM 失败，游标不推进，作业按退避策略重试。作业达到最大重试次数进入 `dead`，可观测并人工补偿。
+
+## 5. 检索链路
+
+- L2：dense vector + trigram/关键词 + subject 精确锚点，使用 Reciprocal Rank Fusion（RRF）合并候选。
+- 股票代码/主题锚点走结构化 subject 匹配，不依赖 embedding 单独召回。
+- L3：文档 dense + lexical + node_key/aliases 精确匹配；命中后补充一跳关系节点。
+- MCP 新增 `knowledge_search`，与 `memory_search`、`conversation_search`、`conversation_read` 分工：找原子记忆用 memory_search，找主题综合表示用 knowledge_search，引用历史原话用 conversation_read。
+
+## 6. 数据库迁移
+
+`003_memory_v3.sql` 在 Memory Service 启动时自动、幂等应用，只创建 V3 schema，不会自动改写/删除 V2 数据。生产首次切换时建议先启动 Memory Service 让 003 完成，再暂停 Agent 写入、执行 004，最后部署/启用 V3 Agent 写入。
+
+完成备份后，先暂停 Agent Service 的新写入，再在 Memory DB 执行一次；确保 004 在 V3 新数据写入前完成：
+
+```bash
+set -a
+source services/memory-service/.env
+set +a
+psql "$MEMSVC_DATABASE_URL" -v ON_ERROR_STOP=1 \
+  -f services/memory-service/sql/migrations/004_migrate_v2_to_v3.sql
+```
+
+004 会：
+
+- 从 `mem_turns` 导入 L1 transcript references；
+- 将 V2 `memories` 全量导入 V3，保留原 UUID、embedding、有效状态和历史版本顺序；
+- 将 V2 `memory_pages` 导入 V3 nodes/documents；
+- 将导入事件游标设到迁移完成位置，避免历史数据被当成新事件重复 Dreaming。
+
+迁移是幂等的。旧表暂时保留，不要在第一次启动时清理。先验证用户/租户隔离、记忆数量、页面数量、检索结果和 Dreaming，再安排 V2 下线。
+
+## 7. 必需配置
+
+在 `services/memory-service/.env` 增加：
+
+```dotenv
+MEMSVC_API_SERVICE_URL=http://127.0.0.1:8000
+MEMSVC_API_INTERNAL_TOKEN=<与 API Service 内部认证一致的 token>
+```
+
+同时需要已有配置：`MEMSVC_DATABASE_URL`、`MEMSVC_EMBEDDING_API_KEY`、`MEMSVC_LLM_BASE_URL`、`MEMSVC_LLM_API_KEY`、`MEMSVC_LLM_MODEL`。本地默认 API URL 为 `127.0.0.1:8000`；容器部署时改成 API Service 的内部 DNS 地址。若 LLM 或 L1 Reader 未配置，抽取/Dreaming 作业会失败重试，不能视为记忆链路已正常工作。`GET /health` 返回 `l1_reader_configured` 和 `memory_v3_stats` 供部署检查。
+
+## 8. V3 接口
+
+| 接口 | 用途 |
+|---|---|
+| `POST /turns` | L1 索引、transcript reference、持久化抽取作业 |
+| `POST /v3/memories` | 追加式写入 L2 |
+| `DELETE /v3/memories/{id}?user_id=&tenant_id=` | 逻辑撤回 L2，保留审计事件并投递 L3 reconciliation |
+| `POST /v3/search` | L2 混合检索 |
+| `POST /v3/context` | L4 动态上下文组装 |
+| `POST /v3/knowledge` | 写入/版本化 L3 节点文档 |
+| `POST /v3/dream/enqueue` | 手动投递 Dreaming 作业 |
+| `GET /v3/jobs/{id}` | 查看持久化作业状态（按 user_id / tenant_id 约束） |
+| MCP `knowledge_search` | 检索 L3 知识页和关系 |
+
+## 9. 兼容与待切换项
+
+- V2 `/memories`、`/search`、`/context`、`/pages` 和 V2 表仍保留，供旧脚本、评测和回滚使用。
+- Agent 主写入链路已改为 `/turns` + `memory_extract` 持久作业；不再在 Agent 进程内异步调用 LLM 抽取。
+- Agent 的 L4 注入已改为 `/v3/context`；MCP `memory_search` 默认查 V3，新增 `knowledge_search`。
+- 目前旧的 V2 `mem_turns` 仍作为 L1 搜索索引，因此索引副本可能截断；原文权威来源仍是 API DB，Dreaming 和正式原文引用均走 API Service 回读。
+- 消息/会话删除的跨服务级联清理需要与 API Service 的删除产品接口一起落地；当前项目该删除接口尚未形成统一契约。不要仅删除 API 消息而保留其来源记忆，正式上线前需补齐删除事件/墓碑同步与重放测试。
+- V3 L3 的边目前采用一跳关系扩展，暂不做复杂图遍历；先用 LongMemEval 与项目自有投研场景评测决定是否扩展。
+
+## 10. 上线验收
+
+1. 新一轮聊天完成后，`transcript_refs` 有对应 request_id；API `messages` 原文仍是唯一真源。
+2. `memory_jobs_v3` 中 `memory_extract` 完成，L2 条目有 source_request、source_kind、embedding 和 evidence。
+3. 同一 request_id 重放不会重复写入；同一逻辑偏好被更正时产生新版本，旧版本仍可审计。
+4. `knowledge_documents_v3` 有当前版本，`knowledge_evidence_v3` 能追溯到 L2/L1。
+5. MCP `memory_search` 能精确召回股票代码，`knowledge_search` 能返回页面与关系，`conversation_read` 能回读完整原文。
+6. Dreaming 故意制造 API/LLM 故障时 cursor 不推进；恢复后能从相同 event_id 继续。
+7. 不同 user_id / tenant_id 之间不能检索或回读对方数据。
+8. `memory_jobs_v3.status='dead'`、`memory_v3_stats` 和 worker 日志可用于定位失败。
+
+## 11. 合并时修正（2026-12-13）
+
+外部版本合入本仓库时修了四处，均已实测：
+
+1. `v3/dreaming.py` 归档判定：原写法 `else: remaining.append(ev)` 让失效证据也被保留，页面永远不会归档。改为「有 `memory_item_id` 且已 stale 就丢弃；只有 `request_id` 且该轮已撤回才丢弃」。
+2. `v3/repository.py:advance_cursor`：`CASE WHEN %s IS NULL` 传 `None` 时 psycopg 推断不出类型，报 `could not determine data type of parameter $3`。后果是每次 dream 都失败、cursor 不前进、同一批事件反复重跑。三处 `%s` 补 `::text` 后 `dream_candidate` 转为 done，cursor 与 `memory_events_v3` 最大事件号对齐。
+3. 快路 `chat_fast_path` 的 L1 提交改回后台 task，不再夹在 `done` 之前。原实现在记忆服务慢时会拖慢每轮收尾。
+4. `store.py` 的 `_MEM_FILTERS` / `_TURN_FILTERS` 保留「`tenant_id` 为 NULL 的历史行也命中」的兼容写法，避免 v2 只读接口因严格匹配查不到旧数据。
+
+已知遗留（未改，待定）：
+
+- `memory_extract` 必然先失败一次：agent 在 `on_reply` 就提交 L1，此时助手消息还没写进 API DB，作业要等退避重试才成功（实测 attempts=2）。可在 enqueue 时给初始 `available_at = now + 8s`，或让 agent 在 persist 确认后再提交。
+- `hybrid_search` / `search_knowledge` 的关键词分支用整句 `ILIKE '%query%'`，长查询基本不命中，实际召回全靠向量；embedding 一挂就全空。
+- `_v3_job_worker` 单进程串行，dream（60–90 秒）会阻塞 extract。

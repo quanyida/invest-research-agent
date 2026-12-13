@@ -184,11 +184,13 @@ _OVERVIEW_COUNTS_SQL = """
 SELECT count(*) AS turn_count, max(created_at) AS last_turn_at
 FROM mem_turns
 WHERE user_id = %(user_id)s AND conversation_id = %(conversation_id)s
+  AND tenant_id IS NOT DISTINCT FROM %(tenant_id)s::text
 """
 
 _OVERVIEW_LAST_TURN_SQL = """
 SELECT user_text, created_at FROM mem_turns
 WHERE user_id = %(user_id)s AND conversation_id = %(conversation_id)s
+  AND tenant_id IS NOT DISTINCT FROM %(tenant_id)s::text
 ORDER BY created_at DESC
 LIMIT 1
 """
@@ -196,6 +198,7 @@ LIMIT 1
 _OVERVIEW_TOPICS_SQL = """
 SELECT DISTINCT topic FROM memories
 WHERE user_id = %(user_id)s AND conversation_id = %(conversation_id)s
+  AND tenant_id IS NOT DISTINCT FROM %(tenant_id)s::text
   AND valid_until IS NULL AND topic <> ''
 LIMIT 40
 """
@@ -203,6 +206,7 @@ LIMIT 40
 _OVERVIEW_CONCLUSION_SQL = """
 SELECT content, created_at FROM memories
 WHERE user_id = %(user_id)s AND conversation_id = %(conversation_id)s
+  AND tenant_id IS NOT DISTINCT FROM %(tenant_id)s::text
   AND valid_until IS NULL AND kind IN ('episode', 'viewpoint')
 ORDER BY created_at DESC
 LIMIT 1
@@ -887,10 +891,10 @@ class MemoryStore:
     # ---------------- 会话概览 ----------------
 
     async def conversation_overview(
-        self, *, user_id: str, conversation_id: str,
+        self, *, user_id: str, conversation_id: str, tenant_id: str | None = None,
     ) -> dict[str, Any]:
         """集合事实，不做检索。标的来自 L2 的 topic，不再依赖块表。"""
-        params = {"user_id": user_id, "conversation_id": conversation_id}
+        params = {"user_id": user_id, "conversation_id": conversation_id, "tenant_id": tenant_id}
         async with self._pool.acquire() as conn:
             async with conn.cursor(row_factory=dict_row) as cur:
                 await cur.execute(_OVERVIEW_COUNTS_SQL, params)

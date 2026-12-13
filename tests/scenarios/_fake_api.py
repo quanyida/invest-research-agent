@@ -78,6 +78,7 @@ class _Handler(BaseHTTPRequestHandler):
                 "content": m["content"],
                 "turn": m["turn"],
                 "created_at": m["created_at"],
+                "request_id": m.get("request_id"),
             }
             for m in picked[:limit]
         ]

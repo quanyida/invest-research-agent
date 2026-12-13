@@ -440,7 +440,8 @@ class AgentScopeRunner:
         # 用户投资画像：读 API 侧内部接口，只读、失败不阻断。
         # 注入层两段拼在一条消息里：画像（用户自述）+ 记忆索引（记忆服务现拼）。
         profile_middleware: UserProfileMiddleware | None = None
-        if bool(getattr(self.settings, "user_profile_enabled", True)):
+        profile_enabled = bool(getattr(self.settings, "user_profile_enabled", True))
+        if profile_enabled or memory_service_url:
             profile_middleware = UserProfileMiddleware(
                 base_url=self.settings.api_service_url,
                 internal_token=self.settings.agent_internal_token,
@@ -450,6 +451,8 @@ class AgentScopeRunner:
                     getattr(self.settings, "user_profile_cache_ttl_seconds", 60) or 0
                 ),
                 memory_base_url=memory_service_url,
+                profile_enabled=profile_enabled,
+                task_type_provider=lambda: getattr(ctx.run, "task_type", None) or getattr(ctx.run, "mode", None),
             )
 
         if memory_service_url:
@@ -457,25 +460,9 @@ class AgentScopeRunner:
                 base_url=memory_service_url,
                 user_id_provider=lambda: getattr(ctx.run, "user_id", None),
                 tenant_id_provider=lambda: getattr(ctx.run, "tenant_id", None),
-                agent_id=profile.agent_name,
-                top_k=int(getattr(self.settings, "memory_service_top_k", 5) or 5),
-                min_score=getattr(self.settings, "memory_service_min_score", 0.45),
-                write_exchange=bool(
-                    getattr(self.settings, "memory_service_write", True)
-                ),
-                write_mode=str(
-                    getattr(self.settings, "memory_extract_mode", "extract") or "extract"
-                ),
-                extract_max_items=int(
-                    getattr(self.settings, "memory_extract_max_items", 3) or 3
-                ),
-                extract_timeout=float(
-                    getattr(self.settings, "memory_extract_timeout_seconds", 25) or 25
-                ),
                 conversation_id_provider=lambda: getattr(ctx.run, "conversation_id", None),
                 turn_provider=lambda: getattr(ctx, "turn", None),
                 request_id_provider=lambda: getattr(ctx.run, "request_id", None),
-                settings=self.settings,
             )
 
         if ctx.plan.unsupported:
