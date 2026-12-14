@@ -3,7 +3,7 @@
 
 六个工具，对应四层的读入口：
   memory_search        L2 记忆：用户说过的条件、判断、偏好
-  conversation_search  L1 轮次检索：走 API Service 的 messages 全表，命中拿 request_id
+  conversation_search  L1 轮次检索：走 Memory DB 的 turn 索引，命中拿 request_id
   conversation_read    L1 原文回读：按 request_id 取完整一问一答
   session_overview     会话集合事实：轮次数、讨论过的标的、上次结论
   knowledge_search     L3 知识节点与关系检索
@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any
 
 from mcp.server.mcpserver import Context, MCPServer
@@ -188,7 +189,7 @@ def build_server() -> MCPServer:
         top_k: int = 5,
     ) -> dict[str, Any]:
         user_id, tenant_id, _ = _identity(ctx)
-        logger.info("mcp memory_search user=%s query=%r", user_id, (query or "")[:60])
+        logger.info("mcp memory_search user=%s query_chars=%s", user_id, len(query or ""))
         if not user_id or not tenant_id:
             return {"count": 0, "hits": [], "error": "缺少用户或租户身份，无法检索"}
         store, embedder, v3 = _deps.get("store"), _deps.get("embedder"), _deps.get("v3")
@@ -279,35 +280,50 @@ def build_server() -> MCPServer:
     ) -> dict[str, Any]:
         user_id, tenant_id, header_conv = _identity(ctx)
         logger.info(
-            "mcp conversation_search user=%s conv=%s scope=%s query=%r",
-            user_id, header_conv, scope, (query or "")[:60],
+            "mcp conversation_search user=%s conv=%s scope=%s query_chars=%s",
+            user_id, header_conv, scope, len(query or ""),
         )
         if not user_id or not tenant_id:
             return {"count": 0, "hits": [], "error": "缺少用户或租户身份"}
         wide = str(scope or "").strip().lower() == "all"
-        payload: dict[str, Any] = {"query": query, "limit": _clip(top_k)}
-        if wide:
-            payload["conversation_id"] = None
-        else:
-            if not header_conv:
-                return {"count": 0, "hits": [], "error": "本会话范围下缺少 conversation_id"}
-            payload["conversation_id"] = header_conv
-
-        data = await _api_post("/internal/v1/messages/search", payload, user_id, tenant_id)
-        if data.get("error"):
+        if not wide and not header_conv:
+            return {"count": 0, "hits": [], "error": "本会话范围下缺少 conversation_id"}
+        if not query.strip():
+            return {"count": 0, "hits": []}
+        v3, embedder = _deps.get("v3"), _deps.get("embedder")
+        conversation_id = None if wide else header_conv
+        limit = _clip(top_k)
+        hits = []
+        tried = []
+        if v3 is not None and os.getenv("MEMSVC_L1_SEARCH_ENABLED", "1") != "0":
+            tried.append("turn_index")
+            vector = None
+            try:
+                vector = await embedder.embed_one(query)
+            except Exception:
+                logger.warning("L1 向量不可用，使用关键词")
+            try:
+                rows = await v3.search_transcript_turns(
+                    user_id=user_id, tenant_id=tenant_id, query=query, embedding=vector,
+                    conversation_id=conversation_id, limit=limit)
+                hits = [{**row, "snippet": row["index_text"][:320]} for row in rows]
+                for hit in hits:
+                    del hit["index_text"]
+            except Exception:
+                logger.warning("L1 索引查询失败，回退到 API 历史检索")
+        # Include old turns during the transition, even when dense recall fills top_k.
+        tried.append("history_search")
+        data = await _api_post("/internal/v1/messages/search",
+            {"query": query, "conversation_id": conversation_id, "limit": limit}, user_id, tenant_id)
+        if data.get("error") and not hits:
             return {"count": 0, "hits": [], "error": data["error"]}
-        items = data.get("items") or []
-        hits = [
-            {
-                "request_id": item.get("request_id"),
-                "role": item.get("role"),
-                "turn": item.get("turn"),
-                "snippet": item.get("snippet"),
-                "matched_terms": item.get("matched_terms"),
-                "created_at": item.get("created_at"),
-            }
-            for item in items
-        ]
+        merged = {}
+        history = data.get("items") or []
+        for i in range(max(len(history), len(hits))):
+            for pool in (history, hits):
+                if i < len(pool) and pool[i].get("request_id"):
+                    merged.setdefault(pool[i]["request_id"], pool[i])
+        hits = list(merged.values())[:limit]
         if not hits:
             return {
                 "count": 0,
@@ -319,7 +335,7 @@ def build_server() -> MCPServer:
                     "该用户所有会话里都没有匹配轮次，直接说明没找到。"
                 ),
             }
-        return {"count": len(hits), "hits": hits, "tried": ["history_search"]}
+        return {"count": len(hits), "hits": hits, "tried": tried}
 
     @server.tool(
         description=(

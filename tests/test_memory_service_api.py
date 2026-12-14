@@ -17,6 +17,7 @@ if str(MEM_DIR) not in sys.path:
     sys.path.insert(0, str(MEM_DIR))
 
 from memsvc import main as mem_main  # noqa: E402
+from memsvc.config import load_settings  # noqa: E402
 
 
 class FakeStore:
@@ -31,12 +32,19 @@ class FakeV3:
     def __init__(self) -> None:
         self.jobs: list[dict] = []
 
+    async def enqueue_turn(self, jobs):
+        return [await self.enqueue(**job) for job in jobs]
+
     async def enqueue(self, **kwargs) -> int:
         self.jobs.append(dict(kwargs))
         return 1
 
     async def stats(self) -> dict[str, int]:
         return {"memory_items_active": 1}
+
+    async def enqueue_dream_candidates(self, **kwargs) -> int:
+        self.dream_candidate_args = kwargs
+        return 2
 
 
 class FakeSettings:
@@ -59,13 +67,17 @@ def _client() -> tuple[TestClient, FakeV3]:
 
 def test_turn_only_enqueues_extraction():
     client, v3 = _client()
+    request_id = "00000000-0000-0000-0000-000000000101"
+    user_id = "00000000-0000-0000-0000-000000000102"
+    tenant_id = "00000000-0000-0000-0000-000000000103"
+    conversation_id = "00000000-0000-0000-0000-000000000104"
     resp = client.post(
         "/turns",
         json={
-            "request_id": "req-1",
-            "user_id": "u1",
-            "tenant_id": "t1",
-            "conversation_id": "c1",
+            "request_id": request_id,
+            "user_id": user_id,
+            "tenant_id": tenant_id,
+            "conversation_id": conversation_id,
             "turn": 3,
             # 旧调用方仍可能发文本与 message_ids，服务端一律不采用
             "user_text": "原文",
@@ -76,23 +88,58 @@ def test_turn_only_enqueues_extraction():
     assert resp.status_code == 200
     body = resp.json()
     assert body["extraction_job_id"] == 1
-    # 记忆库不再写任何会话索引
+    assert body["turn_index_job_id"] == 1
+    # Worker builds the index from API's authoritative transcript.
     assert "l1_reference_written" not in body
 
     job = v3.jobs[0]
     assert job["job_type"] == "memory_extract"
-    assert job["idempotency_key"] == "extract-turn:req-1"
-    assert job["tenant_id"] == "t1"
-    assert job["payload"] == {"request_id": "req-1"}
+    assert job["idempotency_key"] == f"extract-turn:{request_id}"
+    assert job["tenant_id"] == tenant_id
+    assert job["payload"] == {"request_id": request_id, "conversation_id": conversation_id}
+    turn_job = v3.jobs[1]
+    assert turn_job["job_type"] == "turn_index"
+    assert turn_job["idempotency_key"] == f"index-turn:{request_id}"
+    assert turn_job["payload"]["conversation_id"] == conversation_id
+    assert "index_text" not in turn_job["payload"]
 
 
 def test_turn_requires_tenant():
     client, _ = _client()
     resp = client.post(
         "/turns",
-        json={"request_id": "req-2", "user_id": "u1", "conversation_id": "c1"},
+        json={"request_id": "00000000-0000-0000-0000-000000000201", "user_id": "00000000-0000-0000-0000-000000000202", "conversation_id": "00000000-0000-0000-0000-000000000203"},
     )
     assert resp.status_code == 422
+
+
+def test_turn_rejects_non_uuid_scope_ids():
+    client, _ = _client()
+    response=client.post("/turns",json={"request_id":"req","user_id":"u",
+        "tenant_id":"t","conversation_id":"c"})
+    assert response.status_code == 422
+
+
+def test_l1_transcript_search_endpoint_returns_scoped_hits(monkeypatch):
+    class SearchV3(FakeV3):
+        async def search_transcript_turns(self, **kwargs):
+            self.search_args = kwargs
+            return [{"request_id": "req-1", "turn": 2, "index_text": "NVDA 用户观点", "score": 0.03}]
+
+    v3 = SearchV3()
+    mem_main._state.update(store=FakeStore(), v3=v3, settings=FakeSettings(), embedder=None, llm=None)
+    class FakeEmbedder:
+        async def embed_one(self, text):
+            return None
+    mem_main._state["embedder"] = FakeEmbedder()
+    client = TestClient(mem_main.app)
+    response = client.post("/v3/transcripts/search", json={
+        "user_id": "u1", "tenant_id": "t1", "query": "NVDA", "budget": 200,
+    })
+    assert response.status_code == 200
+    assert response.json()["hits"][0]["request_id"] == "req-1"
+    assert v3.search_args["user_id"] == "u1"
+    assert v3.search_args["tenant_id"] == "t1"
 
 
 def test_health_reports_l1_reader_and_tables():
@@ -105,3 +152,20 @@ def test_health_reports_l1_reader_and_tables():
     assert "memory_items" in body["tables"]
     assert "transcript_refs" not in body["tables"]
     assert body["memory_v3_stats"]["memory_items_active"] == 1
+
+
+def test_dream_candidates_accept_quiet_window_parameters():
+    import asyncio
+    _, v3 = _client()
+    assert asyncio.run(v3.enqueue_dream_candidates(limit=100, quiet_seconds=1800)) == 2
+    assert v3.dream_candidate_args == {"limit": 100, "quiet_seconds": 1800}
+
+
+def test_dream_settings_have_bounded_defaults(monkeypatch):
+    monkeypatch.setenv("MEMSVC_DATABASE_URL", "postgresql://test")
+    monkeypatch.setenv("MEMSVC_EMBEDDING_API_KEY", "test")
+    monkeypatch.setenv("MEMSVC_DREAM_BATCH_SIZE", "99")
+    settings=load_settings()
+    assert settings.dream_quiet_seconds >= 60
+    assert settings.dream_schedule_seconds >= 30
+    assert settings.dream_batch_size == 20

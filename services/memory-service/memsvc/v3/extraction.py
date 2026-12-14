@@ -19,10 +19,11 @@ EXTRACT_SYSTEM = """你是投研 Agent 的长期记忆抽取器。输入为一�
 - research_conclusion：助手形成且跨会话有价值的研究框架或结论，必须带主语「助手提出」。
 - hypothesis：尚未验证的假设，必须明确标记为假设。
 - episode：研究过程中的重要待跟踪事项。
-- fact：将来仍有参考价值的事实；行情和财报数字不要抽。
+- fact：将来仍有参考价值的事实；不要抽即时行情和可由工具重算的数值。用户明确要求记住的财报/事件数据可以抽，必须保留报告期、来源和“历史值”语义。
 
 不要把助手结论归为用户观点；不要把用户偏好从助手话语推断；不保存即时行情、数字、寒暄、纯解释、重复内容。
 每条 content 要独立、带清楚主语；subject 使用股票代码/主题/「投资画像」等稳定锚点；dimension 使用 risk/horizon/style/sector/valuation/fundamental/buy_intent 等。
+实体代码必须能从原文明确识别，不得猜代码或把公司名映射到不确定代码。无法确认时 subject 保留原始公司/主题名称，不填虚构 ticker。观点方向仅在用户明确表达时标注。
 只输出 JSON 数组：[{"memory_type":"user_profile|investment_preference|user_viewpoint|research_conclusion|hypothesis|episode|fact","content":"...","subject":"...","dimension":"...","stance":"bullish|bearish|neutral","source_kind":"user_explicit|user_inferred|agent_generated","confidence":0.0-1.0,"reason":"原文依据简述"}]。没有可记内容返回 []。"""
 
 
@@ -69,9 +70,21 @@ def _split_full_text(text: str, max_chars: int = 6000, overlap: int = 300) -> li
     return chunks
 
 
+def normalize_ticker(value: str) -> str | None:
+    """Normalize explicit mainland/HK/US ticker formats without guessing aliases."""
+    raw = str(value or "").strip().upper().replace(" ", "")
+    if re.fullmatch(r"\d{6}\.(?:SZ|SH|BJ)", raw):
+        return raw[:6]
+    if re.fullmatch(r"\d{5}\.HK", raw):
+        return raw[:5] + ".HK"
+    if re.fullmatch(r"\d{6}", raw) or re.fullmatch(r"[A-Z]{1,5}", raw):
+        return raw
+    return None
+
+
 async def process_extraction_job(*, repo: Any, embedder: Any, llm: dict[str,str] | None,
                                  api_url: str, api_token: str, user_id: str,
-                                 tenant_id: str | None, request_id: str) -> dict[str,Any]:
+                                 tenant_id: str | None, request_id: str, conversation_id: str | None = None) -> dict[str,Any]:
     if not llm: raise RuntimeError("未配置 LLM，无法执行 durable memory extraction")
     if not api_url or not api_token or not tenant_id:
         raise RuntimeError("原文读取配置缺失，拒绝基于截断副本抽取记忆")
@@ -112,20 +125,31 @@ async def process_extraction_job(*, repo: Any, embedder: Any, llm: dict[str,str]
         memory_type=str(item.get("memory_type") or "").strip()
         content=re.sub(r"\s+"," ",str(item.get("content") or "")).strip()
         if memory_type not in allowed or len(content)<4 or len(content)>4000: continue
-        source=str(item.get("source_kind") or "user_explicit")
+        source=str(item.get("source_kind") or "user_inferred")
         if source not in {"user_explicit","user_inferred","agent_generated","external_source"}:
-            source="user_explicit"
+            source="user_inferred"
         if memory_type in ("user_profile", "investment_preference") and source!="user_explicit": continue
         if memory_type=="user_viewpoint" and source=="agent_generated":
             memory_type="research_conclusion"
             if not content.startswith(("助手", "Agent", "模型")):
                 content="助手提出："+content
         subject=str(item.get("subject") or ("投资画像" if memory_type=="user_profile" else "")).strip()[:300]
+        # Only normalize clear code-shaped subjects. A Chinese company/theme name is
+        # retained verbatim until an authoritative security master is integrated.
+        if re.fullmatch(r"[A-Z]{1,5}", subject) or re.search(r"(?:\d{5,6}|\.[A-Za-z]{2,3}$)", subject):
+            normalized=normalize_ticker(subject)
+            if normalized:
+                source_text = assistant_text if source == "agent_generated" else user_text
+                if not re.search(r"(?<![A-Za-z0-9])"+re.escape(normalized)+r"(?![A-Za-z0-9])", source_text, re.I):
+                    continue
+                subject=normalized
+            elif re.fullmatch(r"[A-Za-z0-9.]+", subject):
+                continue
         dimension=str(item.get("dimension") or ("other" if memory_type=="user_profile" else "")).strip()[:80]
         reason=str(item.get("reason") or "")[:160]
         digest=hashlib.sha256((memory_type+"|"+subject+"|"+dimension+"|"+content).encode()).hexdigest()[:24]
         try:
-            confidence=max(0.0,min(1.0,float(item.get("confidence") or 0.8)))
+            confidence=max(0.0,min(1.0,float(item.get("confidence", 0.8))))
         except (TypeError,ValueError):
             confidence=0.8
         prepared.append({"memory_type":memory_type,"content":content,"source":source,
@@ -134,7 +158,7 @@ async def process_extraction_job(*, repo: Any, embedder: Any, llm: dict[str,str]
     vectors=await embedder.embed([item["content"] for item in prepared]) if prepared else []
     for item,vector in zip(prepared,vectors):
         result=await repo.append_memory(event_key=f"extract:{request_id}:{item['digest']}",user_id=user_id,
-            tenant_id=tenant_id,conversation_id=None,memory_type=item["memory_type"],subject=item["subject"],
+            tenant_id=tenant_id,conversation_id=conversation_id,memory_type=item["memory_type"],subject=item["subject"],
             dimension=item["dimension"],stance=item["stance"],content=item["content"],
             confidence=item["confidence"],source_kind=item["source"],source_request=request_id,
             evidence=[{"request_id":request_id,"role":"source_turn","excerpt":item["reason"]}],

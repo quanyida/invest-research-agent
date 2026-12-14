@@ -13,11 +13,13 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 import sys
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime
 from typing import Any, Literal
+
+import httpx
 
 # psycopg 的异步模式不支持 Windows 默认的 ProactorEventLoop
 if sys.platform == "win32":  # pragma: no cover
@@ -51,9 +53,9 @@ async def _v3_job_worker(v3: MemoryV3Repository, embedder: SiliconFlowEmbedder) 
     settings = _state["settings"]
     while True:
         try:
-            allowed_jobs = ["memory_extract"]
+            allowed_jobs = ["memory_extract", "turn_index"]
             if settings.dream_enabled:
-                allowed_jobs.extend(["dream_candidate", "dream_reconcile"])
+                allowed_jobs.append("dream_reconcile")
             jobs = await v3.claim_jobs(worker_id=worker_id, limit=1, lease_seconds=900,
                                        job_types=allowed_jobs)
             for job in jobs:
@@ -64,13 +66,69 @@ async def _v3_job_worker(v3: MemoryV3Repository, embedder: SiliconFlowEmbedder) 
                             repo=v3, embedder=embedder, llm=_state.get("llm"),
                             api_url=settings.api_service_url, api_token=settings.api_internal_token,
                             user_id=str(job["user_id"]), tenant_id=job.get("tenant_id"),
+                            conversation_id=(job.get("payload") or {}).get("conversation_id"),
                             request_id=str((job.get("payload") or {}).get("request_id") or ""),
                         )
-                    elif job["job_type"] in ("dream_candidate", "dream_reconcile"):
+                    elif job["job_type"] == "turn_index":
+                        payload = job.get("payload") or {}
+                        request_id = str(payload.get("request_id") or "")
+                        if not request_id:
+                            raise RuntimeError("turn_index 作业缺少 request_id")
+                        if not settings.api_service_url or not settings.api_internal_token:
+                            raise RuntimeError("L1 原文读取配置缺失")
+                        async with httpx.AsyncClient(timeout=30.0, trust_env=False) as client:
+                            response = await client.post(
+                                f"{settings.api_service_url.rstrip('/')}/internal/v1/messages/by-ids",
+                                json={"request_ids": [request_id], "limit": 100},
+                                headers={"x-internal-token": settings.api_internal_token,
+                                         "x-tenant-id": str(job["tenant_id"]),
+                                         "x-user-id": str(job["user_id"])},
+                            )
+                            response.raise_for_status()
+                            items = response.json().get("items") or []
+                        if not items:
+                            raise RuntimeError(f"API Service 未返回 request_id={request_id} 的原文")
+                        ordered = sorted(items, key=lambda x: (
+                            int(x.get("turn") or 0),
+                            0 if x.get("role") == "user" else 1,
+                            str(x.get("created_at") or ""),
+                        ))
+                        user_text = "\n".join(str(x.get("content") or "") for x in ordered if x.get("role") == "user")
+                        assistant_text = "\n".join(str(x.get("content") or "") for x in ordered if x.get("role") == "assistant")
+                        if not assistant_text.strip():
+                            raise RuntimeError("等待助手消息写入 API")
+                        if not user_text.strip():
+                            raise RuntimeError(f"request_id={request_id} 没有用户原文")
+                        # Truncate the assistant contribution first. The index is for retrieval only.
+                        index_text = ("用户：" + user_text[:1200] + "\n助手：" + assistant_text[:600]).strip()[:1800]
+                        vector = None
+                        try:
+                            vector = await embedder.embed_one(index_text)
+                        except EmbeddingError:
+                            logger.warning("L1 turn embedding 失败，关键词索引已保存，作业将退避重试 request_id=%s", request_id)
+                        user_row = next((x for x in ordered if x.get("role") == "user"), ordered[0])
+                        assistant_row = next((x for x in ordered if x.get("role") == "assistant"), None)
+                        conversation_id = str(payload.get("conversation_id") or "")
+                        if not conversation_id:
+                            raise RuntimeError("turn_index 作业缺少 conversation_id")
+                        await v3.upsert_transcript_turn(
+                            request_id=request_id, user_id=str(job["user_id"]),
+                            tenant_id=str(job["tenant_id"]),
+                            conversation_id=conversation_id,
+                            turn=int(payload.get("turn") or user_row.get("turn") or 0),
+                            index_text=index_text, embedding=vector,
+                            user_message_id=user_row.get("id"),
+                            assistant_message_id=assistant_row.get("id") if assistant_row else None,
+                            created_at=user_row.get("created_at"),
+                        )
+                        if vector is None:
+                            raise RuntimeError("L1 turn embedding 失败，已保存关键词索引并安排作业重试")
+                    elif job["job_type"] == "dream_reconcile":
                         await run_dreaming_v3(
                             repo=v3, embedder=embedder, llm=_state.get("llm"),
                             api_url=settings.api_service_url, api_token=settings.api_internal_token,
                             user_id=str(job["user_id"]), tenant_id=job.get("tenant_id"),
+                            batch_size=settings.dream_batch_size,
                         )
                     else:
                         raise RuntimeError(f"未知 V3 job_type: {job['job_type']}")
@@ -87,22 +145,17 @@ async def _v3_job_worker(v3: MemoryV3Repository, embedder: SiliconFlowEmbedder) 
 
 
 async def _v3_dream_timer(v3: MemoryV3Repository) -> None:
-    """Daily safety sweep: re-enqueue any user with unconsumed append-only events."""
-    settings = _state["settings"]
-    hour = int(getattr(settings, "dream_hour", 3))
+    """Quiet-window scheduler plus a daily catch-up sweep."""
     while True:
-        now = datetime.now()
-        delay = (hour - now.hour - 1) % 24 * 3600 + (3600 - now.minute * 60 - now.second)
-        await asyncio.sleep(max(60.0, float(delay)))
         try:
-            for row in await v3.users_with_pending_events(limit=500):
-                user_id = str(row["user_id"])
-                await v3.enqueue(job_type="dream_reconcile",
-                    idempotency_key=f"dream-daily:{user_id}:{datetime.utcnow().date().isoformat()}",
-                    user_id=user_id, tenant_id=row.get("tenant_id"),
-                    payload={"user_id":user_id,"mode":"catch_up"})
+            await v3.enqueue_dream_candidates(
+                limit=100, quiet_seconds=_state["settings"].dream_quiet_seconds)
+            await v3.enqueue_dream_catchup(
+                limit=500, quiet_seconds=_state["settings"].dream_quiet_seconds,
+                older_than_days=1)
         except Exception as exc:  # noqa: BLE001
             logger.warning("V3 Dreaming 定时补偿失败: %s", exc)
+        await asyncio.sleep(_state["settings"].dream_schedule_seconds)
 
 
 @asynccontextmanager
@@ -144,7 +197,9 @@ async def lifespan(app: FastAPI):
     ]
     if settings.dream_enabled:
         tasks.append(asyncio.create_task(_v3_dream_timer(v3), name="memsvc-v3-dream"))
-        logger.info("Memory V3 Dreaming 已启用，每日 %02d:00 补偿扫描", settings.dream_hour)
+        logger.info("Memory V3 Dreaming 已启用，quiet=%ss batch=%s poll=%ss worker_concurrency=1",
+                    settings.dream_quiet_seconds, settings.dream_batch_size,
+                    settings.dream_schedule_seconds)
 
     mcp_task: asyncio.Task | None = None
     if settings.mcp_enabled:
@@ -279,32 +334,44 @@ async def health() -> dict[str, Any]:
         "l1_reader_configured": bool(getattr(settings, "api_service_url", "") and getattr(settings, "api_internal_token", "")),
         "tables": table_counts,
         "memory_v3_stats": v3_stats,
+        "l1_turn_index": bool(v3_stats.get("l1_turn_index")),
     }
 
 
 @app.post("/turns")
 async def add_turn(payload: TurnIn) -> dict[str, Any]:
-    """排一次 L2 抽取。记忆库不存会话索引。
+    """排 L2 抽取和受限 L1 检索索引。
 
     原文和轮次都在 API Service。这里只拿 ``request_id`` 建幂等键（同一轮
     重放不会重复抽取），作业运行时按 request_id 回读完整原文。
-    ``user_text`` / ``assistant_text`` / ``message_ids`` 是旧调用方的残留字段，
-    一律不采用。
+    ``user_text`` / ``assistant_text`` / ``message_ids`` 一律不采用。索引文本由
+    worker 从 API 原文生成，避免信任 Agent 传来的原文副本。
     """
     v3 = _state.get("v3")
     if v3 is None:
         raise HTTPException(status_code=503, detail="服务未就绪")
     if not payload.tenant_id:
         raise HTTPException(status_code=422, detail="tenant_id 必填：缺失会导致跨租户串读")
+    try:
+        request_id = str(uuid.UUID(payload.request_id))
+        uuid.UUID(payload.conversation_id)
+        uuid.UUID(payload.user_id)
+        uuid.UUID(payload.tenant_id)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=422, detail="request_id、conversation_id、user_id、tenant_id 必须为 UUID") from None
 
-    extraction_job_id = await v3.enqueue(
-        job_type="memory_extract", idempotency_key=f"extract-turn:{payload.request_id}",
-        user_id=payload.user_id, tenant_id=payload.tenant_id,
-        payload={"request_id": payload.request_id},
-    )
+    scope = {"user_id": str(uuid.UUID(payload.user_id)), "tenant_id": str(uuid.UUID(payload.tenant_id))}
+    source = {"request_id": request_id, "conversation_id": str(uuid.UUID(payload.conversation_id))}
+    extraction_job_id, turn_index_job_id = await v3.enqueue_turn([
+        {**scope, "job_type": "memory_extract", "idempotency_key": f"extract-turn:{request_id}",
+         "payload": source},
+        {**scope, "job_type": "turn_index", "idempotency_key": f"index-turn:{request_id}",
+         "payload": {**source, "turn": payload.turn}},
+    ])
     return {
-        "request_id": payload.request_id,
+        "request_id": request_id,
         "extraction_job_id": extraction_job_id,
+        "turn_index_job_id": turn_index_job_id,
     }
 
 
@@ -366,8 +433,26 @@ async def search_v3(payload: ContextV3In) -> dict[str, Any]:
     return {"query": payload.query, "count": len(hits), "hits": hits}
 
 
+@app.post("/v3/transcripts/search")
+async def search_transcript_turns_v3(payload: ContextV3In) -> dict[str, Any]:
+    if not payload.query.strip():
+        return {"query": payload.query, "count": 0, "hits": []}
+    vector = None
+    try:
+        vector = await _embedder().embed_one(payload.query)
+    except EmbeddingError:
+        logger.warning("L1 transcript search embedding 失败，退化到关键词")
+    hits = await _state["v3"].search_transcript_turns(
+        user_id=payload.user_id, tenant_id=payload.tenant_id, query=payload.query,
+        embedding=vector, limit=12,
+    )
+    return {"query": payload.query, "count": len(hits), "hits": hits}
+
+
 @app.post("/v3/context")
 async def assemble_context_v3(payload: ContextV3In) -> dict[str, Any]:
+    if os.getenv("MEMSVC_L4_ENABLED", "1") == "0":
+        return {"text": "", "chars": 0, "budget": payload.budget, "counts": {}, "disabled": True}
     vector = None
     if payload.query.strip():
         try:

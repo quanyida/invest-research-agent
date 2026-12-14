@@ -13,6 +13,67 @@ def _vec(values: Sequence[float] | None) -> str | None:
     return "[" + ",".join(f"{float(v):.8f}" for v in values) + "]"
 
 
+def _pack_context(profiles, docs, hits, budget: int) -> tuple[str, dict[str, int]]:
+    """Reserve space for evidence and navigation before adding optional detail."""
+    sections = {"USER_PROFILE": [], "KNOWLEDGE_INDEX": [], "RELEVANT_MEMORIES": []}
+
+    def render() -> str:
+        return "\n\n".join(f"[{key}]\n" + "\n".join(lines)
+                           for key, lines in sections.items() if lines)
+
+    def add(key: str, line: str) -> bool:
+        lines = sections[key]
+        if line in lines:
+            return False
+        lines.append(line)
+        if len(render()) <= budget:
+            return True
+        lines.pop()
+        return False
+
+    # Keep the complete source reference with each claim, even at tiny budgets.
+    evidence = (
+        f"- [{x['memory_type']}|{x['subject'] or 'general'}|confidence={x['confidence']:.2f}|source={x.get('source_kind') or 'unknown'}] "
+        f"{x['content']} (source_request={x.get('source_request') or 'n/a'})"
+        for x in hits
+    )
+    index = sections["KNOWLEDGE_INDEX"]
+    selected_docs = []
+    pages = iter(docs)
+    profile = sections["USER_PROFILE"]
+    preferences = iter(profiles)
+    for turn in range(8):
+        for line in evidence:
+            if add("RELEVANT_MEMORIES", line):
+                break
+        if turn < 4:
+            for doc in pages:
+                if add("KNOWLEDGE_INDEX", f"- {doc['title']}（{doc['node_key']}）"):
+                    selected_docs.append(doc)
+                    break
+        if turn < 3:
+            for row in preferences:
+                content = row["content"].strip()
+                line = "- " + content
+                if not content or sum(map(len, profile)) + len(line) > min(450, budget // 4):
+                    continue
+                if add("USER_PROFILE", line):
+                    break
+
+    # A page key remains usable when the summary or graph labels don't fit.
+    for i, doc in enumerate(selected_docs):
+        summary = (doc["summary"] or doc["body"] or "").strip()
+        if len(summary) > 180:
+            summary = summary[:179] + "…"
+        neighbors = ", ".join(n["title"] for n in doc.get("neighbors", [])[:3])
+        for prefix, detail in (("：", summary), ("；关联：", neighbors)):
+            if detail and len(render()) + len(prefix) + len(detail) <= budget:
+                index[i] += prefix + detail
+
+    return render(), {"profile": len(profile), "knowledge": len(index),
+                      "relevant_memories": len(sections["RELEVANT_MEMORIES"])}
+
+
 class MemoryV3Repository:
     """V3 persistence. Uses the MemoryStore connection pool; all ownership stays in Memory DB."""
 
@@ -28,7 +89,12 @@ class MemoryV3Repository:
                   (SELECT count(*) FROM knowledge_documents_v3 WHERE is_current) AS knowledge_documents,
                   (SELECT count(*) FROM knowledge_events_v3) AS knowledge_events,
                   (SELECT count(*) FROM memory_jobs_v3 WHERE status='pending') AS jobs_pending,
-                  (SELECT count(*) FROM memory_jobs_v3 WHERE status='dead') AS jobs_dead""")
+                  (SELECT count(*) FROM memory_jobs_v3 WHERE status='dead') AS jobs_dead,
+                  (SELECT extract(epoch FROM now()-min(created_at)) FROM memory_jobs_v3 WHERE status='pending') AS oldest_pending_seconds,
+                  (SELECT count(*) FROM memory_events_v3 e LEFT JOIN dreaming_cursors_v3 c
+                    ON c.tenant_id=e.tenant_id AND c.user_id=e.user_id
+                    WHERE e.event_id>coalesce(c.last_event_id,0)) AS dream_pending_events,
+                  (SELECT to_regclass('transcript_turns_v3') IS NOT NULL) AS l1_turn_index""")
                 row=await cur.fetchone()
         return {k:int(v or 0) for k,v in dict(row or {}).items()}
 
@@ -40,7 +106,75 @@ class MemoryV3Repository:
         sql = path.read_text(encoding="utf-8")
         async with self.store._pool.acquire() as conn:
             async with conn.cursor() as cur:
+                await cur.execute("SELECT to_regclass('memory_items_v3') IS NOT NULL")
+                if (await cur.fetchone())[0]:
+                    await cur.execute("SELECT count(*) FROM memory_v3_schema_version WHERE version BETWEEN 7 AND 10")
+                    if (await cur.fetchone())[0] != 4:
+                        raise RuntimeError("现有 Memory V3 库须先执行 007–010 迁移")
                 await cur.execute(sql)
+
+    async def upsert_transcript_turn(self, *, request_id: str, user_id: str, tenant_id: str,
+                                     conversation_id: str, turn: int, index_text: str,
+                                     embedding: Sequence[float] | None,
+                                     user_message_id: str | None = None,
+                                     assistant_message_id: str | None = None,
+                                     created_at: str | None = None) -> None:
+        """Store only a bounded retrieval index. Full messages remain in API Service."""
+        async with self.store._pool.acquire() as conn:
+            async with conn.cursor() as cur:
+                await cur.execute("""INSERT INTO transcript_turns_v3
+                  (request_id,user_id,tenant_id,conversation_id,turn,user_message_id,assistant_message_id,index_text,embedding,created_at,indexed_at)
+                  VALUES(%s::uuid,%s,%s,%s,%s,%s::uuid,%s::uuid,%s,%s::vector,coalesce(%s::timestamptz,now()),now())
+                  ON CONFLICT(request_id) DO UPDATE SET
+                    user_id=EXCLUDED.user_id,tenant_id=EXCLUDED.tenant_id,
+                    conversation_id=EXCLUDED.conversation_id,turn=EXCLUDED.turn,
+                    user_message_id=EXCLUDED.user_message_id,assistant_message_id=EXCLUDED.assistant_message_id,
+                    index_text=EXCLUDED.index_text,embedding=coalesce(EXCLUDED.embedding,transcript_turns_v3.embedding),
+                    created_at=EXCLUDED.created_at,indexed_at=now()
+                  WHERE transcript_turns_v3.user_id=EXCLUDED.user_id
+                    AND transcript_turns_v3.tenant_id=EXCLUDED.tenant_id""",
+                  (request_id,user_id,tenant_id,conversation_id,int(turn),user_message_id,assistant_message_id,
+                   index_text,_vec(embedding),created_at))
+
+    async def search_transcript_turns(self, *, user_id: str, tenant_id: str,
+                                      query: str, embedding: Sequence[float] | None,
+                                      conversation_id: str | None = None,
+                                      limit: int = 5) -> list[dict[str, Any]]:
+        import re
+        terms=[]
+        for part in re.findall(r"[0-9A-Za-z]+|[\u4e00-\u9fff]{2,}", query or ""):
+            if part not in terms:
+                terms.append(part)
+        terms=terms[:12]
+        patterns=["%"+x.replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%" for x in terms]
+        async with self.store._pool.acquire() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute("""WITH dense AS (
+                  SELECT request_id,1.0/(60+row_number() OVER(ORDER BY embedding <=> %(vec)s::vector)) AS score
+                  FROM transcript_turns_v3 WHERE user_id=%(uid)s AND tenant_id=%(tid)s
+                    AND %(vec)s::vector IS NOT NULL AND embedding IS NOT NULL AND embedding <=> %(vec)s::vector <= 0.65
+                    AND (%(conv)s::text IS NULL OR conversation_id=%(conv)s)
+                  ORDER BY embedding <=> %(vec)s::vector LIMIT %(fetch)s
+                ), lexical AS (
+                  SELECT request_id,1.0/(60+row_number() OVER(ORDER BY
+                    (SELECT count(*) FROM unnest(%(terms)s::text[]) t WHERE index_text ILIKE '%%'||t||'%%') DESC,
+                    created_at DESC)) AS score
+                  FROM transcript_turns_v3 WHERE user_id=%(uid)s AND tenant_id=%(tid)s
+                    AND (%(conv)s::text IS NULL OR conversation_id=%(conv)s)
+                    AND cardinality(%(patterns)s::text[])>0
+                    AND index_text ILIKE ANY(%(patterns)s::text[])
+                  ORDER BY (SELECT count(*) FROM unnest(%(terms)s::text[]) t WHERE index_text ILIKE '%%'||t||'%%') DESC,
+                    created_at DESC LIMIT %(fetch)s
+                ), fused AS (
+                  SELECT request_id,sum(score) AS score FROM
+                    (SELECT * FROM dense UNION ALL SELECT * FROM lexical) c GROUP BY request_id
+                ) SELECT t.request_id::text,t.conversation_id,t.turn,t.created_at,t.index_text,f.score
+                  FROM fused f JOIN transcript_turns_v3 t USING(request_id)
+                  WHERE t.user_id=%(uid)s AND t.tenant_id=%(tid)s
+                  ORDER BY f.score DESC,t.created_at DESC LIMIT %(limit)s""",
+                  {"uid":user_id,"tid":tenant_id,"vec":_vec(embedding),"conv":conversation_id,
+                   "terms":terms,"patterns":patterns or None,"fetch":max(limit*4,20),"limit":max(1,min(int(limit),20))})
+                return [dict(row) for row in await cur.fetchall()]
 
     async def append_memory(self, *, event_key: str, user_id: str, tenant_id: str | None,
                             conversation_id: str | None, memory_type: str, subject: str,
@@ -62,16 +196,17 @@ class MemoryV3Repository:
         async with self.store._pool.acquire() as conn:
             async with conn.transaction():
                 async with conn.cursor(row_factory=dict_row) as cur:
-                    await cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id + ":" + logical_key,))
-                    await cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (event_key,))
-                    await cur.execute("SELECT item_id FROM memory_events_v3 WHERE event_key=%s", (event_key,))
+                    scope_key = (tenant_id or "") + ":" + user_id + ":" + logical_key
+                    await cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (scope_key,))
+                    await cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ((tenant_id or "") + ":" + user_id + ":event:" + event_key,))
+                    await cur.execute("SELECT item_id FROM memory_events_v3 WHERE event_key=%s AND user_id=%s AND tenant_id IS NOT DISTINCT FROM %s::text", (event_key,user_id,tenant_id))
                     prior = await cur.fetchone()
                     if prior and prior.get("item_id"):
-                        await cur.execute("SELECT id,version FROM memory_items_v3 WHERE id=%s", (prior["item_id"],))
+                        await cur.execute("SELECT id,version FROM memory_items_v3 WHERE id=%s AND user_id=%s AND tenant_id IS NOT DISTINCT FROM %s::text", (prior["item_id"],user_id,tenant_id))
                         existing = await cur.fetchone()
                         if existing:
                             return {"id": str(existing["id"]), "version": int(existing["version"]), "action": "duplicate"}
-                    await cur.execute("SELECT id,version,content,source_kind,status FROM memory_items_v3 WHERE logical_key=%s AND user_id=%s ORDER BY version DESC LIMIT 1 FOR UPDATE", (logical_key,user_id))
+                    await cur.execute("SELECT id,version,content,source_kind,status FROM memory_items_v3 WHERE logical_key=%s AND user_id=%s AND tenant_id IS NOT DISTINCT FROM %s::text ORDER BY version DESC LIMIT 1 FOR UPDATE", (logical_key,user_id,tenant_id))
                     old = await cur.fetchone()
                     if old and old.get("status") == "active" and str(old.get("content") or "").strip() == content.strip():
                         return {"id": str(old["id"]), "version": int(old["version"]), "action": "duplicate"}
@@ -93,13 +228,10 @@ class MemoryV3Repository:
                     new = await cur.fetchone()
                     if old and old.get("status") == "active":
                         await cur.execute("UPDATE memory_items_v3 SET status='superseded',valid_until=now() WHERE id=%s",(old["id"],))
-                        await cur.execute("INSERT INTO memory_events_v3(event_key,user_id,tenant_id,item_id,event_type,payload) VALUES(%s,%s,%s,%s,'superseded',%s::jsonb) ON CONFLICT(event_key) DO NOTHING",
+                        await cur.execute("INSERT INTO memory_events_v3(event_key,user_id,tenant_id,item_id,event_type,payload) VALUES(%s,%s,%s,%s,'superseded',%s::jsonb) ON CONFLICT DO NOTHING",
                             (event_key+":superseded",user_id,tenant_id,old["id"],json.dumps({"by":str(new["id"])})))
-                    await cur.execute("INSERT INTO memory_events_v3(event_key,user_id,tenant_id,item_id,event_type,payload) VALUES(%s,%s,%s,%s,'created',%s::jsonb) ON CONFLICT(event_key) DO NOTHING",
+                    await cur.execute("INSERT INTO memory_events_v3(event_key,user_id,tenant_id,item_id,event_type,payload) VALUES(%s,%s,%s,%s,'created',%s::jsonb) ON CONFLICT DO NOTHING",
                         (event_key,user_id,tenant_id,new["id"],json.dumps({"logical_key":logical_key,"version":version})))
-                    await cur.execute("""INSERT INTO memory_jobs_v3(job_type,idempotency_key,user_id,tenant_id,payload)
-                      VALUES('dream_candidate',%s,%s,%s,%s::jsonb) ON CONFLICT DO NOTHING""",
-                      ("dream_candidate:"+event_key,user_id,tenant_id,json.dumps({"event_key":event_key})))
         return {"id":str(new["id"]),"version":version,"action":"supersede" if old and old.get("status") == "active" else "insert"}
 
     async def hybrid_search(self, *, user_id: str, tenant_id: str | None, query: str,
@@ -114,6 +246,7 @@ class MemoryV3Repository:
                   SELECT id,content,memory_type,subject,dimension,stance,source_kind,source_request,confidence,created_at,
                          row_number() OVER(ORDER BY embedding <=> %(vec)s::vector) AS rnk,'dense' AS src
                   FROM memory_items_v3 WHERE user_id=%(uid)s AND status='active' AND embedding IS NOT NULL
+                    AND embedding <=> %(vec)s::vector <= 0.65
                     AND %(vec)s::vector IS NOT NULL AND (tenant_id IS NOT DISTINCT FROM %(tid)s::text)
                     AND (%(kinds)s::text[] IS NULL OR memory_type=ANY(%(kinds)s::text[]))
                     AND (%(topic)s::text IS NULL OR upper(subject)=upper(%(topic)s))
@@ -158,7 +291,7 @@ class MemoryV3Repository:
                   SELECT d.id,d.node_id,d.title,d.summary,d.body,d.evidence,
                     row_number() OVER(ORDER BY d.embedding <=> %(vec)s::vector) AS rnk
                   FROM knowledge_documents_v3 d WHERE d.user_id=%(uid)s AND d.is_current
-                    AND d.embedding IS NOT NULL AND %(vec)s::vector IS NOT NULL
+                    AND d.embedding IS NOT NULL AND d.embedding <=> %(vec)s::vector <= 0.65 AND %(vec)s::vector IS NOT NULL
                     AND (d.tenant_id IS NOT DISTINCT FROM %(tid)s::text)
                   ORDER BY d.embedding <=> %(vec)s::vector LIMIT %(fetch)s
                 ), lexical AS (
@@ -177,6 +310,7 @@ class MemoryV3Repository:
                       SELECT * FROM dense UNION ALL SELECT * FROM lexical
                     ) c GROUP BY id,node_id
                 ) SELECT f.*,n.node_key,n.node_type FROM fused f JOIN knowledge_nodes_v3 n ON n.id=f.node_id
+                  WHERE n.user_id=%(uid)s AND n.tenant_id=%(tid)s
                   ORDER BY score DESC LIMIT %(limit)s""",
                   {"uid":user_id,"tid":tenant_id,"q":query,"vec":_vec(embedding),"fetch":max(limit*3,12),"limit":limit})
                 docs=[dict(r) for r in await cur.fetchall()]
@@ -202,39 +336,46 @@ class MemoryV3Repository:
     async def assemble_context(self, *, user_id: str, tenant_id: str | None, query: str,
                                embedding: Sequence[float] | None, budget: int = 1800,
                                task_type: str = "chat") -> dict[str, Any]:
-        hits = await self.hybrid_search(user_id=user_id,tenant_id=tenant_id,query=query,embedding=embedding,top_k=16) if query.strip() else []
+        # Profiles have their own preload. Exclude them before ranking and LIMIT.
+        hits = []
+        if query.strip():
+            hits = await self.hybrid_search(
+                user_id=user_id, tenant_id=tenant_id, query=query, embedding=embedding, top_k=16,
+                kinds=("user_viewpoint", "research_conclusion", "hypothesis", "episode", "fact"),
+            )
         priorities = {
-            "research": {"research_conclusion": 4, "hypothesis": 3, "user_viewpoint": 2, "investment_preference": 1},
-            "portfolio": {"user_profile": 4, "investment_preference": 3, "user_viewpoint": 2, "fact": 1},
-            "chat": {"user_profile": 4, "investment_preference": 3, "user_viewpoint": 2, "research_conclusion": 1},
+            "research": {"research_conclusion": 4, "hypothesis": 3, "user_viewpoint": 2},
+            "portfolio": {"user_viewpoint": 2, "fact": 1},
+            "chat": {"user_viewpoint": 2, "research_conclusion": 1},
         }.get(task_type, {})
-        hits = [row for row in hits if row.get("memory_type") not in ("user_profile", "investment_preference")]
-        hits.sort(key=lambda row: (priorities.get(str(row.get("memory_type")), 0), float(row.get("rrf_score") or 0)), reverse=True)
+        from datetime import datetime, timezone
+        now=datetime.now(timezone.utc)
+        hits=[row for row in hits if float(row.get("confidence") or 0)>=0.65]
+        hits.sort(key=lambda row: (priorities.get(str(row.get("memory_type")), 0), float(row.get("confidence") or 0), float(row.get("rrf_score") or 0)), reverse=True)
         async with self.store._pool.acquire() as conn:
             async with conn.cursor(row_factory=dict_row) as cur:
                 await cur.execute("""SELECT content,confidence FROM memory_items_v3
                   WHERE user_id=%s AND status='active' AND memory_type IN ('user_profile','investment_preference')
-                  AND tenant_id IS NOT DISTINCT FROM %s::text
+                  AND source_kind='user_explicit'
+                  AND tenant_id IS NOT DISTINCT FROM %s::text AND confidence >= 0.65
                   ORDER BY confidence DESC,created_at DESC LIMIT 8""",(user_id,tenant_id))
                 profiles=[dict(x) for x in await cur.fetchall()]
         docs = await self.search_knowledge(user_id=user_id,tenant_id=tenant_id,query=query,
                                            embedding=embedding,limit=6) if query.strip() else []
-        # Small stable profile preload + task-relevant retrieval; no full profile dump.
-        sections=[]
-        if profiles:
-            p="\n".join("- "+str(x["content"]) for x in profiles)
-            sections.append("[USER_PROFILE]\n"+p)
-        if docs:
-            selected=docs[:4]
-            sections.append("[KNOWLEDGE_INDEX]\n"+"\n".join(f"- {x['title']}（{x['node_key']}）：{x['summary'] or x['body'][:180]}" + ("；关联：" + ", ".join(n.get("title","") for n in x.get("neighbors",[])[:3]) if x.get("neighbors") else "") for x in selected))
-        if hits:
-            sections.append("[RELEVANT_MEMORIES]\n"+"\n".join(
-                f"- [{x['memory_type']}|{x['subject'] or 'general'}|confidence={x['confidence']:.2f}] {x['content']} (source_request={x.get('source_request') or 'n/a'})" for x in hits[:8]))
-        text="\n\n".join(sections)
-        if len(text)>budget:
-            text=text[:budget].rsplit("\n",1)[0]+"…"
+        # Version validity is enforced by SQL search. Add visible recency/source metadata
+        # so historical financial facts cannot be mistaken for live market data.
+        for row in hits:
+            created=row.get("created_at")
+            age_days=None
+            if created:
+                if created.tzinfo is None:
+                    created=created.replace(tzinfo=timezone.utc)
+                age_days=max(0,(now-created).days)
+            if row.get("memory_type")=="fact" or row.get("memory_type")=="research_conclusion":
+                row["content"]=f"[历史记忆，约 {age_days if age_days is not None else '未知'} 天前] {row['content']}"
+        text, counts = _pack_context(profiles, docs, hits, budget)
         return {"text":text,"chars":len(text),"budget":budget,"task_type":task_type,
-                "counts":{"profile":len(profiles),"knowledge":len(docs),"relevant_memories":len(hits)},
+                "counts": counts,
                 "provenance":"When source_request is present, resolve that request against API Service /internal/v1/messages/by-ids before quoting; L1 original messages remain authoritative."}
 
 
@@ -261,20 +402,7 @@ class MemoryV3Repository:
                 async with conn.cursor(row_factory=dict_row) as cur:
                     if ok:
                         await cur.execute("""UPDATE memory_jobs_v3 SET status='done',locked_by=NULL,locked_until=NULL,
-                          last_error=NULL,updated_at=now() WHERE id=%s RETURNING job_type,user_id,tenant_id""",(job_id,))
-                        finished=await cur.fetchone()
-                        if finished and finished["job_type"] in ("dream_candidate","dream_reconcile"):
-                            await cur.execute("""SELECT max(e.event_id) AS latest_event_id
-                              FROM memory_events_v3 e LEFT JOIN dreaming_cursors_v3 c ON c.user_id=e.user_id
-                              WHERE e.user_id=%s AND e.event_id>coalesce(c.last_event_id,0)""",
-                              (finished["user_id"],))
-                            pending=await cur.fetchone()
-                            latest=int(pending["latest_event_id"] or 0) if pending else 0
-                            if latest:
-                                key=f"dream-followup:{finished['user_id']}:{latest}"
-                                await cur.execute("""INSERT INTO memory_jobs_v3(job_type,idempotency_key,user_id,tenant_id,payload)
-                                  VALUES('dream_reconcile',%s,%s,%s,%s::jsonb) ON CONFLICT DO NOTHING""",
-                                  (key,finished["user_id"],finished["tenant_id"],json.dumps({"user_id":finished["user_id"],"mode":"followup"})))
+                          last_error=NULL,updated_at=now() WHERE id=%s""",(job_id,))
                     else:
                         await cur.execute("""UPDATE memory_jobs_v3 SET
                           status=CASE WHEN attempts>=max_attempts THEN 'dead' ELSE 'pending' END,
@@ -282,15 +410,15 @@ class MemoryV3Repository:
                           last_error=%s,updated_at=now() WHERE id=%s""",
                           (max(10,int(retry_seconds)),(error or '')[:2000],job_id))
 
-    async def events_since(self, *, user_id: str, after_event_id: int, limit: int = 100) -> list[dict[str,Any]]:
+    async def events_since(self, *, user_id: str, tenant_id: str, after_event_id: int, limit: int = 100) -> list[dict[str,Any]]:
         async with self.store._pool.acquire() as conn:
             async with conn.cursor(row_factory=dict_row) as cur:
                 await cur.execute("""SELECT e.event_id,e.event_key,e.item_id,e.event_type,e.payload,e.created_at,
-                  i.logical_key,i.version,i.memory_type,i.subject,i.dimension,i.stance,i.content,i.confidence,
+                  i.conversation_id,i.logical_key,i.version,i.memory_type,i.subject,i.dimension,i.stance,i.content,i.confidence,
                   i.source_kind,i.source_request,i.evidence,i.status
-                  FROM memory_events_v3 e LEFT JOIN memory_items_v3 i ON i.id=e.item_id
-                  WHERE e.user_id=%s AND e.event_id>%s ORDER BY e.event_id LIMIT %s""",
-                  (user_id,max(0,int(after_event_id)),max(1,int(limit))))
+                  FROM memory_events_v3 e LEFT JOIN memory_items_v3 i ON i.id=e.item_id AND i.user_id=e.user_id AND i.tenant_id=e.tenant_id
+                  WHERE e.user_id=%s AND e.tenant_id=%s AND e.event_id>%s ORDER BY e.event_id LIMIT %s""",
+                  (user_id,tenant_id,max(0,int(after_event_id)),max(1,int(limit))))
                 rows=[dict(r) for r in await cur.fetchall()]
         for r in rows:
             if r.get('item_id'): r['item_id']=str(r['item_id'])
@@ -300,28 +428,76 @@ class MemoryV3Repository:
     async def users_with_pending_events(self, *, limit: int = 500) -> list[dict[str,Any]]:
         async with self.store._pool.acquire() as conn:
             async with conn.cursor(row_factory=dict_row) as cur:
-                await cur.execute("""SELECT e.user_id,max(e.tenant_id) AS tenant_id,max(e.event_id) AS latest_event_id
-                  FROM memory_events_v3 e LEFT JOIN dreaming_cursors_v3 c ON c.user_id=e.user_id
+                await cur.execute("""SELECT e.user_id,e.tenant_id,max(e.event_id) AS latest_event_id,
+                  min(e.created_at) AS oldest_event_at
+                  FROM memory_events_v3 e LEFT JOIN dreaming_cursors_v3 c ON c.user_id=e.user_id AND c.tenant_id=e.tenant_id
                   WHERE e.event_id>coalesce(c.last_event_id,0)
-                  GROUP BY e.user_id ORDER BY max(e.event_id) DESC LIMIT %s""",(max(1,int(limit)),))
+                  GROUP BY e.tenant_id,e.user_id ORDER BY min(e.created_at) ASC LIMIT %s""",(max(1,int(limit)),))
                 return [dict(r) for r in await cur.fetchall()]
 
-    async def get_cursor(self, *, user_id: str) -> int:
+    async def enqueue_dream_candidates(self, *, limit: int = 100,
+                                       quiet_seconds: int = 1800) -> int:
+        """Queue one bounded reconcile per quiet user, oldest backlog first."""
         async with self.store._pool.acquire() as conn:
             async with conn.cursor() as cur:
-                await cur.execute("SELECT last_event_id FROM dreaming_cursors_v3 WHERE user_id=%s",(user_id,))
+                await cur.execute("""WITH ready AS (
+                  SELECT e.tenant_id,e.user_id,min(e.event_id) first_id,max(e.event_id) latest_id
+                  FROM memory_events_v3 e LEFT JOIN dreaming_cursors_v3 c ON c.user_id=e.user_id AND c.tenant_id=e.tenant_id
+                  WHERE e.event_id>coalesce(c.last_event_id,0)
+                    AND e.tenant_id IS NOT NULL
+                  GROUP BY e.tenant_id,e.user_id
+                  HAVING max(e.created_at) < now()-make_interval(secs=>%s) ORDER BY min(e.created_at) ASC LIMIT %s
+                ), inserted AS (
+                  INSERT INTO memory_jobs_v3(job_type,idempotency_key,user_id,tenant_id,payload)
+                  SELECT 'dream_reconcile','dream-quiet:'||tenant_id||':'||user_id||':'||first_id||':'||latest_id,user_id,tenant_id,
+                    jsonb_build_object('user_id',user_id,'mode','quiet','through_event_id',latest_id)
+                  FROM ready ON CONFLICT DO NOTHING RETURNING id
+                ) SELECT count(*) FROM inserted""",
+                  (max(60,int(quiet_seconds)),max(1,min(int(limit),500))))
+                row=await cur.fetchone()
+        return int(row[0] or 0)
+
+    async def enqueue_dream_catchup(self, *, limit: int = 500,
+                                    quiet_seconds: int = 1800,
+                                    older_than_days: int = 1) -> int:
+        """Daily safety net for old quiet backlogs, without bypassing the quiet window."""
+        async with self.store._pool.acquire() as conn:
+            async with conn.cursor() as cur:
+                await cur.execute("""WITH ready AS (
+                  SELECT e.tenant_id,e.user_id,min(e.event_id) first_id,max(e.event_id) latest_id
+                  FROM memory_events_v3 e LEFT JOIN dreaming_cursors_v3 c ON c.user_id=e.user_id AND c.tenant_id=e.tenant_id
+                  WHERE e.event_id>coalesce(c.last_event_id,0)
+                    AND e.tenant_id IS NOT NULL
+                  GROUP BY e.tenant_id,e.user_id
+                  HAVING max(e.created_at) < now()-make_interval(secs=>%s)
+                  AND min(e.created_at)<now()-make_interval(days=>%s)
+                  ORDER BY min(e.created_at) ASC LIMIT %s
+                ), inserted AS (
+                  INSERT INTO memory_jobs_v3(job_type,idempotency_key,user_id,tenant_id,payload)
+                  SELECT 'dream_reconcile','dream-catchup:'||tenant_id||':'||user_id||':'||first_id||':'||latest_id,user_id,tenant_id,
+                    jsonb_build_object('user_id',user_id,'mode','catch_up','through_event_id',latest_id)
+                  FROM ready ON CONFLICT DO NOTHING RETURNING id
+                ) SELECT count(*) FROM inserted""",
+                  (max(60,int(quiet_seconds)),max(1,int(older_than_days)),max(1,min(int(limit),1000))))
+                row=await cur.fetchone()
+        return int(row[0] or 0)
+
+    async def get_cursor(self, *, user_id: str, tenant_id: str) -> int:
+        async with self.store._pool.acquire() as conn:
+            async with conn.cursor() as cur:
+                await cur.execute("SELECT last_event_id FROM dreaming_cursors_v3 WHERE user_id=%s AND tenant_id=%s",(user_id,tenant_id))
                 row=await cur.fetchone()
         return int(row[0]) if row else 0
 
-    async def advance_cursor(self, *, user_id: str, event_id: int, error: str | None = None) -> None:
+    async def advance_cursor(self, *, user_id: str, tenant_id: str, event_id: int, error: str | None = None) -> None:
         async with self.store._pool.acquire() as conn:
             async with conn.cursor() as cur:
-                await cur.execute("""INSERT INTO dreaming_cursors_v3(user_id,last_event_id,last_run_at,last_success_at,status,last_error)
-                  VALUES(%s,%s,now(),CASE WHEN %s::text IS NULL THEN now() ELSE NULL END,CASE WHEN %s::text IS NULL THEN 'idle' ELSE 'error' END,%s::text)
-                  ON CONFLICT(user_id) DO UPDATE SET last_event_id=GREATEST(dreaming_cursors_v3.last_event_id,EXCLUDED.last_event_id),
+                await cur.execute("""INSERT INTO dreaming_cursors_v3(tenant_id,user_id,last_event_id,last_run_at,last_success_at,status,last_error)
+                  VALUES(%s,%s,%s,now(),CASE WHEN %s::text IS NULL THEN now() ELSE NULL END,CASE WHEN %s::text IS NULL THEN 'idle' ELSE 'error' END,%s::text)
+                  ON CONFLICT(tenant_id,user_id) DO UPDATE SET last_event_id=GREATEST(dreaming_cursors_v3.last_event_id,EXCLUDED.last_event_id),
                   last_run_at=now(),last_success_at=CASE WHEN EXCLUDED.last_error IS NULL THEN now() ELSE dreaming_cursors_v3.last_success_at END,
                   status=EXCLUDED.status,last_error=EXCLUDED.last_error,updated_at=now()""",
-                  (user_id,event_id,error,error,error))
+                  (tenant_id,user_id,event_id,error,error,error))
 
     async def retract_item(self, *, item_id: str, user_id: str, tenant_id: str | None, event_key: str) -> bool:
         async with self.store._pool.acquire() as conn:
@@ -330,10 +506,7 @@ class MemoryV3Repository:
                     await cur.execute("UPDATE memory_items_v3 SET status='retracted',valid_until=now() WHERE id=%s::uuid AND user_id=%s AND tenant_id IS NOT DISTINCT FROM %s::text AND status='active' RETURNING id,tenant_id",(item_id,user_id,tenant_id))
                     row=await cur.fetchone()
                     if not row: return False
-                    await cur.execute("INSERT INTO memory_events_v3(event_key,user_id,tenant_id,item_id,event_type,payload) VALUES(%s,%s,%s,%s,'retracted','{}'::jsonb) ON CONFLICT(event_key) DO NOTHING",(event_key,user_id,row["tenant_id"],item_id))
-                    await cur.execute("""INSERT INTO memory_jobs_v3(job_type,idempotency_key,user_id,tenant_id,payload)
-                      VALUES('dream_reconcile',%s,%s,%s,%s::jsonb) ON CONFLICT DO NOTHING""",
-                      (f"dream-retract:{event_key}",user_id,row["tenant_id"],json.dumps({"user_id":user_id,"mode":"reconcile_retraction"})))
+                    await cur.execute("INSERT INTO memory_events_v3(event_key,user_id,tenant_id,item_id,event_type,payload) VALUES(%s,%s,%s,%s,'retracted','{}'::jsonb) ON CONFLICT DO NOTHING",(event_key,user_id,row["tenant_id"],item_id))
         return True
 
     async def upsert_knowledge(self, *, user_id: str, tenant_id: str | None, node_key: str,
@@ -346,7 +519,7 @@ class MemoryV3Repository:
             async with conn.transaction():
                 async with conn.cursor(row_factory=dict_row) as cur:
                     await cur.execute("""INSERT INTO knowledge_nodes_v3(user_id,tenant_id,node_key,node_type,title,aliases)
-                      VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT(user_id,node_key) DO UPDATE SET title=EXCLUDED.title,
+                      VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT(tenant_id,user_id,node_key) DO UPDATE SET title=EXCLUDED.title,
                       node_type=EXCLUDED.node_type,aliases=EXCLUDED.aliases,updated_at=now() RETURNING id""",
                       (user_id,tenant_id,node_key,node_type,title,list(aliases or [])))
                     node=await cur.fetchone()
@@ -367,7 +540,7 @@ class MemoryV3Repository:
                           VALUES(%s,%s::uuid,%s::uuid,%s,%s) ON CONFLICT DO NOTHING""",
                           (doc["id"],ev.get("memory_item_id"),ev.get("request_id"),ev.get("role","supports"),ev.get("excerpt","")))
                     for edge in edges or []:
-                        await cur.execute("SELECT id FROM knowledge_nodes_v3 WHERE user_id=%s AND node_key=%s",(user_id,edge["to_node_key"]))
+                        await cur.execute("SELECT id FROM knowledge_nodes_v3 WHERE user_id=%s AND tenant_id=%s AND node_key=%s",(user_id,tenant_id,edge["to_node_key"]))
                         target=await cur.fetchone()
                         if not target: continue
                         await cur.execute("""INSERT INTO knowledge_edges_v3(user_id,tenant_id,from_node,to_node,relation,confidence,evidence)
@@ -377,7 +550,7 @@ class MemoryV3Repository:
                     page_event_key=f"knowledge:{source_batch_key}:{node_key}" if source_batch_key else f"knowledge-doc:{doc['id']}"
                     page_event_type="published" if int(version)==1 else "updated"
                     await cur.execute("""INSERT INTO knowledge_events_v3(event_key,user_id,tenant_id,node_id,event_type,payload)
-                      VALUES(%s,%s,%s,%s,%s,%s::jsonb) ON CONFLICT(event_key) DO NOTHING""",
+                      VALUES(%s,%s,%s,%s,%s,%s::jsonb) ON CONFLICT DO NOTHING""",
                       (page_event_key,user_id,tenant_id,node["id"],page_event_type,
                        json.dumps({"document_id":str(doc["id"]),"version":int(version),"source_batch_key":source_batch_key})))
         return {"node_id":str(node["id"]),"document_id":str(doc["id"]),"version":version}
@@ -415,7 +588,7 @@ class MemoryV3Repository:
                     if changed:
                         await cur.execute("UPDATE knowledge_nodes_v3 SET updated_at=now() WHERE id=%s",(node[0],))
                         await cur.execute("""INSERT INTO knowledge_events_v3(event_key,user_id,tenant_id,node_id,event_type,payload)
-                          VALUES(%s,%s,%s,%s,'archived','{}'::jsonb) ON CONFLICT(event_key) DO NOTHING""",
+                          VALUES(%s,%s,%s,%s,'archived','{}'::jsonb) ON CONFLICT DO NOTHING""",
                           (event_key,user_id,tenant_id,node[0]))
         return changed
 
@@ -474,11 +647,11 @@ class MemoryV3Repository:
         async with self.store._pool.acquire() as conn:
             async with conn.transaction():
                 async with conn.cursor() as cur:
-                    await cur.execute("SELECT id FROM knowledge_nodes_v3 WHERE user_id=%s AND node_key=%s",(user_id,from_node_key))
+                    await cur.execute("SELECT id FROM knowledge_nodes_v3 WHERE user_id=%s AND tenant_id=%s AND node_key=%s",(user_id,tenant_id,from_node_key))
                     source=await cur.fetchone()
                     if not source: return 0
                     for edge in edges:
-                        await cur.execute("SELECT id FROM knowledge_nodes_v3 WHERE user_id=%s AND node_key=%s",(user_id,edge["to_node_key"]))
+                        await cur.execute("SELECT id FROM knowledge_nodes_v3 WHERE user_id=%s AND tenant_id=%s AND node_key=%s",(user_id,tenant_id,edge["to_node_key"]))
                         target=await cur.fetchone()
                         if not target: continue
                         await cur.execute("""INSERT INTO knowledge_edges_v3(user_id,tenant_id,from_node,to_node,relation,confidence,evidence)
@@ -498,12 +671,28 @@ class MemoryV3Repository:
             row["id"]=int(row["id"])
         return dict(row) if row else None
 
+    async def enqueue_turn(self, jobs: list[dict[str, Any]]) -> list[int | None]:
+        """Commit both tasks together. Replays also repair a missing legacy index job."""
+        ids = []
+        async with self.store._pool.acquire() as conn:
+            async with conn.transaction():
+                async with conn.cursor() as cur:
+                    for job in jobs:
+                        await cur.execute("""INSERT INTO memory_jobs_v3
+                          (job_type,idempotency_key,user_id,tenant_id,payload)
+                          VALUES(%(job_type)s,%(idempotency_key)s,%(user_id)s,%(tenant_id)s,%(payload)s::jsonb)
+                          ON CONFLICT(idempotency_key) DO NOTHING RETURNING id""",
+                          {**job, "payload": json.dumps(job["payload"])})
+                        row = await cur.fetchone()
+                        ids.append(int(row[0]) if row else None)
+        return ids
+
     async def enqueue(self, *, job_type: str, idempotency_key: str, user_id: str,
                       tenant_id: str | None, payload: Mapping[str,Any]) -> int | None:
         async with self.store._pool.acquire() as conn:
             async with conn.cursor() as cur:
                 await cur.execute("""INSERT INTO memory_jobs_v3(job_type,idempotency_key,user_id,tenant_id,payload)
-                  VALUES(%s,%s,%s,%s,%s::jsonb) ON CONFLICT(idempotency_key) DO NOTHING RETURNING id""",
+                  VALUES(%s,%s,%s,%s,%s::jsonb) ON CONFLICT DO NOTHING RETURNING id""",
                   (job_type,idempotency_key,user_id,tenant_id,json.dumps(dict(payload),ensure_ascii=False)))
                 row=await cur.fetchone()
         return int(row[0]) if row else None

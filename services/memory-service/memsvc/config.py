@@ -47,7 +47,9 @@ class Settings:
     llm_api_key: str
     llm_model: str
     dream_enabled: bool
-    dream_hour: int
+    dream_quiet_seconds: int
+    dream_schedule_seconds: int
+    dream_batch_size: int
     api_service_url: str
     api_internal_token: str
 
@@ -92,7 +94,9 @@ def load_settings() -> Settings:
         # 默认启用 V3 Dreaming；关闭时只执行 durable L2 抽取，不消费 Dreaming 作业
         dream_enabled=os.environ.get("MEMSVC_DREAM_ENABLED", "1").strip().lower()
         not in ("0", "false", "no", ""),
-        dream_hour=int(os.environ.get("MEMSVC_DREAM_HOUR", "3")),
+        dream_quiet_seconds=max(60,int(os.environ.get("MEMSVC_DREAM_QUIET_SECONDS", "1800"))),
+        dream_schedule_seconds=max(30,int(os.environ.get("MEMSVC_DREAM_SCHEDULE_SECONDS", "300"))),
+        dream_batch_size=max(1,min(20,int(os.environ.get("MEMSVC_DREAM_BATCH_SIZE", "2")))),
         api_service_url=os.environ.get("MEMSVC_API_SERVICE_URL", "").rstrip("/"),
         api_internal_token=os.environ.get("MEMSVC_API_INTERNAL_TOKEN", "").strip(),
     )
