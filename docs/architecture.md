@@ -128,12 +128,40 @@ SSE 追尾路径：
 
 ## 七、会话上下文与长期记忆
 
-上下文是无状态的：每轮从 API 导出最近 `HISTORY_TURNS`（默认 3）轮消息装回 Agent，更早的轮次直接丢弃；
-超出模型窗口时由 AgentScope 自身的 Compaction 处理。Agent DB 不保存任何会话状态、摘要或记忆产物。
+会话上下文是无状态的：每轮从 API 导出最近 `HISTORY_TURNS`（默认 3）轮消息装回 Agent，更早的轮次直接丢弃；
+超出模型窗口时由 AgentScope 自身的 Compaction 处理。Agent DB 与记忆库都不保存会话原文。
 
-长期记忆由独立的 `services/memory-service` 承担（pgvector + bge-m3，1024 维），
-Agent 侧通过 `agents/memory_service.py` 中间件在每轮开始前检索、结束后写回；地址由 `MEMORY_SERVICE_URL` 配置，
-为空则整条记忆链路不挂载。
+长期记忆由独立的 `services/memory-service` 承担，按 Anthropic《The components of agent memory》做成四层：
+
+| 层 | 存在哪里 | 实现 |
+|---|---|---|
+| L1 原文 | 只在 `api_db.messages` | 记忆库不留副本，也没有指针表（`mem_turns`、`transcript_refs` 均已删除） |
+| L2 记忆条目 | 记忆库 `memory_items_v3` + `memory_events_v3` | `logical_key + version` 追加式，旧版本 superseded 仍可审计 |
+| L3 知识页 | 记忆库 `knowledge_nodes_v3` / `knowledge_documents_v3` / `knowledge_edges_v3` / `knowledge_evidence_v3` | dreaming 生成的 Wiki 式主题页、版本与关系 |
+| L4 注入上下文 | 不落表 | `POST /v3/context` 按 query + task_type + 预算动态取少量 L2/L3 |
+
+向量模型是 `Qwen3-Embedding-8B`：服务端返回 4096 维，本地截断并重新归一化到 1024 维，库内统一 1024 维 pgvector。
+
+写入链路：
+
+![记忆写入链路：两条执行路径到 memory_extract](assets/memory-write-path.png)
+
+普通 Agent Runtime 的 `MemoryServiceMiddleware.on_reply` 和 Fast Path Dispatcher 的 `_write_memory_turn()` 最终都走
+`_write_turn()` → `HTTP POST /turns`。记忆服务不再写任何会话索引，只用 `request_id` 建一个幂等键就投递
+`memory_extract` 作业；原文由作业运行时按 `request_id` 回 API 读，抽取看到的是完整原文而不是截断副本。
+
+作业队列与 dreaming：
+
+![V3 作业队列与 dreaming 流转](assets/memory-job-worker.png)
+
+Worker 按 1.5 秒轮询 `memory_jobs_v3`、每次领一条。`memory_extract` 抽取 L2 后自动投递 `dream_candidate`；
+dreaming 从 `dreaming_cursors_v3.last_event_id` 之后的事件开始，回读原文核验 L2（keep / fix / retract），
+更新 L3 页面与关系后推进游标；仍有未消费事件时投递 `dream_reconcile`。作业失败按退避重试，超过上限进 `dead`。
+
+> 图一里「写入 transcript_refs」这一步已于 2026-12-14 删除：那张表只是 `request_id` 的冗余指针，
+> 现在 `/turns` 只创建 `memory_extract` 作业。其余流程与当前实现一致。
+
+Agent 侧地址由 `MEMORY_SERVICE_URL` 配置，为空则整条记忆链路不挂载。设计细节见 `docs/memory-v3-implementation.md`。
 
 ## 六、阶段状态
 

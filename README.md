@@ -194,7 +194,7 @@ Agent API 与 Agent Worker 是**同一个包的两个进程**，共用 `invest_a
 - Docker Desktop（或自备 PostgreSQL 15+ 与一个能建角色/建库的管理员账号）
 - 一个 OpenAI 兼容的模型接口（`LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`）
 - 一个可访问的 Nacos 3.3.1（没有也能启动，只是没有 Skill / MCP 能力）
-- 可选：memory-service 需要独立 PG + `pgvector` 与 embedding 服务（默认硅基流动 `BAAI/bge-m3`）
+- 可选：memory-service 需要独立 PG + `pgvector` 与 embedding 服务（默认 `Qwen3-Embedding-8B`，服务端 4096 维、库内截断到 1024 维）
 
 ### 3. 单机部署（三个进程）
 
@@ -379,7 +379,7 @@ Nacos 只负责“有什么能力”，MCP Server 负责“怎么执行”。新
 |---|---|
 | `services/api-service/` | API Service：用户认证、会话、消息、最终回答、AgentClient、SSE 代理 |
 | `services/agent-service/` | Agent Service：内部 API、Worker、Chat/Research、AgentState、事件与报告 |
-| `services/memory-service/` | 记忆服务：写入与检索，PG + pgvector + BGE-M3；可选部署 |
+| `services/memory-service/` | 记忆服务：四层记忆（L2 条目 / L3 知识页 / L4 动态注入），PG + pgvector + `Qwen3-Embedding-8B`；可选部署 |
 | `services/web-search-mcp/` | 自带 web-search MCP Server，需注册到 Nacos 后被 Agent 发现 |
 | `deploy/` | 容器化部署：`docker-compose.yml` 与 `env/*.example` |
 | `packages/` | 无数据库依赖的共享契约、环境读取、Nacos 客户端与来源元数据 |
