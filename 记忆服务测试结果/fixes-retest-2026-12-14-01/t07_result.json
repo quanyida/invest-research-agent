@@ -1,0 +1,72 @@
+{
+  "test": "T07",
+  "verdict": "通过",
+  "note": "观察进程未留下结果文件；依据隔离用户数据库事件、作业、幂等键与游标时间线重建。无手动入队。",
+  "tenant": "cf5fd62d-1471-5e8c-b177-c63bb03e336e",
+  "user": "d1cb79d8-408a-5f34-afd6-1911ef059f81",
+  "last_event_id": 128,
+  "last_event_at": "2026-12-14 19:19:14.062482+08:00",
+  "first_auto_job_at": "2026-12-14 19:51:56.551333+08:00",
+  "first_job_elapsed": 1962,
+  "quiet_seconds": 1800,
+  "scan_seconds": 300,
+  "batch_size": 2,
+  "jobs": [
+    {
+      "id": 892,
+      "status": "done",
+      "attempts": 1,
+      "last_error": null,
+      "idempotency_key": "dream-quiet:cf5fd62d-1471-5e8c-b177-c63bb03e336e:d1cb79d8-408a-5f34-afd6-1911ef059f81:124:128",
+      "payload": {
+        "mode": "quiet",
+        "user_id": "d1cb79d8-408a-5f34-afd6-1911ef059f81",
+        "through_event_id": 128
+      },
+      "created_at": "2026-12-14 19:51:56.551333+08:00",
+      "updated_at": "2026-12-14 19:52:58.507500+08:00"
+    },
+    {
+      "id": 895,
+      "status": "done",
+      "attempts": 1,
+      "last_error": null,
+      "idempotency_key": "dream-quiet:cf5fd62d-1471-5e8c-b177-c63bb03e336e:d1cb79d8-408a-5f34-afd6-1911ef059f81:126:128",
+      "payload": {
+        "mode": "quiet",
+        "user_id": "d1cb79d8-408a-5f34-afd6-1911ef059f81",
+        "through_event_id": 128
+      },
+      "created_at": "2026-12-14 19:56:56.581517+08:00",
+      "updated_at": "2026-12-14 19:57:58.345449+08:00"
+    },
+    {
+      "id": 904,
+      "status": "done",
+      "attempts": 1,
+      "last_error": null,
+      "idempotency_key": "dream-quiet:cf5fd62d-1471-5e8c-b177-c63bb03e336e:d1cb79d8-408a-5f34-afd6-1911ef059f81:128:128",
+      "payload": {
+        "mode": "quiet",
+        "user_id": "d1cb79d8-408a-5f34-afd6-1911ef059f81",
+        "through_event_id": 128
+      },
+      "created_at": "2026-12-14 20:01:56.630320+08:00",
+      "updated_at": "2026-12-14 20:02:06.869673+08:00"
+    }
+  ],
+  "cursor": [
+    {
+      "last_event_id": 128,
+      "last_success_at": "2026-12-14 20:02:06.838410+08:00",
+      "status": "idle",
+      "last_error": null
+    }
+  ],
+  "checks": {
+    "quiet_window_no_auto": true,
+    "enqueue_within_scan_cycle": true,
+    "cursor_at_last_event": true,
+    "three_batches_2_2_1": true
+  }
+}

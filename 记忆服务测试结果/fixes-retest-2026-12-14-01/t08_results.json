@@ -1,0 +1,95 @@
+{
+  "T08-原文缺失": {
+    "verdict": "通过",
+    "pre_failure": [
+      {
+        "type": "memory_extract",
+        "status": "pending",
+        "error": "API Service 未返回 request_id=15a07f5f-b459-5b0d-b8da-9baaa738feae 的完整原文"
+      },
+      {
+        "type": "turn_index",
+        "status": "pending",
+        "error": "API Service 未返回 request_id=15a07f5f-b459-5b0d-b8da-9baaa738feae 的原文"
+      }
+    ],
+    "recovery_seconds": 99.6,
+    "post_recovery": [
+      {
+        "type": "memory_extract",
+        "status": "done",
+        "error": null
+      },
+      {
+        "type": "turn_index",
+        "status": "done",
+        "error": null
+      }
+    ],
+    "turn_index_rows": 1
+  },
+  "T08-向量失败": {
+    "verdict": "通过",
+    "pre_failure": [
+      {
+        "type": "memory_extract",
+        "status": "pending",
+        "error": "embedding 重试耗尽: "
+      },
+      {
+        "type": "turn_index",
+        "status": "pending",
+        "error": "L1 turn embedding 失败，已保存关键词索引并安排作业重试"
+      }
+    ],
+    "post_recovery": [
+      {
+        "type": "memory_extract",
+        "status": "done",
+        "error": ""
+      },
+      {
+        "type": "turn_index",
+        "status": "done",
+        "error": ""
+      }
+    ],
+    "keyword_index_saved_without_vector": true,
+    "recovery_seconds": 19.1,
+    "vector_backfilled": true
+  },
+  "T08-整理模型失败": {
+    "verdict": "通过",
+    "pre_failure": [
+      {
+        "status": "pending",
+        "error": "All connection attempts failed"
+      }
+    ],
+    "cursor_before_failure": 0,
+    "cursor_during_failure": 0,
+    "cursor_after_recovery": 1,
+    "cursor_unchanged_before": true,
+    "recovery_seconds": 600.3,
+    "cursor_advanced_after": true
+  },
+  "T08-游标提交中断": {
+    "verdict": "通过",
+    "pre_failure": [
+      {
+        "status": "done",
+        "error": ""
+      }
+    ],
+    "page_published_before_cursor": true,
+    "recovery_seconds": 2.4,
+    "pages_before": 1,
+    "pages_after": 1,
+    "document_batches": [
+      {
+        "source_batch_key": null,
+        "n": 1
+      }
+    ]
+  }
+}

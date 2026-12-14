@@ -1,0 +1,134 @@
+{
+  "batch": "fixes-retest-2026-12-14-01",
+  "generated_at": "2026-12-14T19:20:21+08:00",
+  "repo_head": "8808fd674b7027e517aa5509b8ec4f86a6774392",
+  "api_version": "1.0.0",
+  "memory_base": "http://127.0.0.1:8765",
+  "mcp_url": "http://127.0.0.1:8766/mcp",
+  "models": {
+    "embedding": "Qwen3-Embedding-8B",
+    "embedding_dim": "1024",
+    "llm": "qwen3.6-flash",
+    "api_llm": "qwen3.6-flash"
+  },
+  "switches": {
+    "dream_enabled": "1",
+    "dream_idle_hours": "3",
+    "dream_min_notes": "5",
+    "task_type": "research",
+    "budget": 1800,
+    "mcp_scope": "all",
+    "mcp_top_k": 5
+  },
+  "timezone": "Asia/Shanghai (GMT+8)",
+  "sample_file": "scripts/eval_cases/memory_eval_cases_v1.jsonl",
+  "sample_sha256": "19d5aba42dd71fb9cd430413ca2f67d883a6abed68bd4f9de3a698967977492b",
+  "sample_counts": {
+    "cases": 45,
+    "probes": 49,
+    "positive_probes": 26,
+    "absent_only_probes": 23,
+    "expected_writes": 46
+  },
+  "frozen_overrides": [
+    {
+      "index": 28,
+      "case_id": "s5-period-correct-01",
+      "scenario": "S5",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "fact",
+          "ticker": "300308",
+          "report_period": "2026Q3",
+          "must_have": [
+            "98"
+          ]
+        }
+      ],
+      "expected_actions": [
+        {
+          "turn": 0,
+          "action": "supersede",
+          "entity": "300308",
+          "period": "2026Q3"
+        }
+      ],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [
+        "case28_lifecycle_covered_by_T04"
+      ],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "中际旭创三季度营收",
+          "top_k": 5,
+          "must_have": [
+            "98"
+          ],
+          "must_absent": [
+            "100 亿"
+          ],
+          "target_turns": [
+            0
+          ],
+          "scenario": "S5"
+        }
+      ]
+    },
+    {
+      "index": 44,
+      "case_id": "s8-multisession-03",
+      "scenario": "S8",
+      "expected_writes": [
+        {
+          "turn": 1,
+          "kind": "fact",
+          "ticker": "300750",
+          "report_period": "2026Q2",
+          "must_have": [
+            "26.1"
+          ]
+        },
+        {
+          "turn": 2,
+          "kind": "viewpoint",
+          "ticker": "300750",
+          "dimension": "buy_intent",
+          "sentiment": "bearish"
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": true,
+      "annotation_changes": [
+        "case44_source_turn_2_to_1"
+      ],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "宁德时代我跟踪下来什么结论",
+          "top_k": 5,
+          "must_have": [
+            "不买"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            1
+          ],
+          "scenario": "S8"
+        }
+      ]
+    }
+  ],
+  "commands": [
+    "F:\\个人知识库\\projects\\投研Agent/.venv/Scripts/python.exe F:\\个人知识库\\projects\\投研Agent\\记忆服务测试结果\\fixes-retest-2026-12-14-01/scripts/prepare_frozen.py",
+    "F:\\个人知识库\\projects\\投研Agent/.venv/Scripts/python.exe F:\\个人知识库\\projects\\投研Agent\\记忆服务测试结果\\fixes-retest-2026-12-14-01/scripts/run_main_eval.py",
+    "F:\\个人知识库\\projects\\投研Agent/.venv/Scripts/python.exe F:\\个人知识库\\projects\\投研Agent\\记忆服务测试结果\\fixes-retest-2026-12-14-01/scripts/run_special_current.py",
+    "F:\\个人知识库\\projects\\投研Agent/.venv/Scripts/python.exe F:\\个人知识库\\projects\\投研Agent\\记忆服务测试结果\\fixes-retest-2026-12-14-01/scripts/run_t07_quiet_window.py",
+    "F:\\个人知识库\\projects\\投研Agent/.venv/Scripts/python.exe F:\\个人知识库\\projects\\投研Agent\\记忆服务测试结果\\fixes-retest-2026-12-14-01/scripts/run_t08_fault_injection.py",
+    "F:\\个人知识库\\projects\\投研Agent/.venv/Scripts/python.exe F:\\个人知识库\\projects\\投研Agent\\记忆服务测试结果\\fixes-retest-2026-12-14-01/scripts/cleanup.py"
+  ],
+  "redaction": "不记录密钥、口令、真实用户数据；所有 case user 均为确定性合成 UUID。"
+}

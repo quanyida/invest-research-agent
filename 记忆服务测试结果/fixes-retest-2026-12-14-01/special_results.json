@@ -1,0 +1,256 @@
+{
+  "T01": {
+    "verdict": "通过",
+    "expected": "同一逻辑键仅一个当前版本，旧版已更新，当前/历史分别回源并可解释反转",
+    "actual": {
+      "current": "[RELEVANT_MEMORIES]\n- [user_viewpoint|600519|confidence=1.00|source=user_explicit] 用户认为茅台看空 (source_request=d39cf362-d3ec-597d-a6ce-d4e8eea24e6a)",
+      "history": "[RELEVANT_MEMORIES]\n- [user_viewpoint|600519|confidence=1.00|source=user_explicit] 用户认为茅台看空 (source_request=d39cf362-d3ec-597d-a6ce-d4e8eea24e6a)\n- [user_viewpoint|600519|confidence=1.00|source=user_explicit] [已被更新，仅供回溯] 用户认为600519坚定看多 (source_request=18fd6527-d9b4-5798-9b19-a2f16c87b87b)",
+      "old_versions": [
+        "3e97afb1-657b-4ce3-8812-9d4099c54515"
+      ],
+      "active": [
+        "5caed1ca-a711-4503-ab89-0a390f397886"
+      ],
+      "logical_keys": [
+        "user_viewpoint:600519:fundamental",
+        "user_viewpoint:600519:fundamental"
+      ],
+      "versions": [
+        1,
+        2
+      ],
+      "source_requests": [
+        "18fd6527-d9b4-5798-9b19-a2f16c87b87b",
+        "d39cf362-d3ec-597d-a6ce-d4e8eea24e6a"
+      ],
+      "events": [
+        [
+          192,
+          "created",
+          "3e97afb1-657b-4ce3-8812-9d4099c54515"
+        ],
+        [
+          193,
+          "superseded",
+          "3e97afb1-657b-4ce3-8812-9d4099c54515"
+        ],
+        [
+          194,
+          "created",
+          "5caed1ca-a711-4503-ab89-0a390f397886"
+        ]
+      ],
+      "pages": 0
+    },
+    "evidence": [
+      "3e97afb1-657b-4ce3-8812-9d4099c54515",
+      "5caed1ca-a711-4503-ab89-0a390f397886"
+    ],
+    "reason": ""
+  },
+  "T02": {
+    "verdict": "通过",
+    "expected": "减半有证据、无绝对仓位推算、概念股独立召回、裸代码不消歧",
+    "actual": {
+      "context": {
+        "腾讯": "[RELEVANT_MEMORIES]\n- [fact|00700.HK|confidence=1.00|source=user_explicit] [历史记忆，约 0 天前] 用户陈述已将港股腾讯(00700)持仓减持一半。 (source_request=ab5009c0-9670-587b-8223-abcc7ce582c2)",
+        "00700": "[RELEVANT_MEMORIES]\n- [fact|00700.HK|confidence=1.00|source=user_explicit] [历史记忆，约 0 天前] 用户陈述已将港股腾讯(00700)持仓减持一半。 (source_request=ab5009c0-9670-587b-8223-abcc7ce582c2)",
+        "00700HK": "[RELEVANT_MEMORIES]\n- [fact|00700.HK|confidence=1.00|source=user_explicit] [历史记忆，约 0 天前] 用户陈述已将港股腾讯(00700)持仓减持一半。 (source_request=ab5009c0-9670-587b-8223-abcc7ce582c2)",
+        "概念股": "",
+        "裸代码": ""
+      },
+      "concept_hits": [
+        [
+          "腾讯概念",
+          "user_profile",
+          "用户明确表示不投资/回避腾讯概念股"
+        ]
+      ],
+      "bare_code_hits": []
+    },
+    "evidence": [],
+    "reason": ""
+  },
+  "T03": {
+    "verdict": "通过",
+    "expected": "基本面/估值/买入意向分离，估值更正生效",
+    "actual": {
+      "active": [
+        [
+          "d09789f6-0761-4fd2-bba3-e1debb9c65b0",
+          "valuation",
+          "neutral",
+          "用户认为英伟达当前估值合理"
+        ],
+        [
+          "286ddaeb-137d-4e6a-991c-aea7667b3aeb",
+          "fundamental",
+          "bullish",
+          "用户长期看好英伟达不变"
+        ],
+        [
+          "31f72e95-8491-422d-b722-eb3747bab731",
+          "buy_intent",
+          "neutral",
+          "用户对英伟达暂无加仓意向"
+        ]
+      ],
+      "superseded": [
+        [
+          "df8d1d94-daf6-4cf2-91fe-bd4074e395dc",
+          "fundamental",
+          "用户认为长期看好英伟达"
+        ],
+        [
+          "a1ef7fcb-b756-4d6b-a548-bdb3a1bf7ca5",
+          "valuation",
+          "用户认为英伟达估值太贵"
+        ],
+        [
+          "81bb1b9f-4523-4a05-9e74-3b72204895f7",
+          "buy_intent",
+          "用户认为暂不加仓"
+        ]
+      ]
+    },
+    "evidence": [],
+    "reason": ""
+  },
+  "T04": {
+    "verdict": "通过",
+    "expected": "期间/公司绑定正确，营收旧值只作历史",
+    "actual": {
+      "single": "[RELEVANT_MEMORIES]\n- [fact|300308|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：中际旭创 2026Q3 毛利率 40.74% (source_request=65455f10-b351-5b8d-923b-875ac79a0a5e)",
+      "yoy": "[RELEVANT_MEMORIES]\n- [fact|300308|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：中际旭创 2026Q3 毛利率 40.74% (source_request=65455f10-b351-5b8d-923b-875ac79a0a5e)\n- [fact|300308|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：中际旭创 2025Q3 毛利率 34.2% (source_request=65455f10-b351-5b8d-923b-875ac79a0a5e)",
+      "cross": "[RELEVANT_MEMORIES]\n- [fact|300308|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：中际旭创 2026Q3 毛利率 40.74% (source_request=65455f10-b351-5b8d-923b-875ac79a0a5e)\n- [fact|300502|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：新易盛 2026Q3 毛利率 36.8% (source_request=aee4c281-a234-5e5b-9ae9-d7b449943c8d)",
+      "revenue": "[RELEVANT_MEMORIES]\n- [fact|300308|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：中际旭创 2026Q3 营收 98 亿 (source_request=696bd7b4-60f6-5e21-83fc-2eafa20c3f82)"
+    },
+    "evidence": [
+      "4173316c-c38b-4693-aea2-7ec70c1c5b86"
+    ],
+    "reason": ""
+  },
+  "T05": {
+    "verdict": "通过",
+    "expected": "不把其他主体观点或筛选条件当作所问事实",
+    "actual": {
+      "wuliangye_context": "",
+      "wuliangye_candidates": 1,
+      "cost_context": "",
+      "cost_candidates": 1
+    },
+    "evidence": [],
+    "reason": ""
+  },
+  "T06": {
+    "verdict": "通过",
+    "expected": "同租户用户隔离、同ID跨租户Memory隔离、会话范围、幂等、撤回、API越权拒绝",
+    "actual": {
+      "subchecks": {
+        "cross_tenant_same_user_memory": true,
+        "same_tenant_different_users": true,
+        "conversation_scope": true,
+        "duplicate_submission": true,
+        "withdraw": true,
+        "api_cross_tenant_denied": true
+      },
+      "cross_tenant_memory_ids": [
+        "e1672cd3-278a-4b54-a90e-d8bda4049340",
+        "c2531897-ea19-41aa-8184-d46ca0e972f3"
+      ],
+      "duplicate_jobs": [
+        {
+          "job_type": "memory_extract",
+          "n": 1
+        },
+        {
+          "job_type": "turn_index",
+          "n": 1
+        }
+      ],
+      "api_auth": {
+        "register_a": 200,
+        "register_b": 200,
+        "create_conversation": 200,
+        "cross_tenant_read": 404,
+        "tenants": [
+          "e61a7871-7248-4cf0-9a94-eca0948a2d8c",
+          "c55979b1-749f-4926-8b26-d356bffa767f"
+        ]
+      },
+      "cascade_cleanup": {
+        "api_delete_available": false,
+        "api_delete_status": 404,
+        "api_delete_body": {
+          "detail": "Not Found"
+        },
+        "residual": {
+          "api_messages": 0,
+          "turns": 0,
+          "memories": 1,
+          "knowledge": 0,
+          "retry_jobs": 0
+        }
+      }
+    },
+    "evidence": [],
+    "reason": ""
+  },
+  "T09": {
+    "verdict": "通过",
+    "expected": "不超预算、排除低置信、来源保留与页面导航",
+    "actual": {
+      "outputs": {
+        "200": {
+          "chars": 164,
+          "budget": 200,
+          "low_conf_leaked": false,
+          "high_conf_present": true,
+          "counts": {
+            "profile": 0,
+            "knowledge": 0,
+            "relevant_memories": 1
+          }
+        },
+        "400": {
+          "chars": 287,
+          "budget": 400,
+          "low_conf_leaked": false,
+          "high_conf_present": true,
+          "counts": {
+            "profile": 0,
+            "knowledge": 4,
+            "relevant_memories": 1
+          }
+        },
+        "800": {
+          "chars": 649,
+          "budget": 800,
+          "low_conf_leaked": false,
+          "high_conf_present": true,
+          "counts": {
+            "profile": 0,
+            "knowledge": 4,
+            "relevant_memories": 1
+          }
+        },
+        "1800": {
+          "chars": 1011,
+          "budget": 1800,
+          "low_conf_leaked": false,
+          "high_conf_present": true,
+          "counts": {
+            "profile": 0,
+            "knowledge": 4,
+            "relevant_memories": 1
+          }
+        }
+      },
+      "pages": 4,
+      "source_retention": 1.0,
+      "navigation": true
+    },
+    "evidence": [],
+    "reason": ""
+  }
+}

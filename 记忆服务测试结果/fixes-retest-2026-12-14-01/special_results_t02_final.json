@@ -1,0 +1,25 @@
+{
+  "T02": {
+    "verdict": "通过",
+    "expected": "减半有证据、无绝对仓位推算、概念股独立召回、裸代码不消歧",
+    "actual": {
+      "context": {
+        "腾讯": "[RELEVANT_MEMORIES]\n- [fact|00700.HK|confidence=1.00|source=user_explicit] [历史记忆，约 0 天前] 用户陈述已将港股腾讯(00700)持仓减持一半。 (source_request=ab5009c0-9670-587b-8223-abcc7ce582c2)",
+        "00700": "[RELEVANT_MEMORIES]\n- [fact|00700.HK|confidence=1.00|source=user_explicit] [历史记忆，约 0 天前] 用户陈述已将港股腾讯(00700)持仓减持一半。 (source_request=ab5009c0-9670-587b-8223-abcc7ce582c2)",
+        "00700HK": "[RELEVANT_MEMORIES]\n- [fact|00700.HK|confidence=1.00|source=user_explicit] [历史记忆，约 0 天前] 用户陈述已将港股腾讯(00700)持仓减持一半。 (source_request=ab5009c0-9670-587b-8223-abcc7ce582c2)",
+        "概念股": "",
+        "裸代码": ""
+      },
+      "concept_hits": [
+        [
+          "腾讯概念",
+          "user_profile",
+          "用户明确表示不投资/回避腾讯概念股"
+        ]
+      ],
+      "bare_code_hits": []
+    },
+    "evidence": [],
+    "reason": ""
+  }
+}

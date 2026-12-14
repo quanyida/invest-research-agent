@@ -1,0 +1,68 @@
+{
+  "finished_at": "2026-12-14T20:19:26+08:00",
+  "tenants": [
+    "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+    "d8eba714-14f2-5b18-a4f0-07f85fc4e0e4",
+    "cf5fd62d-1471-5e8c-b177-c63bb03e336e",
+    "0e7abcb9-c58b-53d0-8788-5e3a6d52570f",
+    "e61a7871-7248-4cf0-9a94-eca0948a2d8c",
+    "c55979b1-749f-4926-8b26-d356bffa767f"
+  ],
+  "before": {
+    "api": {
+      "messages": 0,
+      "conversations": 0,
+      "users": 0,
+      "tenants": 0
+    },
+    "memory": {
+      "memory_items_v3": 27,
+      "memory_events_v3": 33,
+      "transcript_turns_v3": 16,
+      "knowledge_nodes_v3": 4,
+      "knowledge_documents_v3": 4,
+      "knowledge_events_v3": 4,
+      "memory_jobs_v3": 32,
+      "dreaming_cursors_v3": 0
+    }
+  },
+  "deleted": {
+    "api": {
+      "messages": 0,
+      "conversations": 0,
+      "users": 0,
+      "tenants": 0
+    },
+    "memory": {
+      "knowledge_evidence_v3": 0,
+      "knowledge_events_v3": 4,
+      "knowledge_edges_v3": 0,
+      "knowledge_documents_v3": 4,
+      "knowledge_nodes_v3": 4,
+      "memory_events_v3": 33,
+      "memory_items_v3": 27,
+      "transcript_turns_v3": 16,
+      "memory_jobs_v3": 32,
+      "dreaming_cursors_v3": 0
+    }
+  },
+  "after": {
+    "api": {
+      "messages": 0,
+      "conversations": 0,
+      "users": 0,
+      "tenants": 0
+    },
+    "memory": {
+      "memory_items_v3": 0,
+      "memory_events_v3": 0,
+      "transcript_turns_v3": 0,
+      "knowledge_nodes_v3": 0,
+      "knowledge_documents_v3": 0,
+      "knowledge_events_v3": 0,
+      "memory_jobs_v3": 0,
+      "dreaming_cursors_v3": 0
+    }
+  },
+  "clean": true
+}

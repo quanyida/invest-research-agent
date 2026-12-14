@@ -1,0 +1,3 @@
+{"ts": "2026-12-14T20:13:22+08:00", "phase": "t08_schema_ready", "schema": "fault_eval_current"}
+{"ts": "2026-12-14T20:13:25+08:00", "phase": "t08_instance_start", "bad_embed": false, "bad_llm": false}
+{"ts": "2026-12-14T20:13:39+08:00", "phase": "t08_schema_dropped", "schema": "fault_eval_current"}

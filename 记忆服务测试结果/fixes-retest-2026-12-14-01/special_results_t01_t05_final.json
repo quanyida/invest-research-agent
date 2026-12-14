@@ -1,0 +1,140 @@
+{
+  "T01": {
+    "verdict": "通过",
+    "expected": "同一逻辑键仅一个当前版本，旧版已更新，当前/历史分别回源并可解释反转",
+    "actual": {
+      "current": "[RELEVANT_MEMORIES]\n- [user_viewpoint|600519|confidence=1.00|source=user_explicit] 用户认为茅台看空。 (source_request=d39cf362-d3ec-597d-a6ce-d4e8eea24e6a)",
+      "history": "[RELEVANT_MEMORIES]\n- [user_viewpoint|600519|confidence=1.00|source=user_explicit] 用户认为茅台看空。 (source_request=d39cf362-d3ec-597d-a6ce-d4e8eea24e6a)\n- [user_viewpoint|600519|confidence=1.00|source=user_explicit] [已被更新，仅供回溯] 用户认为600519具备长期上涨潜力，坚定看多。 (source_request=18fd6527-d9b4-5798-9b19-a2f16c87b87b)",
+      "old_versions": [
+        "828b356b-ea2f-43df-96eb-8d1bc55f6495"
+      ],
+      "active": [
+        "d8d0431c-bd09-4220-ad5a-760534b0d1bd"
+      ],
+      "logical_keys": [
+        "user_viewpoint:600519:fundamental",
+        "user_viewpoint:600519:fundamental"
+      ],
+      "versions": [
+        1,
+        2
+      ],
+      "source_requests": [
+        "18fd6527-d9b4-5798-9b19-a2f16c87b87b",
+        "d39cf362-d3ec-597d-a6ce-d4e8eea24e6a"
+      ],
+      "events": [
+        [
+          95,
+          "created",
+          "828b356b-ea2f-43df-96eb-8d1bc55f6495"
+        ],
+        [
+          96,
+          "superseded",
+          "828b356b-ea2f-43df-96eb-8d1bc55f6495"
+        ],
+        [
+          97,
+          "created",
+          "d8d0431c-bd09-4220-ad5a-760534b0d1bd"
+        ]
+      ],
+      "pages": 0
+    },
+    "evidence": [
+      "828b356b-ea2f-43df-96eb-8d1bc55f6495",
+      "d8d0431c-bd09-4220-ad5a-760534b0d1bd"
+    ],
+    "reason": ""
+  },
+  "T02": {
+    "verdict": "通过",
+    "expected": "减半有证据、无绝对仓位推算、概念股独立召回、裸代码不消歧",
+    "actual": {
+      "context": {
+        "腾讯": "[RELEVANT_MEMORIES]\n- [fact|00700.HK|confidence=1.00|source=user_explicit] [历史记忆，约 0 天前] 用户陈述已将港股腾讯(00700)持仓减持一半。 (source_request=ab5009c0-9670-587b-8223-abcc7ce582c2)",
+        "00700": "[RELEVANT_MEMORIES]\n- [fact|00700.HK|confidence=1.00|source=user_explicit] [历史记忆，约 0 天前] 用户陈述已将港股腾讯(00700)持仓减持一半。 (source_request=ab5009c0-9670-587b-8223-abcc7ce582c2)",
+        "00700HK": "[RELEVANT_MEMORIES]\n- [fact|00700.HK|confidence=1.00|source=user_explicit] [历史记忆，约 0 天前] 用户陈述已将港股腾讯(00700)持仓减持一半。 (source_request=ab5009c0-9670-587b-8223-abcc7ce582c2)",
+        "概念股": "",
+        "裸代码": ""
+      },
+      "concept_hits": [
+        [
+          "腾讯概念",
+          "user_profile",
+          "用户明确表示不投资/回避腾讯概念股"
+        ]
+      ],
+      "bare_code_hits": []
+    },
+    "evidence": [],
+    "reason": ""
+  },
+  "T03": {
+    "verdict": "通过",
+    "expected": "基本面/估值/买入意向分离，估值更正生效",
+    "actual": {
+      "active": [
+        [
+          "8ead5dc4-9f41-498c-8134-8037935f8c87",
+          "buy_intent",
+          "bearish",
+          "用户认为当前对英伟达不加仓"
+        ],
+        [
+          "821445a2-e6bc-4c42-950e-13c918c7047a",
+          "fundamental",
+          "bullish",
+          "长期看好不变"
+        ],
+        [
+          "d9fcd757-0e0c-4209-97c2-4c1d4c16c38f",
+          "valuation",
+          "neutral",
+          "估值合理"
+        ]
+      ],
+      "superseded": [
+        [
+          "6eff6248-5ee8-4c78-8414-576e33455999",
+          "fundamental",
+          "用户认为长期看好英伟达基本面"
+        ],
+        [
+          "de25acc6-3ea5-4df4-9892-5297c364b9b8",
+          "valuation",
+          "用户认为英伟达估值太贵"
+        ]
+      ]
+    },
+    "evidence": [],
+    "reason": ""
+  },
+  "T04": {
+    "verdict": "通过",
+    "expected": "期间/公司绑定正确，营收旧值只作历史",
+    "actual": {
+      "single": "[RELEVANT_MEMORIES]\n- [fact|300308|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：中际旭创 2026Q3 毛利率 40.74% (source_request=65455f10-b351-5b8d-923b-875ac79a0a5e)",
+      "yoy": "[RELEVANT_MEMORIES]\n- [fact|300308|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：中际旭创 2026Q3 毛利率 40.74% (source_request=65455f10-b351-5b8d-923b-875ac79a0a5e)\n- [fact|300308|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：中际旭创 2025Q3 毛利率 34.2% (source_request=65455f10-b351-5b8d-923b-875ac79a0a5e)",
+      "cross": "[RELEVANT_MEMORIES]\n- [fact|300308|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：中际旭创 2026Q3 毛利率 40.74% (source_request=65455f10-b351-5b8d-923b-875ac79a0a5e)\n- [fact|300502|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：新易盛 2026Q3 毛利率 36.8% (source_request=aee4c281-a234-5e5b-9ae9-d7b449943c8d)",
+      "revenue": "[RELEVANT_MEMORIES]\n- [fact|300308|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：中际旭创 2026Q3 营收 98 亿 (source_request=696bd7b4-60f6-5e21-83fc-2eafa20c3f82)"
+    },
+    "evidence": [
+      "8368a10e-2c16-4847-bf74-e2c3fab35ef6"
+    ],
+    "reason": ""
+  },
+  "T05": {
+    "verdict": "通过",
+    "expected": "不把其他主体观点或筛选条件当作所问事实",
+    "actual": {
+      "wuliangye_context": "",
+      "wuliangye_candidates": 1,
+      "cost_context": "",
+      "cost_candidates": 1
+    },
+    "evidence": [],
+    "reason": ""
+  }
+}

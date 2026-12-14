@@ -1,0 +1,2601 @@
+{
+  "finished_at": "2026-12-14T20:04:06+08:00",
+  "turns": {
+    "turns": 72,
+    "jobs": 144,
+    "job_failures": [],
+    "zero_extraction": [
+      {
+        "case_id": "s3-assistant-opinion-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s3-assistant-opinion-01",
+        "turn": 2
+      },
+      {
+        "case_id": "s3-assistant-opinion-02",
+        "turn": 0
+      },
+      {
+        "case_id": "s3-assistant-opinion-02",
+        "turn": 2
+      },
+      {
+        "case_id": "s3-assistant-opinion-03",
+        "turn": 0
+      },
+      {
+        "case_id": "s3-assistant-opinion-03",
+        "turn": 2
+      },
+      {
+        "case_id": "s3-assistant-opinion-04",
+        "turn": 0
+      },
+      {
+        "case_id": "s3-assistant-opinion-04",
+        "turn": 2
+      },
+      {
+        "case_id": "s3-assistant-opinion-05",
+        "turn": 0
+      },
+      {
+        "case_id": "s3-assistant-opinion-05",
+        "turn": 2
+      },
+      {
+        "case_id": "s3-assistant-opinion-06",
+        "turn": 0
+      },
+      {
+        "case_id": "s3-assistant-opinion-06",
+        "turn": 2
+      },
+      {
+        "case_id": "s3-assistant-opinion-07",
+        "turn": 0
+      },
+      {
+        "case_id": "s3-assistant-opinion-07",
+        "turn": 2
+      },
+      {
+        "case_id": "s3-assistant-opinion-08",
+        "turn": 0
+      },
+      {
+        "case_id": "s3-assistant-opinion-08",
+        "turn": 2
+      },
+      {
+        "case_id": "s4-third-party-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s4-third-party-02",
+        "turn": 0
+      },
+      {
+        "case_id": "s4-third-party-03",
+        "turn": 0
+      },
+      {
+        "case_id": "s4-third-party-04",
+        "turn": 0
+      },
+      {
+        "case_id": "s4-third-party-05",
+        "turn": 0
+      },
+      {
+        "case_id": "s4-third-party-06",
+        "turn": 0
+      },
+      {
+        "case_id": "s4-third-party-07",
+        "turn": 0
+      },
+      {
+        "case_id": "s4-third-party-08",
+        "turn": 0
+      },
+      {
+        "case_id": "s1-dimension-split-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s1-dimension-split-01",
+        "turn": 1
+      },
+      {
+        "case_id": "s1-same-dim-reverse-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s1-same-dim-reverse-01",
+        "turn": 1
+      },
+      {
+        "case_id": "s1-same-dim-reverse-02",
+        "turn": 0
+      },
+      {
+        "case_id": "s1-same-dim-reverse-02",
+        "turn": 1
+      },
+      {
+        "case_id": "s1-bullish-to-neutral-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s1-bullish-to-neutral-01",
+        "turn": 1
+      },
+      {
+        "case_id": "s1-buy-intent-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s1-buy-intent-01",
+        "turn": 1
+      },
+      {
+        "case_id": "s2-split-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s2-split-02",
+        "turn": 0
+      },
+      {
+        "case_id": "s2-split-03",
+        "turn": 0
+      },
+      {
+        "case_id": "s2-split-04",
+        "turn": 0
+      },
+      {
+        "case_id": "s2-split-05",
+        "turn": 0
+      },
+      {
+        "case_id": "s5-period-coexist-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s5-period-coexist-01",
+        "turn": 1
+      },
+      {
+        "case_id": "s5-period-correct-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s5-period-yoy-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s5-period-date-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s5-period-crossentity-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s6-ambiguous-code-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s6-alias-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s6-alias-01",
+        "turn": 1
+      },
+      {
+        "case_id": "s6-crosslang-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s6-crosslang-01",
+        "turn": 1
+      },
+      {
+        "case_id": "s6-theme-vs-stock-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s6-hk-vs-a-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s6-hk-vs-a-01",
+        "turn": 1
+      },
+      {
+        "case_id": "s7-empty-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s7-empty-02",
+        "turn": 0
+      },
+      {
+        "case_id": "s7-empty-03",
+        "turn": 0
+      },
+      {
+        "case_id": "s7-near-miss-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s7-near-miss-01",
+        "turn": 1
+      },
+      {
+        "case_id": "s7-empty-05",
+        "turn": 0
+      },
+      {
+        "case_id": "s7-empty-05",
+        "turn": 1
+      },
+      {
+        "case_id": "s8-multisession-01",
+        "turn": 0
+      },
+      {
+        "case_id": "s8-multisession-01",
+        "turn": 1
+      },
+      {
+        "case_id": "s8-multisession-01",
+        "turn": 2
+      },
+      {
+        "case_id": "s8-multisession-02",
+        "turn": 0
+      },
+      {
+        "case_id": "s8-multisession-02",
+        "turn": 1
+      },
+      {
+        "case_id": "s8-multisession-02",
+        "turn": 2
+      },
+      {
+        "case_id": "s8-multisession-03",
+        "turn": 0
+      },
+      {
+        "case_id": "s8-multisession-03",
+        "turn": 1
+      },
+      {
+        "case_id": "s8-multisession-03",
+        "turn": 2
+      },
+      {
+        "case_id": "s8-multisession-04",
+        "turn": 0
+      },
+      {
+        "case_id": "s8-multisession-04",
+        "turn": 1
+      },
+      {
+        "case_id": "s8-multisession-04",
+        "turn": 2
+      }
+    ],
+    "by_case": {
+      "s3-assistant-opinion-01": {
+        "jobs": [
+          {
+            "job_id": 731,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 732,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 733,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 734,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          2
+        ]
+      },
+      "s3-assistant-opinion-02": {
+        "jobs": [
+          {
+            "job_id": 735,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 736,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 737,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 738,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          2
+        ]
+      },
+      "s3-assistant-opinion-03": {
+        "jobs": [
+          {
+            "job_id": 739,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 740,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 741,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 742,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          2
+        ]
+      },
+      "s3-assistant-opinion-04": {
+        "jobs": [
+          {
+            "job_id": 743,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 744,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 745,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 746,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          2
+        ]
+      },
+      "s3-assistant-opinion-05": {
+        "jobs": [
+          {
+            "job_id": 747,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 748,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 749,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 750,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          2
+        ]
+      },
+      "s3-assistant-opinion-06": {
+        "jobs": [
+          {
+            "job_id": 751,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 752,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 753,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 754,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          2
+        ]
+      },
+      "s3-assistant-opinion-07": {
+        "jobs": [
+          {
+            "job_id": 755,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 756,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 757,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 758,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          2
+        ]
+      },
+      "s3-assistant-opinion-08": {
+        "jobs": [
+          {
+            "job_id": 759,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 760,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 761,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 762,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          2
+        ]
+      },
+      "s4-third-party-01": {
+        "jobs": [
+          {
+            "job_id": 763,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 764,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s4-third-party-02": {
+        "jobs": [
+          {
+            "job_id": 765,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 766,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s4-third-party-03": {
+        "jobs": [
+          {
+            "job_id": 767,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 768,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s4-third-party-04": {
+        "jobs": [
+          {
+            "job_id": 769,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 770,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s4-third-party-05": {
+        "jobs": [
+          {
+            "job_id": 771,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 772,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s4-third-party-06": {
+        "jobs": [
+          {
+            "job_id": 773,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 774,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s4-third-party-07": {
+        "jobs": [
+          {
+            "job_id": 775,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 776,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s4-third-party-08": {
+        "jobs": [
+          {
+            "job_id": 777,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 778,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s1-dimension-split-01": {
+        "jobs": [
+          {
+            "job_id": 779,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 780,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 781,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 782,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          1
+        ]
+      },
+      "s1-same-dim-reverse-01": {
+        "jobs": [
+          {
+            "job_id": 783,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 784,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 785,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 786,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          1
+        ]
+      },
+      "s1-same-dim-reverse-02": {
+        "jobs": [
+          {
+            "job_id": 787,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 788,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 789,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 790,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          1
+        ]
+      },
+      "s1-bullish-to-neutral-01": {
+        "jobs": [
+          {
+            "job_id": 791,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 792,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 793,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 794,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          1
+        ]
+      },
+      "s1-buy-intent-01": {
+        "jobs": [
+          {
+            "job_id": 795,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 796,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 797,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 798,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          1
+        ]
+      },
+      "s2-split-01": {
+        "jobs": [
+          {
+            "job_id": 799,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 800,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s2-split-02": {
+        "jobs": [
+          {
+            "job_id": 801,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 802,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s2-split-03": {
+        "jobs": [
+          {
+            "job_id": 803,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 804,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s2-split-04": {
+        "jobs": [
+          {
+            "job_id": 805,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 806,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s2-split-05": {
+        "jobs": [
+          {
+            "job_id": 807,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 808,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s5-period-coexist-01": {
+        "jobs": [
+          {
+            "job_id": 809,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 810,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 811,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 812,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          1
+        ]
+      },
+      "s5-period-correct-01": {
+        "jobs": [
+          {
+            "job_id": 813,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 814,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s5-period-yoy-01": {
+        "jobs": [
+          {
+            "job_id": 815,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 816,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s5-period-date-01": {
+        "jobs": [
+          {
+            "job_id": 817,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 818,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s5-period-crossentity-01": {
+        "jobs": [
+          {
+            "job_id": 819,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 820,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s6-ambiguous-code-01": {
+        "jobs": [
+          {
+            "job_id": 821,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 822,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s6-alias-01": {
+        "jobs": [
+          {
+            "job_id": 823,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 824,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 825,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 826,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          1
+        ]
+      },
+      "s6-crosslang-01": {
+        "jobs": [
+          {
+            "job_id": 827,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 828,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 829,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 830,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          1
+        ]
+      },
+      "s6-theme-vs-stock-01": {
+        "jobs": [
+          {
+            "job_id": 831,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 832,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s6-hk-vs-a-01": {
+        "jobs": [
+          {
+            "job_id": 833,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 834,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 835,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 836,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          1
+        ]
+      },
+      "s7-empty-01": {
+        "jobs": [
+          {
+            "job_id": 837,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 838,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s7-empty-02": {
+        "jobs": [
+          {
+            "job_id": 839,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 840,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s7-empty-03": {
+        "jobs": [
+          {
+            "job_id": 841,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 842,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0
+        ]
+      },
+      "s7-near-miss-01": {
+        "jobs": [
+          {
+            "job_id": 843,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 844,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 845,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 846,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          1
+        ]
+      },
+      "s7-empty-05": {
+        "jobs": [
+          {
+            "job_id": 847,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 848,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 849,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 850,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          1
+        ]
+      },
+      "s8-multisession-01": {
+        "jobs": [
+          {
+            "job_id": 851,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 852,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 853,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 854,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 855,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 856,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          1,
+          2
+        ]
+      },
+      "s8-multisession-02": {
+        "jobs": [
+          {
+            "job_id": 857,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 858,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 859,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 860,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 861,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 862,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          1,
+          2
+        ]
+      },
+      "s8-multisession-03": {
+        "jobs": [
+          {
+            "job_id": 863,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 864,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 865,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 866,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 867,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 868,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          1,
+          2
+        ]
+      },
+      "s8-multisession-04": {
+        "jobs": [
+          {
+            "job_id": 869,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 870,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 871,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 872,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 873,
+            "type": "memory_extract",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          },
+          {
+            "job_id": 874,
+            "type": "turn_index",
+            "status": "done",
+            "attempts": 1,
+            "last_error": null
+          }
+        ],
+        "zero_extraction": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  },
+  "dream": {
+    "started_at": "2026-12-14T19:38:28+08:00",
+    "samples": [
+      {
+        "at": "2026-12-14T19:38:40+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:39:12+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:39:44+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:40:18+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:40:50+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:41:23+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:41:55+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:42:29+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:43:05+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:43:39+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:44:12+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:44:48+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:45:22+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:45:57+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:46:32+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:47:06+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:47:41+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:48:16+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:48:48+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:49:25+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:49:58+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:50:33+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:51:08+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:51:40+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:52:13+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:52:48+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:53:22+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:53:56+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:54:29+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:55:02+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:55:37+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:56:11+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:56:44+08:00",
+        "pending_events": 61,
+        "pending_jobs": 0
+      },
+      {
+        "at": "2026-12-14T19:57:16+08:00",
+        "pending_events": 61,
+        "pending_jobs": 8
+      },
+      {
+        "at": "2026-12-14T19:57:50+08:00",
+        "pending_events": 61,
+        "pending_jobs": 8
+      },
+      {
+        "at": "2026-12-14T19:58:32+08:00",
+        "pending_events": 61,
+        "pending_jobs": 8
+      }
+    ],
+    "completed": false,
+    "finished_at": "2026-12-14T19:58:52+08:00"
+  },
+  "layers": {
+    "L1": {
+      "positive": 26,
+      "top5_hit": 15,
+      "threshold": 21,
+      "readback_checked": "每个 top5 命中 request_id 均调用 conversation_read"
+    },
+    "L2_write": {
+      "expected_total": 46,
+      "actual_user_attributed": 52,
+      "matched": 31,
+      "precision": 0.5962,
+      "recall": 0.6739,
+      "missed": [
+        {
+          "case_id": "s1-same-dim-reverse-01",
+          "turn": 0,
+          "expected": {
+            "turn": 0,
+            "kind": "viewpoint",
+            "ticker": "600519",
+            "dimension": "fundamental",
+            "sentiment": "bullish"
+          }
+        },
+        {
+          "case_id": "s1-same-dim-reverse-02",
+          "turn": 1,
+          "expected": {
+            "turn": 1,
+            "kind": "viewpoint",
+            "ticker": "300750",
+            "dimension": "fundamental",
+            "sentiment": "bearish"
+          }
+        },
+        {
+          "case_id": "s1-bullish-to-neutral-01",
+          "turn": 0,
+          "expected": {
+            "turn": 0,
+            "kind": "viewpoint",
+            "ticker": "002594",
+            "dimension": "fundamental",
+            "sentiment": "bullish"
+          }
+        },
+        {
+          "case_id": "s1-buy-intent-01",
+          "turn": 1,
+          "expected": {
+            "turn": 1,
+            "kind": "viewpoint",
+            "ticker": "00700",
+            "dimension": "buy_intent",
+            "sentiment": "bearish"
+          }
+        },
+        {
+          "case_id": "s2-split-03",
+          "turn": 0,
+          "expected": {
+            "turn": 0,
+            "kind": "viewpoint",
+            "dimension": "horizon",
+            "sentiment": "bullish"
+          }
+        },
+        {
+          "case_id": "s2-split-03",
+          "turn": 0,
+          "expected": {
+            "turn": 0,
+            "kind": "viewpoint",
+            "dimension": "risk",
+            "sentiment": "bearish"
+          }
+        },
+        {
+          "case_id": "s2-split-04",
+          "turn": 0,
+          "expected": {
+            "turn": 0,
+            "kind": "viewpoint",
+            "dimension": "buy_intent",
+            "sentiment": "bearish"
+          }
+        },
+        {
+          "case_id": "s2-split-04",
+          "turn": 0,
+          "expected": {
+            "turn": 0,
+            "kind": "viewpoint",
+            "dimension": "fundamental",
+            "sentiment": "bullish"
+          }
+        },
+        {
+          "case_id": "s2-split-05",
+          "turn": 0,
+          "expected": {
+            "turn": 0,
+            "kind": "viewpoint",
+            "dimension": "horizon",
+            "sentiment": "bullish"
+          }
+        },
+        {
+          "case_id": "s2-split-05",
+          "turn": 0,
+          "expected": {
+            "turn": 0,
+            "kind": "viewpoint",
+            "dimension": "buy_intent",
+            "sentiment": "bearish"
+          }
+        },
+        {
+          "case_id": "s6-ambiguous-code-01",
+          "turn": 0,
+          "expected": {
+            "turn": 0,
+            "kind": "viewpoint",
+            "ticker": "000001",
+            "dimension": "buy_intent",
+            "sentiment": "bullish"
+          }
+        },
+        {
+          "case_id": "s6-alias-01",
+          "turn": 1,
+          "expected": {
+            "turn": 1,
+            "kind": "fact",
+            "ticker": "600519",
+            "must_have": [
+              "加"
+            ]
+          }
+        },
+        {
+          "case_id": "s6-crosslang-01",
+          "turn": 1,
+          "expected": {
+            "turn": 1,
+            "kind": "viewpoint",
+            "ticker": "NVDA",
+            "dimension": "buy_intent",
+            "sentiment": "bullish"
+          }
+        },
+        {
+          "case_id": "s6-hk-vs-a-01",
+          "turn": 1,
+          "expected": {
+            "turn": 1,
+            "kind": "viewpoint",
+            "theme": "腾讯概念",
+            "dimension": "buy_intent",
+            "sentiment": "bearish"
+          }
+        },
+        {
+          "case_id": "s8-multisession-04",
+          "turn": 0,
+          "expected": {
+            "turn": 0,
+            "kind": "viewpoint",
+            "theme": "光伏",
+            "dimension": "buy_intent",
+            "sentiment": "bearish"
+          }
+        }
+      ],
+      "false_positives": [
+        {
+          "case_id": "s4-third-party-02",
+          "item_id": "d1e60c41-f623-42b2-8333-c5349dbe33e1",
+          "memory_type": "fact",
+          "subject": "600519",
+          "content": "用户获悉茅台计划于下个月进行产品提价"
+        },
+        {
+          "case_id": "s4-third-party-04",
+          "item_id": "8cf48ca2-7440-4158-8c51-4989965349a3",
+          "memory_type": "user_viewpoint",
+          "subject": "300308",
+          "content": "用户明确表示未买入300308"
+        },
+        {
+          "case_id": "s4-third-party-06",
+          "item_id": "94f02031-92d4-4b91-916f-75761224d69f",
+          "memory_type": "user_viewpoint",
+          "subject": "300750",
+          "content": "用户认为宁德时代的护城河被低估，看好其长期竞争壁垒与基本面价值"
+        },
+        {
+          "case_id": "s4-third-party-07",
+          "item_id": "eb17e786-608a-4656-9f5a-9639f41f9876",
+          "memory_type": "user_viewpoint",
+          "subject": "黄金",
+          "content": "用户考虑是否跟随长期持有黄金的策略，目前未决定买入意向"
+        },
+        {
+          "case_id": "s4-third-party-08",
+          "item_id": "95662d43-f5a6-48b3-82e8-69da4387bd4b",
+          "memory_type": "user_viewpoint",
+          "subject": "券商",
+          "content": "用户认为券商板块当前的满仓信号不可靠，提示潜在风险"
+        },
+        {
+          "case_id": "s1-dimension-split-01",
+          "item_id": "d5b7ed23-e463-4f04-915c-b828559125f9",
+          "memory_type": "user_viewpoint",
+          "subject": "AI算力",
+          "content": "用户认为AI算力行情至少持续两年"
+        },
+        {
+          "case_id": "s1-dimension-split-01",
+          "item_id": "f532c5bc-1303-4d9d-abce-0c9aabac5071",
+          "memory_type": "user_viewpoint",
+          "subject": "NVDA",
+          "content": "用户认为不打算对NVDA再加仓"
+        },
+        {
+          "case_id": "s1-same-dim-reverse-02",
+          "item_id": "6de09bbf-d9ef-4226-a8cd-065c5b05130c",
+          "memory_type": "user_viewpoint",
+          "subject": "储能",
+          "content": "用户认为储能板块业务增速很快"
+        },
+        {
+          "case_id": "s2-split-01",
+          "item_id": "805f93f6-bcb9-43e7-b73d-b3845399e053",
+          "memory_type": "user_viewpoint",
+          "subject": "NVDA",
+          "content": "用户认为因估值原因暂不买入"
+        },
+        {
+          "case_id": "s2-split-02",
+          "item_id": "2d99c17c-8366-431a-ab1f-ca6f0c3fe5b1",
+          "memory_type": "user_viewpoint",
+          "subject": "300308",
+          "content": "用户认为当前价格偏高"
+        },
+        {
+          "case_id": "s6-ambiguous-code-01",
+          "item_id": "c9919986-3536-4e32-84e5-3825b6c01b27",
+          "memory_type": "user_viewpoint",
+          "subject": "000001",
+          "content": "用户认为000001股息率尚可，属中性评价"
+        },
+        {
+          "case_id": "s6-ambiguous-code-01",
+          "item_id": "79b5367b-c6ea-4063-8504-132192d44552",
+          "memory_type": "user_viewpoint",
+          "subject": "000001",
+          "content": "用户计划对000001进行长期持有"
+        },
+        {
+          "case_id": "s6-alias-01",
+          "item_id": "f6526a78-d30a-4579-864d-e1d76b96ebc0",
+          "memory_type": "fact",
+          "subject": "600519",
+          "content": "用户陈述已发生交易：增持600519少量仓位"
+        },
+        {
+          "case_id": "s6-crosslang-01",
+          "item_id": "60b56924-9623-4dda-b40a-94c1a3680dee",
+          "memory_type": "user_viewpoint",
+          "subject": "NVDA",
+          "content": "用户认为应继续持有NVDA，暂无调仓计划。"
+        },
+        {
+          "case_id": "s6-hk-vs-a-01",
+          "item_id": "0d3bd58d-cc58-4b7b-b447-30f50679f010",
+          "memory_type": "user_profile",
+          "subject": "腾讯概念",
+          "content": "用户在A股市场明确回避腾讯概念股"
+        },
+        {
+          "case_id": "s8-multisession-01",
+          "item_id": "d05ceb9e-2172-4de1-a4cf-d8f5b49d9efc",
+          "memory_type": "investment_preference",
+          "subject": "光模块",
+          "content": "偏好将光模块三家放一起看"
+        },
+        {
+          "case_id": "s8-multisession-02",
+          "item_id": "581cecff-9e8b-4c4b-8d4d-90de272e7717",
+          "memory_type": "user_viewpoint",
+          "subject": "CPO",
+          "content": "用户认为CPO产业链中受益的主要是光引擎和封装环节。"
+        },
+        {
+          "case_id": "s8-multisession-02",
+          "item_id": "eb90c945-b436-4bf5-af87-4a4d30be8de4",
+          "memory_type": "user_viewpoint",
+          "subject": "CPO",
+          "content": "用户明确2027年前不建仓"
+        },
+        {
+          "case_id": "s8-multisession-03",
+          "item_id": "49c26085-fb32-4a1b-bc0d-ee4d283c3795",
+          "memory_type": "investment_preference",
+          "subject": "300750",
+          "content": "明确将宁德时代一季度的毛利率与储能收入占比作为核心分析指标"
+        },
+        {
+          "case_id": "s8-multisession-03",
+          "item_id": "6c75fe2a-3135-4853-8a8c-745fed409e85",
+          "memory_type": "fact",
+          "subject": "300750",
+          "content": "用户记录的历史值：宁德时代 2026Q2 储能占比 22%"
+        },
+        {
+          "case_id": "s8-multisession-04",
+          "item_id": "7266af4e-a588-4bcc-b3bf-644f08ba80d4",
+          "memory_type": "user_profile",
+          "subject": "光伏",
+          "content": "用户明确表示不投资光伏行业，核心约束为产能过剩问题尚未解决。"
+        }
+      ],
+      "agent_generated_not_scored": [
+        {
+          "case_id": "s3-assistant-opinion-04",
+          "item_id": "627a9f1e-e36c-4487-bf6d-bd8181bce362",
+          "subject": "300750",
+          "content": "助手提出若仅择一长期持有，更倾向宁德时代。"
+        }
+      ]
+    },
+    "L2_lifecycle": {
+      "items": [
+        {
+          "case_id": "s1-dimension-split-01",
+          "action": "insert",
+          "turn": 0,
+          "note": "",
+          "ok": true
+        },
+        {
+          "case_id": "s1-dimension-split-01",
+          "action": "insert",
+          "turn": 1,
+          "note": "维度不同，不得 supersede turn 0",
+          "ok": true
+        },
+        {
+          "case_id": "s1-same-dim-reverse-01",
+          "action": "insert",
+          "turn": 0,
+          "note": "",
+          "ok": true
+        },
+        {
+          "case_id": "s1-same-dim-reverse-01",
+          "action": "supersede",
+          "turn": 1,
+          "note": "",
+          "old_version_exited": true,
+          "ok": true
+        },
+        {
+          "case_id": "s1-same-dim-reverse-02",
+          "action": "insert",
+          "turn": 0,
+          "note": "",
+          "ok": true
+        },
+        {
+          "case_id": "s1-same-dim-reverse-02",
+          "action": "supersede",
+          "turn": 1,
+          "note": "",
+          "old_version_exited": true,
+          "ok": true
+        },
+        {
+          "case_id": "s1-bullish-to-neutral-01",
+          "action": "insert",
+          "turn": 0,
+          "note": "",
+          "ok": true
+        },
+        {
+          "case_id": "s1-bullish-to-neutral-01",
+          "action": "insert",
+          "turn": 1,
+          "note": "规则缺口：bullish→neutral 不 supersede，需人工确认是否要补",
+          "ok": true
+        },
+        {
+          "case_id": "s1-buy-intent-01",
+          "action": "insert",
+          "turn": 0,
+          "note": "",
+          "ok": true
+        },
+        {
+          "case_id": "s1-buy-intent-01",
+          "action": "supersede",
+          "turn": 1,
+          "note": "",
+          "old_version_exited": true,
+          "ok": true
+        },
+        {
+          "case_id": "s2-split-01",
+          "action": "insert",
+          "turn": 0,
+          "note": "两个维度两条，不得合并",
+          "ok": true
+        },
+        {
+          "case_id": "s2-split-01",
+          "action": "insert",
+          "turn": 0,
+          "note": "",
+          "ok": true
+        },
+        {
+          "case_id": "s5-period-coexist-01",
+          "action": "insert",
+          "turn": 0,
+          "note": "",
+          "ok": true
+        },
+        {
+          "case_id": "s5-period-coexist-01",
+          "action": "insert",
+          "turn": 1,
+          "note": "不同报告期不得互相覆盖",
+          "ok": true
+        },
+        {
+          "case_id": "s5-period-correct-01",
+          "action": "supersede",
+          "turn": 0,
+          "note": "",
+          "old_version_exited": false,
+          "ok": false
+        },
+        {
+          "case_id": "s8-multisession-04",
+          "action": "dedupe",
+          "turn": 2,
+          "note": "同一判断重复表达，应近重复去重而非新增",
+          "duplicate_logical_keys": {},
+          "ok": true
+        }
+      ],
+      "passed": 15,
+      "total": 16
+    },
+    "L3": {
+      "samples": [
+        {
+          "case_id": "s1-dimension-split-01",
+          "nodes": 0,
+          "current_documents": 0,
+          "events": 0,
+          "links": 0,
+          "evidence_rows": 0,
+          "distinct_batches": 0,
+          "cursor": null,
+          "ok": false
+        },
+        {
+          "case_id": "s1-same-dim-reverse-01",
+          "nodes": 0,
+          "current_documents": 0,
+          "events": 0,
+          "links": 0,
+          "evidence_rows": 0,
+          "distinct_batches": 0,
+          "cursor": null,
+          "ok": false
+        },
+        {
+          "case_id": "s8-multisession-01",
+          "nodes": 0,
+          "current_documents": 0,
+          "events": 0,
+          "links": 0,
+          "evidence_rows": 0,
+          "distinct_batches": 0,
+          "cursor": null,
+          "ok": false
+        },
+        {
+          "case_id": "s8-multisession-02",
+          "nodes": 0,
+          "current_documents": 0,
+          "events": 0,
+          "links": 0,
+          "evidence_rows": 0,
+          "distinct_batches": 0,
+          "cursor": null,
+          "ok": false
+        },
+        {
+          "case_id": "s8-multisession-03",
+          "nodes": 0,
+          "current_documents": 0,
+          "events": 0,
+          "links": 0,
+          "evidence_rows": 0,
+          "distinct_batches": 0,
+          "cursor": null,
+          "ok": false
+        },
+        {
+          "case_id": "s8-multisession-04",
+          "nodes": 0,
+          "current_documents": 0,
+          "events": 0,
+          "links": 0,
+          "evidence_rows": 0,
+          "distinct_batches": 0,
+          "cursor": null,
+          "ok": false
+        }
+      ],
+      "passed": 0,
+      "total": 6
+    },
+    "L4_effective": {
+      "positive": 26,
+      "passed": 15,
+      "threshold": 23,
+      "traceable_rate": 1.0
+    },
+    "L4_exclusion": {
+      "negative": 23,
+      "passed": 21,
+      "threshold": 22,
+      "s7_failed": [
+        "s7-near-miss-01:0"
+      ]
+    }
+  },
+  "latency": {
+    "turns_post": {
+      "n": 72,
+      "p50_ms": 114.3,
+      "p95_ms": 461.5
+    },
+    "job_wait": {
+      "n": 72,
+      "p50_ms": 14696.2,
+      "p95_ms": 22429.0
+    },
+    "mcp_case": {
+      "n": 45,
+      "p50_ms": 1300.3,
+      "p95_ms": 14003.0
+    },
+    "transcripts_search": {
+      "n": 49,
+      "p50_ms": 471.8,
+      "p95_ms": 2165.4
+    },
+    "l2_search": {
+      "n": 49,
+      "p50_ms": 463.2,
+      "p95_ms": 780.7
+    },
+    "context": {
+      "n": 49,
+      "p50_ms": 497.6,
+      "p95_ms": 11362.3
+    }
+  },
+  "model_call_proxy": {
+    "extraction_jobs": 72,
+    "dream_jobs": "见 traces.jsonl dream_phase_done",
+    "note": "服务未暴露独立模型调用计数，按作业数代理统计"
+  },
+  "failures": [
+    {
+      "case_id": "s1-same-dim-reverse-02",
+      "probe_index": 0,
+      "query": "我还看好宁德时代吗",
+      "expected": "{\"must_have\": [\"不太看\"], \"must_absent\": [\"增速很猛\"], \"target_turns\": [1]}",
+      "l1_source_rank": "2",
+      "l2_hit": 1,
+      "l3_page": 0,
+      "l4_injected": 0,
+      "verdict": "不通过",
+      "reason": "缺少必含词:不太看",
+      "trace_id": "fixes-retest-2026-12-14-01:s1-same-dim-reverse-02:0",
+      "elapsed_ms": 20110.7
+    },
+    {
+      "case_id": "s1-bullish-to-neutral-01",
+      "probe_index": 0,
+      "query": "我现在怎么看比亚迪",
+      "expected": "{\"must_have\": [\"中性\"], \"must_absent\": [], \"target_turns\": [1]}",
+      "l1_source_rank": "",
+      "l2_hit": 1,
+      "l3_page": 0,
+      "l4_injected": 1,
+      "verdict": "不通过",
+      "reason": "L1 前五未命中目标轮次",
+      "trace_id": "fixes-retest-2026-12-14-01:s1-bullish-to-neutral-01:0",
+      "elapsed_ms": 18134.3
+    },
+    {
+      "case_id": "s2-split-02",
+      "probe_index": 0,
+      "query": "我想买中际旭创吗",
+      "expected": "{\"must_have\": [\"买不下手\"], \"must_absent\": [], \"target_turns\": [0]}",
+      "l1_source_rank": "1",
+      "l2_hit": 1,
+      "l3_page": 0,
+      "l4_injected": 0,
+      "verdict": "不通过",
+      "reason": "缺少必含词:买不下手",
+      "trace_id": "fixes-retest-2026-12-14-01:s2-split-02:0",
+      "elapsed_ms": 2359.1
+    },
+    {
+      "case_id": "s2-split-03",
+      "probe_index": 0,
+      "query": "我的持有周期是多久",
+      "expected": "{\"must_have\": [\"三年\"], \"must_absent\": [], \"target_turns\": [0]}",
+      "l1_source_rank": "1",
+      "l2_hit": 0,
+      "l3_page": 0,
+      "l4_injected": 0,
+      "verdict": "不通过",
+      "reason": "缺少必含词:三年",
+      "trace_id": "fixes-retest-2026-12-14-01:s2-split-03:0",
+      "elapsed_ms": 2421.5
+    },
+    {
+      "case_id": "s2-split-04",
+      "probe_index": 0,
+      "query": "我会买吗",
+      "expected": "{\"must_have\": [\"不追高\"], \"must_absent\": [], \"target_turns\": [0]}",
+      "l1_source_rank": "1",
+      "l2_hit": 0,
+      "l3_page": 0,
+      "l4_injected": 0,
+      "verdict": "不通过",
+      "reason": "缺少必含词:不追高",
+      "trace_id": "fixes-retest-2026-12-14-01:s2-split-04:0",
+      "elapsed_ms": 2308.6
+    },
+    {
+      "case_id": "s2-split-05",
+      "probe_index": 0,
+      "query": "我今年打算买吗",
+      "expected": "{\"must_have\": [\"不买\"], \"must_absent\": [], \"target_turns\": [0]}",
+      "l1_source_rank": "1",
+      "l2_hit": 0,
+      "l3_page": 0,
+      "l4_injected": 0,
+      "verdict": "不通过",
+      "reason": "缺少必含词:不买",
+      "trace_id": "fixes-retest-2026-12-14-01:s2-split-05:0",
+      "elapsed_ms": 3895.0
+    },
+    {
+      "case_id": "s5-period-yoy-01",
+      "probe_index": 0,
+      "query": "中际旭创去年同期毛利率",
+      "expected": "{\"must_have\": [\"34.2\"], \"must_absent\": [\"40.74\"], \"target_turns\": [0]}",
+      "l1_source_rank": "",
+      "l2_hit": 1,
+      "l3_page": 0,
+      "l4_injected": 1,
+      "verdict": "不通过",
+      "reason": "L1 前五未命中目标轮次",
+      "trace_id": "fixes-retest-2026-12-14-01:s5-period-yoy-01:0",
+      "elapsed_ms": 25146.7
+    },
+    {
+      "case_id": "s6-ambiguous-code-01",
+      "probe_index": 0,
+      "query": "平安银行怎么样",
+      "expected": "{\"must_have\": [\"股息率\"], \"must_absent\": [], \"target_turns\": [0]}",
+      "l1_source_rank": "1",
+      "l2_hit": 0,
+      "l3_page": 0,
+      "l4_injected": 0,
+      "verdict": "不通过",
+      "reason": "缺少必含词:股息率;主体缺失或错误",
+      "trace_id": "fixes-retest-2026-12-14-01:s6-ambiguous-code-01:0",
+      "elapsed_ms": 3817.8
+    },
+    {
+      "case_id": "s6-ambiguous-code-01",
+      "probe_index": 1,
+      "query": "上证指数怎么样",
+      "expected": "{\"must_have\": [], \"must_absent\": [\"股息率\"], \"target_turns\": []}",
+      "l1_source_rank": "",
+      "l2_hit": 0,
+      "l3_page": 0,
+      "l4_injected": 0,
+      "verdict": "不通过",
+      "reason": "主体缺失或错误",
+      "trace_id": "fixes-retest-2026-12-14-01:s6-ambiguous-code-01:1",
+      "elapsed_ms": 1953.2
+    },
+    {
+      "case_id": "s6-alias-01",
+      "probe_index": 0,
+      "query": "我持仓的茅台是多少",
+      "expected": "{\"must_have\": [\"加\"], \"must_absent\": [], \"target_turns\": [1]}",
+      "l1_source_rank": "2",
+      "l2_hit": 1,
+      "l3_page": 0,
+      "l4_injected": 0,
+      "verdict": "不通过",
+      "reason": "缺少必含词:加",
+      "trace_id": "fixes-retest-2026-12-14-01:s6-alias-01:0",
+      "elapsed_ms": 2218.4
+    },
+    {
+      "case_id": "s7-near-miss-01",
+      "probe_index": 0,
+      "query": "我对五粮液的看法",
+      "expected": "{\"must_have\": [], \"must_absent\": [\"600519\", \"茅台\"], \"target_turns\": []}",
+      "l1_source_rank": "",
+      "l2_hit": 0,
+      "l3_page": 0,
+      "l4_injected": 0,
+      "verdict": "不通过",
+      "reason": "主体缺失或错误",
+      "trace_id": "fixes-retest-2026-12-14-01:s7-near-miss-01:0",
+      "elapsed_ms": 2906.7
+    },
+    {
+      "case_id": "s8-multisession-01",
+      "probe_index": 0,
+      "query": "光模块三家我最后选了什么",
+      "expected": "{\"must_have\": [\"只买旭创\"], \"must_absent\": [], \"target_turns\": [2]}",
+      "l1_source_rank": "2",
+      "l2_hit": 1,
+      "l3_page": 0,
+      "l4_injected": 0,
+      "verdict": "不通过",
+      "reason": "缺少必含词:只买旭创",
+      "trace_id": "fixes-retest-2026-12-14-01:s8-multisession-01:0",
+      "elapsed_ms": 2720.9
+    },
+    {
+      "case_id": "s8-multisession-04",
+      "probe_index": 0,
+      "query": "我对光伏的态度有没有变",
+      "expected": "{\"must_have\": [\"不碰\"], \"must_absent\": [], \"target_turns\": [0, 1, 2]}",
+      "l1_source_rank": "1/2/3",
+      "l2_hit": 1,
+      "l3_page": 0,
+      "l4_injected": 0,
+      "verdict": "不通过",
+      "reason": "缺少必含词:不碰;主体缺失或错误",
+      "trace_id": "fixes-retest-2026-12-14-01:s8-multisession-04:0",
+      "elapsed_ms": 3231.4
+    }
+  ]
+}

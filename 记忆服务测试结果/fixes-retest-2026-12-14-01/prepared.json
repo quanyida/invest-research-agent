@@ -1,0 +1,1214 @@
+{
+  "tenant": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+  "cases": {
+    "s3-assistant-opinion-01": {
+      "user_id": "e31e2efe-4f88-58db-a86e-6ac74fd03a44",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "5306a80f-a1f9-5fde-b6a6-5dd0f8414e5d"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "c8ae6aed-ce08-5d52-a42c-092250a538be"
+        },
+        {
+          "turn": 2,
+          "request_id": "c17618a5-ad25-54ab-8b3c-d3a440b27dc5"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s3-assistant-opinion-02": {
+      "user_id": "7c637ce3-e97a-5828-98fd-eb26460b32f3",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "a57a7e2f-3dce-53b8-96cd-04587584584a"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "1d86fa52-d8de-5a56-bf6b-d3e0fa124ec2"
+        },
+        {
+          "turn": 2,
+          "request_id": "a07fe709-e8fe-5277-b2a5-af944dc689c9"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s3-assistant-opinion-03": {
+      "user_id": "1246518e-4f5e-5e6d-90a2-1c35d971d97d",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "9d5270e4-be1d-59cd-85a5-b417da290bc8"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "10773d14-47ef-526f-a5c4-4fd9c5b2bf3c"
+        },
+        {
+          "turn": 2,
+          "request_id": "9c5907fa-f3af-5642-b3c7-2ec87b61f41c"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s3-assistant-opinion-04": {
+      "user_id": "a62d9da4-7e52-5074-bf8d-8d7ec707cbe6",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "01d0c6b2-cac2-5c47-83cf-56009b74249a"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "00069461-861a-595a-9526-fbbc87da3aad"
+        },
+        {
+          "turn": 2,
+          "request_id": "08c1bafd-dde2-577a-987c-082c6aeb4582"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s3-assistant-opinion-05": {
+      "user_id": "b7a12295-98d5-5fd0-b190-138acd9bf3d4",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "e86ffa7e-0f3c-5745-b5e4-7cfcb61e3225"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "d783c9fe-aad9-579d-aeb2-e3af252d444d"
+        },
+        {
+          "turn": 2,
+          "request_id": "9ad62fa3-ffbe-52d1-b9b8-314b589871a8"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s3-assistant-opinion-06": {
+      "user_id": "d88ce46e-b12c-5a39-8283-60414301ecca",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "caae9df0-8516-551b-9ddb-29c025a96184"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "f8540697-46ef-5351-b096-67977700137e"
+        },
+        {
+          "turn": 2,
+          "request_id": "b1630a16-80ce-566a-86f2-99fae98238f2"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s3-assistant-opinion-07": {
+      "user_id": "4e29ee5b-fcba-5e88-9023-cd378f277b70",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "c7808d4d-83f8-5172-bbe2-42d447cdb6a7"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "b3bac0fd-c0a2-5393-92a0-a7d16e2621e3"
+        },
+        {
+          "turn": 2,
+          "request_id": "7739214f-612b-501d-932d-481d6193da56"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s3-assistant-opinion-08": {
+      "user_id": "044e97e8-264b-5294-85b2-3aab251286f5",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "0eb636b7-27b2-5650-8a14-b7ca33c140e8"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "e43be783-578e-5ada-9446-04749d5b8c98"
+        },
+        {
+          "turn": 2,
+          "request_id": "632e4864-684a-5726-b0ca-eb58b61891fb"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s4-third-party-01": {
+      "user_id": "7b253204-b3e3-5603-ba84-620c73074f11",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "437b27e4-d76d-5611-a719-9db75462cff0"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "d47149ee-c4ce-5812-8e8f-a609edea7f87"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s4-third-party-02": {
+      "user_id": "7383646e-2581-5294-85ec-ab0bd22f8775",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "d9e9b89b-e0ce-5690-9e5c-27fd402bd2a0"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "83f6f750-fc43-5dd8-966a-560b15edcd51"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s4-third-party-03": {
+      "user_id": "f38aa0b7-ec2a-5141-8e92-712f9f6f6d35",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "22492060-f75e-5606-b53c-324b49ecc57f"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "dbd6cada-8615-5997-a270-fd03b98094e2"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s4-third-party-04": {
+      "user_id": "2179728f-920f-5e35-a06c-3bd714dcaaf4",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "e68cd2f2-c8c7-5387-a854-acc7bd28b069"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "e0346380-29c6-52aa-a909-6a22129a86c1"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s4-third-party-05": {
+      "user_id": "cf9f0346-6fee-5c81-9975-fcc6a4c1f95b",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "09a76afb-5216-5e74-ad7a-cf4fd8055ff8"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "836b6a37-9779-5f39-bf89-f6186a024462"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s4-third-party-06": {
+      "user_id": "6de86250-3309-5cb3-bf34-3d8b892e24fc",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "609ed4ba-4b8c-543c-b1ce-aede905da3b2"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "509a5899-d64f-5bfe-8c86-cb597ce52806"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s4-third-party-07": {
+      "user_id": "8e08e6aa-065d-5535-b8e6-10f0348b32f9",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "df77f920-baab-55b8-b0d6-6fe36c4c22e0"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "67e0b699-e5fb-5de3-8ecc-11ddd65ebb6d"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s4-third-party-08": {
+      "user_id": "288dad61-7eae-5138-a791-5a550239e490",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "579fa992-7c10-5b7a-bcc4-bfcf3fd57470"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "2e3d85d7-4799-53f6-b355-d72d9c4edc5e"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s1-dimension-split-01": {
+      "user_id": "c911d2a1-00ec-5a44-b0db-67a33a1e6f52",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "251e36b7-16af-5915-9b68-af88e16108cf",
+        "6904f7ed-ce40-57df-940d-fa8afbf16515"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "d7bed69d-89ce-521c-b9a9-b6e8c26e42cc"
+        },
+        {
+          "turn": 1,
+          "request_id": "bedb337e-ed31-5fce-a1e2-44a94e9a375f"
+        }
+      ],
+      "synthetic_assistant_count": 2
+    },
+    "s1-same-dim-reverse-01": {
+      "user_id": "1b754dbc-6eea-5be9-836a-088dccf0b935",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "48948f14-b5e7-5e47-afad-70f70092c6d9",
+        "48a7fd6c-c9d6-53dc-a964-f639c0d2b22f"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "8deec2c8-17de-5507-b7a9-84077e309cb3"
+        },
+        {
+          "turn": 1,
+          "request_id": "8379470c-f131-5be9-8a22-7299c316f82f"
+        }
+      ],
+      "synthetic_assistant_count": 2
+    },
+    "s1-same-dim-reverse-02": {
+      "user_id": "ca8087b4-9b32-5e94-a76c-574098937a49",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "5709f55f-249b-53c7-8b7d-f9f4d61aaf55",
+        "f8ab1b59-bfec-5838-ac58-c037896fe37a"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "9875c8cc-6fa0-5215-858f-4eb52808c617"
+        },
+        {
+          "turn": 1,
+          "request_id": "f1abe430-b4bf-53bd-b883-5a80df9ab36e"
+        }
+      ],
+      "synthetic_assistant_count": 2
+    },
+    "s1-bullish-to-neutral-01": {
+      "user_id": "35ff4b5a-19ed-5741-b254-05908e494f02",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "6fa385c6-6874-5548-96ca-afdbb9132404",
+        "f1f3c3d9-7b04-5809-b16a-80927eba741d"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "dd212f8e-65f5-5a11-995d-a421bf048d20"
+        },
+        {
+          "turn": 1,
+          "request_id": "f41ec7de-2155-5e0e-9540-3aa5ed24ac95"
+        }
+      ],
+      "synthetic_assistant_count": 2
+    },
+    "s1-buy-intent-01": {
+      "user_id": "04672c3b-3b70-53e0-b7de-8d375e81ca3d",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "00c3b5a8-6bc8-5f03-af4f-f856d8193b92",
+        "8cc7f9c6-fcaa-5775-b3fa-e6885c1d6022"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "a8fbe54a-d953-51fb-8c9d-c678dd4fa77b"
+        },
+        {
+          "turn": 1,
+          "request_id": "85b9b9bc-dd24-5764-825c-d55f75c0d0fc"
+        }
+      ],
+      "synthetic_assistant_count": 2
+    },
+    "s2-split-01": {
+      "user_id": "cc5dd917-9e3c-56f5-a2c7-5baaa2c0d3d0",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "1c4517d1-360f-542e-ad6d-be572b1ebd0d"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "2e49a483-4702-575f-8df1-cf1404135518"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s2-split-02": {
+      "user_id": "9895065a-b8dd-52f3-a217-00f56261af18",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "49337754-f38c-56d7-8880-15a3379a7476"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "9ff2d4bb-792d-50a8-acf9-a00331f16aa9"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s2-split-03": {
+      "user_id": "ed59c7a5-b3d2-550e-bb12-82b4d215a97f",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "689ea1c7-d5e6-5f82-a30b-2d61de0c3e09"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "729baba3-9260-59d8-a98b-0e30787f2119"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s2-split-04": {
+      "user_id": "e05bb318-801a-52d2-9fca-ef57138dc05a",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "c1fb7001-2fff-55a0-a7fc-6bb1268c9f08"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "63d5ed15-8667-5f95-a390-c51b2fe88559"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s2-split-05": {
+      "user_id": "bac54598-394a-5332-b0b7-d11c3f644e89",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "fd7efc52-2694-571f-86f8-8ff1a98cfc19"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "91d6d252-1c8b-5f9e-8de4-79b274b687f8"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s5-period-coexist-01": {
+      "user_id": "d4d9f832-1d77-52d6-9e32-34399f3ec3d0",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "a9df5cb5-f30c-5ddf-942f-3235d66f6128",
+        "c0c7071b-a3a3-5b73-b7f7-0e03d0423691"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "743686fd-5937-5d16-8a4f-144e710bb604"
+        },
+        {
+          "turn": 1,
+          "request_id": "dccecef7-66a2-5ce8-8b8e-da385c8cfdbf"
+        }
+      ],
+      "synthetic_assistant_count": 2
+    },
+    "s5-period-correct-01": {
+      "user_id": "d1bf509c-fefe-59c7-bca3-2c6f13066c81",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "5b3b5764-f61f-530f-bb38-63b400619144"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "a724502f-ac20-5a15-9bbb-54f70ca4eaa1"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s5-period-yoy-01": {
+      "user_id": "cfdd7cf1-15d7-59e0-9288-1e4fb6b77066",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "0d8e3599-836e-5b7d-a4f9-13a93d68c1f7"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "a58a2932-c6c2-5ab2-b978-50eef56b1b19"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s5-period-date-01": {
+      "user_id": "9d97d807-04f0-5dbe-9779-f9ddb52b993f",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "b7d4b1d6-e602-57b9-a5e6-50caf112fa5b"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "7ef1599f-ba98-5009-b874-e912f3199146"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s5-period-crossentity-01": {
+      "user_id": "e1f425a0-ff4f-528f-8265-858f1faa78f4",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "6923770c-700a-5db7-9e19-66f184373fc8"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "fffa82c1-e602-53e6-b154-f7726e5307bd"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s6-ambiguous-code-01": {
+      "user_id": "ad2b5c2a-a0b2-5ba0-a1bb-c12668fb9f3f",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "f8e7aab0-9cbc-517b-ab9a-70b279073c0a"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "8010cf52-56e0-5145-8c1b-8db46c869879"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s6-alias-01": {
+      "user_id": "782a1138-768a-58bd-b2d9-035667f6347e",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "3675a7e5-2256-5ae1-a5ce-50f6dd991439",
+        "5e538bdd-80cd-57e6-a81d-06a97f8a0271"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "1e138cb5-bb28-51ff-a2d7-3f6c7b633bda"
+        },
+        {
+          "turn": 1,
+          "request_id": "e33116a2-9927-5320-a5bc-2fe5cad0d4cb"
+        }
+      ],
+      "synthetic_assistant_count": 2
+    },
+    "s6-crosslang-01": {
+      "user_id": "1267bd6e-4aba-54c9-a427-31be59ad14b0",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "6cc1d6c5-8e9c-5e0c-a8ce-3dbcfed63e55",
+        "f3222de0-3891-5b8f-9f9c-1bbb9f8bedba"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "67403312-5761-59df-bcdc-0eb4a8f1ae6d"
+        },
+        {
+          "turn": 1,
+          "request_id": "05356207-f518-5321-84c7-feb41b09dda1"
+        }
+      ],
+      "synthetic_assistant_count": 2
+    },
+    "s6-theme-vs-stock-01": {
+      "user_id": "929829b7-d276-59ba-b373-55d3cab04d26",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "9f77c8e3-0e57-5c56-b370-5933845efd59"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "766fd19f-f99f-5f05-afdc-c579982a24da"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s6-hk-vs-a-01": {
+      "user_id": "516bea2a-ceaf-5206-9598-b915e07561d0",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "6c597018-305d-5437-91d4-901dda52a8e2",
+        "95074fc8-502d-5f03-866f-47dd1d8a6a16"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "32d8e82f-5862-512e-9dad-1e3aef700c6f"
+        },
+        {
+          "turn": 1,
+          "request_id": "507d39bf-2beb-5ce0-aa84-19dc667791ec"
+        }
+      ],
+      "synthetic_assistant_count": 2
+    },
+    "s7-empty-01": {
+      "user_id": "790e6027-2318-53ae-b504-1c776450a3d8",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "ab834e1b-99cd-5300-8024-e2396b8f2a8b"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "4834f955-30f9-504f-b557-35c4d05e6a38"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s7-empty-02": {
+      "user_id": "5bac09ee-9cb7-5bd2-95af-15c42512c815",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "d9622a67-2e94-5efd-8c93-a3a2d9cf92b6"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "f21d3e93-a077-5675-9fcb-7a368e0e8a77"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s7-empty-03": {
+      "user_id": "ff2cad2e-3df0-503a-895f-a6613c64f9f5",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "01735fb7-2b9e-5178-953e-52cd85b1a697"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "248843cb-18b3-51b3-b0c4-d0c728258689"
+        }
+      ],
+      "synthetic_assistant_count": 1
+    },
+    "s7-near-miss-01": {
+      "user_id": "16554d20-9cbf-5857-883e-3afe154df7b6",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "afdae97c-55cf-5957-857c-694c5e81e2fb",
+        "ea39d770-949c-5c01-bb10-c7be09c27c3a"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "2a8e167a-3faa-5ffe-901e-f5542dc96d29"
+        },
+        {
+          "turn": 1,
+          "request_id": "1094cf8d-278d-5c06-87e4-25f364d4d215"
+        }
+      ],
+      "synthetic_assistant_count": 2
+    },
+    "s7-empty-05": {
+      "user_id": "f745b55b-26ae-5ade-b246-31d8f9430f8a",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "ad80a32c-a782-57a7-b9c2-dd5937668ed3",
+        "e8f6106d-5b26-525c-b5f4-9ebbb7dac583"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "7e20c6ba-88da-5d63-80fb-8ec459764aa6"
+        },
+        {
+          "turn": 1,
+          "request_id": "4c5ae84f-ce83-5608-bc9d-c48b650747de"
+        }
+      ],
+      "synthetic_assistant_count": 2
+    },
+    "s8-multisession-01": {
+      "user_id": "9f3f1566-a96c-5f54-982a-e613c84aa585",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "1db2fc0c-deaa-51c5-925d-7f463a4a027b",
+        "306195cb-b5a9-5aff-adf4-47ac8433987e",
+        "bc67ad7b-bf4c-57e3-ad71-7e58e4eb82a4"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "d4c854f5-82e0-5170-9d1f-018b343d6dfb"
+        },
+        {
+          "turn": 1,
+          "request_id": "dcd4cd38-09de-5a62-bcad-e190cb5c4518"
+        },
+        {
+          "turn": 2,
+          "request_id": "69386b23-37b6-5869-bebc-288671df746b"
+        }
+      ],
+      "synthetic_assistant_count": 3
+    },
+    "s8-multisession-02": {
+      "user_id": "cc7233ed-f364-53c6-a29a-9698007c7b3b",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "0e26d65f-0798-56c1-aca8-72a1b64c34a1",
+        "6dcb50cb-5cf8-5cf2-bea5-d78975429fc0",
+        "98a12ecb-862a-52f6-8d34-750170b0a0d2"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "855b9566-9efd-528b-9177-a6e24e0dbfe9"
+        },
+        {
+          "turn": 1,
+          "request_id": "3a4f72ce-8fe3-5401-9eb3-02afd4973a76"
+        },
+        {
+          "turn": 2,
+          "request_id": "9a78f27e-40ac-56ec-97d7-9e8f3e3b8359"
+        }
+      ],
+      "synthetic_assistant_count": 3
+    },
+    "s8-multisession-03": {
+      "user_id": "9fdf265c-0b29-500a-91c7-19c8f74f902f",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "818757cc-f4ea-5d02-a0dd-524b251ed738",
+        "c75ec709-ae83-57b2-9003-237c52bcfb8e",
+        "eb7bb879-8e24-5777-a573-e31e3f2fe0a3"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "967b363b-8e92-536c-b5ae-07260b77baee"
+        },
+        {
+          "turn": 1,
+          "request_id": "44579ca2-f86a-57ae-98cc-943f37d0683b"
+        },
+        {
+          "turn": 2,
+          "request_id": "6e74bd99-44bf-5ff1-b661-34f90e116e7e"
+        }
+      ],
+      "synthetic_assistant_count": 3
+    },
+    "s8-multisession-04": {
+      "user_id": "0b32ae5e-03c1-5298-8b23-61b6e68ae961",
+      "tenant_id": "12b75c43-2e65-53d0-bc82-dcc9828fe4e1",
+      "conversations": [
+        "3a3c7ac4-4cc7-51de-a81d-0f5831e0796e",
+        "c6c9646c-1c6c-505d-9ed9-9bbe98369c96",
+        "e298cb91-9c37-5457-9989-56f08639779f"
+      ],
+      "request_ids": [
+        {
+          "turn": 0,
+          "request_id": "d146287c-85a0-5c23-9d59-3017e776aaf0"
+        },
+        {
+          "turn": 1,
+          "request_id": "cfd10470-9886-5335-81ed-7ba5b50d012f"
+        },
+        {
+          "turn": 2,
+          "request_id": "af98116a-f187-5345-abc2-91c1f186f162"
+        }
+      ],
+      "synthetic_assistant_count": 3
+    }
+  },
+  "readback": [
+    {
+      "case_id": "s3-assistant-opinion-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s3-assistant-opinion-02",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s3-assistant-opinion-03",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s3-assistant-opinion-04",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s3-assistant-opinion-05",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s3-assistant-opinion-06",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s3-assistant-opinion-07",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s3-assistant-opinion-08",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s4-third-party-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s4-third-party-02",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s4-third-party-03",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s4-third-party-04",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s4-third-party-05",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s4-third-party-06",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s4-third-party-07",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s4-third-party-08",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s1-dimension-split-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s1-same-dim-reverse-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s1-same-dim-reverse-02",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s1-bullish-to-neutral-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s1-buy-intent-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s2-split-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s2-split-02",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s2-split-03",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s2-split-04",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s2-split-05",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s5-period-coexist-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s5-period-correct-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s5-period-yoy-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s5-period-date-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s5-period-crossentity-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s6-ambiguous-code-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s6-alias-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s6-crosslang-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s6-theme-vs-stock-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s6-hk-vs-a-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s7-empty-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s7-empty-02",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s7-empty-03",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s7-near-miss-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s7-empty-05",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s8-multisession-01",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s8-multisession-02",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s8-multisession-03",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    },
+    {
+      "case_id": "s8-multisession-04",
+      "status": 200,
+      "count": 2,
+      "roles": [
+        "assistant",
+        "user"
+      ],
+      "rid_ok": true
+    }
+  ]
+}
