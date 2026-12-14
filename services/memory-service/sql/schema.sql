@@ -1,6 +1,8 @@
 -- Memory V3 建库脚本：全新建库只需要跑这一个文件。
 -- V2 遗留的七张表（mem_turns / memories / memory_pages / memory_page_events /
--- pending_jobs / dream_state / session_blocks）已废弃并从库中删除，这里只建 V3 的十张表。
+-- pending_jobs / dream_state / session_blocks）已废弃并从库中删除。
+-- V3 的 transcript_refs 也已删除：L1 只存在于 API Service 的 api_db.messages，
+-- 记忆库不保留任何会话索引副本。
 -- 安全可重复执行（全部 IF NOT EXISTS）。
 CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
@@ -9,24 +11,6 @@ CREATE TABLE IF NOT EXISTS memory_v3_schema_version (
   version integer PRIMARY KEY,
   applied_at timestamptz NOT NULL DEFAULT now()
 );
-
--- L1: references only. api_db.messages remains the sole transcript source of truth.
-CREATE TABLE IF NOT EXISTS transcript_refs (
-  request_id uuid PRIMARY KEY,
-  user_id text NOT NULL,
-  tenant_id text,
-  conversation_id text NOT NULL,
-  turn integer NOT NULL DEFAULT 0,
-  user_message_id uuid,
-  assistant_message_id uuid,
-  source_service text NOT NULL DEFAULT 'api-service',
-  source_version bigint,
-  content_hash text,
-  indexed_at timestamptz NOT NULL DEFAULT now(),
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS ix_transcript_refs_user_conv ON transcript_refs(user_id, conversation_id, turn DESC);
-CREATE INDEX IF NOT EXISTS ix_transcript_refs_tenant ON transcript_refs(tenant_id, user_id);
 
 -- L2: immutable memory versions. A correction inserts a new row and supersedes the previous row.
 CREATE TABLE IF NOT EXISTS memory_items_v3 (

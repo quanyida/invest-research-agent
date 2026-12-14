@@ -134,7 +134,6 @@ class MemoryStore:
         async with self._pool.acquire() as conn:
             async with conn.cursor() as cur:
                 for table, alias in (
-                    ("transcript_refs", "transcript_refs"),
                     ("memory_items_v3", "memory_items"),
                     ("memory_events_v3", "memory_events"),
                     ("knowledge_nodes_v3", "knowledge_nodes"),

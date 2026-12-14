@@ -33,10 +33,12 @@ def test_dreaming_parser_accepts_structured_output():
     assert parse_dreaming(json.dumps(payload)) == payload
 
 
-def test_v3_schema_keeps_l1_as_references_and_l2_append_only():
-    schema = (MEM_DIR / "sql" / "migrations" / "003_memory_v3.sql").read_text(encoding="utf-8")
-    assert "CREATE TABLE IF NOT EXISTS transcript_refs" in schema
-    assert "user_message_id uuid" in schema
+def test_schema_has_no_session_index_and_keeps_l2_append_only():
+    """建库脚本就是当前形状：L1 不落表，L2 追加式。"""
+    schema = (MEM_DIR / "sql" / "schema.sql").read_text(encoding="utf-8")
+    # L1 只在 API Service 的 messages 里，记忆库不保留任何会话索引副本
+    assert "CREATE TABLE IF NOT EXISTS transcript_refs" not in schema
+    assert "CREATE TABLE IF NOT EXISTS mem_turns" not in schema
     assert "CREATE TABLE IF NOT EXISTS memory_items_v3" in schema
     assert "UNIQUE(user_id, logical_key, version)" in schema
     assert "CREATE TABLE IF NOT EXISTS memory_events_v3" in schema

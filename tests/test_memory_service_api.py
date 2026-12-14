@@ -24,24 +24,19 @@ class FakeStore:
         return True
 
     async def stats(self) -> dict[str, int]:
-        return {"transcript_refs": 1, "memory_items_v3": 1}
+        return {"memory_items": 1}
 
 
 class FakeV3:
     def __init__(self) -> None:
-        self.refs: list[dict] = []
         self.jobs: list[dict] = []
-
-    async def add_transcript_ref(self, **kwargs):
-        self.refs.append(kwargs)
-        return {"ok": True}
 
     async def enqueue(self, **kwargs) -> int:
         self.jobs.append(dict(kwargs))
         return 1
 
     async def stats(self) -> dict[str, int]:
-        return {"memory_items_v3": 1}
+        return {"memory_items_active": 1}
 
 
 class FakeSettings:
@@ -62,7 +57,7 @@ def _client() -> tuple[TestClient, FakeV3]:
     return TestClient(mem_main.app), v3
 
 
-def test_turn_registers_reference_only():
+def test_turn_only_enqueues_extraction():
     client, v3 = _client()
     resp = client.post(
         "/turns",
@@ -72,23 +67,22 @@ def test_turn_registers_reference_only():
             "tenant_id": "t1",
             "conversation_id": "c1",
             "turn": 3,
-            # 旧调用方仍可能发文本，服务端不采用、不落库
+            # 旧调用方仍可能发文本与 message_ids，服务端一律不采用
             "user_text": "原文",
             "assistant_text": "回答",
+            "message_ids": ["00000000-0000-0000-0000-000000000001"],
         },
     )
     assert resp.status_code == 200
     body = resp.json()
-    assert body["l1_reference_written"] is True
     assert body["extraction_job_id"] == 1
-
-    ref = v3.refs[0]
-    assert ref["request_id"] == "req-1"
-    assert ref["tenant_id"] == "t1"
-    assert "user_text" not in ref and "assistant_text" not in ref
+    # 记忆库不再写任何会话索引
+    assert "l1_reference_written" not in body
 
     job = v3.jobs[0]
     assert job["job_type"] == "memory_extract"
+    assert job["idempotency_key"] == "extract-turn:req-1"
+    assert job["tenant_id"] == "t1"
     assert job["payload"] == {"request_id": "req-1"}
 
 
@@ -108,5 +102,6 @@ def test_health_reports_l1_reader_and_tables():
     assert body["model"] == "fake"
     assert body["dim"] == 8
     assert body["l1_reader_configured"] is True
-    assert "transcript_refs" in body["tables"]
-    assert body["memory_v3_stats"]["memory_items_v3"] == 1
+    assert "memory_items" in body["tables"]
+    assert "transcript_refs" not in body["tables"]
+    assert body["memory_v3_stats"]["memory_items_active"] == 1

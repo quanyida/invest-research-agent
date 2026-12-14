@@ -8,7 +8,7 @@
 
 | 层 | V3 实现 | 原则 |
 |---|---|---|
-| L1 | `transcript_refs` | API Service `api_db.messages` 是原文唯一真源；Memory DB 只保存 `request_id` / `message_id` 指针 |
+| L1 | 不落表 | API Service `api_db.messages` 是原文与轮次的唯一真源；记忆库不保存任何副本或指针，只按 `request_id` 回读 |
 | L2 | `memory_items_v3` + `memory_events_v3` | 原子记忆、来源证据、置信度、追加式版本和审计事件 |
 | L3 | `knowledge_nodes_v3`、`knowledge_documents_v3`、`knowledge_edges_v3`、`knowledge_evidence_v3` | Wiki 式主题页、文档版本、关系和证据链 |
 | L4 | `POST /v3/context` | 按当前 query / task_type / budget 动态选择少量 L2/L3，不全量注入 |

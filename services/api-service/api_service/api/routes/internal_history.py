@@ -313,3 +313,37 @@ def messages_search(payload: MessagesSearchIn, request: Request) -> dict[str, An
             }
         )
     return {"count": len(items), "items": items}
+
+
+@router.get("/conversations/{conversation_id}/stats")
+def conversation_stats(conversation_id: uuid.UUID, request: Request) -> dict[str, Any]:
+    """会话轮次与时间跨度。
+
+    记忆库不再保存任何会话索引（``transcript_refs`` 已删），轮次数只有这里
+    算得出来：一轮一条 user 消息，按 ``request_id`` 去重。
+    """
+    tenant_id, user_id = _scope(request)
+    with tenant_scope(tenant_id, user_id) as db:
+        row = db.execute(
+            text(
+                "select count(distinct request_id) filter (where role = 'user') as turn_count,"
+                "       count(*) as message_count,"
+                "       min(created_at) as first_message_at,"
+                "       max(created_at) as last_message_at"
+                "  from messages"
+                " where conversation_id = :conversation_id"
+                "   and role in ('user', 'assistant')"
+                "   and status in ('done', 'degraded')"
+            ),
+            {"conversation_id": conversation_id},
+        ).mappings().first()
+
+    if row is None:
+        return {"turn_count": 0, "message_count": 0,
+                "first_message_at": None, "last_message_at": None}
+    return {
+        "turn_count": int(row["turn_count"] or 0),
+        "message_count": int(row["message_count"] or 0),
+        "first_message_at": row["first_message_at"].isoformat() if row["first_message_at"] else None,
+        "last_message_at": row["last_message_at"].isoformat() if row["last_message_at"] else None,
+    }

@@ -70,6 +70,32 @@ async def _api_post(path: str, payload: dict[str, Any], user_id: str,
         return {"count": 0, "items": [], "error": f"原文回读失败: {exc}"}
 
 
+async def _api_get(path: str, params: dict[str, Any], user_id: str,
+                   tenant_id: str) -> dict[str, Any]:
+    """GET 版本，用于取会话统计这类轻量数字。"""
+    import httpx
+
+    base = str(_deps.get("api_url") or "")
+    token = str(_deps.get("api_token") or "")
+    if not base or not token:
+        return {"error": "原文回读未配置"}
+    try:
+        async with httpx.AsyncClient(base_url=base, timeout=20.0) as client:
+            resp = await client.get(
+                path, params=params,
+                headers={
+                    "x-internal-token": token,
+                    "x-user-id": user_id,
+                    "x-tenant-id": tenant_id,
+                },
+            )
+            resp.raise_for_status()
+            return resp.json()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("mcp 调 API %s 失败: %s", path, exc)
+        return {"error": f"取会话统计失败: {exc}"}
+
+
 def _headers(ctx: Context) -> dict[str, str]:
     return {str(k).lower(): str(v) for k, v in dict(ctx.headers or {}).items()}
 
@@ -358,6 +384,13 @@ def build_server() -> MCPServer:
             overview["knowledge_pages"] = await v3.list_knowledge_pages(
                 user_id=user_id, tenant_id=tenant_id, limit=20,
             )
+            # 轮次数不在记忆库：会话索引随 transcript_refs 一起删掉了，回 AGI 侧真源取。
+            stats = await _api_get(
+                f"/internal/v1/conversations/{conversation_id}/stats", {}, user_id, tenant_id,
+            )
+            if not stats.get("error"):
+                overview["turn_count"] = stats.get("turn_count")
+                overview["last_turn_at"] = stats.get("last_message_at")
             return overview
         except Exception as exc:  # noqa: BLE001
             logger.warning("mcp session_overview 失败: %s", exc)

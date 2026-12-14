@@ -1,5 +1,8 @@
 -- Memory V3: append-only evidence, knowledge representation, hybrid retrieval and durable dreaming.
 -- Apply after the existing v2 schema. Safe to run repeatedly.
+-- 注意：本文件里的 transcript_refs 建表语句已过时——该表在 006 中被删除，
+-- 新库直接用 sql/schema.sql（已不含此表）。服务启动时执行的也是 schema.sql，
+-- 本文件只在历史库按序重放时使用。
 CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 

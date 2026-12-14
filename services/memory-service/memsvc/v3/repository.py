@@ -23,7 +23,6 @@ class MemoryV3Repository:
         async with self.store._pool.acquire() as conn:
             async with conn.cursor(row_factory=dict_row) as cur:
                 await cur.execute("""SELECT
-                  (SELECT count(*) FROM transcript_refs) AS transcript_refs,
                   (SELECT count(*) FROM memory_items_v3 WHERE status='active') AS memories_active,
                   (SELECT count(*) FROM knowledge_nodes_v3) AS knowledge_nodes,
                   (SELECT count(*) FROM knowledge_documents_v3 WHERE is_current) AS knowledge_documents,
@@ -34,35 +33,14 @@ class MemoryV3Repository:
         return {k:int(v or 0) for k,v in dict(row or {}).items()}
 
     async def apply_schema(self) -> None:
+        # 启动时应用的是当前形状的建表脚本，而不是历史迁移 003——
+        # 003 里还留着已删除的 transcript_refs 建表语句，重放会把表建回来。
         from pathlib import Path
-        path = Path(__file__).resolve().parents[2] / "sql" / "migrations" / "003_memory_v3.sql"
+        path = Path(__file__).resolve().parents[2] / "sql" / "schema.sql"
         sql = path.read_text(encoding="utf-8")
         async with self.store._pool.acquire() as conn:
             async with conn.cursor() as cur:
                 await cur.execute(sql)
-
-    async def add_transcript_ref(self, *, request_id: str, user_id: str, tenant_id: str | None,
-                                 conversation_id: str, turn: int, message_ids: Sequence[str],
-                                 content_hash: str | None = None) -> dict[str, Any]:
-        ids = list(message_ids or [])
-        user_mid = ids[0] if ids else None
-        assistant_mid = ids[1] if len(ids) > 1 else None
-        async with self.store._pool.acquire() as conn:
-            async with conn.cursor(row_factory=dict_row) as cur:
-                await cur.execute("""INSERT INTO transcript_refs
-                  (request_id,user_id,tenant_id,conversation_id,turn,user_message_id,assistant_message_id,content_hash)
-                  VALUES(%(rid)s::uuid,%(uid)s,%(tid)s,%(cid)s,%(turn)s,%(um)s::uuid,%(am)s::uuid,%(hash)s)
-                  ON CONFLICT(request_id) DO UPDATE SET user_message_id=EXCLUDED.user_message_id,
-                  assistant_message_id=EXCLUDED.assistant_message_id,content_hash=EXCLUDED.content_hash,
-                  indexed_at=now() WHERE transcript_refs.user_id=EXCLUDED.user_id
-                    AND transcript_refs.tenant_id IS NOT DISTINCT FROM EXCLUDED.tenant_id
-                  RETURNING request_id""",
-                  {"rid":request_id,"uid":user_id,"tid":tenant_id,"cid":conversation_id,
-                   "turn":int(turn),"um":user_mid,"am":assistant_mid,"hash":content_hash})
-                row = await cur.fetchone()
-        if not row:
-            raise PermissionError("request_id 已属于其他用户或租户")
-        return dict(row)
 
     async def append_memory(self, *, event_key: str, user_id: str, tenant_id: str | None,
                             conversation_id: str | None, memory_type: str, subject: str,
@@ -257,7 +235,7 @@ class MemoryV3Repository:
             text=text[:budget].rsplit("\n",1)[0]+"…"
         return {"text":text,"chars":len(text),"budget":budget,"task_type":task_type,
                 "counts":{"profile":len(profiles),"knowledge":len(docs),"relevant_memories":len(hits)},
-                "provenance":"When source_request is present, resolve transcript_refs against API Service before quoting; L1 original messages remain authoritative."}
+                "provenance":"When source_request is present, resolve that request against API Service /internal/v1/messages/by-ids before quoting; L1 original messages remain authoritative."}
 
 
     async def claim_jobs(self, *, worker_id: str, limit: int = 4, lease_seconds: int = 180,
@@ -463,18 +441,13 @@ class MemoryV3Repository:
 
     async def conversation_overview(self, *, user_id: str, tenant_id: str | None,
                                     conversation_id: str) -> dict[str,Any]:
-        """会话集合事实：轮次数、讨论过的标的、最近一条结论。
+        """会话集合事实：讨论过的标的、最近一条结论。
 
-        全部来自 V3：轮次用 ``transcript_refs``，标的与结论用 ``memory_items_v3``。
-        不依赖已删除的 V2 表。
+        只读 ``memory_items_v3``。轮次数不在这里算——记忆库不再存任何会话索引，
+        轮次属于 API Service 的 ``messages``，由调用方按需去拿。
         """
         async with self.store._pool.acquire() as conn:
             async with conn.cursor(row_factory=dict_row) as cur:
-                await cur.execute("""SELECT count(*) AS turn_count, max(created_at) AS last_turn_at
-                  FROM transcript_refs
-                  WHERE user_id=%s AND conversation_id=%s AND tenant_id IS NOT DISTINCT FROM %s::text""",
-                  (user_id,conversation_id,tenant_id))
-                counts = dict(await cur.fetchone() or {})
                 await cur.execute("""SELECT subject, max(dimension) AS dimension, count(*) AS note_count
                   FROM memory_items_v3
                   WHERE user_id=%s AND conversation_id=%s AND status='active'
@@ -491,8 +464,6 @@ class MemoryV3Repository:
                   (user_id,conversation_id,tenant_id))
                 conclusion = await cur.fetchone()
         return {
-            "turn_count": int(counts.get("turn_count") or 0),
-            "last_turn_at": counts.get("last_turn_at"),
             "topics": subjects,
             "last_conclusion": dict(conclusion) if conclusion else None,
         }

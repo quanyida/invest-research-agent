@@ -190,10 +190,10 @@ app = FastAPI(title="Memory Service", version="0.3.0", lifespan=lifespan)
 
 
 class TurnIn(BaseModel):
-    """一轮对话的引用登记。
+    """一轮对话的抽取请求。
 
-    只存 message_id 引用，原文以 api_db.messages 为唯一真源。
-    ``user_text`` / ``assistant_text`` 仅为兼容旧调用方保留，服务端不再落库。
+    记忆库不再存任何会话索引，所以这里只需要 ``request_id`` 和一个租户。
+    其余字段留给旧调用方兼容，服务端不读取也不落库。
     """
 
     request_id: str = Field(..., min_length=1)
@@ -203,7 +203,6 @@ class TurnIn(BaseModel):
     assistant_text: str = ""
     turn: int = 0
     tenant_id: str | None = None
-    message_ids: list[str] = Field(default_factory=list)
 
 
 class MemoryV3In(BaseModel):
@@ -285,11 +284,12 @@ async def health() -> dict[str, Any]:
 
 @app.post("/turns")
 async def add_turn(payload: TurnIn) -> dict[str, Any]:
-    """登记一轮对话的引用，并排 L2 抽取。
+    """排一次 L2 抽取。记忆库不存会话索引。
 
-    这里只写 ``transcript_refs``（message_id + request_id）。原文不落记忆库，
-    抽取时按 request_id 从 API Service 回读。正文由服务端自己拉，
-    所以调用方即使还在发 ``user_text`` / ``assistant_text`` 也不会被采用。
+    原文和轮次都在 API Service。这里只拿 ``request_id`` 建幂等键（同一轮
+    重放不会重复抽取），作业运行时按 request_id 回读完整原文。
+    ``user_text`` / ``assistant_text`` / ``message_ids`` 是旧调用方的残留字段，
+    一律不采用。
     """
     v3 = _state.get("v3")
     if v3 is None:
@@ -297,14 +297,6 @@ async def add_turn(payload: TurnIn) -> dict[str, Any]:
     if not payload.tenant_id:
         raise HTTPException(status_code=422, detail="tenant_id 必填：缺失会导致跨租户串读")
 
-    await v3.add_transcript_ref(
-        request_id=payload.request_id,
-        user_id=payload.user_id,
-        tenant_id=payload.tenant_id,
-        conversation_id=payload.conversation_id,
-        turn=payload.turn,
-        message_ids=payload.message_ids,
-    )
     extraction_job_id = await v3.enqueue(
         job_type="memory_extract", idempotency_key=f"extract-turn:{payload.request_id}",
         user_id=payload.user_id, tenant_id=payload.tenant_id,
@@ -312,7 +304,6 @@ async def add_turn(payload: TurnIn) -> dict[str, Any]:
     )
     return {
         "request_id": payload.request_id,
-        "l1_reference_written": True,
         "extraction_job_id": extraction_job_id,
     }
 
