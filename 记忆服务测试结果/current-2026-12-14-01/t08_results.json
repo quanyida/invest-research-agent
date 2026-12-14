@@ -1,0 +1,89 @@
+{
+  "T08-原文缺失": {
+    "verdict": "通过",
+    "pre_failure": [
+      {
+        "type": "memory_extract",
+        "status": "pending",
+        "error": "API Service 未返回 request_id=a98180b7-4e21-54f6-9f9d-ed42d1ed2c6e 的完整原文"
+      },
+      {
+        "type": "turn_index",
+        "status": "pending",
+        "error": "API Service 未返回 request_id=a98180b7-4e21-54f6-9f9d-ed42d1ed2c6e 的原文"
+      }
+    ],
+    "recovery_seconds": 106.8,
+    "post_recovery": [
+      {
+        "type": "memory_extract",
+        "status": "done",
+        "error": null
+      },
+      {
+        "type": "turn_index",
+        "status": "done",
+        "error": null
+      }
+    ],
+    "turn_index_rows": 1
+  },
+  "T08-向量失败": {
+    "verdict": "通过",
+    "pre_failure": [
+      {
+        "type": "memory_extract",
+        "status": "pending",
+        "error": "embedding 重试耗尽: "
+      },
+      {
+        "type": "turn_index",
+        "status": "pending",
+        "error": "L1 turn embedding 失败，已保存关键词索引并安排作业重试"
+      }
+    ],
+    "keyword_index_saved_without_vector": true,
+    "recovery_seconds": 23.6,
+    "vector_backfilled": true
+  },
+  "T08-整理模型失败": {
+    "verdict": "通过",
+    "pre_failure": [
+      {
+        "status": "pending",
+        "error": "All connection attempts failed"
+      }
+    ],
+    "cursor_before_failure": 0,
+    "cursor_during_failure": 0,
+    "cursor_after_recovery": 1,
+    "cursor_unchanged_before": true,
+    "recovery_seconds": 600.5,
+    "cursor_advanced_after": true,
+    "note": "复验时作业失败与恢复证据齐全；原判定表达式误要求恢复后游标仍等于失败前值，属测试判据错误，已修正。",
+    "checks": {
+      "job_failed_with_llm_unreachable": true,
+      "cursor_unchanged_during_failure": true,
+      "cursor_advanced_after_recovery": true
+    }
+  },
+  "T08-游标提交中断": {
+    "verdict": "通过",
+    "pre_failure": [
+      {
+        "status": "done",
+        "error": ""
+      }
+    ],
+    "page_published_before_cursor": true,
+    "recovery_seconds": 2.9,
+    "pages_before": 1,
+    "pages_after": 1,
+    "document_batches": [
+      {
+        "source_batch_key": "dream:e9a517dc-dd28-5891-8f43-8bc02a6c34d6:3:3",
+        "n": 1
+      }
+    ]
+  }
+}

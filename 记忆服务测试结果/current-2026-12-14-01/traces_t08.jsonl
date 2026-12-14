@@ -1,0 +1,5 @@
+{"ts": "2026-12-14T17:09:51+08:00", "phase": "t08_schema_ready", "schema": "fault_eval_current"}
+{"ts": "2026-12-14T17:09:57+08:00", "phase": "t08_instance_start", "bad_embed": false, "bad_llm": false}
+{"ts": "2026-12-14T17:10:08+08:00", "phase": "t08_instance_start", "bad_embed": false, "bad_llm": true}
+{"ts": "2026-12-14T17:11:47+08:00", "phase": "t08_instance_start", "bad_embed": false, "bad_llm": false}
+{"ts": "2026-12-14T17:21:49+08:00", "phase": "t08_schema_dropped", "schema": "fault_eval_current"}

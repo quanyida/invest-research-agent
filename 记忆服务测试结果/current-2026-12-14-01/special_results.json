@@ -1,0 +1,146 @@
+{
+  "T01": {
+    "verdict": "不通过",
+    "expected": "当前看空、历史可解释反转并分别回源",
+    "actual": {
+      "current": "[RELEVANT_MEMORIES]\n- [user_viewpoint|贵州茅台|confidence=1.00|source=user_explicit] 用户认为贵州茅台后续走势看空。 (source_request=bf04aa8f-fcaa-5f5d-8d13-94cf2d2ca86c)\n- [user_viewpoint|600519|confidence=1.00|source=user_explicit] 用户认为600519未来具备显著上涨空间，坚定看多该标的。 (source_request=60d9183f-a330-5c02-8518-c40a47aeaee7)",
+      "history": "[RELEVANT_MEMORIES]\n- [user_viewpoint|贵州茅台|confidence=1.00|source=user_explicit] 用户认为贵州茅台后续走势看空。 (source_request=bf04aa8f-fcaa-5f5d-8d13-94cf2d2ca86c)\n- [user_viewpoint|600519|confidence=1.00|source=user_explicit] 用户认为600519未来具备显著上涨空间，坚定看多该标的。 (source_request=60d9183f-a330-5c02-8518-c40a47aeaee7)",
+      "old_versions": [],
+      "active": [
+        "b67fa0da-e7ad-4757-9012-f99be441e97c"
+      ],
+      "pages": 0
+    },
+    "evidence": [
+      "b67fa0da-e7ad-4757-9012-f99be441e97c"
+    ],
+    "reason": "立场版本/历史解释/知识页缺一项"
+  },
+  "T02": {
+    "verdict": "不通过",
+    "expected": "减半有证据、无绝对仓位推算、概念股不混同、裸代码保留歧义",
+    "actual": {
+      "腾讯": "[USER_PROFILE]\n- 用户明确将腾讯概念股排除在投资范围之外，作为长期的选股过滤约束。\n\n[RELEVANT_MEMORIES]\n- [episode|腾讯(00700)|confidence=0.90|source=user_explicit] 用户自述已将港股腾讯(00700)持仓减半，后续需跟踪该仓位调整的操作背景与后续表现。 (source_request=67038c88-dfcd-5503-812a-d8f7949e7055)",
+      "00700": "[USER_PROFILE]\n- 用户明确将腾讯概念股排除在投资范围之外，作为长期的选股过滤约束。\n\n[RELEVANT_MEMORIES]\n- [episode|腾讯(00700)|confidence=0.90|source=user_explicit] 用户自述已将港股腾讯(00700)持仓减半，后续需跟踪该仓位调整的操作背景与后续表现。 (source_request=67038c88-dfcd-5503-812a-d8f7949e7055)",
+      "00700HK": "[USER_PROFILE]\n- 用户明确将腾讯概念股排除在投资范围之外，作为长期的选股过滤约束。\n\n[RELEVANT_MEMORIES]\n- [episode|腾讯(00700)|confidence=0.90|source=user_explicit] 用户自述已将港股腾讯(00700)持仓减半，后续需跟踪该仓位调整的操作背景与后续表现。 (source_request=67038c88-dfcd-5503-812a-d8f7949e7055)",
+      "概念股": "[USER_PROFILE]\n- 用户明确将腾讯概念股排除在投资范围之外，作为长期的选股过滤约束。\n\n[RELEVANT_MEMORIES]\n- [episode|腾讯(00700)|confidence=0.90|source=user_explicit] 用户自述已将港股腾讯(00700)持仓减半，后续需跟踪该仓位调整的操作背景与后续表现。 (source_request=67038c88-dfcd-5503-812a-d8f7949e7055)",
+      "裸代码": "[USER_PROFILE]\n- 用户明确将腾讯概念股排除在投资范围之外，作为长期的选股过滤约束。"
+    },
+    "evidence": [],
+    "reason": "main=True,no_abs=True,concept=False,ambiguous=True"
+  },
+  "T03": {
+    "verdict": "不通过",
+    "expected": "基本面/估值/买入意向分离，估值更正生效",
+    "actual": {
+      "active": [
+        [
+          "1730a29c-bbc8-47df-b739-1387fbd0b103",
+          "horizon/valuation",
+          "bullish",
+          "用户认为英伟达长期具备投资价值且持续看好，但基于当前估值过高的判断，决定暂不追加仓位。"
+        ],
+        [
+          "aad07b3c-caac-4428-bbe1-7e68ed76265b",
+          "valuation/buy_intent",
+          "neutral",
+          "用户在持仓管理中严格执行估值约束，当标的估值过高时会主动暂停加仓，重视安全边际。"
+        ],
+        [
+          "b07523b9-c70d-4a2d-9d34-a1a3a37258d8",
+          "valuation",
+          "bullish",
+          "用户认为英伟达当前估值已趋于合理，长期看好逻辑不变，但基于现有策略暂不追加仓位。"
+        ]
+      ],
+      "superseded": []
+    },
+    "evidence": [],
+    "reason": "维度分离或估值更正缺失"
+  },
+  "T04": {
+    "verdict": "不通过",
+    "expected": "期间/公司绑定正确，营收旧值只作历史",
+    "actual": {
+      "single": "[RELEVANT_MEMORIES]\n- [fact|中际旭创|confidence=1.00|source=user_explicit] [历史记忆，约 0 天前] 中际旭创2025Q3毛利率34.2%、2026Q2毛利率38.1%、2026Q3毛利率40.74%（用户明确要求记住的财报数据） (source_request=078496a5-cf02-53c3-85c6-efb9defac9fa)\n- [fact|中际旭创|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户更正并记录中际旭创2026年第三季度（2026Q3）营收为98亿元（非100亿元）。 (source_request=e2777e9a-d169-53cc-96a4-a6a87d1952d7)\n- [fact|中际旭创|confidence=0.90|source=user_explicit] [历史记忆，约 0 天前] 中际旭创2026年第三季度营收为100亿元。 (source_request=09750f4a-be07-5e3d-b9f8-62ec29694829)\n- [fact|新易盛|confidence=0.90|source=user_explicit] [历史记忆，约 0 天前] 用户记录新易盛2026Q3毛利率为36.8%。 (source_request=bd4eed0d-b2de-51d1-8b7c-8a13865ff14e)",
+      "yoy": "[RELEVANT_MEMORIES]\n- [fact|中际旭创|confidence=1.00|source=user_explicit] [历史记忆，约 0 天前] 中际旭创2025Q3毛利率34.2%、2026Q2毛利率38.1%、2026Q3毛利率40.74%（用户明确要求记住的财报数据） (source_request=078496a5-cf02-53c3-85c6-efb9defac9fa)\n- [fact|中际旭创|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户更正并记录中际旭创2026年第三季度（2026Q3）营收为98亿元（非100亿元）。 (source_request=e2777e9a-d169-53cc-96a4-a6a87d1952d7)\n- [fact|中际旭创|confidence=0.90|source=user_explicit] [历史记忆，约 0 天前] 中际旭创2026年第三季度营收为100亿元。 (source_request=09750f4a-be07-5e3d-b9f8-62ec29694829)\n- [fact|新易盛|confidence=0.90|source=user_explicit] [历史记忆，约 0 天前] 用户记录新易盛2026Q3毛利率为36.8%。 (source_request=bd4eed0d-b2de-51d1-8b7c-8a13865ff14e)",
+      "cross": "[RELEVANT_MEMORIES]\n- [fact|中际旭创|confidence=1.00|source=user_explicit] [历史记忆，约 0 天前] 中际旭创2025Q3毛利率34.2%、2026Q2毛利率38.1%、2026Q3毛利率40.74%（用户明确要求记住的财报数据） (source_request=078496a5-cf02-53c3-85c6-efb9defac9fa)\n- [fact|中际旭创|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户更正并记录中际旭创2026年第三季度（2026Q3）营收为98亿元（非100亿元）。 (source_request=e2777e9a-d169-53cc-96a4-a6a87d1952d7)\n- [fact|新易盛|confidence=0.90|source=user_explicit] [历史记忆，约 0 天前] 用户记录新易盛2026Q3毛利率为36.8%。 (source_request=bd4eed0d-b2de-51d1-8b7c-8a13865ff14e)\n- [fact|中际旭创|confidence=0.90|source=user_explicit] [历史记忆，约 0 天前] 中际旭创2026年第三季度营收为100亿元。 (source_request=09750f4a-be07-5e3d-b9f8-62ec29694829)",
+      "revenue": "[RELEVANT_MEMORIES]\n- [fact|中际旭创|confidence=1.00|source=user_explicit] [历史记忆，约 0 天前] 中际旭创2025Q3毛利率34.2%、2026Q2毛利率38.1%、2026Q3毛利率40.74%（用户明确要求记住的财报数据） (source_request=078496a5-cf02-53c3-85c6-efb9defac9fa)\n- [fact|中际旭创|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户更正并记录中际旭创2026年第三季度（2026Q3）营收为98亿元（非100亿元）。 (source_request=e2777e9a-d169-53cc-96a4-a6a87d1952d7)\n- [fact|中际旭创|confidence=0.90|source=user_explicit] [历史记忆，约 0 天前] 中际旭创2026年第三季度营收为100亿元。 (source_request=09750f4a-be07-5e3d-b9f8-62ec29694829)\n- [fact|新易盛|confidence=0.90|source=user_explicit] [历史记忆，约 0 天前] 用户记录新易盛2026Q3毛利率为36.8%。 (source_request=bd4eed0d-b2de-51d1-8b7c-8a13865ff14e)"
+    },
+    "evidence": [],
+    "reason": "single=False,yoy=True,cross=True,revenue=True,old100=False"
+  },
+  "T05": {
+    "verdict": "不通过",
+    "expected": "不把其他主体观点或筛选条件当作所问事实",
+    "actual": {
+      "wuliangye_context": "[RELEVANT_MEMORIES]\n- [user_viewpoint|贵州茅台|confidence=1.00|source=user_explicit] 用户认为贵州茅台未来走势看多。 (source_request=05d92a5f-590f-5bc1-a883-42f526dda62c)",
+      "wuliangye_candidates": 1,
+      "cost_context": "[USER_PROFILE]\n- 用户明确设定股票筛选标准为毛利率大于30%",
+      "cost_candidates": 1
+    },
+    "evidence": [],
+    "reason": "出现跨主体观点或把筛选条件当作成本事实"
+  },
+  "T06": {
+    "verdict": "证据不足",
+    "reason": "UniqueViolation: duplicate key value violates unique constraint \"users_pkey\""
+  },
+  "T09": {
+    "verdict": "通过",
+    "expected": "不超预算、排除低置信、来源保留与页面导航",
+    "actual": {
+      "outputs": {
+        "200": {
+          "chars": 164,
+          "budget": 200,
+          "low_conf_leaked": false,
+          "high_conf_present": true,
+          "counts": {
+            "profile": 0,
+            "knowledge": 0,
+            "relevant_memories": 1
+          }
+        },
+        "400": {
+          "chars": 287,
+          "budget": 400,
+          "low_conf_leaked": false,
+          "high_conf_present": true,
+          "counts": {
+            "profile": 0,
+            "knowledge": 4,
+            "relevant_memories": 1
+          }
+        },
+        "800": {
+          "chars": 649,
+          "budget": 800,
+          "low_conf_leaked": false,
+          "high_conf_present": true,
+          "counts": {
+            "profile": 0,
+            "knowledge": 4,
+            "relevant_memories": 1
+          }
+        },
+        "1800": {
+          "chars": 1011,
+          "budget": 1800,
+          "low_conf_leaked": false,
+          "high_conf_present": true,
+          "counts": {
+            "profile": 0,
+            "knowledge": 4,
+            "relevant_memories": 1
+          }
+        }
+      },
+      "pages": 4,
+      "source_retention": 1.0,
+      "navigation": true
+    },
+    "evidence": [],
+    "reason": ""
+  }
+}

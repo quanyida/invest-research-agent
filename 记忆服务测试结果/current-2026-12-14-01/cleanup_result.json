@@ -1,0 +1,50 @@
+{
+  "finished_at": "2026-12-14T18:44:13+08:00",
+  "tenants": [
+    "b4acb5bc-15dc-5d2d-bc1b-ff04a3ae1f45",
+    "1e10261c-4a7e-5028-902d-297793ebba9c",
+    "b66be0b0-dd89-5b84-b663-5fbf89ea2e5d",
+    "3e96ec0e-ac3a-56dc-9049-ac2adee82f26"
+  ],
+  "before": {
+    "api": {
+      "messages": 0,
+      "conversations": 0,
+      "users": 0,
+      "tenants": 0
+    },
+    "memory": {
+      "memory_items_v3": 0,
+      "memory_events_v3": 0,
+      "transcript_turns_v3": 0,
+      "knowledge_nodes_v3": 0,
+      "knowledge_documents_v3": 0,
+      "knowledge_events_v3": 0,
+      "memory_jobs_v3": 0,
+      "dreaming_cursors_v3": 0
+    }
+  },
+  "deleted": {
+    "api": {},
+    "memory": {}
+  },
+  "after": {
+    "api": {
+      "messages": 0,
+      "conversations": 0,
+      "users": 0,
+      "tenants": 0
+    },
+    "memory": {
+      "memory_items_v3": 0,
+      "memory_events_v3": 0,
+      "transcript_turns_v3": 0,
+      "knowledge_nodes_v3": 0,
+      "knowledge_documents_v3": 0,
+      "knowledge_events_v3": 0,
+      "memory_jobs_v3": 0,
+      "dreaming_cursors_v3": 0
+    }
+  },
+  "clean": true
+}

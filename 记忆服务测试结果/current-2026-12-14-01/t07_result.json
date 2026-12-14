@@ -1,0 +1,65 @@
+{
+  "test": "T07",
+  "verdict": "通过",
+  "note": "观察进程未留下结果文件；依据隔离用户数据库事件/作业/游标时间线重建。无手动入队。",
+  "tenant": "b66be0b0-dd89-5b84-b663-5fbf89ea2e5d",
+  "user": "095b07a3-9d2e-55bb-82f6-7a58411bc409",
+  "last_event_id": 25,
+  "last_event_at": "2026-12-14 16:35:48.890888+08:00",
+  "first_auto_job_at": "2026-12-14 17:07:44.042225+08:00",
+  "first_job_elapsed": 1915,
+  "quiet_seconds": 1800,
+  "scan_seconds": 300,
+  "batch_size": 2,
+  "jobs": [
+    {
+      "id": 592,
+      "status": "done",
+      "idempotency_key": "dream-quiet:b66be0b0-dd89-5b84-b663-5fbf89ea2e5d:095b07a3-9d2e-55bb-82f6-7a58411bc409:21:25",
+      "payload": {
+        "mode": "quiet",
+        "user_id": "095b07a3-9d2e-55bb-82f6-7a58411bc409",
+        "through_event_id": 25
+      },
+      "created_at": "2026-12-14 17:07:44.042225+08:00",
+      "updated_at": "2026-12-14 17:07:50.076070+08:00"
+    },
+    {
+      "id": 593,
+      "status": "done",
+      "idempotency_key": "dream-quiet:b66be0b0-dd89-5b84-b663-5fbf89ea2e5d:095b07a3-9d2e-55bb-82f6-7a58411bc409:23:25",
+      "payload": {
+        "mode": "quiet",
+        "user_id": "095b07a3-9d2e-55bb-82f6-7a58411bc409",
+        "through_event_id": 25
+      },
+      "created_at": "2026-12-14 17:12:45.087365+08:00",
+      "updated_at": "2026-12-14 17:12:54.974386+08:00"
+    },
+    {
+      "id": 599,
+      "status": "done",
+      "idempotency_key": "dream-quiet:b66be0b0-dd89-5b84-b663-5fbf89ea2e5d:095b07a3-9d2e-55bb-82f6-7a58411bc409:25:25",
+      "payload": {
+        "mode": "quiet",
+        "user_id": "095b07a3-9d2e-55bb-82f6-7a58411bc409",
+        "through_event_id": 25
+      },
+      "created_at": "2026-12-14 17:17:45.478793+08:00",
+      "updated_at": "2026-12-14 17:17:55.947270+08:00"
+    }
+  ],
+  "cursor": [
+    {
+      "last_event_id": 25,
+      "last_success_at": "2026-12-14 17:17:55.923795+08:00",
+      "status": "idle"
+    }
+  ],
+  "checks": {
+    "quiet_window_no_auto": true,
+    "enqueue_within_scan_cycle": true,
+    "cursor_at_last_event": true,
+    "three_batches_2_2_1": true
+  }
+}

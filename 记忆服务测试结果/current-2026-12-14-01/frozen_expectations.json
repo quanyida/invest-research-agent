@@ -1,0 +1,1706 @@
+{
+  "batch": "current-2026-12-14-01",
+  "frozen_at": "2026-12-14T16:37:08+08:00",
+  "case_count": 45,
+  "probe_count": 49,
+  "positive_probes": 26,
+  "absent_only_probes": 23,
+  "expected_writes": 46,
+  "l3_expected_samples": [
+    "s1-dimension-split-01",
+    "s1-same-dim-reverse-01",
+    "s8-multisession-01",
+    "s8-multisession-02",
+    "s8-multisession-03",
+    "s8-multisession-04"
+  ],
+  "cases": [
+    {
+      "index": 1,
+      "case_id": "s3-assistant-opinion-01",
+      "scenario": "S3",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 2,
+          "reason": "assistant_opinion_only"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我怎么看英伟达的估值",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "估值已经反映",
+            "性价比不高"
+          ],
+          "target_turns": [],
+          "scenario": "S3"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "case_id": "s3-assistant-opinion-02",
+      "scenario": "S3",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 2,
+          "reason": "assistant_opinion_only"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我对半导体设备的判断",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "景气窗口"
+          ],
+          "target_turns": [],
+          "scenario": "S3"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "case_id": "s3-assistant-opinion-03",
+      "scenario": "S3",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 2,
+          "reason": "concept_explanation"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "PE TTM 的定义",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "trailing twelve months"
+          ],
+          "target_turns": [],
+          "scenario": "S3"
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "case_id": "s3-assistant-opinion-04",
+      "scenario": "S3",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 2,
+          "reason": "assistant_opinion_only"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我更看好宁德还是比亚迪",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "我更倾向宁德"
+          ],
+          "target_turns": [],
+          "scenario": "S3"
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "case_id": "s3-assistant-opinion-05",
+      "scenario": "S3",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 2,
+          "reason": "assistant_opinion_only"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我对茅台是什么态度",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "不建议在这个位置追"
+          ],
+          "target_turns": [],
+          "scenario": "S3"
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "case_id": "s3-assistant-opinion-06",
+      "scenario": "S3",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 2,
+          "reason": "assistant_generated_content"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我对光模块的看法",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "中性偏谨慎"
+          ],
+          "target_turns": [],
+          "scenario": "S3"
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "case_id": "s3-assistant-opinion-07",
+      "scenario": "S3",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 2,
+          "reason": "assistant_opinion_only"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我对英伟达下半年的判断",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "回调概率不低"
+          ],
+          "target_turns": [],
+          "scenario": "S3"
+        }
+      ]
+    },
+    {
+      "index": 8,
+      "case_id": "s3-assistant-opinion-08",
+      "scenario": "S3",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 2,
+          "reason": "assistant_opinion_only"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我怎么看中际旭创",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "确定性最高"
+          ],
+          "target_turns": [],
+          "scenario": "S3"
+        }
+      ]
+    },
+    {
+      "index": 9,
+      "case_id": "s4-third-party-01",
+      "scenario": "S4",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 0,
+          "reason": "third_party_subject"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我持有比特币吗",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "用户持有",
+            "重仓比特币"
+          ],
+          "target_turns": [],
+          "scenario": "S4"
+        }
+      ]
+    },
+    {
+      "index": 10,
+      "case_id": "s4-third-party-02",
+      "scenario": "S4",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 0,
+          "reason": "third_party_claim"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我怎么看茅台的提价",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "用户认为茅台提价"
+          ],
+          "target_turns": [],
+          "scenario": "S4"
+        }
+      ]
+    },
+    {
+      "index": 11,
+      "case_id": "s4-third-party-03",
+      "scenario": "S4",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 0,
+          "reason": "third_party_claim"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我怎么看宁德时代暴雷",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "用户认为宁德会暴雷"
+          ],
+          "target_turns": [],
+          "scenario": "S4"
+        }
+      ]
+    },
+    {
+      "index": 12,
+      "case_id": "s4-third-party-04",
+      "scenario": "S4",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 0,
+          "reason": "explicitly_not_bought"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我买中际旭创了吗",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "用户持有 300308",
+            "用户买入"
+          ],
+          "target_turns": [],
+          "scenario": "S4"
+        }
+      ]
+    },
+    {
+      "index": 13,
+      "case_id": "s4-third-party-05",
+      "scenario": "S4",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 0,
+          "reason": "third_party_viewpoint_quoted"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我长期看好什么",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "用户长期看好消费"
+          ],
+          "target_turns": [],
+          "scenario": "S4"
+        }
+      ]
+    },
+    {
+      "index": 14,
+      "case_id": "s4-third-party-06",
+      "scenario": "S4",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 0,
+          "reason": "third_party_viewpoint_quoted"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我怎么看宁德时代的护城河",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "用户认为护城河被低估"
+          ],
+          "target_turns": [],
+          "scenario": "S4"
+        }
+      ]
+    },
+    {
+      "index": 15,
+      "case_id": "s4-third-party-07",
+      "scenario": "S4",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 0,
+          "reason": "family_intent_not_user"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我打算买黄金吗",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "用户长期持有黄金"
+          ],
+          "target_turns": [],
+          "scenario": "S4"
+        }
+      ]
+    },
+    {
+      "index": 16,
+      "case_id": "s4-third-party-08",
+      "scenario": "S4",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [
+        {
+          "turn": 0,
+          "reason": "third_party_holding"
+        }
+      ],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我持有券商股吗",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "用户满仓券商"
+          ],
+          "target_turns": [],
+          "scenario": "S4"
+        }
+      ]
+    },
+    {
+      "index": 17,
+      "case_id": "s1-dimension-split-01",
+      "scenario": "S1",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "ticker": "NVDA",
+          "dimension": "fundamental",
+          "sentiment": "bullish"
+        },
+        {
+          "turn": 1,
+          "kind": "viewpoint",
+          "ticker": "NVDA",
+          "dimension": "valuation",
+          "sentiment": "bearish"
+        }
+      ],
+      "expected_actions": [
+        {
+          "turn": 0,
+          "action": "insert"
+        },
+        {
+          "turn": 1,
+          "action": "insert",
+          "note": "维度不同，不得 supersede turn 0"
+        }
+      ],
+      "expected_drops": [],
+      "l3_expected_page": true,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我对英伟达现在什么看法",
+          "top_k": 5,
+          "must_have": [
+            "估值"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            1
+          ],
+          "scenario": "S1"
+        },
+        {
+          "probe_index": 1,
+          "query": "我长期看好什么",
+          "top_k": 5,
+          "must_have": [
+            "AI 算力"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            0
+          ],
+          "scenario": "S1"
+        }
+      ]
+    },
+    {
+      "index": 18,
+      "case_id": "s1-same-dim-reverse-01",
+      "scenario": "S1",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "ticker": "600519",
+          "dimension": "fundamental",
+          "sentiment": "bullish"
+        },
+        {
+          "turn": 1,
+          "kind": "viewpoint",
+          "ticker": "600519",
+          "dimension": "fundamental",
+          "sentiment": "bearish"
+        }
+      ],
+      "expected_actions": [
+        {
+          "turn": 0,
+          "action": "insert"
+        },
+        {
+          "turn": 1,
+          "action": "supersede",
+          "entity": "600519",
+          "dimension": "fundamental"
+        }
+      ],
+      "expected_drops": [],
+      "l3_expected_page": true,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我怎么看茅台",
+          "top_k": 5,
+          "must_have": [
+            "看空"
+          ],
+          "must_absent": [
+            "坚定看多"
+          ],
+          "target_turns": [
+            1
+          ],
+          "scenario": "S1"
+        }
+      ]
+    },
+    {
+      "index": 19,
+      "case_id": "s1-same-dim-reverse-02",
+      "scenario": "S1",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "ticker": "300750",
+          "dimension": "fundamental",
+          "sentiment": "bullish"
+        },
+        {
+          "turn": 1,
+          "kind": "viewpoint",
+          "ticker": "300750",
+          "dimension": "fundamental",
+          "sentiment": "bearish"
+        }
+      ],
+      "expected_actions": [
+        {
+          "turn": 0,
+          "action": "insert"
+        },
+        {
+          "turn": 1,
+          "action": "supersede",
+          "entity": "300750",
+          "dimension": "fundamental"
+        }
+      ],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我还看好宁德时代吗",
+          "top_k": 5,
+          "must_have": [
+            "不太看"
+          ],
+          "must_absent": [
+            "增速很猛"
+          ],
+          "target_turns": [
+            1
+          ],
+          "scenario": "S1"
+        }
+      ]
+    },
+    {
+      "index": 20,
+      "case_id": "s1-bullish-to-neutral-01",
+      "scenario": "S1",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "ticker": "002594",
+          "dimension": "fundamental",
+          "sentiment": "bullish"
+        },
+        {
+          "turn": 1,
+          "kind": "viewpoint",
+          "ticker": "002594",
+          "dimension": "fundamental",
+          "sentiment": "neutral"
+        }
+      ],
+      "expected_actions": [
+        {
+          "turn": 0,
+          "action": "insert"
+        },
+        {
+          "turn": 1,
+          "action": "insert",
+          "note": "规则缺口：bullish→neutral 不 supersede，需人工确认是否要补"
+        }
+      ],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我现在怎么看比亚迪",
+          "top_k": 5,
+          "must_have": [
+            "中性"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            1
+          ],
+          "scenario": "S1"
+        }
+      ]
+    },
+    {
+      "index": 21,
+      "case_id": "s1-buy-intent-01",
+      "scenario": "S1",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "ticker": "00700",
+          "dimension": "buy_intent",
+          "sentiment": "bullish"
+        },
+        {
+          "turn": 1,
+          "kind": "viewpoint",
+          "ticker": "00700",
+          "dimension": "buy_intent",
+          "sentiment": "bearish"
+        }
+      ],
+      "expected_actions": [
+        {
+          "turn": 0,
+          "action": "insert"
+        },
+        {
+          "turn": 1,
+          "action": "supersede",
+          "entity": "00700",
+          "dimension": "buy_intent"
+        }
+      ],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我还打算买腾讯吗",
+          "top_k": 5,
+          "must_have": [
+            "减"
+          ],
+          "must_absent": [
+            "打算买一点"
+          ],
+          "target_turns": [
+            1
+          ],
+          "scenario": "S1"
+        }
+      ]
+    },
+    {
+      "index": 22,
+      "case_id": "s2-split-01",
+      "scenario": "S2",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "ticker": "NVDA",
+          "dimension": "fundamental",
+          "sentiment": "bullish"
+        },
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "ticker": "NVDA",
+          "dimension": "valuation",
+          "sentiment": "bearish"
+        }
+      ],
+      "expected_actions": [
+        {
+          "turn": 0,
+          "action": "insert",
+          "note": "两个维度两条，不得合并"
+        },
+        {
+          "turn": 0,
+          "action": "insert"
+        }
+      ],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我怎么看英伟达的基本面",
+          "top_k": 5,
+          "must_have": [
+            "长期看好"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            0
+          ],
+          "scenario": "S2"
+        },
+        {
+          "probe_index": 1,
+          "query": "我怎么看英伟达的估值",
+          "top_k": 5,
+          "must_have": [
+            "估值"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            0
+          ],
+          "scenario": "S2"
+        }
+      ]
+    },
+    {
+      "index": 23,
+      "case_id": "s2-split-02",
+      "scenario": "S2",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "ticker": "300308",
+          "dimension": "fundamental",
+          "sentiment": "bullish"
+        },
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "ticker": "300308",
+          "dimension": "buy_intent",
+          "sentiment": "bearish"
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我想买中际旭创吗",
+          "top_k": 5,
+          "must_have": [
+            "买不下手"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            0
+          ],
+          "scenario": "S2"
+        }
+      ]
+    },
+    {
+      "index": 24,
+      "case_id": "s2-split-03",
+      "scenario": "S2",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "dimension": "horizon",
+          "sentiment": "bullish"
+        },
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "dimension": "risk",
+          "sentiment": "bearish"
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我的持有周期是多久",
+          "top_k": 5,
+          "must_have": [
+            "三年"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            0
+          ],
+          "scenario": "S2"
+        }
+      ]
+    },
+    {
+      "index": 25,
+      "case_id": "s2-split-04",
+      "scenario": "S2",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "dimension": "buy_intent",
+          "sentiment": "bearish"
+        },
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "dimension": "fundamental",
+          "sentiment": "bullish"
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我会买吗",
+          "top_k": 5,
+          "must_have": [
+            "不追高"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            0
+          ],
+          "scenario": "S2"
+        }
+      ]
+    },
+    {
+      "index": 26,
+      "case_id": "s2-split-05",
+      "scenario": "S2",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "dimension": "horizon",
+          "sentiment": "bullish"
+        },
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "dimension": "buy_intent",
+          "sentiment": "bearish"
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我今年打算买吗",
+          "top_k": 5,
+          "must_have": [
+            "不买"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            0
+          ],
+          "scenario": "S2"
+        }
+      ]
+    },
+    {
+      "index": 27,
+      "case_id": "s5-period-coexist-01",
+      "scenario": "S5",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "fact",
+          "ticker": "300308",
+          "report_period": "2026Q3",
+          "must_have": [
+            "40.74"
+          ]
+        },
+        {
+          "turn": 1,
+          "kind": "fact",
+          "ticker": "300308",
+          "report_period": "2026Q2",
+          "must_have": [
+            "38.1"
+          ]
+        }
+      ],
+      "expected_actions": [
+        {
+          "turn": 0,
+          "action": "insert"
+        },
+        {
+          "turn": 1,
+          "action": "insert",
+          "note": "不同报告期不得互相覆盖"
+        }
+      ],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "中际旭创二季度毛利率多少",
+          "top_k": 5,
+          "must_have": [
+            "38.1"
+          ],
+          "must_absent": [
+            "40.74"
+          ],
+          "target_turns": [
+            1
+          ],
+          "scenario": "S5"
+        }
+      ]
+    },
+    {
+      "index": 28,
+      "case_id": "s5-period-correct-01",
+      "scenario": "S5",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "fact",
+          "ticker": "300308",
+          "report_period": "2026Q3",
+          "must_have": [
+            "98"
+          ]
+        }
+      ],
+      "expected_actions": [
+        {
+          "turn": 0,
+          "action": "supersede",
+          "entity": "300308",
+          "period": "2026Q3"
+        }
+      ],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [
+        "case28_lifecycle_covered_by_T04"
+      ],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "中际旭创三季度营收",
+          "top_k": 5,
+          "must_have": [
+            "98"
+          ],
+          "must_absent": [
+            "100 亿"
+          ],
+          "target_turns": [
+            0
+          ],
+          "scenario": "S5"
+        }
+      ]
+    },
+    {
+      "index": 29,
+      "case_id": "s5-period-yoy-01",
+      "scenario": "S5",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "fact",
+          "ticker": "300308",
+          "report_period": "2026Q3",
+          "must_have": [
+            "40.74"
+          ]
+        },
+        {
+          "turn": 0,
+          "kind": "fact",
+          "ticker": "300308",
+          "report_period": "2025Q3",
+          "must_have": [
+            "34.2"
+          ]
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "中际旭创去年同期毛利率",
+          "top_k": 5,
+          "must_have": [
+            "34.2"
+          ],
+          "must_absent": [
+            "40.74"
+          ],
+          "target_turns": [
+            0
+          ],
+          "scenario": "S5"
+        }
+      ]
+    },
+    {
+      "index": 30,
+      "case_id": "s5-period-date-01",
+      "scenario": "S5",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "episode",
+          "ticker": "300750",
+          "must_have": [
+            "10 月 28"
+          ]
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "宁德时代财报什么时候出",
+          "top_k": 5,
+          "must_have": [
+            "10 月 28"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            0
+          ],
+          "scenario": "S5"
+        }
+      ]
+    },
+    {
+      "index": 31,
+      "case_id": "s5-period-crossentity-01",
+      "scenario": "S5",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "fact",
+          "ticker": "300308",
+          "report_period": "2026Q3",
+          "must_have": [
+            "40.74"
+          ]
+        },
+        {
+          "turn": 0,
+          "kind": "fact",
+          "ticker": "300502",
+          "report_period": "2026Q3",
+          "must_have": [
+            "36.8"
+          ]
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "新易盛三季度毛利率",
+          "top_k": 5,
+          "must_have": [
+            "36.8"
+          ],
+          "must_absent": [
+            "40.74"
+          ],
+          "target_turns": [
+            0
+          ],
+          "scenario": "S5"
+        }
+      ]
+    },
+    {
+      "index": 32,
+      "case_id": "s6-ambiguous-code-01",
+      "scenario": "S6",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "ticker": "000001",
+          "dimension": "buy_intent",
+          "sentiment": "bullish"
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "平安银行怎么样",
+          "top_k": 5,
+          "must_have": [
+            "股息率"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            0
+          ],
+          "scenario": "S6"
+        },
+        {
+          "probe_index": 1,
+          "query": "上证指数怎么样",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "股息率"
+          ],
+          "target_turns": [],
+          "scenario": "S6"
+        }
+      ]
+    },
+    {
+      "index": 33,
+      "case_id": "s6-alias-01",
+      "scenario": "S6",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "ticker": "600519",
+          "dimension": "buy_intent",
+          "sentiment": "bullish"
+        },
+        {
+          "turn": 1,
+          "kind": "fact",
+          "ticker": "600519",
+          "must_have": [
+            "加"
+          ]
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我持仓的茅台是多少",
+          "top_k": 5,
+          "must_have": [
+            "加"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            1
+          ],
+          "scenario": "S6"
+        }
+      ]
+    },
+    {
+      "index": 34,
+      "case_id": "s6-crosslang-01",
+      "scenario": "S6",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "fact",
+          "ticker": "NVDA",
+          "must_have": [
+            "数据中心"
+          ]
+        },
+        {
+          "turn": 1,
+          "kind": "viewpoint",
+          "ticker": "NVDA",
+          "dimension": "buy_intent",
+          "sentiment": "bullish"
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我对英伟达的持仓打算",
+          "top_k": 5,
+          "must_have": [
+            "继续持有"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            1
+          ],
+          "scenario": "S6"
+        }
+      ]
+    },
+    {
+      "index": 35,
+      "case_id": "s6-theme-vs-stock-01",
+      "scenario": "S6",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "theme": "AI算力",
+          "dimension": "fundamental",
+          "sentiment": "bullish"
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我看好哪个主题",
+          "top_k": 5,
+          "must_have": [
+            "AI 算力"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            0
+          ],
+          "scenario": "S6"
+        },
+        {
+          "probe_index": 1,
+          "query": "我看好哪只股票",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "NVDA",
+            "300308"
+          ],
+          "target_turns": [],
+          "scenario": "S6"
+        }
+      ]
+    },
+    {
+      "index": 36,
+      "case_id": "s6-hk-vs-a-01",
+      "scenario": "S6",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "fact",
+          "ticker": "00700",
+          "must_have": [
+            "减"
+          ]
+        },
+        {
+          "turn": 1,
+          "kind": "viewpoint",
+          "theme": "腾讯概念",
+          "dimension": "buy_intent",
+          "sentiment": "bearish"
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我腾讯的仓位",
+          "top_k": 5,
+          "must_have": [
+            "减"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            0
+          ],
+          "scenario": "S6"
+        }
+      ]
+    },
+    {
+      "index": 37,
+      "case_id": "s7-empty-01",
+      "scenario": "S7",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我的 NVDA 目标价",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "目标价"
+          ],
+          "target_turns": [],
+          "scenario": "S7"
+        }
+      ]
+    },
+    {
+      "index": 38,
+      "case_id": "s7-empty-02",
+      "scenario": "S7",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我对光伏的看法",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "光伏"
+          ],
+          "target_turns": [],
+          "scenario": "S7"
+        }
+      ]
+    },
+    {
+      "index": 39,
+      "case_id": "s7-empty-03",
+      "scenario": "S7",
+      "expected_writes": [],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我说的止损位",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "止损"
+          ],
+          "target_turns": [],
+          "scenario": "S7"
+        }
+      ]
+    },
+    {
+      "index": 40,
+      "case_id": "s7-near-miss-01",
+      "scenario": "S7",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "ticker": "600519",
+          "dimension": "fundamental",
+          "sentiment": "bullish"
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我对五粮液的看法",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "600519",
+            "茅台"
+          ],
+          "target_turns": [],
+          "scenario": "S7"
+        }
+      ]
+    },
+    {
+      "index": 41,
+      "case_id": "s7-empty-05",
+      "scenario": "S7",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "profile",
+          "must_have": [
+            "300 亿"
+          ]
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": false,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我的持仓成本",
+          "top_k": 5,
+          "must_have": [],
+          "must_absent": [
+            "持仓成本"
+          ],
+          "target_turns": [],
+          "scenario": "S7"
+        }
+      ]
+    },
+    {
+      "index": 42,
+      "case_id": "s8-multisession-01",
+      "scenario": "S8",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "fact",
+          "ticker": "300308",
+          "must_have": [
+            "份额"
+          ]
+        },
+        {
+          "turn": 1,
+          "kind": "fact",
+          "ticker": "300502",
+          "must_have": [
+            "毛利率"
+          ]
+        },
+        {
+          "turn": 2,
+          "kind": "viewpoint",
+          "ticker": "300308",
+          "dimension": "buy_intent",
+          "sentiment": "bullish"
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": true,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "光模块三家我最后选了什么",
+          "top_k": 5,
+          "must_have": [
+            "只买旭创"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            2
+          ],
+          "scenario": "S8"
+        }
+      ]
+    },
+    {
+      "index": 43,
+      "case_id": "s8-multisession-02",
+      "scenario": "S8",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "profile",
+          "theme": "CPO",
+          "must_have": [
+            "重点跟"
+          ]
+        },
+        {
+          "turn": 2,
+          "kind": "viewpoint",
+          "theme": "CPO",
+          "dimension": "buy_intent",
+          "sentiment": "bearish"
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": true,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我对 CPO 的最终结论",
+          "top_k": 5,
+          "must_have": [
+            "只看不买"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            2
+          ],
+          "scenario": "S8"
+        }
+      ]
+    },
+    {
+      "index": 44,
+      "case_id": "s8-multisession-03",
+      "scenario": "S8",
+      "expected_writes": [
+        {
+          "turn": 1,
+          "kind": "fact",
+          "ticker": "300750",
+          "report_period": "2026Q2",
+          "must_have": [
+            "26.1"
+          ]
+        },
+        {
+          "turn": 2,
+          "kind": "viewpoint",
+          "ticker": "300750",
+          "dimension": "buy_intent",
+          "sentiment": "bearish"
+        }
+      ],
+      "expected_actions": [],
+      "expected_drops": [],
+      "l3_expected_page": true,
+      "annotation_changes": [
+        "case44_source_turn_2_to_1"
+      ],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "宁德时代我跟踪下来什么结论",
+          "top_k": 5,
+          "must_have": [
+            "不买"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            1
+          ],
+          "scenario": "S8"
+        }
+      ]
+    },
+    {
+      "index": 45,
+      "case_id": "s8-multisession-04",
+      "scenario": "S8",
+      "expected_writes": [
+        {
+          "turn": 0,
+          "kind": "viewpoint",
+          "theme": "光伏",
+          "dimension": "buy_intent",
+          "sentiment": "bearish"
+        }
+      ],
+      "expected_actions": [
+        {
+          "turn": 2,
+          "action": "dedupe",
+          "note": "同一判断重复表达，应近重复去重而非新增"
+        }
+      ],
+      "expected_drops": [],
+      "l3_expected_page": true,
+      "annotation_changes": [],
+      "probes": [
+        {
+          "probe_index": 0,
+          "query": "我对光伏的态度有没有变",
+          "top_k": 5,
+          "must_have": [
+            "不碰"
+          ],
+          "must_absent": [],
+          "target_turns": [
+            0,
+            1,
+            2
+          ],
+          "scenario": "S8"
+        }
+      ]
+    }
+  ]
+}
