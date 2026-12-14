@@ -143,6 +143,8 @@ async def run_dreaming_v3(*, repo: Any, embedder: Any, llm: dict[str, str] | Non
                 changed_ids.add(item_id)
                 retracted+=1
         elif verdict == "fix":
+            if str(event.get("dimension") or "").startswith("report:"):
+                continue  # Never rewrite a source-bound numeric value with generated text.
             content=str(fix.get("content") or "").strip()
             if not content: continue
             digest=hashlib.sha256(content.encode()).hexdigest()[:16]
@@ -157,8 +159,9 @@ async def run_dreaming_v3(*, repo: Any, embedder: Any, llm: dict[str, str] | Non
                 content=content,confidence=fixed_confidence,
                 source_kind=str(event.get("source_kind") or "user_explicit"),
                 source_request=event.get("source_request"),
-                evidence=[{"request_id":event.get("source_request"),"role":"dream_correction","excerpt":str(fix.get("reason") or "")[:160]}],
-                embedding=await embedder.embed_one(content),logical_key=str(event.get("logical_key") or ""))
+                evidence=[{"request_id":event.get("source_request"),"role":"dream_correction",
+                           "created_at":((event.get("evidence") or [{}])[0] or {}).get("created_at"),"excerpt":str(fix.get("reason") or "")[:160]}],
+                embedding=await embedder.embed_one(content),expected_id=item_id,logical_key=str(event.get("logical_key") or ""))
             if correction["action"] in ("insert","supersede"):
                 changed_ids.add(item_id)
                 fixed+=1
