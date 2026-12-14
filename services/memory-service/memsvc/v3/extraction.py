@@ -171,6 +171,8 @@ async def process_extraction_job(*, repo: Any, embedder: Any, llm: dict[str,str]
             continue
         if source != "agent_generated" and not _assertion_quote(original, quote):
             continue
+        if source != "agent_generated" and re.search(r"研报|新闻说|听说|据说|有人|分析师|基金经理|朋友|同事|我爸|我妈|群里", quote):
+            continue
         subject = str(item.get("subject") or "").strip()[:300]
         if memory_type == "user_viewpoint" and subject in ("该公司", "公司", "未知", "未指定", "该标的", "个股", "未指明"):
             subject = ""
@@ -189,7 +191,7 @@ async def process_extraction_job(*, repo: Any, embedder: Any, llm: dict[str,str]
             subject = subject or "投资画像"
             dimension = dimension or "other"
         else:
-            mentioned = entities(quote) or entities(original)
+            mentioned = entities(quote)
             if not mentioned and anchor and source == "user_explicit":
                 mentioned = {anchor}
             if entities(subject) and not structured:
@@ -206,7 +208,17 @@ async def process_extraction_job(*, repo: Any, embedder: Any, llm: dict[str,str]
                     continue
             if memory_type == "user_viewpoint":
                 dimension = dimension or "fundamental"
+                if dimension not in {"fundamental", "valuation", "buy_intent", "risk", "horizon"}:
+                    continue
                 if subject and entities(content) - mentioned:
+                    continue
+                if dimension == "horizon" and not re.search(r"年|月|短期|长期|期限|持有", quote):
+                    continue
+                if not subject and not re.search(r"买|持有|拿|期限|长期|短期|风险|回调|质地|公司|股票|个股|不追高|不建仓|不加仓|不买", quote):
+                    continue
+                if dimension == "fundamental" and re.search(r"不买|不加仓|不建仓|不追高|减仓", quote) and not re.search(r"质地|基本面|逻辑|竞争力|护城河|看好|看空|中性|增速|受益|改善|产能|价格战", quote):
+                    continue
+                if dimension == "buy_intent" and item.get("stance") == "bullish" and re.search(r"不买|不加仓|不建仓|不追高", quote):
                     continue
         if not structured and re.fullmatch(r"[0-9]{5,6}\.[a-zA-Z]+", subject) and not entities(subject):
             continue
