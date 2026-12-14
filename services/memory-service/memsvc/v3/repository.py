@@ -13,6 +13,67 @@ def _vec(values: Sequence[float] | None) -> str | None:
     return "[" + ",".join(f"{float(v):.8f}" for v in values) + "]"
 
 
+def _pack_context(profiles, docs, hits, budget: int) -> tuple[str, dict[str, int]]:
+    """Reserve space for evidence and navigation before adding optional detail."""
+    sections = {"USER_PROFILE": [], "KNOWLEDGE_INDEX": [], "RELEVANT_MEMORIES": []}
+
+    def render() -> str:
+        return "\n\n".join(f"[{key}]\n" + "\n".join(lines)
+                           for key, lines in sections.items() if lines)
+
+    def add(key: str, line: str) -> bool:
+        lines = sections[key]
+        if line in lines:
+            return False
+        lines.append(line)
+        if len(render()) <= budget:
+            return True
+        lines.pop()
+        return False
+
+    # Keep the complete source reference with each claim, even at tiny budgets.
+    evidence = (
+        f"- [{x['memory_type']}|{x['subject'] or 'general'}|confidence={x['confidence']:.2f}] "
+        f"{x['content']} (source_request={x.get('source_request') or 'n/a'})"
+        for x in hits
+    )
+    index = sections["KNOWLEDGE_INDEX"]
+    selected_docs = []
+    pages = iter(docs)
+    profile = sections["USER_PROFILE"]
+    preferences = iter(profiles)
+    for turn in range(8):
+        for line in evidence:
+            if add("RELEVANT_MEMORIES", line):
+                break
+        if turn < 4:
+            for doc in pages:
+                if add("KNOWLEDGE_INDEX", f"- {doc['title']}（{doc['node_key']}）"):
+                    selected_docs.append(doc)
+                    break
+        if turn < 3:
+            for row in preferences:
+                content = row["content"].strip()
+                line = "- " + content
+                if not content or sum(map(len, profile)) + len(line) > min(450, budget // 4):
+                    continue
+                if add("USER_PROFILE", line):
+                    break
+
+    # A page key remains usable when the summary or graph labels don't fit.
+    for i, doc in enumerate(selected_docs):
+        summary = (doc["summary"] or doc["body"] or "").strip()
+        if len(summary) > 180:
+            summary = summary[:179] + "…"
+        neighbors = ", ".join(n["title"] for n in doc.get("neighbors", [])[:3])
+        for prefix, detail in (("：", summary), ("；关联：", neighbors)):
+            if detail and len(render()) + len(prefix) + len(detail) <= budget:
+                index[i] += prefix + detail
+
+    return render(), {"profile": len(profile), "knowledge": len(index),
+                      "relevant_memories": len(sections["RELEVANT_MEMORIES"])}
+
+
 class MemoryV3Repository:
     """V3 persistence. Uses the MemoryStore connection pool; all ownership stays in Memory DB."""
 
@@ -202,13 +263,18 @@ class MemoryV3Repository:
     async def assemble_context(self, *, user_id: str, tenant_id: str | None, query: str,
                                embedding: Sequence[float] | None, budget: int = 1800,
                                task_type: str = "chat") -> dict[str, Any]:
-        hits = await self.hybrid_search(user_id=user_id,tenant_id=tenant_id,query=query,embedding=embedding,top_k=16) if query.strip() else []
+        # Profiles have their own preload. Exclude them before ranking and LIMIT.
+        hits = []
+        if query.strip():
+            hits = await self.hybrid_search(
+                user_id=user_id, tenant_id=tenant_id, query=query, embedding=embedding, top_k=16,
+                kinds=("user_viewpoint", "research_conclusion", "hypothesis", "episode", "fact"),
+            )
         priorities = {
-            "research": {"research_conclusion": 4, "hypothesis": 3, "user_viewpoint": 2, "investment_preference": 1},
-            "portfolio": {"user_profile": 4, "investment_preference": 3, "user_viewpoint": 2, "fact": 1},
-            "chat": {"user_profile": 4, "investment_preference": 3, "user_viewpoint": 2, "research_conclusion": 1},
+            "research": {"research_conclusion": 4, "hypothesis": 3, "user_viewpoint": 2},
+            "portfolio": {"user_viewpoint": 2, "fact": 1},
+            "chat": {"user_viewpoint": 2, "research_conclusion": 1},
         }.get(task_type, {})
-        hits = [row for row in hits if row.get("memory_type") not in ("user_profile", "investment_preference")]
         hits.sort(key=lambda row: (priorities.get(str(row.get("memory_type")), 0), float(row.get("rrf_score") or 0)), reverse=True)
         async with self.store._pool.acquire() as conn:
             async with conn.cursor(row_factory=dict_row) as cur:
@@ -219,22 +285,9 @@ class MemoryV3Repository:
                 profiles=[dict(x) for x in await cur.fetchall()]
         docs = await self.search_knowledge(user_id=user_id,tenant_id=tenant_id,query=query,
                                            embedding=embedding,limit=6) if query.strip() else []
-        # Small stable profile preload + task-relevant retrieval; no full profile dump.
-        sections=[]
-        if profiles:
-            p="\n".join("- "+str(x["content"]) for x in profiles)
-            sections.append("[USER_PROFILE]\n"+p)
-        if docs:
-            selected=docs[:4]
-            sections.append("[KNOWLEDGE_INDEX]\n"+"\n".join(f"- {x['title']}（{x['node_key']}）：{x['summary'] or x['body'][:180]}" + ("；关联：" + ", ".join(n.get("title","") for n in x.get("neighbors",[])[:3]) if x.get("neighbors") else "") for x in selected))
-        if hits:
-            sections.append("[RELEVANT_MEMORIES]\n"+"\n".join(
-                f"- [{x['memory_type']}|{x['subject'] or 'general'}|confidence={x['confidence']:.2f}] {x['content']} (source_request={x.get('source_request') or 'n/a'})" for x in hits[:8]))
-        text="\n\n".join(sections)
-        if len(text)>budget:
-            text=text[:budget].rsplit("\n",1)[0]+"…"
+        text, counts = _pack_context(profiles, docs, hits, budget)
         return {"text":text,"chars":len(text),"budget":budget,"task_type":task_type,
-                "counts":{"profile":len(profiles),"knowledge":len(docs),"relevant_memories":len(hits)},
+                "counts": counts,
                 "provenance":"When source_request is present, resolve that request against API Service /internal/v1/messages/by-ids before quoting; L1 original messages remain authoritative."}
 
 

@@ -73,3 +73,11 @@ psql "$MEMSVC_DATABASE_URL" -v ON_ERROR_STOP=1 \
 - Agent 新写入流程为 `/turns` → `memory_jobs_v3.memory_extract` → L2 V3 → Dreaming；不再用 Agent 进程内 `asyncio.create_task()` 承载 LLM 抽取。
 - V3 job 使用 lease、重试和 `dead` 状态；Dreaming 以 `event_id` 游标推进，失败不推进游标。
 - 消息/会话删除的跨服务级联清理仍需和 API Service 删除契约一起落地，详见完整设计文档中的待切换项。生产正式全量切换前必须补齐。
+
+### L4 注入预算
+
+参考 Anthropic [The components of agent memory](https://www.anthropic.com/research/components-of-agent-memory) 中关于保持注入层精简、按需读取下层内容的建议。以下阈值是本项目的初始取值。
+
+- 画像单独预载，最多 3 条，条目合计不超过预算的四分之一且最多 450 字符。空查询仅预载画像。
+- 有查询时，先在混合检索中排除画像和投资偏好，再按任务排序。每轮依次尝试放入完整记忆（含来源）、知识页标题和键、画像。过长的条目跳过，继续尝试下一条。最多保留 8 条记忆、4 个页面入口。
+- 剩余空间用于摘要和关联标题。需要细节时按 node_key 读取知识页，引用原话前按 source_request 回查 L1。预算按字符计算，包含标题和分隔符。counts 表示实际注入条数，之前表示候选数。

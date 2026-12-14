@@ -29,7 +29,7 @@ def _middleware(posts: list[tuple[str, dict]]) -> MemoryServiceMiddleware:
 
 
 @pytest.mark.asyncio
-async def test_agent_writes_l1_turn_and_delegates_durable_extraction():
+async def test_agent_registers_l1_reference_without_copying_transcript():
     posts: list[tuple[str, dict]] = []
     mw = _middleware(posts)
     await mw.write_turn("u1", "我偏好低估值蓝筹", "助手提出一个研究结论")
@@ -39,8 +39,8 @@ async def test_agent_writes_l1_turn_and_delegates_durable_extraction():
     assert path == "/turns"
     assert body["request_id"] == "r1"
     assert body["conversation_id"] == "c1"
-    assert body["user_text"] == "我偏好低估值蓝筹"
-    assert body["assistant_text"] == "助手提出一个研究结论"
+    assert "user_text" not in body
+    assert "assistant_text" not in body
     # L2 extraction is not run in a fire-and-forget Agent process task.
     await mw.aclose()
 
