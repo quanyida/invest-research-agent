@@ -10,6 +10,7 @@ _NAMES = {
     "300750": ("宁德时代", "宁德", "300750.SZ"),
     "002594": ("比亚迪", "002594.SZ"),
     "300308": ("中际旭创", "旭创", "300308.SZ"),
+    "300394": ("天孚通信", "300394.SZ"),
     "300502": ("新易盛", "300502.SZ"),
     "00700.HK": ("腾讯控股", "腾讯", "00700"),
     "NVDA": ("英伟达", "NVIDIA"),
@@ -96,6 +97,10 @@ def numeric_metric(text):
     return bool(_METRIC.search(text) and _AMOUNT.search(text))
 
 
+def is_question(text):
+    return bool(re.search(r"[?？]|是否|是不是|能否|有没有|多少|(?:吗|么|呢)[啊呀吧]?\s*(?:[。，,！!]|$)", text))
+
+
 def financial_facts(text, year, anchor=None):
     """Carry omitted labels only within one statement. Never infer a value."""
     for sentence in re.split(r"[。；;\n]", text):
@@ -104,11 +109,21 @@ def financial_facts(text, year, anchor=None):
             sentence,
         ):
             continue
+        if is_question(sentence):
+            continue
         company, period, metric = anchor, None, None
         for part in re.split(r"[,，、]", sentence):
             if re.search(r"不是|并非|有误|错误|原为|此前", part):
                 continue
             names = entities(part)
+            # Only a label/value continuation can inherit a company. A new
+            # unrecognized prefix invalidates the anchor for subsequent clauses.
+            if company and not names:
+                prefix = _QUARTER.sub("", part).strip()
+                if prefix and not (_METRIC.match(prefix) or re.match(
+                    r"^(?:去年同期|更正为|改为|其中|同期|[:：])", prefix
+                )):
+                    company = None
             periods = list(quarters(part, year))
             metrics = _METRIC.findall(part)
             amounts = _AMOUNT.findall(part)

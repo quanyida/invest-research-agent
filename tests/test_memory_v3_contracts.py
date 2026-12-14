@@ -192,3 +192,58 @@ def test_l4_marks_research_conclusion_as_historical():
         embedding=None,task_type="research",budget=1800))
     assert "历史记忆" in result["text"]
     assert "source_request=r1" in result["text"]
+
+
+def test_report_does_not_inherit_company_across_unknown_names():
+    from memsvc.v3.semantics import financial_facts
+    rows = list(financial_facts("中际旭创2026Q3毛利率40.74%，未登记科技毛利率36.8%，Q2毛利率35%", 2026))
+    assert len(rows) == 1 and "40.74" in rows[0]["content"]
+    assert len(list(financial_facts("中际旭创2026Q3毛利率40%，Q2毛利率38%", 2026))) == 2
+
+
+def test_questions_and_reported_opinions_are_not_assertions():
+    from memsvc.v3.extraction import _assertion_quote
+    from memsvc.v3.semantics import financial_facts
+    assert not list(financial_facts("中际旭创2026Q2毛利率38.1%吗", 2026))
+    assert not _assertion_quote("我看过一篇研报，认为护城河被低估", "护城河被低估")
+    assert _assertion_quote("研报看空，但我看好茅台", "我看好茅台")
+
+
+def test_scnet_chunks_even_with_old_batch_setting():
+    import asyncio
+    from unittest.mock import AsyncMock
+    from memsvc.embedding import OpenAICompatibleEmbedder
+
+    async def run():
+        client = OpenAICompatibleEmbedder(base_url="https://api.scnet.cn/api/llm/v1",
+                                          api_key="fake", batch_size=16)
+        try:
+            client._embed_chunk = AsyncMock(return_value=[])
+            await client.embed(["test"] * 11)
+            assert [len(call.args[0]) for call in client._embed_chunk.await_args_list] == [5, 5, 1]
+        finally:
+            await client.aclose()
+
+    asyncio.run(run())
+
+
+def test_anchored_report_followup_requires_unique_subject():
+    import asyncio
+    from unittest.mock import AsyncMock, MagicMock
+    from memsvc.v3.repository import MemoryV3Repository
+
+    async def run():
+        store = MagicMock()
+        conn = store._pool.acquire.return_value.__aenter__.return_value
+        conn.cursor = MagicMock()
+        cur = conn.cursor.return_value.__aenter__.return_value
+        repo = MemoryV3Repository(store)
+        previous = [{"request_id": "r", "conversation_id": "old",
+                     "index_text": "用户：二季度毛利率26.1%"}]
+        for rows, result in [([("300750",)], ("300750", "r")),
+                             ([("300750",), ("300308",)], (None, None))]:
+            cur.fetchall = AsyncMock(side_effect=[previous, rows])
+            assert await repo.previous_company("u", "t", "new", "2026-08-05",
+                                               "两个季度看下来，我暂时不买") == result
+
+    asyncio.run(run())

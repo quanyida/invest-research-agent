@@ -45,7 +45,7 @@ class OpenAICompatibleEmbedder:
         api_key: str,
         model: str = "BAAI/bge-m3",
         dim: int = 1024,
-        batch_size: int = 16,
+        batch_size: int = 5,
         timeout: float = 30.0,
         max_retries: int = 3,
     ) -> None:
@@ -54,6 +54,8 @@ class OpenAICompatibleEmbedder:
         self._model = model
         self._dim = dim
         self._batch_size = max(1, batch_size)
+        if httpx.URL(base_url).host == "api.scnet.cn":
+            self._batch_size = min(self._batch_size, 5)
         self._max_retries = max_retries
         self._truncation_logged = False
         self._client = httpx.AsyncClient(

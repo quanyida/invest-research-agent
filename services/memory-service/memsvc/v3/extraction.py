@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 
-from .semantics import canonical, dimension_key, entities, financial_facts, numeric_metric
+from .semantics import canonical, dimension_key, entities, financial_facts, numeric_metric, is_question
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +27,7 @@ EXTRACT_SYSTEM = """你是投研 Agent 的长期记忆抽取器。输入为一�
 每条只写一个主体和一个维度，保留原话关键词、方向、期限及理由。观点用 user_viewpoint，subject 只写原文公司名、代码或主题，不能猜测省略主体，不得猜代码。概念股是独立主题。
 观点维度限定 fundamental（看好、看空、中性、质地、长期逻辑），valuation（估值贵或合理），buy_intent（买、不买、持有意向），risk（风险），horizon（持有期限）。例如长期看好但估值贵不加仓要拆三条，分别 bullish、bearish、bearish。不变的部分保留原意，改口只抽当前结论，不复述旧结论。不买不等于看空。
 每个历史值按公司、报告期、指标拆开，保留单位；只取更正后的值。不要把助手答案当作用户陈述。
+没有证券名称也要保留本人明确的持有期限、风险判断、买卖计划和质地判断，逐项输出 user_viewpoint，subject 填空字符串。切勿为这些观点补造公司。跟踪主题属于 investment_preference，不代表有买入意向。转述研报不能视为本人认同。
 只输出 JSON 数组：[{"memory_type":"user_profile|investment_preference|user_viewpoint|research_conclusion|hypothesis|episode|fact","content":"...","subject":"...","dimension":"...","stance":"bullish|bearish|neutral","source_kind":"user_explicit|user_inferred|agent_generated","confidence":0.0-1.0,"quote":"角色原文连续片段"}]。没有可记内容返回 []。"""
 
 
@@ -87,10 +88,21 @@ def normalize_ticker(value: str) -> str | None:
 
 def _assertion_quote(text, quote):
     # Recheck the containing sentence: a model can quote just the noun in a question.
-    sentences = re.split(r"(?<=[。！？!?；;\n])", text)
-    matches = [part for part in sentences if quote in part]
-    return not matches or any(not re.search(r"[?？]|听说|有人说|据说|假设|如果|是否|多少来着", part)
-                              for part in matches)
+    start = text.find(quote)
+    if start < 0 or is_question(quote):
+        return False
+    left = re.split(r"[。！？!?；;\n]", text[:start])[-1]
+    right = re.split(r"[。；;\n]|(?<=[?？!！])", text[start+len(quote):])[0]
+    sentence = left + quote + right
+    if is_question(sentence) or re.search(r"假设|如果|假如", sentence):
+        return False
+    # A personal statement following a quotation must have its own attribution.
+    reported = re.search(r"研报|新闻说|听说|据说|有人|分析师|基金经理|朋友|同事|我爸|我妈|群里", left + quote)
+    if reported:
+        boundary = re.search(r"[,，:：]\s*(?:但是|不过|但|而)?我(?:本人|自己|认为|觉得|看|不|打算|计划|决定|仍|更|只)", left + quote)
+        if not boundary or boundary.start() < reported.end() or len(left) <= boundary.start():
+            return False
+    return True
 
 
 async def process_extraction_job(*, repo: Any, embedder: Any, llm: dict[str,str] | None,
@@ -157,14 +169,16 @@ async def process_extraction_job(*, repo: Any, embedder: Any, llm: dict[str,str]
             continue
         if source != "agent_generated" and re.search(r"[?？]|怎么看|是否|能不能|是多少|听说|有人说|假如|如果", quote):
             continue
-        if source == "user_explicit" and not _assertion_quote(original, quote):
+        if source != "agent_generated" and not _assertion_quote(original, quote):
             continue
         subject = str(item.get("subject") or "").strip()[:300]
+        if memory_type == "user_viewpoint" and subject in ("该公司", "公司", "未知", "未指定", "该标的", "个股", "未指明"):
+            subject = ""
         dimension = dimension_key(str(item.get("dimension") or "")[:80])
         structured = index < len(reports)
         if not structured and dimension.startswith("report:"):
             continue
-        if not structured and reports and numeric_metric(content):
+        if not structured and reports and memory_type == "fact" and (numeric_metric(content) or numeric_metric(quote)):
             continue
         if not structured and memory_type == "fact":
             if numeric_metric(content) and entities(original) and re.search(r"季度|季报|Q[1-4]", original, re.I):

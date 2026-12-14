@@ -78,7 +78,7 @@ def load_settings() -> Settings:
         ),
         # Qwen3-Embedding-8B 原生 4096 维；本项目按 HNSW 上限统一截断并归一化到 1024
         embedding_dim=int(os.environ.get("MEMSVC_EMBEDDING_DIM", "1024")),
-        embed_batch_size=int(os.environ.get("MEMSVC_EMBED_BATCH_SIZE", "16")),
+        embed_batch_size=int(os.environ.get("MEMSVC_EMBED_BATCH_SIZE", "5")),
         embed_timeout=float(os.environ.get("MEMSVC_EMBED_TIMEOUT", "30")),
         hnsw_ef_search=int(os.environ.get("MEMSVC_HNSW_EF_SEARCH", "100")),
         # PG 每条连接是一个进程，池开太大会把时间浪费在进程切换上

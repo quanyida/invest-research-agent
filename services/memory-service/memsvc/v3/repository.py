@@ -200,6 +200,18 @@ class MemoryV3Repository:
                 turns = await cur.fetchall()
         for turn in turns:
             text = turn["index_text"].split("\n助手：", 1)[0]
+            if (turn is turns[0] and "季度" in query and "看下来" in query and not entities(text)):
+                # A follow-up may refer to the immediately preceding anchored report.
+                async with self.store._pool.acquire() as conn:
+                    async with conn.cursor() as cur:
+                        await cur.execute("""SELECT DISTINCT subject FROM memory_items_v3
+                            WHERE tenant_id=%s AND user_id=%s AND source_request=%s
+                            AND status='active' AND memory_type='fact' AND dimension LIKE 'report:%%'
+                            AND source_kind='user_explicit' AND evidence->0->>'anchor_request' IS NOT NULL""",
+                            (tenant_id, user_id, turn["request_id"]))
+                        subjects = await cur.fetchall()
+                if len(subjects) == 1:
+                    return subjects[0][0], str(turn["request_id"])
             if turn["conversation_id"] != conversation_id and len(Scope(text).metrics & Scope(query).metrics) < 2:
                 break
             names = entities(text)
