@@ -128,7 +128,7 @@ def _context(profiles=(), docs=(), hits=(), budget=200, query="芯片"):
     cur = conn.cursor.return_value.__aenter__.return_value
     cur.fetchall = AsyncMock(return_value=[{"content": p} for p in profiles])
     repo = MemoryV3Repository(store)
-    repo.hybrid_search = AsyncMock(return_value=list(hits))
+    repo.hybrid_search = AsyncMock(return_value=[dict(hit, id=f"fixture-{i}") for i, hit in enumerate(hits)])
     repo.search_knowledge = AsyncMock(return_value=list(docs))
     result = asyncio.run(repo.assemble_context(
         user_id="u", tenant_id="t", embedding=None, task_type="research",
@@ -187,7 +187,7 @@ def test_l4_marks_research_conclusion_as_historical():
     cur=conn.cursor.return_value.__aenter__.return_value
     cur.fetchall=AsyncMock(return_value=[])
     repo=MemoryV3Repository(store)
-    repo.hybrid_search=AsyncMock(return_value=[dict(memory_type="research_conclusion",subject="NVDA",
+    repo.hybrid_search=AsyncMock(return_value=[dict(id="fixture-historical",memory_type="research_conclusion",subject="NVDA",
         confidence=0.9,content="推理需求增长",source_request="r1",rrf_score=0.2,
         created_at=datetime.now(timezone.utc))])
     repo.search_knowledge=AsyncMock(return_value=[])

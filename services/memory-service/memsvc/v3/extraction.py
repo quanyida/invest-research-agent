@@ -123,6 +123,12 @@ _VALUATION = re.compile(
 _LOWER_INTEREST = re.compile(r"(?:现在|目前|暂时)\s*不太(?:看了|关注了)$")
 _HOLD_DURATION = re.compile(r"(?:长期|短期)\s*(?:持有|拿)|(?:持有|拿)\s*[零一二两三四五六七八九十0-9]+\s*(?:年|个?月|个?季度)")
 _CONTINUITY = re.compile(r"(?:基本面|长期看好|看空|估值|观点|逻辑).{0,6}(?:没变|不变|未变)")
+# Only a complete, subjectless turn with no new reason is safe to skip.
+_UNANCHORED_RESTATEMENT = re.compile(
+    r"(?:那|我)?\s*(?:还是|仍然|依然|继续)不(?:加仓|建仓|买入?|追高|碰)"
+    r"\s*[,，]\s*(?:逻辑|观点)(?:没变|不变|未变)[。.!！]?"
+)
+_HOLD_ACTION = re.compile(r"(?<!不)(?:继续|仍然|依然)\s*持有")
 _CONTINUED_ACTION = re.compile(r"(?:还是|仍然|依然|继续)不(?:加仓|建仓|买入?|追高|碰)")
 _COMPARISON = re.compile(r"(?:毛利率|净利率|营收|净利润|出货量)\s*(?:比|较).{1,24}?(?:高|低|多|少)(?:$|[，,。；;！!])")
 _OUTLOOK_DURATION = re.compile(r"(?<!不)(看好|看空)\s*[零一二两三四五六七八九十0-9]+\s*(?:年|个?月|个?季度)")
@@ -226,6 +232,19 @@ def _explicit_positions(text: str) -> list[dict[str, Any]]:
                     memory_type="user_viewpoint", subject=subject, dimension=dimension, stance=stance,
                     content=f"用户认为{content}", quote=clause, source_kind="user_explicit",
                 ))
+        # Holding is an action, not a recommendation to add. Preserve a refusal
+        # alongside the holding statement instead of letting one erase the other.
+        if (_HOLD_ACTION.search(sentence) and not re.search(r"不再|不继续|并不|未必", sentence)
+                and not re.search(r"买|加仓|建仓|增持|卖|减仓|清仓", _REFUSAL.sub("", sentence))):
+            action = per_sentence.get("buy_intent", [])
+            if not action:
+                per_sentence["buy_intent"] = [dict(
+                    memory_type="user_viewpoint", subject=subject, dimension="buy_intent",
+                    stance="neutral", content=f"用户认为{sentence}", quote=sentence,
+                    source_kind="user_explicit",
+                )]
+            elif len(action) == 1:
+                action[0].update(content=f"用户认为{sentence}", quote=sentence)
         for facet in per_sentence.values():
             if len(facet) == 1:  # Keep the model's interpretation when clauses conflict.
                 result.extend(facet)
@@ -258,6 +277,7 @@ async def process_extraction_job(*, repo: Any, embedder: Any, llm: dict[str, Any
     assistant_text="\n".join(str(x.get("content") or "") for x in ordered if x.get("role")=="assistant")
     if not user_text.strip(): raise RuntimeError("原文中缺少已完成的用户消息")
     if not assistant_text.strip(): raise TranscriptNotReady("助手回答尚未写入 API DB；等待下一次持久化重试")
+    unchanged_refusal = bool(_UNANCHORED_RESTATEMENT.fullmatch(user_text.strip()))
     user_chunks=_split_full_text(user_text)
     assistant_chunks=_split_full_text(assistant_text)
     chunk_count=max(len(user_chunks),len(assistant_chunks))
@@ -303,6 +323,8 @@ async def process_extraction_job(*, repo: Any, embedder: Any, llm: dict[str, Any
         source=str(item.get("source_kind") or "user_inferred")
         if source not in {"user_explicit","user_inferred","agent_generated","external_source"}:
             source="user_inferred"
+        if unchanged_refusal and source != "agent_generated":
+            continue  # Do not invent a subject for a pure user restatement.
         if memory_type in ("user_profile", "investment_preference", "user_viewpoint") and source != "user_explicit":
             continue
         if memory_type == "research_conclusion" and source != "agent_generated":
@@ -390,8 +412,12 @@ async def process_extraction_job(*, repo: Any, embedder: Any, llm: dict[str, Any
             if style_projected and memory_type in {"user_profile", "investment_preference"}:
                 if _STYLE.search(quote) or _STYLE.search(content):
                     continue
-            if any(subject == owner and quote in source_text for owner, source_text in comparisons):
-                continue
+            if any(
+                quote in source_text and (
+                    subject == owner or _COMPARISON.search(quote) or _COMPARISON.search(content)
+                ) for owner, source_text in comparisons
+            ):
+                continue  # A relational fact belongs to the comparison, not either company's outlook.
             if memory_type == "fact" and _EXECUTED_TRADE.search(quote):
                 if any(subject == owner and (quote in source_text or source_text in quote)
                        for owner, source_text in trades):
@@ -428,7 +454,14 @@ async def process_extraction_job(*, repo: Any, embedder: Any, llm: dict[str, Any
                 continue
             written_slots.add(slot)
         reason = quote[:300]
-        digest=hashlib.sha256((memory_type+"|"+subject+"|"+dimension+"|"+content).encode()).hexdigest()[:24]
+        # There is at most one named viewpoint per source/subject/dimension in
+        # a turn. Model paraphrases and overlapping chunks must reuse its event.
+        identity = content
+        if memory_type == "user_viewpoint" and subject:
+            identity = "viewpoint-slot-v1|" + source
+        elif projected and dimension == "comparison":
+            identity = "comparison-evidence-v1|" + quote
+        digest=hashlib.sha256((memory_type+"|"+subject+"|"+dimension+"|"+identity).encode()).hexdigest()[:24]
         try:
             confidence=max(0.0,min(1.0,float(item.get("confidence", 0.8))))
         except (TypeError,ValueError):

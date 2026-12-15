@@ -256,6 +256,17 @@ class MemoryV3Repository:
                         existing = await cur.fetchone()
                         if existing:
                             return {"id": str(existing["id"]), "version": int(existing["version"]), "action": "duplicate"}
+                    # Older extraction events were keyed by model-generated content.
+                    # Replaying their source under the stable slot key must not add
+                    # another version, even when the old item was later superseded.
+                    if event_key.startswith("extract:") and memory_type == "user_viewpoint" and subject and source_request:
+                        await cur.execute("""SELECT id,version FROM memory_items_v3
+                          WHERE user_id=%s AND tenant_id IS NOT DISTINCT FROM %s::text
+                            AND logical_key=%s AND source_request=%s::uuid
+                          ORDER BY version DESC LIMIT 1""", (user_id,tenant_id,logical_key,source_request))
+                        existing = await cur.fetchone()
+                        if existing:
+                            return {"id": str(existing["id"]), "version": int(existing["version"]), "action": "duplicate"}
                     await cur.execute("SELECT id,version,content,stance,source_kind,status,evidence FROM memory_items_v3 WHERE logical_key=%s AND user_id=%s AND tenant_id IS NOT DISTINCT FROM %s::text ORDER BY version DESC LIMIT 1 FOR UPDATE", (logical_key,user_id,tenant_id))
                     old = await cur.fetchone()
                     if expected_id and (not old or str(old["id"]) != expected_id or old["status"] != "active"):
