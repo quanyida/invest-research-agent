@@ -549,6 +549,9 @@ class AgentScopeRunner:
                         "; ".join(ctx.collector.error_messages()),
                         verify_numbers=not self.settings.raw_passthrough,
                         memory_only=memory_only_ok,
+                        memory_text=getattr(profile_middleware, "last_injected_text", "")
+                        if profile_middleware is not None
+                        else "",
                     )
                     final_answer = guard.answer
                     final_verify = guard.verify
@@ -637,6 +640,9 @@ class AgentScopeRunner:
                                 "revision",
                                 verify_numbers=not self.settings.raw_passthrough,
                                 memory_only=memory_only_ok,
+                                memory_text=getattr(profile_middleware, "last_injected_text", "")
+                                if profile_middleware is not None
+                                else "",
                             )
                             revision_ok = (
                                 revision_guard.verify.passed

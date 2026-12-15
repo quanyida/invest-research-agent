@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -7,6 +8,51 @@ from agent_service.agents.answer_format import SECTION_PATTERNS
 from agent_service.agents.context import degraded_answer, no_evidence_answer
 from packages.citations import build_citation_support
 from agent_service.agents.verify import VerifyResult, repair_citations, verify_answer, verify_raw_answer
+
+# 回答里"带单位的精确数值断言"。概念题/纯记忆回答都不该出现这类数值：
+# 概念题由 fast_path 的 rewrite 处理；记忆题的合法数值只能来自本轮注入的记忆文本
+# （例如用户自己定义的"海外收入占比超过 30%"）。其余带单位数值一律视为无来源编造。
+_UNIT_NUMBER_RE = re.compile(
+    r"(?<![A-Za-z0-9.])(-?\d+(?:\.\d+)?)\s*(%|％|亿元|万元|元|亿股|万股|倍|股|个百分点|个基点|bp|BP)"
+)
+# 允许的数值来源：注入文本里的数字（含单位），比较时忽略空白与全角百分号。
+_SOURCE_NUMBER_RE = re.compile(
+    r"(?<![A-Za-z0-9.])-?\d+(?:\.\d+)?\s*(?:%|％|亿元|万元|元|亿股|万股|倍|股|个百分点|个基点|bp|BP)"
+)
+
+
+def _normalize_number(token: str) -> str:
+    return re.sub(r"\s+", "", token).replace("％", "%")
+
+
+def audit_memory_numbers(text: str, memory_text: str) -> tuple[str, list[str]]:
+    """剥离"只靠记忆作答"的回答里无法从注入记忆溯源精确数值。
+
+    memory_only 场景没有工具证据，模型容易拿一句用户条件（如"海外收入占比超 30%"）
+    自由发挥，编出一串个股财务数值。这里以本轮实际注入的记忆文本为白名单：
+    一个带单位数值只有它的"数字+单位"原文出现在注入文本里才算可溯源，否则移除。
+
+    Returns:
+        (清理后的文本, 被剥离的数值 token 列表)
+    """
+    if not text:
+        return text, []
+    allowed = {_normalize_number(m.group(0)) for m in _SOURCE_NUMBER_RE.finditer(memory_text or "")}
+    removed: list[str] = []
+
+    def _repl(match: re.Match[str]) -> str:
+        token = match.group(0)
+        if _normalize_number(token) in allowed:
+            return token
+        removed.append(token.strip())
+        return ""
+
+    cleaned = _UNIT_NUMBER_RE.sub(_repl, text)
+    # 清理剥离数值后留下的空强调/多余空格，保持 Markdown 可读。
+    cleaned = re.sub(r"\*\*\s*\*\*", "", cleaned)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    return cleaned, removed
+
 
 @dataclass
 class GuardResult:
@@ -44,6 +90,7 @@ def guard_answer(
     verify_numbers: bool = True,
     memory_only: bool = False,
     knowledge_only: bool = False,
+    memory_text: str = "",
 ) -> GuardResult:
     text = extract_answer(raw_answer)
     if not evidences:
@@ -55,11 +102,32 @@ def guard_answer(
             raw_text, raw_result = verify_raw_answer(text, evidences)
             if knowledge_only and not memory_only:
                 raw_result.mode = "knowledge"
+            # memory_only：靠记忆作答时没有工具数据支撑，精确数值只能来自本轮
+            # 注入的记忆文本（如用户自定的"占比超 30%"）。模型拿一句用户条件
+            # 自由发挥编出的个股财务数值一律剥离，并记录 issue 供诊断。
+            # 注意：这里只清数值、不改候选公司——在不取数时是否该给名单、给谁，
+            # 属于回答策略问题，不应由守卫硬编码（判据对"信息不足"本就留有余地）。
+            stripped_numbers: list[str] = []
+            if memory_only:
+                cleaned, stripped_numbers = audit_memory_numbers(raw_text, memory_text)
+                if stripped_numbers:
+                    raw_result.passed = False
+                    raw_result.issues = list(
+                        dict.fromkeys(
+                            raw_result.issues
+                            + [f"无来源数值已移除：{', '.join(stripped_numbers[:10])}"]
+                        )
+                    )
+                    raw_result.unverified = list(raw_result.unverified) + [
+                        {"fact_id": token, "reason": "不在本轮注入记忆中"}
+                        for token in stripped_numbers[:20]
+                    ]
+                    raw_text = cleaned
             if raw_text.strip():
                 return GuardResult(
                     answer=raw_text,
                     verify=raw_result,
-                    degraded=raw_result.removed_citations > 0,
+                    degraded=raw_result.removed_citations > 0 or bool(stripped_numbers),
                 )
         return GuardResult(
             answer=no_evidence_answer([reason or "NO_EVIDENCE"]),
