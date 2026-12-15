@@ -1,0 +1,31 @@
+{
+  "req_id": "REQ-MEM-001",
+  "tested_sha": "765f055bebdf10dd9a486fb1e7ff2a2230a04ae9",
+  "base_sha": "23e3791d9c3ed44bf0b1ab85da288057e1980b84",
+  "python": "3.12.14",
+  "targeted": {
+    "passed": 65,
+    "failed": 0,
+    "new_cases": 16
+  },
+  "full_suite": {
+    "status": "BLOCKED",
+    "collection_errors": 27,
+    "missing": [
+      "agentscope",
+      "mcp",
+      "yaml",
+      "_env"
+    ]
+  },
+  "real_model_acceptance": "NOT_RUN",
+  "workbuddy": "NOT_STARTED",
+  "sha256": {
+    "requirements/active/REQ-MEM-001.md": "93a671836b767bf09ae8dd456e86ba4ea372710153dadd4d8d9b3b5863d90633",
+    "requirements/backlog.md": "7a3bb8c979c0f8e407b842611456c6930173eb2002e99c3a1db03fcfd97025d3",
+    "services/memory-service/memsvc/v3/extraction.py": "76bcc7b5f69cd9352ec1a9bd4cc81545c1c72967673b3d7ee54b615fa490b339",
+    "services/memory-service/memsvc/v3/repository.py": "c214181ada5da4e0690ed21ac72aad033f3d97b0323b27832355d0dea0314cad",
+    "tests/test_memory_l2_quality.py": "55c9e713adae0f8950ee559d84dd05369efcd02eaa7a3dbc59c0d3f07096a3bc",
+    "tests/test_memory_v3_contracts.py": "34e5c40367ef4dc54834c2e7584efc3bcadff96ed9ad7e9446525d36b1a06795"
+  }
+}

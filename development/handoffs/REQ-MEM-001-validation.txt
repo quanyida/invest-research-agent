@@ -1,0 +1,47 @@
+Targeted command output (tested SHA 765f055bebdf10dd9a486fb1e7ff2a2230a04ae9)
+/workspace/invest-research-agent/.venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:208: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+.................................................................        [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/starlette/testclient.py:40
+  /workspace/invest-research-agent/.venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+65 passed, 1 warning in 0.79s
+
+Full suite collection summary
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+ERROR tests/test_context_pruning.py
+ERROR tests/test_db_scripts.py
+ERROR tests/test_failure_meta_contract.py
+ERROR tests/test_fast_path_planner.py
+ERROR tests/test_fast_path_runner.py
+ERROR tests/test_memory_middleware_write.py
+ERROR tests/test_nacos_source.py
+ERROR tests/test_persist_cancel.py
+ERROR tests/test_raw_citations.py
+ERROR tests/test_raw_passthrough.py
+ERROR tests/test_rebuild_history_source.py
+ERROR tests/test_run_context.py
+ERROR tests/test_run_context_auto.py
+ERROR tests/test_run_fencing.py
+ERROR tests/test_run_worker_finalize.py
+ERROR tests/test_session_events_batching.py
+ERROR tests/test_source_naming.py
+ERROR tests/test_sse_evidence_payload.py
+ERROR tests/test_thinking_events.py
+ERROR tests/test_time_budget.py
+ERROR tests/test_timeout_fallback.py
+ERROR tests/test_tool_quota_removal.py
+ERROR tests/test_tool_runtime.py
+ERROR tests/test_worker_drain.py
+ERROR tests/test_worker_heartbeat_fence.py
+ERROR tests/test_worker_nacos_mcp.py
+ERROR tests/test_worker_sweep_interval.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 27 errors during collection !!!!!!!!!!!!!!!!!!!
+1 warning, 27 errors in 1.47s
