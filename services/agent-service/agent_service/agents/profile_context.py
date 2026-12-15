@@ -95,6 +95,9 @@ class UserProfileMiddleware(MiddlewareBase):
         self.last_injected_chars = 0
         self.last_memory_chars = 0
         self._last_memory_text = ""
+        # 诊断用：本轮真正注入的全文。经 memory_context SSE 上报给测试框架，
+        # 用于区分「召回排序没给到」和「模型拿到了却没用」。只含发起请求用户自己的内容。
+        self.last_injected_text = ""
 
     def _http(self) -> httpx.AsyncClient:
         if self._client is None or self._client.is_closed:
@@ -222,6 +225,7 @@ class UserProfileMiddleware(MiddlewareBase):
                     injected_msg = self._build_message(text)
                     agent.state.context.append(injected_msg)
                     self.last_injected_chars = len(text)
+                    self.last_injected_text = text
                     # 记忆索引段单独计：只有它才是"跨会话召回"，画像可能是用户手填的
                     self.last_memory_chars = len(self._last_memory_text)
                     logger.info(

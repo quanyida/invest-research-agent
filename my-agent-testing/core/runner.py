@@ -150,6 +150,8 @@ def parse_sse(body: str) -> dict:
         # 断言侧统一从 meta 读，不再关心它走的是哪个事件
         meta["memory_context_chars"] = injected.get("chars", 0)
         meta["memory_recall_chars"] = injected.get("recall_chars", 0)
+        meta["memory_injected_text"] = injected.get("text", "")
+        meta["memory_recall_text"] = injected.get("memory_text", "")
 
     return {
         "answer": "".join(answer),
@@ -378,6 +380,8 @@ class AgentRunner:
             elif event == "memory_context":
                 meta["memory_context_chars"] = data.get("chars", 0)
                 meta["memory_recall_chars"] = data.get("recall_chars", 0)
+                meta["memory_injected_text"] = data.get("text", "")
+                meta["memory_recall_text"] = data.get("memory_text", "")
             elif event in {"error", "failed"}:
                 error = json.dumps(data, ensure_ascii=False)[:400]
 

@@ -797,6 +797,10 @@ class AgentScopeRunner:
             {
                 "chars": meta.get("memory_context_chars", 0),
                 "recall_chars": meta.get("memory_recall_chars", 0),
+                # 诊断字段：让 S01 能判断注入层实际注了什么，
+                # 区分召回排序问题（文本里没三条件）与模型取用问题（有却没用）。
+                "text": getattr(profile_middleware, "last_injected_text", ""),
+                "memory_text": getattr(profile_middleware, "_last_memory_text", ""),
             },
         )
         yield (
