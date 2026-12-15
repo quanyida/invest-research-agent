@@ -15,6 +15,7 @@ import pytest
 
 from api_service.domain.message_text import message_preview
 from api_service.api.routes import chat
+from api_service.core.security import Principal
 
 TENANT = uuid.UUID("11111111-1111-1111-1111-111111111111")
 USER = uuid.UUID("22222222-2222-2222-2222-222222222222")
@@ -89,7 +90,7 @@ def test_chat_busy_returns_409(monkeypatch):
 
     monkeypatch.setattr(chat, "tenant_scope", fake_scope)
     monkeypatch.setattr(chat, "_check_daily_quota", lambda *_a: None)
-    principal = SimpleNamespace(tenant_id=TENANT, user_id=USER)
+    principal = Principal(user_id=USER, tenant_id=TENANT, email="fixture@pytest.local", role="tester", tenant_name="fixture")
     body = chat.ChatBody(message="追问", conversation_id=CONV)
 
     with pytest.raises(Exception) as raised:

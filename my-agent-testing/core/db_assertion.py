@@ -58,12 +58,18 @@ class MemoryRow:
 
 
 class MemoryDB:
-    def __init__(self, dsn: str | None = None) -> None:
+    def __init__(self, dsn: str | None = None, *, tenant_id: str | None = None) -> None:
         self.dsn = dsn or SETTINGS.memory_dsn
         if not self.dsn:
             raise AssertionError("未配置 MEMORY_DB_DSN，无法做 DB 断言")
         self.user_column = SETTINGS.memory_user_column
         self.table = SETTINGS.memory_table
+        self.tenant_id = tenant_id
+
+    def _v3_scope(self, user_id: str) -> tuple[str, str]:
+        if not self.tenant_id:
+            raise AssertionError("V3 记忆断言需要租户 ID")
+        return self.tenant_id, user_id
 
     # ---- 基础设施
 
@@ -87,6 +93,16 @@ class MemoryDB:
     # ---- 读
 
     def fetch(self, user_id: str, kind: str | None = None) -> list[MemoryRow]:
+        if self.table == "memory_items_v3":
+            kinds = {"profile": ["user_profile", "investment_preference"],
+                     "viewpoint": ["user_viewpoint"]}.get(kind, [kind] if kind else None)
+            with self._connect() as conn:
+                rows = conn.execute("""SELECT id::text,memory_type,content,source_kind,created_at,
+                       CASE WHEN status='active' THEN NULL ELSE coalesce(valid_until,created_at) END
+                    FROM memory_items_v3 WHERE tenant_id=%s AND user_id=%s
+                      AND (%s::text[] IS NULL OR memory_type=ANY(%s::text[])) ORDER BY created_at,id""",
+                    (*self._v3_scope(user_id), kinds, kinds)).fetchall()
+            return [MemoryRow(*row, {}) for row in rows]
         with self._connect() as conn:
             has_valid = self._has_column(conn, self.table, "valid_until")
             has_meta = self._has_column(conn, self.table, "metadata")
@@ -127,6 +143,18 @@ class MemoryDB:
         下一次 probe 轮就可能从"上一轮的原文"里答对，用例会假通过。
         """
         deleted = 0
+        if self.table == "memory_items_v3":
+            from psycopg import sql
+
+            scope = self._v3_scope(user_id)
+            with self._connect() as conn, conn.transaction():
+                for table in ("knowledge_nodes_v3", "memory_events_v3", "memory_items_v3",
+                              "memory_jobs_v3", "transcript_turns_v3", "dreaming_cursors_v3"):
+                    deleted += conn.execute(
+                        sql.SQL("DELETE FROM {} WHERE tenant_id=%s AND user_id=%s").format(sql.Identifier(table)),
+                        scope,
+                    ).rowcount
+            return deleted
         with self._connect() as conn:
             with conn.cursor() as cur:
                 # 页先删事件：事件表靠 FK cascade，但显式删便于计数
@@ -159,6 +187,11 @@ class MemoryDB:
     def turn_count(self, user_id: str) -> int:
         """L1 索引条数，用来验证"每轮都落了 turn"，与 memories 条数不是一回事。"""
         with self._connect() as conn:
+            if self.table == "memory_items_v3":
+                return conn.execute(
+                    "SELECT count(*) FROM transcript_turns_v3 WHERE tenant_id=%s AND user_id=%s",
+                    self._v3_scope(user_id),
+                ).fetchone()[0]
             if not self._has_table(conn, "mem_turns"):
                 return 0
             with conn.cursor() as cur:
@@ -167,6 +200,15 @@ class MemoryDB:
                 )
                 row = cur.fetchone()
         return int(row[0]) if row else 0
+
+    def pending_jobs(self, user_id: str) -> bool:
+        if self.table != "memory_items_v3":
+            return False
+        with self._connect() as conn:
+            return conn.execute("""SELECT EXISTS (
+                SELECT 1 FROM memory_jobs_v3 WHERE tenant_id=%s AND user_id=%s
+                   AND job_type IN ('memory_extract','turn_index') AND status IN ('pending','running')
+            )""", self._v3_scope(user_id)).fetchone()[0]
 
     # ---- 断言
 

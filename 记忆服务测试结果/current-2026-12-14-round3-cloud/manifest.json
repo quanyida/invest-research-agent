@@ -1,0 +1,34 @@
+{
+  "candidate": "6d60221c258f642e69d91e33e8dfcf3283eec48b",
+  "execution_date": "2026-12-14",
+  "behavior_followup": "Local uncommitted buy_intent stance normalization tested separately",
+  "models": {
+    "llm": "qwen3.6-flash",
+    "embedding": "Qwen3-Embedding-8B",
+    "embedding_dimension": 1024
+  },
+  "database": "Local PostgreSQL 17 with pgvector, synthetic tenants in test databases",
+  "reference_sha256": {
+    "记忆服务测试结果/fixes-retest-2026-12-14-01/frozen_expectations.json": "696c3cc6f9a17567c420ef265cbc6da6d420faeb0de5b5cd9b0ceb8eba774209",
+    "scripts/eval_cases/memory_eval_cases_v1.jsonl": "19d5aba42dd71fb9cd430413ca2f67d883a6abed68bd4f9de3a698967977492b"
+  },
+  "evaluated": {
+    "cases": 45,
+    "turns": 72,
+    "actual_l2": 55,
+    "probes": 49,
+    "negative": 23,
+    "l4_exclude": 23,
+    "expected_l2": 46,
+    "matched_l2": 37,
+    "expected_l3": 6,
+    "l3_pages": 8,
+    "l3_with_pages": 6,
+    "positive": 26,
+    "l1_hit": 26,
+    "l4_literal": 20
+  },
+  "selection": "Use latest complete result per case from fixture, real API, then serial retry. Keep fresh ids on every retry. Lock frozen result before isolated stance follow-up.",
+  "command_context": "pytest for repository tests. Run regression harness with real models and separate case user scopes. Select the earliest original answer per turn. Read and write benchmark traces using per-case user and batch tenant IDs.",
+  "metric_limits": "L1 measures top-five target-turn hit. L4 records literal tokens separately from manual interpretation; no extrapolation of end-to-end source correctness."
+}

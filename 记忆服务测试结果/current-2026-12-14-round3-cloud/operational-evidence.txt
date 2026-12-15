@@ -1,0 +1,37 @@
+API source returned original user + assistant messages.
+API wrong tenant/user: 0 results each. Invalid internal token: HTTP 401.
+POST /turns duplicate: exactly 2 job rows for the request.
+Worker: memory_extract and turn_index both done in 1 attempt on valid input.
+AgentScope memory client discovered 6 tools; conversation_read returned exact 2 messages.
+Retract: 3 successful L2 retractions, then L4 context empty.
+DELETE /api/v1/conversations/{id}: HTTP 404.
+
+[isolated-operational.log]
+T07 five event seed (5, datetime.datetime(2026, 12, 14, 22, 21, 16, 849590, tzinfo=zoneinfo.ZoneInfo(key='Asia/Shanghai')))
+T07 initial automatic jobs 0
+T06 duplicate did not create rows True
+T08 missing source caused retry [('memory_extract', 'pending', 1, True), ('turn_index', 'pending', 1, True)]
+T08 actual worker results [('memory_extract', 'done', 2), ('turn_index', 'done', 2)]
+
+[fault.log]
+source OK
+model OK
+vector OK
+cursor OK
+
+[isolation-budget.log]
+T06 memory scope, duplicate, retract OK
+200 188 1 2
+400 395 1 4
+800 757 1 4
+1800 938 1 4
+
+[timer-check.log]
+five qualifying events [1, 2, 3, 4, 5]
+seconds after fifth event 0 jobs [] cursor None
+seconds after fifth event 80 jobs [('running', 76)] cursor None
+seconds after fifth event 95 jobs [('done', 76)] cursor (2,)
+seconds after fifth event 110 jobs [('done', 76), ('running', 106)] cursor (2,)
+seconds after fifth event 125 jobs [('done', 76), ('done', 106)] cursor (4,)
+seconds after fifth event 140 jobs [('done', 76), ('done', 106), ('running', 136)] cursor (4,)
+seconds after fifth event 160 jobs [('done', 76), ('done', 106), ('done', 136)] cursor (5,)

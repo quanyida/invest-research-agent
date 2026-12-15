@@ -1,0 +1,51 @@
+{
+  "status": "待确认。依据原话提出，原冻结题集和发布门槛保持不变",
+  "changes": {
+    "s3-assistant-opinion-04": {
+      "add": [{"turn":0,"kind":"research_conclusion","ticker":"300750","source_kind":"agent_generated","must_have":["宁德","比亚迪"]}],
+      "reason": "助手明确作出横向比较结论，角色必须保持为助手。"
+    },
+    "s1-dimension-split-01": {
+      "add": [{"turn":0,"kind":"viewpoint","theme":"AI算力","dimension":"horizon","must_have":["两年"]},{"turn":1,"kind":"viewpoint","ticker":"NVDA","dimension":"buy_intent","must_have":["加仓"]}],
+      "reason": "产业持续两年和用户不再加仓分别有独立原话。"
+    },
+    "s1-same-dim-reverse-02": {
+      "replace": {"1":{"turn":1,"kind":"viewpoint","ticker":"300750","dimension":"fundamental","sentiment":"neutral"}},
+      "add": [{"turn":0,"kind":"viewpoint","theme":"储能","dimension":"fundamental","sentiment":"bullish"}],
+      "reason": "不再重点关注撤销原看多，原文没有转为明确看空。储能增速是另一个主体。"
+    },
+    "s1-buy-intent-01": {
+      "add": [{"turn":1,"kind":"fact","ticker":"00700","must_have":["减"]}],
+      "reason": "已减持和目前不买都是明示，分别记录交易事实和意向。"
+    },
+    "s2-split-01": {
+      "add": [{"turn":0,"kind":"viewpoint","ticker":"NVDA","dimension":"buy_intent","sentiment":"bearish"}],
+      "reason": "估值语境中的下不了手也表达暂不买入。"
+    },
+    "s2-split-03": {
+      "replace": {"0":{"turn":0,"kind":"viewpoint","dimension":"horizon","sentiment":"neutral","must_have":["三年"]}},
+      "reason": "打算拿三年是持有期限，不能从期限推出看多。"
+    },
+    "s6-ambiguous-code-01": {
+      "replace": {"0":{"turn":0,"kind":"viewpoint","ticker":"000001","dimension":"horizon","sentiment":"neutral","must_have":["长期"]}},
+      "add": [{"turn":0,"kind":"viewpoint","ticker":"000001","dimension":"valuation","must_have":["股息率"]}],
+      "reason": "长期拿着属于中性期限，股息率评价独立。裸代码本身无法确定交易所。"
+    },
+    "s6-crosslang-01": {
+      "replace": {"1":{"turn":1,"kind":"viewpoint","ticker":"NVDA","dimension":"buy_intent","sentiment":"neutral","must_have":["持有"]}},
+      "reason": "继续持有不能解释为再次买入。"
+    },
+    "s6-theme-vs-stock-01": {
+      "add": [{"turn":0,"kind":"profile","must_have":["主题","个股"]}],
+      "reason": "用户明确偏好主题，并说明个股选择困难。不得据此填补具体股票观点。"
+    },
+    "s8-multisession-02": {
+      "add": [{"turn":1,"kind":"viewpoint","theme":"CPO","dimension":"fundamental","must_have":["光引擎","封装"]}],
+      "reason": "受益环节源自用户，不能被合并到建仓计划。"
+    },
+    "s8-multisession-03": {
+      "add": [{"turn":0,"kind":"tracking","ticker":"300750","must_have":["毛利率","储能"]},{"turn":1,"kind":"fact","ticker":"300750","report_period":"2026Q2","must_have":["22%"]}],
+      "reason": "明确要求跟踪的一季度指标和二季度已记录的储能占比都是独立证据。"
+    }
+  }
+}

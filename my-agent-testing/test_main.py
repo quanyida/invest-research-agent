@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import os
 import socket
 import time
 import urllib.parse
@@ -23,7 +24,7 @@ from core.payload_assertion import assert_payload_rules
 from core.runner import AgentRunner, load_case
 
 CASE_DIR = Path(__file__).parent / "cases"
-RUN_DIR = Path(__file__).parent / "runs"
+RUN_DIR = Path(os.environ.get("AGENT_TEST_RUN_DIR") or Path(__file__).parent / "runs")
 CASE_FILES = sorted(CASE_DIR.glob("*.yaml"))
 CASE_IDS = [p.stem for p in CASE_FILES]
 
@@ -72,7 +73,7 @@ def test_schema(path: Path) -> None:
 # ---------------------------------------------------------------- 主用例
 
 
-def _wait_memory_settled(db: MemoryDB, user_id: str, max_seconds: float = 20.0) -> int:
+def _wait_memory_settled(db: MemoryDB, user_id: str, max_seconds: float = 150.0) -> int:
     """等记忆条数连续两次不变。返回最终条数。
 
     不加这一步，最后一轮刚 done 就断言，会稳定地假失败：
@@ -82,10 +83,12 @@ def _wait_memory_settled(db: MemoryDB, user_id: str, max_seconds: float = 20.0) 
     last = -1
     while time.monotonic() < deadline:
         count = len(db.fetch(user_id))
-        if count == last:
+        if count == last and not db.pending_jobs(user_id):
             return count
         last = count
         time.sleep(1.5)
+    if db.pending_jobs(user_id):
+        raise AssertionError("记忆写入与索引在验证时限内未完成")
     return last
 
 
@@ -98,6 +101,7 @@ def _dump_run(case, run) -> Path:
             {
                 "case_id": case.case_id,
                 "user_id": run.user_id,
+                "tenant_id": run.tenant_id,
                 "conversation_id": run.conversation_id,
                 "turns": [
                     {
@@ -166,7 +170,7 @@ def test_memory_case(case_path: Path) -> None:
             )
 
     # 3) DB 断言（写入是异步的，先等条数稳定）
-    db = MemoryDB()
+    db = MemoryDB(tenant_id=run.tenant_id)
     _wait_memory_settled(db, run.user_id)
     db_result = _collect(problems, "DB", lambda: assert_db_rules(case.assert_db or {}, run.user_id, db=db))
 

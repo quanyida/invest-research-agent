@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 
 from api_service.api.dependencies import check_origin, require_principal
 from api_service.application.services import message_state
+from api_service.application.services.result_reconciliation import reconcile_message
 from api_service.application.services.submission_recovery import (
     mark_submission_delivered,
     mark_submission_unknown,
@@ -518,6 +519,15 @@ async def _replay_run(
             message_id,
             after_seq=cursor,
         ):
+            if event.event == "done" and event.data.get("run_finalized") is True:
+                # The Agent has committed its result. Let the API commit the same
+                # result before the client can submit the next turn.
+                try:
+                    await asyncio.to_thread(
+                        reconcile_message, principal.tenant_id, principal.user_id, message_id, client=client,
+                    )
+                except Exception:
+                    logger.exception("terminal reconcile failed for message %s", message_id)
             yield format_sse(event.event, _public_event_data(event.data), event.id)
     except AgentServiceError as exc:
         logger.warning("agent event stream for message %s failed: %s", message_id, exc)

@@ -226,7 +226,8 @@ class MemoryV3Repository:
                             dimension: str, stance: str, content: str, confidence: float,
                             source_kind: str, source_request: str | None,
                             evidence: list[dict[str, Any]], embedding: Sequence[float] | None,
-                            logical_key: str | None = None, expected_id: str | None = None) -> dict[str, Any]:
+                            logical_key: str | None = None, expected_id: str | None = None,
+                            restates_position: bool = False) -> dict[str, Any]:
         subject = canonical(subject)
         if memory_type == "user_viewpoint":
             dimension = dimension_key(dimension) or "fundamental"
@@ -255,7 +256,7 @@ class MemoryV3Repository:
                         existing = await cur.fetchone()
                         if existing:
                             return {"id": str(existing["id"]), "version": int(existing["version"]), "action": "duplicate"}
-                    await cur.execute("SELECT id,version,content,source_kind,status,evidence FROM memory_items_v3 WHERE logical_key=%s AND user_id=%s AND tenant_id IS NOT DISTINCT FROM %s::text ORDER BY version DESC LIMIT 1 FOR UPDATE", (logical_key,user_id,tenant_id))
+                    await cur.execute("SELECT id,version,content,stance,source_kind,status,evidence FROM memory_items_v3 WHERE logical_key=%s AND user_id=%s AND tenant_id IS NOT DISTINCT FROM %s::text ORDER BY version DESC LIMIT 1 FOR UPDATE", (logical_key,user_id,tenant_id))
                     old = await cur.fetchone()
                     if expected_id and (not old or str(old["id"]) != expected_id or old["status"] != "active"):
                         return {"action": "stale"}
@@ -266,6 +267,9 @@ class MemoryV3Repository:
                         if before and after and after < before:
                             return {"id": str(old["id"]), "version": old["version"], "action": "stale"}
                     if old and old.get("status") == "active" and str(old.get("content") or "").strip() == content.strip():
+                        return {"id": str(old["id"]), "version": int(old["version"]), "action": "duplicate"}
+                    if (old and old["status"] == "active" and restates_position and stance
+                            and old["stance"] == stance and old["source_kind"] == source_kind):
                         return {"id": str(old["id"]), "version": int(old["version"]), "action": "duplicate"}
                     # Inferred extraction must never overwrite a user-explicit statement.
                     if old and old.get("status") == "active" and old.get("source_kind") == "user_explicit" and source_kind != "user_explicit":
@@ -693,6 +697,38 @@ class MemoryV3Repository:
                           VALUES(%s,%s,%s,%s,'archived','{}'::jsonb) ON CONFLICT DO NOTHING""",
                           (event_key,user_id,tenant_id,node[0]))
         return changed
+
+    async def archive_knowledge_with_stale_evidence(
+        self, *, user_id: str, tenant_id: str | None, item_ids: Sequence[str],
+        request_ids: Sequence[str], batch_key: str,
+    ) -> None:
+        """Retire stale prose even when only part of its evidence has been replaced."""
+        if not item_ids and not request_ids:
+            return
+        async with self.store._pool.acquire() as conn:
+            async with conn.transaction():
+                await conn.execute("""WITH retired AS (
+                  UPDATE knowledge_documents_v3 d SET is_current=false
+                  WHERE d.user_id=%(uid)s AND d.tenant_id IS NOT DISTINCT FROM %(tid)s::text
+                    AND d.is_current AND EXISTS (
+                      SELECT 1 FROM knowledge_evidence_v3 e WHERE e.document_id=d.id
+                        AND (e.memory_item_id=ANY(%(items)s::uuid[])
+                             OR (e.memory_item_id IS NULL AND e.request_id=ANY(%(requests)s::uuid[])))
+                    )
+                  RETURNING d.id,d.node_id
+                ) INSERT INTO knowledge_events_v3(event_key,user_id,tenant_id,node_id,event_type,payload)
+                  SELECT %(batch)s||':'||id,%(uid)s,%(tid)s,node_id,'archived',
+                         jsonb_build_object('document_id',id,'reason','stale_evidence') FROM retired
+                  ON CONFLICT DO NOTHING""",
+                  {"uid":user_id,"tid":tenant_id,"items":list(item_ids),"requests":list(request_ids),
+                   "batch":f"dream-stale:{batch_key}"})
+                await conn.execute("""DELETE FROM knowledge_edges_v3 e
+                  WHERE e.user_id=%s AND e.tenant_id IS NOT DISTINCT FROM %s::text
+                    AND EXISTS (
+                      SELECT 1 FROM jsonb_array_elements_text(
+                        CASE WHEN jsonb_typeof(e.evidence)='array' THEN e.evidence ELSE '[]'::jsonb END
+                      ) AS ev(id) WHERE ev.id=ANY(%s::text[])
+                    )""", (user_id,tenant_id,[*item_ids,*request_ids]))
 
     async def get_knowledge_page(self, *, user_id: str, tenant_id: str | None, node_key: str) -> dict[str,Any] | None:
         async with self.store._pool.acquire() as conn:

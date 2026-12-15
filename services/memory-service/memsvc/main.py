@@ -33,7 +33,7 @@ from .embedding import EmbeddingError, SiliconFlowEmbedder
 from .store import MemoryStore, normalize_topic
 from .v3.repository import MemoryV3Repository
 from .v3.dreaming import run_dreaming_v3
-from .v3.extraction import process_extraction_job
+from .v3.extraction import TranscriptNotReady, process_extraction_job
 
 logging.basicConfig(
     level=logging.INFO,
@@ -60,6 +60,8 @@ async def _v3_job_worker(v3: MemoryV3Repository, embedder: SiliconFlowEmbedder) 
                                        job_types=allowed_jobs)
             for job in jobs:
                 ok, error = True, None
+                attempt = max(1, int(job.get("attempts") or 1))
+                retry_seconds = min(3600, 30 * (2 ** min(attempt, 6)))
                 try:
                     if job["job_type"] == "memory_extract":
                         await process_extraction_job(
@@ -87,7 +89,7 @@ async def _v3_job_worker(v3: MemoryV3Repository, embedder: SiliconFlowEmbedder) 
                             response.raise_for_status()
                             items = response.json().get("items") or []
                         if not items:
-                            raise RuntimeError(f"API Service 未返回 request_id={request_id} 的原文")
+                            raise TranscriptNotReady(f"API Service 未返回 request_id={request_id} 的原文")
                         ordered = sorted(items, key=lambda x: (
                             int(x.get("turn") or 0),
                             0 if x.get("role") == "user" else 1,
@@ -96,7 +98,7 @@ async def _v3_job_worker(v3: MemoryV3Repository, embedder: SiliconFlowEmbedder) 
                         user_text = "\n".join(str(x.get("content") or "") for x in ordered if x.get("role") == "user")
                         assistant_text = "\n".join(str(x.get("content") or "") for x in ordered if x.get("role") == "assistant")
                         if not assistant_text.strip():
-                            raise RuntimeError("等待助手消息写入 API")
+                            raise TranscriptNotReady("等待助手消息写入 API")
                         if not user_text.strip():
                             raise RuntimeError(f"request_id={request_id} 没有用户原文")
                         # Truncate the assistant contribution first. The index is for retrieval only.
@@ -132,11 +134,16 @@ async def _v3_job_worker(v3: MemoryV3Repository, embedder: SiliconFlowEmbedder) 
                         )
                     else:
                         raise RuntimeError(f"未知 V3 job_type: {job['job_type']}")
+                except TranscriptNotReady as exc:
+                    ok, error = False, str(exc)
+                    if attempt <= 3:
+                        retry_seconds = 3 * (2 ** (attempt - 1))
+                    logger.info("V3 等待 API 原文 id=%s attempt=%d", job["id"], attempt)
                 except Exception as exc:  # noqa: BLE001
                     ok, error = False, str(exc)
                     logger.exception("V3 作业失败 id=%s type=%s: %s", job["id"], job["job_type"], exc)
                 await v3.finish_job(job_id=int(job["id"]), ok=ok, error=error,
-                                    retry_seconds=min(3600, 30 * (2 ** min(int(job.get("attempts") or 1), 6))))
+                                    retry_seconds=retry_seconds)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001
@@ -185,6 +192,7 @@ async def lifespan(app: FastAPI):
             "base_url": settings.llm_base_url,
             "api_key": settings.llm_api_key,
             "model": settings.llm_model,
+            "trust_env": settings.llm_trust_env,
         }
 
     _state.update(

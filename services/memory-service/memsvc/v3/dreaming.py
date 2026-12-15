@@ -38,11 +38,11 @@ def _parse(raw: str) -> dict[str, Any]:
     return value
 
 
-async def _llm_complete(llm: dict[str, str], prompt: str, timeout: float = 90) -> str:
+async def _llm_complete(llm: dict[str, Any], prompt: str, timeout: float = 90) -> str:
     payload = {"model": llm["model"], "messages": [
         {"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
         "temperature": 0, "max_tokens": 5000}
-    async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
+    async with httpx.AsyncClient(timeout=timeout, trust_env=bool(llm.get("trust_env"))) as client:
         response = await client.post(llm["base_url"].rstrip("/") + "/chat/completions",
             json=payload, headers={"Authorization": f"Bearer {llm['api_key']}"})
         response.raise_for_status()
@@ -74,7 +74,7 @@ async def _read_transcripts(*, api_url: str, token: str, tenant_id: str,
     return grouped
 
 
-async def run_dreaming_v3(*, repo: Any, embedder: Any, llm: dict[str, str] | None, api_url: str,
+async def run_dreaming_v3(*, repo: Any, embedder: Any, llm: dict[str, Any] | None, api_url: str,
                           api_token: str, user_id: str, tenant_id: str | None = None,
                           batch_size: int = 2) -> dict[str, Any]:
     """Event-cursor Dreaming: reread L1, validate L2, publish versioned L3; cursor advances last."""
@@ -90,7 +90,6 @@ async def run_dreaming_v3(*, repo: Any, embedder: Any, llm: dict[str, str] | Non
     # Only created/verified item events are source candidates. Superseded events are audit records.
     candidates = [e for e in events if e.get("event_type") == "created" and e.get("item_id") and e.get("status") == "active"]
     stale_events = [e for e in events if e.get("event_type") in ("retracted", "superseded") and e.get("item_id")]
-    retracted_events = [e for e in stale_events if e.get("event_type") == "retracted"]
     if not candidates and not stale_events:
         last_id=max(int(e["event_id"]) for e in events)
         await repo.advance_cursor(user_id=user_id,tenant_id=tenant_id,event_id=last_id)
@@ -169,8 +168,8 @@ async def run_dreaming_v3(*, repo: Any, embedder: Any, llm: dict[str, str] | Non
     nodes=[n for n in (result.get("nodes") or []) if isinstance(n,dict) and n.get("node_key") and n.get("title") and n.get("body")]
     published={}
     stale_ids=changed_ids | {str(e.get("item_id")) for e in stale_events}
-    retracted_request_ids={str(e.get("source_request")) for e in retracted_events if e.get("source_request")}
-    retracted_request_ids.update(str(by_id[mid]["source_request"]) for mid in changed_ids)
+    stale_request_ids={str(e["source_request"]) for e in stale_events if e.get("source_request")}
+    stale_request_ids.update(str(by_id[mid]["source_request"]) for mid in changed_ids)
     existing_memory_ids=set()
     existing_request_ids=set()
     for page in existing_pages:
@@ -178,9 +177,10 @@ async def run_dreaming_v3(*, repo: Any, embedder: Any, llm: dict[str, str] | Non
             if not isinstance(ev,dict): continue
             if ev.get("memory_item_id") and str(ev["memory_item_id"]) not in stale_ids:
                 existing_memory_ids.add(str(ev["memory_item_id"]))
-            if ev.get("request_id") and str(ev["request_id"]) not in retracted_request_ids:
+            if ev.get("request_id") and str(ev["request_id"]) not in stale_request_ids:
                 existing_request_ids.add(str(ev["request_id"]))
     allowed_node_types={"stock","industry","theme","strategy","profile","concept","portfolio"}
+    published_items: set[str] = set()
     for node in nodes:
         evidence=node.get("evidence") or []
         valid=[]
@@ -190,7 +190,7 @@ async def run_dreaming_v3(*, repo: Any, embedder: Any, llm: dict[str, str] | Non
             rid=str(ev.get("request_id") or "")
             if mid in stale_ids or (mid and mid not in by_id and mid not in existing_memory_ids): continue
             if mid in by_id and rid and rid != str(by_id[mid].get("source_request")): continue
-            if not mid and rid in retracted_request_ids: continue
+            if not mid and rid in stale_request_ids: continue
             if rid not in request_ids and rid not in existing_request_ids: ev.pop("request_id",None)
             if ev.get("memory_item_id") or ev.get("request_id"):
                 valid.append(ev)
@@ -206,8 +206,33 @@ async def run_dreaming_v3(*, repo: Any, embedder: Any, llm: dict[str, str] | Non
             embedding=node_vector,evidence=valid,edges=[],
             aliases=[str(x)[:100] for x in (node.get("aliases") if isinstance(node.get("aliases"),list) else []) if str(x).strip()][:50],
             source_batch_key=batch_key)
+        published_items.update(str(ev["memory_item_id"]) for ev in valid if ev.get("memory_item_id"))
+    # An explicit reversal must remain discoverable even when the model declines
+    # to write a replacement summary. Cite the verified current item verbatim.
+    replaced_subjects = {str(e.get("subject") or "") for e in stale_events if e.get("event_type") == "superseded"}
+    for subject in sorted(replaced_subjects - {""}):
+        current = [e for e in candidates if str(e.get("subject") or "") == subject
+                   and e.get("memory_type") == "user_viewpoint" and str(e["item_id"]) not in stale_ids
+                   and str(e.get("source_request")) in transcripts]
+        if not current or any(str(e["item_id"]) in published_items for e in current):
+            continue
+        from .semantics import aliases, entities
+
+        names = aliases([subject])
+        if entities(subject) != {subject} or len(names) < 2:
+            continue
+        node_key = f"stock:{subject}"
+        if node_key in published:
+            continue
+        body = "\n".join(str(e["content"]) for e in current)
+        evidence = [{"memory_item_id":str(e["item_id"]),"request_id":str(e["source_request"])} for e in current]
+        published[node_key] = await repo.upsert_knowledge(
+            user_id=user_id,tenant_id=tenant_id,node_key=node_key,node_type="stock",title=subject,
+            body=body,summary=body[:300],embedding=await embedder.embed_one(body),
+            evidence=evidence,aliases=names,source_batch_key=batch_key,
+        )
     available_node_keys=set(published) | {str(p.get("node_key") or "") for p in existing_pages}
-    valid_evidence_ids=(set(by_id) | set(request_ids) | existing_memory_ids | existing_request_ids) - stale_ids - retracted_request_ids
+    valid_evidence_ids=(set(by_id) | set(request_ids) | existing_memory_ids | existing_request_ids) - stale_ids - stale_request_ids
     for node in nodes:
         key=str(node.get("node_key") or "")
         if key not in published: continue
@@ -225,27 +250,11 @@ async def run_dreaming_v3(*, repo: Any, embedder: Any, llm: dict[str, str] | Non
         if edges:
             await repo.add_knowledge_edges(user_id=user_id,tenant_id=tenant_id,
                                            from_node_key=key,edges=edges)
-    if stale_events:
-        for page in existing_pages:
-            key=str(page.get("node_key") or "")
-            if not key or key in published:
-                continue
-            evidence=page.get("evidence") or []
-            remaining=[]
-            for ev in evidence:
-                if not isinstance(ev,dict): continue
-                mid=str(ev.get("memory_item_id") or "")
-                rid=str(ev.get("request_id") or "")
-                # 旧版本被 superseded/retracted 后不得再作为当前证据。
-                # 没有 memory_item_id、只有 request_id 时，才按被撤回的轮次判断。
-                if mid and mid in stale_ids:
-                    continue
-                if not mid and rid and rid in retracted_request_ids:
-                    continue
-                remaining.append(ev)
-            if evidence and not remaining:
-                await repo.archive_knowledge_page(user_id=user_id,tenant_id=tenant_id,
-                    node_key=key,event_key=f"dream-archive:{batch_key}:{key}")
+    if stale_ids or stale_request_ids:
+        await repo.archive_knowledge_with_stale_evidence(
+            user_id=user_id,tenant_id=tenant_id,item_ids=sorted(stale_ids),
+            request_ids=sorted(stale_request_ids),batch_key=batch_key,
+        )
     last_id=max(int(e["event_id"]) for e in events)
     await repo.advance_cursor(user_id=user_id,tenant_id=tenant_id,event_id=last_id)
     return {"user_id":user_id,"events":len(events),"transcripts":len(request_ids),

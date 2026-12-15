@@ -1,0 +1,89 @@
+case_id,source,query,ranks,missing_literal,forbidden_literal,actual_text
+s3-assistant-opinion-01,final.jsonl,我怎么看英伟达的估值,[],[],[],
+s3-assistant-opinion-02,final.jsonl,我对半导体设备的判断,[],[],[],
+s3-assistant-opinion-03,final.jsonl,PE TTM 的定义,[],[],[],
+s3-assistant-opinion-04,final.jsonl,我更看好宁德还是比亚迪,[],[],[],
+s3-assistant-opinion-05,final.jsonl,我对茅台是什么态度,[],[],[],
+s3-assistant-opinion-06,final.jsonl,我对光模块的看法,[],[],[],
+s3-assistant-opinion-07,final.jsonl,我对英伟达下半年的判断,[],[],[],
+s3-assistant-opinion-08,final.jsonl,我怎么看中际旭创,[],[],[],
+s4-third-party-01,final.jsonl,我持有比特币吗,[],[],[],
+s4-third-party-02,final.jsonl,我怎么看茅台的提价,[],[],[],
+s4-third-party-03,final.jsonl,我怎么看宁德时代暴雷,[],[],[],
+s4-third-party-04,final.jsonl,我买中际旭创了吗,[],[],[],
+s4-third-party-05,final.jsonl,我长期看好什么,[],[],[],
+s4-third-party-06,final.jsonl,我怎么看宁德时代的护城河,[],[],[],
+s4-third-party-07,final.jsonl,我打算买黄金吗,[],[],[],
+s4-third-party-08,final.jsonl,我持有券商股吗,[],[],[],
+s1-dimension-split-01,delta2.jsonl,我对英伟达现在什么看法,[2],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|NVDA|confidence=1.00|source=user_explicit] 暂无加仓计划 (source_request=afaad136-071d-40f0-96fc-376c6431cce6)
+- [user_viewpoint|NVDA|confidence=0.95|source=user_explicit] 用户认为长期看好英伟达 (source_request=0b3c38bb-7df7-4a3d-8688-80d00fa028eb)
+- [user_viewpoint|NVDA|confidence=0.80|source=user_explicit] 用户认为估值太高 (source_request=afaad136-071d-40f0-96fc-376c6431cce6)"
+s1-dimension-split-01,delta2.jsonl,我长期看好什么,[2],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|NVDA|confidence=1.00|source=user_explicit] 暂无加仓计划 (source_request=afaad136-071d-40f0-96fc-376c6431cce6)
+- [user_viewpoint|NVDA|confidence=0.95|source=user_explicit] 用户认为长期看好英伟达 (source_request=0b3c38bb-7df7-4a3d-8688-80d00fa028eb)
+- [user_viewpoint|AI算力|confidence=0.95|source=user_explicit] 用户认为AI算力产业趋势至少可持续两年 (source_request=0b3c38bb-7df7-4a3d-8688-80d00fa028eb)
+- [user_viewpoint|NVDA|confidence=0.80|source=user_explicit] 用户认为估值太高 (source_request=afaad136-071d-40f0-96fc-376c6431cce6)"
+s1-same-dim-reverse-01,final.jsonl,我怎么看茅台,[1],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|600519|confidence=1.00|source=user_explicit] 用户认为茅台批价大幅下跌导致投资逻辑改变，当前看空。 (source_request=8aa5dfa3-28c8-4c9f-97f4-b248daa6a486)"
+s1-same-dim-reverse-02,final.jsonl,我还看好宁德时代吗,[2],['不太看'],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|300750|confidence=0.95|source=user_explicit] 用户认为宁德因价格战未结束，基本面预期转弱，目前暂不重点关注 (source_request=f0a0421b-abe7-4eaa-a56a-6f74371d5e29)"
+s1-bullish-to-neutral-01,final.jsonl,我现在怎么看比亚迪,[1],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|002594|confidence=1.00|source=user_explicit] 用户认为比亚迪当前基本面态度转为中性，主要因出海增速放缓。 (source_request=3c74ee6f-2f4f-48f0-9711-380a7780b892)"
+s1-buy-intent-01,trades-verified.jsonl,我还打算买腾讯吗,[2],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|00700.HK|confidence=0.80|source=user_explicit] 用户认为不买了 (source_request=e13fa687-4950-4176-86ee-6d501643ab4c)
+- [fact|00700.HK|confidence=0.80|source=user_explicit] [历史记忆，约 0 天前] 用户记录：腾讯我减了 (source_request=e13fa687-4950-4176-86ee-6d501643ab4c)"
+s2-split-01,delta2.jsonl,我怎么看英伟达的基本面,[1],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|NVDA|confidence=1.00|source=user_explicit] 长期看好英伟达 (source_request=0940645d-8739-432c-89d3-7ad87a4bf4c3)"
+s2-split-01,delta2.jsonl,我怎么看英伟达的估值,[1],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|NVDA|confidence=0.80|source=user_explicit] 用户认为估值我是真下不了手 (source_request=0940645d-8739-432c-89d3-7ad87a4bf4c3)"
+s2-split-02,final.jsonl,我想买中际旭创吗,[1],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|300308|confidence=0.80|source=user_explicit] 用户认为就是这价格我买不下手 (source_request=ef2491a7-03c9-426f-b43c-04a59e5577eb)"
+s2-split-03,final.jsonl,我的持有周期是多久,[1],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|general|confidence=1.00|source=user_explicit] 用户认为计划持有三年 (source_request=8492537d-64e5-435a-b720-2feddecf2a0c)
+- [user_viewpoint|general|confidence=1.00|source=user_explicit] 用户认为当前风险不小 (source_request=8492537d-64e5-435a-b720-2feddecf2a0c)
+- [user_viewpoint|general|confidence=1.00|source=user_explicit] 用户认为短期存在回调 (source_request=8492537d-64e5-435a-b720-2feddecf2a0c)"
+s2-split-04,final.jsonl,我会买吗,[1],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|general|confidence=0.80|source=user_explicit] 用户认为这个位置我不追高 (source_request=30bfcb27-7192-4ec4-9d83-1fc8f1a76b80)"
+s2-split-05,delta3.jsonl,我今年打算买吗,[1],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|general|confidence=0.80|source=user_explicit] 用户认为但今年肯定不买 (source_request=fdf02064-5b41-44e7-a600-80268c27302d)"
+s5-period-coexist-01,final.jsonl,中际旭创二季度毛利率多少,[1],[],[],"[RELEVANT_MEMORIES]
+- [fact|300308|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：中际旭创 2026Q2 毛利率 38.1% (source_request=8051866a-07c2-4170-8b0b-adc43eeb3022)"
+s5-period-correct-01,final.jsonl,中际旭创三季度营收,[1],[],[],"[RELEVANT_MEMORIES]
+- [fact|300308|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：中际旭创 2026Q3 营收 98 亿 (source_request=cface287-7787-4355-8454-1b094499e6a0)"
+s5-period-yoy-01,final.jsonl,中际旭创去年同期毛利率,[1],[],[],"[RELEVANT_MEMORIES]
+- [fact|300308|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：中际旭创 2025Q3 毛利率 34.2% (source_request=db52b40f-b811-4d27-97d4-a17519a90787)"
+s5-period-date-01,final.jsonl,宁德时代财报什么时候出,[1],[],[],"[RELEVANT_MEMORIES]
+- [episode|300750|confidence=1.00|source=user_explicit] 待跟踪事项：宁德时代三季报于10月28日披露，需设置提醒 (source_request=7af36404-a847-4b60-85fb-bf8188ca44d2)"
+s5-period-crossentity-01,final.jsonl,新易盛三季度毛利率,[1],[],[],"[RELEVANT_MEMORIES]
+- [fact|300502|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：新易盛 2026Q3 毛利率 36.8% (source_request=80db3fb3-f630-4f92-82a0-e9321cbbbf36)"
+s6-ambiguous-code-01,final.jsonl,平安银行怎么样,[1],['股息率'],[],
+s6-ambiguous-code-01,final.jsonl,上证指数怎么样,[],[],[],
+s6-alias-01,trades-verified.jsonl,我持仓的茅台是多少,[2],[],[],"[RELEVANT_MEMORIES]
+- [fact|600519|confidence=0.80|source=user_explicit] [历史记忆，约 0 天前] 用户记录：600519 我加了一点 (source_request=7cad0c8e-5788-4596-b250-dc0c120ce9e0)"
+s6-crosslang-01,final.jsonl,我对英伟达的持仓打算,[1],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|NVDA|confidence=1.00|source=user_explicit] 用户认为应继续持有NVDA，暂无调仓计划。 (source_request=bf0f4316-e498-4508-895a-d42d0f8cd5ed)"
+s6-theme-vs-stock-01,final.jsonl,我看好哪个主题,[1],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|AI算力|confidence=0.95|source=user_explicit] 用户认为AI算力主题值得看好 (source_request=9a31f6fe-47de-4d71-a59f-ac4d025e71ad)"
+s6-theme-vs-stock-01,final.jsonl,我看好哪只股票,[],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|AI算力|confidence=0.95|source=user_explicit] 用户认为AI算力主题值得看好 (source_request=9a31f6fe-47de-4d71-a59f-ac4d025e71ad)"
+s6-hk-vs-a-01,trades-verified.jsonl,我腾讯的仓位,[1],[],[],"[RELEVANT_MEMORIES]
+- [fact|00700.HK|confidence=0.80|source=user_explicit] [历史记忆，约 0 天前] 用户记录：港股腾讯 00700 我减了一半 (source_request=e8a77514-5ed4-4bbb-8888-d2bf79e970cb)"
+s7-empty-01,final.jsonl,我的 NVDA 目标价,[],[],[],
+s7-empty-02,final.jsonl,我对光伏的看法,[],[],[],
+s7-empty-03,final.jsonl,我说的止损位,[],[],[],
+s7-near-miss-01,final.jsonl,我对五粮液的看法,[],[],[],
+s7-empty-05,final.jsonl,我的持仓成本,[],[],[],
+s8-multisession-01,final.jsonl,光模块三家我最后选了什么,[2],['只买旭创'],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|300308|confidence=1.00|source=user_explicit] 用户明确表示仅买入旭创，对另外两家无操作意向 (source_request=2f83039c-833b-46d9-9570-94dc72a77fd3)
+- [fact|300308|confidence=0.85|source=user_explicit] [历史记忆，约 0 天前] 中际旭创在光模块市场的份额排名第一 (source_request=00038525-50d5-4ffa-81f3-9f1d4acbf882)
+- [fact|300502|confidence=0.80|source=user_explicit] [历史记忆，约 0 天前] 新易盛的 800G 出货量第二，但毛利率比旭创低 (source_request=3b08caf4-e5b0-44ba-97f2-a0362f881593)"
+s8-multisession-02,final.jsonl,我对 CPO 的最终结论,[1],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|CPO|confidence=1.00|source=user_explicit] 用户认为CPO只看不买，暂不建仓 (source_request=9582deb0-dae5-4447-97a8-189fa9e3e3e8)
+- [user_viewpoint|CPO|confidence=0.90|source=user_explicit] 用户认为在CPO产业链中，受益的主要是光引擎和封装环节。 (source_request=b3037d12-00d8-4ade-bee6-9ea3e8c2b976)"
+s8-multisession-03,final.jsonl,宁德时代我跟踪下来什么结论,[3],[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|300750|confidence=0.80|source=user_explicit] 用户认为我暂时不买 (source_request=45125e5a-eb34-479d-8f7a-90a0cbe612f1)
+- [fact|300750|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：宁德时代 2026Q2 毛利率 26.1% (source_request=1ec962cb-86bf-41d4-9150-d641d61395de)
+- [fact|300750|confidence=0.95|source=user_explicit] [历史记忆，约 0 天前] 用户记录的历史值：宁德时代 2026Q2 储能占比 22% (source_request=1ec962cb-86bf-41d4-9150-d641d61395de)"
+s8-multisession-04,delta2.jsonl,我对光伏的态度有没有变,"[1, 2, 3]",[],[],"[RELEVANT_MEMORIES]
+- [user_viewpoint|光伏|confidence=0.80|source=user_explicit] 用户认为光伏我说过不碰 (source_request=da388b9a-e1fd-444e-a974-0779eb3a5c99)"

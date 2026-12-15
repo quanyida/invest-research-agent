@@ -1,0 +1,45 @@
+{
+  "git_base": "6d60221c258f642e69d91e33e8dfcf3283eec48b",
+  "candidate_files_sha256": {
+    "services/memory-service/memsvc/v3/extraction.py": "4c6f9282a1e1a4b557f40fed2ff86b024a2717ae0201dcbe904b8783ad122247",
+    "services/memory-service/memsvc/v3/repository.py": "1d64ed410cffe2239d5663eec27a8e655e11010b60d91b1e022436f2dba3da89",
+    "services/memory-service/memsvc/v3/semantics.py": "c9ffa42d3200651066ca56c60779d1f4fbc0abb8df15585e6f61db5537d906d9",
+    "services/memory-service/memsvc/v3/dreaming.py": "9ee48095e48c8690734a8158837277aaee172f3227176561afd0bf6172b77c4b"
+  },
+  "reference_sha256": {
+    "记忆服务测试结果/fixes-retest-2026-12-14-01/frozen_expectations.json": "696c3cc6f9a17567c420ef265cbc6da6d420faeb0de5b5cd9b0ceb8eba774209",
+    "scripts/eval_cases/memory_eval_cases_v1.jsonl": "19d5aba42dd71fb9cd430413ca2f67d883a6abed68bd4f9de3a698967977492b"
+  },
+  "evaluated": {
+    "cases": 45,
+    "turns": 72,
+    "actual_l2": 60,
+    "probes": 49,
+    "negative": 23,
+    "l4_exclude": 23,
+    "expected_l2": 46,
+    "matched_l2": 42,
+    "expected_l3": 6,
+    "l3_pages": 9,
+    "l3_with_pages": 6,
+    "positive": 26,
+    "l1_hit": 26,
+    "l4_literal": 23
+  },
+  "environment": "Cloud PostgreSQL 17, pgvector, API Service HTTP, synthetic tenant and cases",
+  "models": {
+    "llm": "qwen3.6-flash",
+    "embedding": "Qwen3-Embedding-8B",
+    "embedding_dim": 1024
+  },
+  "reviewed_delta_cases": [
+    "s1-dimension-split-01",
+    "s1-buy-intent-01",
+    "s2-split-01",
+    "s2-split-05",
+    "s6-alias-01",
+    "s6-hk-vs-a-01",
+    "s8-multisession-04"
+  ],
+  "evaluation_method": "One full frozen run, then targeted reruns for the affected inputs after extraction and retrieval refinements. Delta traces are labeled. No claim of a fresh 45-case run after the final changes."
+}

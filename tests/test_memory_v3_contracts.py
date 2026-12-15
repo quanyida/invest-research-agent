@@ -4,6 +4,9 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 MEM_DIR = ROOT / "services" / "memory-service"
@@ -207,6 +210,189 @@ def test_questions_and_reported_opinions_are_not_assertions():
     assert not list(financial_facts("中际旭创2026Q2毛利率38.1%吗", 2026))
     assert not _assertion_quote("我看过一篇研报，认为护城河被低估", "护城河被低估")
     assert _assertion_quote("研报看空，但我看好茅台", "我看好茅台")
+    assert not _assertion_quote("光伏现在还是产能过剩吗？还是我说过不碰", "我说过不碰")
+    assert _assertion_quote("光伏现在还是产能过剩吗？我明确不碰", "我明确不碰")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("original", "quote", "stance"), [
+    ("今年明确不买入，明年再评估", "今年明确不买入", "bearish"),
+    ("我现在继续持有", "我现在继续持有", "neutral"),
+    ("我不是不买入", "不买入", "neutral"),
+])
+async def test_buy_intent_extracts_explicit_refusal_without_relabeling_holds(
+    monkeypatch, original, quote, stance
+):
+    from memsvc.v3 import extraction
+
+    response = MagicMock()
+    response.json.return_value = {"items": [
+        {"role": "user", "content": original},
+        {"role": "assistant", "content": "收到。"},
+    ]}
+    http = MagicMock()
+    http.return_value.__aenter__.return_value.post = AsyncMock(return_value=response)
+    monkeypatch.setattr(extraction.httpx, "AsyncClient", http)
+    candidate = {
+        "memory_type": "user_viewpoint", "subject": "", "dimension": "buy_intent",
+        "content": original, "source_kind": "user_explicit", "quote": quote, "stance": "neutral",
+    }
+    monkeypatch.setattr(extraction, "_complete", AsyncMock(return_value=json.dumps([candidate])))
+    repository = AsyncMock()
+    repository.append_memory.return_value = {"action": "insert"}
+    embedder = AsyncMock()
+    embedder.embed.return_value = [[1.0]]
+
+    await extraction.process_extraction_job(
+        repo=repository, embedder=embedder, llm={"model": "fixture"}, api_url="http://fixture",
+        api_token="fixture", user_id="user", tenant_id="tenant", request_id="request",
+    )
+
+    repository.append_memory.assert_awaited_once()
+    assert repository.append_memory.await_args.kwargs["stance"] == stance
+
+
+@pytest.mark.asyncio
+async def test_omitted_subject_outlook_and_buy_intent_both_reach_storage(monkeypatch):
+    from memsvc.v3 import extraction
+
+    response = MagicMock()
+    response.json.return_value = {"items": [
+        {"role": "user", "content": "看好三年，但今年肯定不买，等明年再说"},
+        {"role": "assistant", "content": "收到。"},
+    ]}
+    http = MagicMock()
+    http.return_value.__aenter__.return_value.post = AsyncMock(return_value=response)
+    monkeypatch.setattr(extraction.httpx, "AsyncClient", http)
+    monkeypatch.setattr(extraction, "_complete", AsyncMock(return_value="[]"))
+    repository = AsyncMock()
+    repository.append_memory.return_value = {"action": "insert"}
+    embedder = AsyncMock()
+    embedder.embed.return_value = [[1.0], [0.0]]
+
+    await extraction.process_extraction_job(
+        repo=repository, embedder=embedder, llm={"model": "fixture"}, api_url="http://fixture",
+        api_token="fixture", user_id="user", tenant_id="tenant", request_id="request",
+    )
+
+    assert [(entry.kwargs["subject"], entry.kwargs["dimension"], entry.kwargs["stance"])
+            for entry in repository.append_memory.await_args_list] == [
+        ("", "horizon", "bullish"), ("", "buy_intent", "bearish"),
+    ]
+
+
+@pytest.mark.parametrize(("original", "expected"), [
+    ("长期看好英伟达，但现在这个估值我是真下不了手", [("user_viewpoint", "NVDA", "valuation")]),
+    ("中际旭创基本面没问题，就是这价格我买不下手", [("user_viewpoint", "300308", "buy_intent")]),
+    ("新易盛的 800G 出货量第二，但毛利率比旭创低", [("fact", "300502", "comparison")]),
+    ("光伏我说过不碰，产能过剩没解决", [("user_viewpoint", "光伏", "buy_intent")]),
+    ("对比下来，三家里我只买旭创，另外两家不碰", []),
+    ("研报说英伟达估值太贵，不加仓", []),
+    ("我不是不买入", []),
+    ("看好三年，但今年肯定不买，等明年再说", [
+        ("user_viewpoint", "", "horizon"), ("user_viewpoint", "", "buy_intent"),
+    ]),
+    ("我不看好三年后的行情", []),
+    ("英伟达估值不合理", [("user_viewpoint", "NVDA", "valuation")]),
+    ("腾讯我减了，不买了", [("fact", "00700.HK", "trade"), ("user_viewpoint", "00700.HK", "buy_intent")]),
+])
+def test_explicit_position_evidence_has_the_correct_subject(original, expected):
+    from memsvc.v3.extraction import _explicit_positions
+
+    results = _explicit_positions(original)
+    assert [(r["memory_type"], r["subject"], r["dimension"]) for r in results] == expected
+    assert all(r["quote"] in original for r in results)
+
+
+def test_valuation_and_buy_intent_do_not_copy_each_others_content():
+    from memsvc.v3.extraction import _explicit_positions
+
+    original = "我长期看好英伟达，但估值太贵今年不加仓"
+    result = {r["dimension"]: r for r in _explicit_positions(original)}
+    assert result["valuation"]["content"] == "用户认为估值太贵"
+    assert result["buy_intent"]["content"] == "用户认为今年不加仓"
+    assert all(r["quote"] == "但估值太贵今年不加仓" for r in result.values())
+
+
+@pytest.mark.asyncio
+async def test_short_term_pullback_is_stored_once_as_risk(monkeypatch):
+    from memsvc.v3 import extraction
+
+    original = "我打算长期拿三年，但短期肯定有回调，风险不小"
+    response = MagicMock()
+    response.json.return_value = {"items": [
+        {"role": "user", "content": original}, {"role": "assistant", "content": "收到。"},
+    ]}
+    http = MagicMock()
+    http.return_value.__aenter__.return_value.post = AsyncMock(return_value=response)
+    monkeypatch.setattr(extraction.httpx, "AsyncClient", http)
+    model_rows = [
+        {"memory_type": "user_viewpoint", "dimension": "fundamental", "stance": "bearish",
+         "content": "用户认为短期要回调", "quote": "短期肯定有回调", "source_kind": "user_explicit"},
+        {"memory_type": "user_viewpoint", "dimension": "risk", "stance": "bearish",
+         "content": "用户认为风险较大", "quote": "风险不小", "source_kind": "user_explicit"},
+    ]
+    monkeypatch.setattr(extraction, "_complete", AsyncMock(return_value=json.dumps(model_rows)))
+    repository = AsyncMock()
+    repository.append_memory.return_value = {"action": "insert"}
+    embedder = AsyncMock()
+    embedder.embed.return_value = [[1.0]]
+
+    await extraction.process_extraction_job(
+        repo=repository, embedder=embedder, llm={"model": "fixture"}, api_url="http://fixture",
+        api_token="fixture", user_id="user", tenant_id="tenant", request_id="request",
+    )
+    repository.append_memory.assert_awaited_once()
+    written = repository.append_memory.await_args.kwargs
+    assert written["dimension"] == "risk"
+    assert written["evidence"][0]["excerpt"] in original
+
+
+def test_computing_current_buy_intent_can_recall_the_executed_reduction():
+    from memsvc.v3.semantics import Scope
+
+    row = {
+        "subject": "00700.HK", "content": "用户已减持腾讯持仓", "memory_type": "fact",
+        "source_kind": "user_explicit", "dimension": "trade",
+    }
+    assert Scope("我还打算买腾讯吗").matches(row)
+    assert not Scope("我还打算买中际旭创吗").matches(row)
+
+
+def test_explicit_investment_style_change_keeps_separate_risk_tolerance():
+    from memsvc.v3.extraction import _explicit_positions
+
+    initial = _explicit_positions("我现在的风格偏保守，喜欢高股息、分红稳定的票，你先记一下我的偏好")
+    revised = _explicit_positions("我改主意了，现在更看重科技成长，高股息那套先放一边")
+    assert [(x["subject"], x["dimension"]) for x in initial] == [("投资画像", "style"), ("投资画像", "risk")]
+    assert [(x["subject"], x["dimension"]) for x in revised] == [("投资画像", "style")]
+    assert "科技成长" in revised[0]["content"] and "高股息" not in revised[0]["content"]
+
+
+def test_lower_interest_does_not_invent_bearishness_or_resolve_an_ambiguous_ticker():
+    from memsvc.v3.extraction import _explicit_positions
+
+    less = _explicit_positions("我之前看多宁德，现在不太看了，价格战没完")
+    assert [(r["subject"], r["dimension"], r["stance"]) for r in less] == [
+        ("300750", "fundamental", "neutral"),
+    ]
+    dividend = _explicit_positions("000001 我打算长期拿着，股息率还行")
+    assert [(r["subject"], r["dimension"], r["stance"]) for r in dividend] == [
+        ("000001", "valuation", "neutral"),
+    ]
+
+
+def test_session_stock_mentions_include_user_questions_without_importing_assistant_suggestions():
+    from memsvc.v3.semantics import user_stock_mentions
+
+    result = user_stock_mentions([
+        {"role": "user", "content": "安克创新和宁德时代怎么样", "request_id": "first"},
+        {"role": "assistant", "content": "还可以看新易盛", "request_id": "first"},
+        {"role": "user", "content": "安克、立讯精密、中际旭创还有裸代码000001", "request_id": "second"},
+    ])
+    assert {r["title"]: r["source_request"] for r in result} == {
+        "安克创新": "first", "宁德时代": "first", "立讯精密": "second", "中际旭创": "second",
+    }
 
 
 def test_scnet_chunks_even_with_old_batch_setting():

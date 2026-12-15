@@ -12,6 +12,8 @@ _NAMES = {
     "300308": ("中际旭创", "旭创", "300308.SZ"),
     "300394": ("天孚通信", "300394.SZ"),
     "300502": ("新易盛", "300502.SZ"),
+    "300866": ("安克创新", "安克", "300866.SZ"),
+    "002475": ("立讯精密", "立讯", "002475.SZ"),
     "00700.HK": ("腾讯控股", "腾讯", "00700"),
     "NVDA": ("英伟达", "NVIDIA"),
     "000001.SH": ("上证指数", "沪指"),
@@ -47,6 +49,19 @@ def entities(text):
 
 def aliases(keys):
     return [name for key in keys for name in (key, *_NAMES.get(key, ()))]
+
+
+def user_stock_mentions(messages):
+    """Return known, explicit user mentions with their first source request."""
+    seen = {}
+    for row in messages:
+        if row.get("role") != "user" or not row.get("request_id"):
+            continue
+        for key in sorted(entities(str(row.get("content") or ""))):
+            if key not in _NAMES or not key.isascii() or key == "000001.SH":
+                continue
+            seen.setdefault(key, {"subject":key,"title":_NAMES[key][0],"source_request":str(row["request_id"])})
+    return list(seen.values())
 
 
 def dimension_key(dimension):
@@ -235,7 +250,7 @@ class Scope:
         if self.position and (
             row["memory_type"] != "fact"
             or not re.search(
-                "持仓|仓位|持有|加了|减了|买了|卖了|买入|卖出|加仓|减仓|清仓|减半|建仓",
+                "持仓|仓位|持有|加了|减了|买了|卖了|买入|卖出|加仓|减仓|增持|减持|清仓|减半|建仓",
                 row["content"],
             )
         ):
@@ -255,7 +270,7 @@ class Scope:
         transaction = (
             self.dimension == "buy_intent"
             and row["memory_type"] == "fact"
-            and re.search("减仓|减了|买入|加仓|卖出", content)
+            and re.search("减仓|减了|减持|清仓|增持|买了|买入|加仓|卖了|卖出", content)
         )
         if self.dimension and not transaction and dimension_key(dim) != self.dimension:
             return False

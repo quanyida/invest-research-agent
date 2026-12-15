@@ -11,6 +11,7 @@ from uuid import UUID
 from fastapi.responses import StreamingResponse
 
 from api_service.api.routes import chat
+from api_service.core.security import Principal
 from api_service.application.services import message_state, submission_recovery
 from api_service.clients.agent_client import AgentServiceUnavailable
 from packages.contracts import RunCreateResponse, SseEvent
@@ -88,7 +89,7 @@ class _FakeAgent:
             yield event
 
 def _principal():
-    return SimpleNamespace(tenant_id=TENANT, user_id=USER)
+    return Principal(user_id=USER, tenant_id=TENANT, email="fixture@pytest.local", role="tester", tenant_name="fixture")
 
 def _patch_request(monkeypatch) -> _FakeDB:
     db = _FakeDB()
@@ -108,6 +109,21 @@ def _patch_request(monkeypatch) -> _FakeDB:
 def _use_agent(monkeypatch, agent: _FakeAgent) -> _FakeAgent:
     monkeypatch.setattr(chat, "get_agent_client", lambda: agent)
     return agent
+
+
+def test_terminal_event_reconciles_the_api_message_before_it_is_delivered(monkeypatch):
+    agent = _use_agent(monkeypatch, _FakeAgent(events=[
+        SseEvent(event="done", data={"run_finalized": True}, id=2),
+    ]))
+    observed = []
+    monkeypatch.setattr(chat, "reconcile_message", lambda t, u, m, *, client: observed.append((t, u, m, client)))
+
+    async def receive():
+        async for chunk in chat._replay_run(_principal(), MESSAGE, 0):
+            assert observed == [(TENANT, USER, MESSAGE, agent)]
+            assert "event: done" in chunk
+
+    asyncio.run(receive())
 
 def test_research_returns_message_id_and_stream_url(monkeypatch):
     db = _patch_request(monkeypatch)

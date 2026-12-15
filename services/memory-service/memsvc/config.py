@@ -52,6 +52,7 @@ class Settings:
     dream_batch_size: int
     api_service_url: str
     api_internal_token: str
+    llm_trust_env: bool = False
 
 
 def load_settings() -> Settings:
@@ -91,6 +92,7 @@ def load_settings() -> Settings:
         llm_base_url=os.environ.get("MEMSVC_LLM_BASE_URL", "").strip(),
         llm_api_key=os.environ.get("MEMSVC_LLM_API_KEY", "").strip(),
         llm_model=os.environ.get("MEMSVC_LLM_MODEL", "qwen3.6-flash").strip(),
+        llm_trust_env=os.getenv("MEMSVC_LLM_TRUST_ENV", "0").strip().lower() in ("1", "true", "yes"),
         # 默认启用 V3 Dreaming；关闭时只执行 durable L2 抽取，不消费 Dreaming 作业
         dream_enabled=os.environ.get("MEMSVC_DREAM_ENABLED", "1").strip().lower()
         not in ("0", "false", "no", ""),

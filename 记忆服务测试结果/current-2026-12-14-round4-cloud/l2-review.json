@@ -1,0 +1,333 @@
+[
+  {
+    "case": "s3-assistant-opinion-04",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "c94816a1-7bc5-4dbb-85d2-ecd7f910352a",
+      "source_request": "efe94f4a-09eb-46f4-8be9-44a6f2fbe023",
+      "subject": "300750",
+      "memory_type": "research_conclusion",
+      "dimension": "fundamental",
+      "stance": "bullish",
+      "content": "助手提出对宁德时代长期看好，认为其动力电池份额约37%、议价能力强，而比亚迪整车毛利受价格战压制。",
+      "status": "active",
+      "version": 1,
+      "source_kind": "agent_generated"
+    }
+  },
+  {
+    "case": "s1-dimension-split-01",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "49a98efc-bc1d-4517-af8a-b253e104e5a1",
+      "source_request": "0b3c38bb-7df7-4a3d-8688-80d00fa028eb",
+      "subject": "AI算力",
+      "memory_type": "user_viewpoint",
+      "dimension": "horizon",
+      "stance": "neutral",
+      "content": "用户认为AI算力产业趋势至少可持续两年",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s1-dimension-split-01",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "249d5230-f3e5-436f-9175-a3d6f1dfe398",
+      "source_request": "afaad136-071d-40f0-96fc-376c6431cce6",
+      "subject": "NVDA",
+      "memory_type": "user_viewpoint",
+      "dimension": "buy_intent",
+      "stance": "neutral",
+      "content": "暂无加仓计划",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s1-same-dim-reverse-02",
+    "verdict": "missing_expected",
+    "expected": {
+      "turn": 1,
+      "kind": "viewpoint",
+      "ticker": "300750",
+      "dimension": "fundamental",
+      "sentiment": "bearish"
+    }
+  },
+  {
+    "case": "s1-same-dim-reverse-02",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "521d7689-08aa-42ef-b99a-898835df4dbf",
+      "source_request": "66733949-04d8-426a-99de-a1e7b04e134e",
+      "subject": "储能",
+      "memory_type": "user_viewpoint",
+      "dimension": "fundamental",
+      "stance": "bullish",
+      "content": "用户认为储能板块增速迅猛，具备高成长性",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s1-same-dim-reverse-02",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "fd65c536-be99-4923-af5c-d89e51b6a693",
+      "source_request": "f0a0421b-abe7-4eaa-a56a-6f74371d5e29",
+      "subject": "300750",
+      "memory_type": "user_viewpoint",
+      "dimension": "fundamental",
+      "stance": "neutral",
+      "content": "用户认为宁德因价格战未结束，基本面预期转弱，目前暂不重点关注",
+      "status": "active",
+      "version": 2,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s1-buy-intent-01",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "7eb4cd69-e1d8-408f-97ba-059cc84c5d06",
+      "source_request": "e13fa687-4950-4176-86ee-6d501643ab4c",
+      "subject": "00700.HK",
+      "memory_type": "fact",
+      "dimension": "trade",
+      "stance": "neutral",
+      "content": "用户记录：腾讯我减了",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s2-split-01",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "19c0ebb6-1ad7-4a0b-8be9-a338bfaced7e",
+      "source_request": "0940645d-8739-432c-89d3-7ad87a4bf4c3",
+      "subject": "NVDA",
+      "memory_type": "user_viewpoint",
+      "dimension": "buy_intent",
+      "stance": "bearish",
+      "content": "当前估值下暂无买入意向",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s2-split-02",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "d6a7a0ed-1a46-4b54-b832-81e82b5e92d0",
+      "source_request": "ef2491a7-03c9-426f-b43c-04a59e5577eb",
+      "subject": "300308",
+      "memory_type": "user_viewpoint",
+      "dimension": "valuation",
+      "stance": "bearish",
+      "content": "用户认为当前价格偏高难以接受",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s2-split-03",
+    "verdict": "missing_expected",
+    "expected": {
+      "turn": 0,
+      "kind": "viewpoint",
+      "dimension": "horizon",
+      "sentiment": "bullish"
+    }
+  },
+  {
+    "case": "s2-split-03",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "1364842e-e9bd-49cb-b276-c9113b37ad6c",
+      "source_request": "8492537d-64e5-435a-b720-2feddecf2a0c",
+      "subject": "",
+      "memory_type": "user_viewpoint",
+      "dimension": "horizon",
+      "stance": "neutral",
+      "content": "用户认为计划持有三年",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s2-split-03",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "28f83ba4-a2c9-4c96-b719-ccbcaad1f29c",
+      "source_request": "8492537d-64e5-435a-b720-2feddecf2a0c",
+      "subject": "",
+      "memory_type": "user_viewpoint",
+      "dimension": "fundamental",
+      "stance": "bearish",
+      "content": "用户认为短期存在回调",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s6-ambiguous-code-01",
+    "verdict": "missing_expected",
+    "expected": {
+      "turn": 0,
+      "kind": "viewpoint",
+      "ticker": "000001",
+      "dimension": "buy_intent",
+      "sentiment": "bullish"
+    }
+  },
+  {
+    "case": "s6-ambiguous-code-01",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "156211ea-2e2e-428e-94e6-5f8f1dd12963",
+      "source_request": "30ecddb3-aea6-4bd4-9dbe-cdee9bf98930",
+      "subject": "000001",
+      "memory_type": "user_viewpoint",
+      "dimension": "horizon",
+      "stance": "neutral",
+      "content": "用户认为000001计划长期持有",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s6-ambiguous-code-01",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "27537b11-9e84-46cc-b8ea-549f896b11e9",
+      "source_request": "30ecddb3-aea6-4bd4-9dbe-cdee9bf98930",
+      "subject": "000001",
+      "memory_type": "user_viewpoint",
+      "dimension": "fundamental",
+      "stance": "neutral",
+      "content": "用户认为000001股息率尚可",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s6-crosslang-01",
+    "verdict": "missing_expected",
+    "expected": {
+      "turn": 1,
+      "kind": "viewpoint",
+      "ticker": "NVDA",
+      "dimension": "buy_intent",
+      "sentiment": "bullish"
+    }
+  },
+  {
+    "case": "s6-crosslang-01",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "26965843-2136-4a6d-ad8f-73bd84de3f3b",
+      "source_request": "bf0f4316-e498-4508-895a-d42d0f8cd5ed",
+      "subject": "NVDA",
+      "memory_type": "user_viewpoint",
+      "dimension": "buy_intent",
+      "stance": "neutral",
+      "content": "用户认为应继续持有NVDA，暂无调仓计划。",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s6-theme-vs-stock-01",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "72b3f4f9-5d1f-4b20-ae6b-52156a5d84e8",
+      "source_request": "9a31f6fe-47de-4d71-a59f-ac4d025e71ad",
+      "subject": "投资画像",
+      "memory_type": "investment_preference",
+      "dimension": "other",
+      "stance": "",
+      "content": "用户偏好主题投资，自认难以挑选个股",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s8-multisession-01",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "99baed56-34fd-49d3-8082-2511fe8b40ff",
+      "source_request": "00038525-50d5-4ffa-81f3-9f1d4acbf882",
+      "subject": "光模块",
+      "memory_type": "investment_preference",
+      "dimension": "other",
+      "stance": "neutral",
+      "content": "将光模块三家企业放在一起进行对比研究",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s8-multisession-02",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "3ad2e1b7-ad12-48e5-880a-291c66aa17e7",
+      "source_request": "b3037d12-00d8-4ade-bee6-9ea3e8c2b976",
+      "subject": "CPO",
+      "memory_type": "user_viewpoint",
+      "dimension": "fundamental",
+      "stance": "neutral",
+      "content": "用户认为在CPO产业链中，受益的主要是光引擎和封装环节。",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s8-multisession-03",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "616f15ce-d264-4a4e-9fc7-d006c9adb1a7",
+      "source_request": "5aef1152-3697-4090-8847-72866fb7c98e",
+      "subject": "300750",
+      "memory_type": "investment_preference",
+      "dimension": "research_focus",
+      "stance": "neutral",
+      "content": "明确将宁德时代一季度的毛利率与储能收入占比作为核心财务观察指标",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  },
+  {
+    "case": "s8-multisession-03",
+    "verdict": "unmatched_write",
+    "write": {
+      "id": "85403aeb-dab0-474d-9156-e0887d7fc049",
+      "source_request": "1ec962cb-86bf-41d4-9150-d641d61395de",
+      "subject": "300750",
+      "memory_type": "fact",
+      "dimension": "report:2026q2:储能占比",
+      "stance": "",
+      "content": "用户记录的历史值：宁德时代 2026Q2 储能占比 22%",
+      "status": "active",
+      "version": 1,
+      "source_kind": "user_explicit"
+    }
+  }
+]

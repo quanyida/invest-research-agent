@@ -399,7 +399,7 @@ class AgentRunner:
             if case.setup.clear_db:
                 from .db_assertion import MemoryDB
 
-                deleted = MemoryDB().clear_user(user_id)
+                deleted = MemoryDB(tenant_id=tenant_id).clear_user(user_id)
                 print(f"[setup] 清空 {case.case_id} 用户记忆: {deleted} 条")
 
             conv_id = self.create_conversation(client, f"{case.case_id} {case.description}"[:120])

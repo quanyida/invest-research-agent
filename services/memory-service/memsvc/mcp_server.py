@@ -407,6 +407,15 @@ def build_server() -> MCPServer:
             if not stats.get("error"):
                 overview["turn_count"] = stats.get("turn_count")
                 overview["last_turn_at"] = stats.get("last_message_at")
+            from .v3.semantics import user_stock_mentions
+
+            history = await _api_get(
+                f"/internal/v1/conversations/{conversation_id}/history", {"limit": 100}, user_id, tenant_id,
+            )
+            overview["discussed_stocks"] = user_stock_mentions(history.get("items") or [])
+            overview["stock_mention_scan_complete"] = (
+                not history.get("error") and "items" in history and not history.get("has_more")
+            )
             return overview
         except Exception as exc:  # noqa: BLE001
             logger.warning("mcp session_overview 失败: %s", exc)

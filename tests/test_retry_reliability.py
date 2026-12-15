@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 
 from api_service.api.routes import chat
+from api_service.core.security import Principal
 from api_service.application.services import message_state, submission_recovery
 from api_service.clients.agent_client import AgentServiceError, AgentServiceUnavailable
 from packages.contracts import RunCreateResponse
@@ -111,7 +112,7 @@ def test_duplicate_client_request_returns_original_turn_without_writes(monkeypat
 
     prepared = chat._prepare_turn(
         db,
-        SimpleNamespace(tenant_id=TENANT, user_id=USER),
+        Principal(user_id=USER, tenant_id=TENANT, email="fixture@pytest.local", role="tester", tenant_name="fixture"),
         chat.ChatBody(client_request_id="client-1", message="原问题"),
         "原问题",
         uuid.uuid4(),
@@ -134,7 +135,7 @@ def test_duplicate_request_still_resolves_after_manual_retry_rotates_request_id(
 
     prepared = chat._existing_turn(
         db,
-        SimpleNamespace(tenant_id=TENANT, user_id=USER),
+        Principal(user_id=USER, tenant_id=TENANT, email="fixture@pytest.local", role="tester", tenant_name="fixture"),
         "client-1",
     )
 
@@ -150,7 +151,7 @@ def test_duplicate_does_not_call_agent(monkeypatch):
     monkeypatch.setattr(chat, "get_agent_client", lambda: pytest.fail("duplicate must not create a run"))
 
     request_id, prepared = chat._start_turn(
-        SimpleNamespace(tenant_id=TENANT, user_id=USER),
+        Principal(user_id=USER, tenant_id=TENANT, email="fixture@pytest.local", role="tester", tenant_name="fixture"),
         chat.ChatBody(client_request_id="client-1", message="原问题"),
         "原问题",
         run_type="chat",
@@ -191,7 +192,7 @@ def test_agent_timeout_keeps_message_recoverable(monkeypatch):
     monkeypatch.setattr(chat, "get_agent_client", lambda: Agent())
 
     _, prepared = chat._start_turn(
-        SimpleNamespace(tenant_id=TENANT, user_id=USER),
+        Principal(user_id=USER, tenant_id=TENANT, email="fixture@pytest.local", role="tester", tenant_name="fixture"),
         chat.ChatBody(message="问题"),
         "问题",
         run_type="chat",
@@ -226,7 +227,7 @@ def test_agent_5xx_keeps_message_recoverable(monkeypatch):
     monkeypatch.setattr(chat, "get_agent_client", lambda: Agent())
 
     _, prepared = chat._start_turn(
-        SimpleNamespace(tenant_id=TENANT, user_id=USER),
+        Principal(user_id=USER, tenant_id=TENANT, email="fixture@pytest.local", role="tester", tenant_name="fixture"),
         chat.ChatBody(message="问题"),
         "问题",
         run_type="chat",
@@ -251,7 +252,7 @@ def test_concurrent_unique_conflict_returns_committed_original(monkeypatch):
     monkeypatch.setattr(chat, "get_agent_client", lambda: pytest.fail("race loser must not create a run"))
 
     request_id, prepared = chat._start_turn(
-        SimpleNamespace(tenant_id=TENANT, user_id=USER),
+        Principal(user_id=USER, tenant_id=TENANT, email="fixture@pytest.local", role="tester", tenant_name="fixture"),
         chat.ChatBody(client_request_id="client-1", message="原问题"),
         "原问题",
     )
@@ -377,7 +378,7 @@ def test_duplicate_unknown_submission_attempts_recovery(monkeypatch):
     monkeypatch.setattr(chat, "recover_submission", lambda *args: calls.append(args) or True)
 
     _, prepared = chat._start_turn(
-        SimpleNamespace(tenant_id=TENANT, user_id=USER),
+        Principal(user_id=USER, tenant_id=TENANT, email="fixture@pytest.local", role="tester", tenant_name="fixture"),
         chat.ChatBody(client_request_id="client-1", message="原问题"),
         "原问题",
     )
@@ -413,7 +414,7 @@ def test_retry_failed_message_reuses_rows_and_rotates_execution_ids():
     db.assistant.status = "failed"
     db.assistant.submission_status = "delivered"
     db.assistant.meta["turn"] = 3
-    principal = SimpleNamespace(tenant_id=TENANT, user_id=USER)
+    principal = Principal(user_id=USER, tenant_id=TENANT, email="fixture@pytest.local", role="tester", tenant_name="fixture")
     request_id = uuid.uuid4()
 
     prepared, payload = chat._prepare_retry(db, principal, MESSAGE, request_id)
@@ -444,7 +445,7 @@ def test_retry_active_message_returns_conflict():
     with pytest.raises(HTTPException) as raised:
         chat._prepare_retry(
             db,
-            SimpleNamespace(tenant_id=TENANT, user_id=USER),
+            Principal(user_id=USER, tenant_id=TENANT, email="fixture@pytest.local", role="tester", tenant_name="fixture"),
             MESSAGE,
             uuid.uuid4(),
         )
@@ -504,7 +505,7 @@ async def test_watch_unknown_submission_reports_retryable_error(monkeypatch):
     )
 
     chunks = [chunk async for chunk in chat._watch_run(
-        SimpleNamespace(tenant_id=TENANT, user_id=USER), prepared, 1
+        Principal(user_id=USER, tenant_id=TENANT, email="fixture@pytest.local", role="tester", tenant_name="fixture"), prepared, 1
     )]
 
     assert len(chunks) == 1

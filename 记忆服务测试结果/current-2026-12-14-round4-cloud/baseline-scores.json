@@ -1,0 +1,22 @@
+{
+  "metrics": {
+    "cases": 45,
+    "turns": 72,
+    "actual_l2": 60,
+    "probes": 49,
+    "negative": 23,
+    "l4_exclude": 23,
+    "expected_l2": 46,
+    "matched_l2": 41,
+    "expected_l3": 6,
+    "l3_pages": 9,
+    "l3_with_pages": 6,
+    "positive": 26,
+    "l1_hit": 26,
+    "l4_literal": 22
+  },
+  "missing": [],
+  "stages": {
+    "final.jsonl": 45
+  }
+}

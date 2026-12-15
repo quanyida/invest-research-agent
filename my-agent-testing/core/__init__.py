@@ -52,7 +52,7 @@ class Settings:
 
     memory_dsn: str = field(default_factory=lambda: _env("MEMORY_DB_DSN"))
     api_dsn: str = field(default_factory=lambda: _env("API_DB_DSN"))
-    memory_table: str = field(default_factory=lambda: _env("MEMORY_TABLE", "memories"))
+    memory_table: str = field(default_factory=lambda: _env("MEMORY_TABLE", "memory_items_v3"))
     memory_user_column: str = field(default_factory=lambda: _env("MEMORY_USER_COLUMN", "user_id"))
 
     judge_base_url: str = field(default_factory=lambda: _env("JUDGE_BASE_URL"))

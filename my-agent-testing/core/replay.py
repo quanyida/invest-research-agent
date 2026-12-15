@@ -80,7 +80,8 @@ def main() -> int:
         if spec.expect_recall and not (t.memory_tools or t.memory_hits > 0):
             problems.append(f"[{label}] 要求召回，但本轮没有调用记忆工具")
 
-    db = MemoryDB()
+    run_meta = json.loads(Path(run_path).read_text(encoding="utf-8"))
+    db = MemoryDB(tenant_id=run_meta.get("tenant_id"))
     try:
         print("[DB] ", assert_db_rules(case.assert_db or {}, user_id, db=db))
     except AssertionError as exc:
