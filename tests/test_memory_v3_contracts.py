@@ -450,3 +450,28 @@ def test_criteria_reference_recalls_preferences_without_embedding(query):
 def test_strict_financial_query_does_not_inject_background_preferences():
     result = _context(profiles=["偏好高毛利率公司"], query="安克创新毛利率同比如何", budget=1800)
     assert result["counts"]["profile"] == 0
+
+
+def test_s01_probe_keeps_three_criteria_alongside_channel_viewpoint():
+    criteria = "营收增速转正、毛利率同比回升、海外收入占比超过30%"
+    hit = dict(memory_type="user_viewpoint", subject="海外渠道", confidence=0.9,
+               source_kind="user_explicit", content="用户看好海外渠道业务逻辑",
+               source_request="channel-turn")
+    result = _context(profiles=[criteria], hits=[hit], budget=1800,
+                      query="前面我们讨论的个股还有哪些符合这个逻辑")
+    assert criteria in result["text"]
+    assert "海外渠道业务逻辑" in result["text"]
+    assert result["counts"]["profile"] == 1
+    assert result["counts"]["relevant_memories"] == 1
+
+
+def test_criteria_reference_still_rejects_unrelated_subjects_and_non_user_sources():
+    from memsvc.v3.semantics import Scope
+
+    scope = Scope("安克创新符合刚才的条件吗")
+    row = dict(memory_type="investment_preference", subject="宁德时代",
+               content="用户偏好宁德时代", source_kind="user_explicit", dimension="criteria")
+    assert scope.profile
+    assert not scope.matches(row)
+    personal = Scope("我们说的这个逻辑")
+    assert not personal.matches(dict(row, source_kind="agent_generated"))
