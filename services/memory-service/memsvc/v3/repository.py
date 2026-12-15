@@ -419,7 +419,7 @@ class MemoryV3Repository:
                                task_type: str = "chat") -> dict[str, Any]:
         scope = Scope(query)
         kinds = ("user_viewpoint", "research_conclusion", "hypothesis", "episode", "fact")
-        if scope.strict and scope.profile:
+        if scope.profile:
             kinds += ("user_profile", "investment_preference")
         hits = []
         if query.strip():
@@ -427,6 +427,27 @@ class MemoryV3Repository:
                 user_id=user_id, tenant_id=tenant_id, query=query, embedding=embedding, top_k=16,
                 kinds=kinds,
             )
+        criteria_ids = set()
+        if scope.criteria_reference and not (
+            scope.keys or scope.periods or scope.metrics or scope.attribute or scope.position or scope.theme
+        ):
+            # A deictic query has no words from the original criteria. Retrieve
+            # explicit preferences independently of embedding similarity.
+            async with self.store._pool.acquire() as conn:
+                async with conn.cursor(row_factory=dict_row) as cur:
+                    await cur.execute("""SELECT id,subject,memory_type,dimension,stance,content,
+                        confidence,source_kind,source_request,created_at
+                      FROM memory_items_v3 WHERE user_id=%s AND tenant_id=%s AND status='active'
+                        AND memory_type='investment_preference' AND source_kind='user_explicit'
+                        AND source_request IS NOT NULL AND confidence>=0.65
+                      ORDER BY created_at DESC,id DESC LIMIT 3""", (user_id,tenant_id))
+                    criteria = [dict(row) for row in await cur.fetchall()]
+            criteria = [row for row in criteria if scope.matches(row)]
+            criteria_ids = {str(row["id"]) for row in criteria}
+            for row in criteria:
+                row["id"] = str(row["id"])
+                row["source_request"] = str(row["source_request"])
+            hits = criteria + [row for row in hits if str(row["id"]) not in criteria_ids]
         priorities = {
             "research": {"research_conclusion": 4, "hypothesis": 3, "user_viewpoint": 2},
             "portfolio": {"user_viewpoint": 2, "fact": 1},
@@ -434,7 +455,11 @@ class MemoryV3Repository:
         }.get(task_type, {})
         now=datetime.now(timezone.utc)
         hits=[row for row in hits if float(row.get("confidence") or 0)>=0.65]
-        hits.sort(key=lambda row: (priorities.get(str(row.get("memory_type")), 0), float(row.get("confidence") or 0), float(row.get("rrf_score") or 0)), reverse=True)
+        hits.sort(key=lambda row: (
+            str(row["id"]) in criteria_ids,
+            priorities.get(str(row.get("memory_type")), 0),
+            float(row.get("confidence") or 0), float(row.get("rrf_score") or 0),
+        ), reverse=True)
         profiles, docs = [], []
         if wants_history(query) and hits:
             # Only expose the immediate superseded version of an active hit. Never retracted rows.

@@ -188,6 +188,10 @@ class UserProfileMiddleware(MiddlewareBase):
         input_kwargs: dict,
         next_handler: Callable[..., Any],
     ) -> Any:
+        self.last_injected_text = ""
+        self._last_memory_text = ""
+        self.last_injected_chars = 0
+        self.last_memory_chars = 0
         user_id = self._resolve(self._user_id_provider)
         tenant_id = self._resolve(self._tenant_id_provider)
 

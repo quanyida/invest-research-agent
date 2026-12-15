@@ -213,6 +213,15 @@ class Scope:
         self.profile = bool(
             re.search(r"偏好|筛选|选股|风险承受|投资风格|持有周期|投资期限", query)
         )
+        self.criteria_reference = bool(
+            re.search(
+                r"(?:这|那)(?:个|些|套|几条|几个|三条|三个)?(?:逻辑|条件|标准|要求)"
+                r"|(?:之前|前面|上次|刚才|此前).{0,16}(?:逻辑|条件|标准)"
+                r"|(?:我|我们).{0,8}(?:筛选|选股|投资)(?:条件|标准|逻辑)",
+                query,
+            )
+        )
+        self.profile = self.profile or self.criteria_reference
         self.dimension = None
         if self.personal:
             dims = [
