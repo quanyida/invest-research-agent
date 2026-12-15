@@ -456,8 +456,9 @@ class MemoryV3Repository:
                     previous["content"] = "[已被更新，仅供回溯] " + previous["content"]
                     timeline.append(previous)
             hits = timeline
-        # Broad summaries and neighbors can reintroduce filtered or superseded claims.
-        if not scope.strict:
+        # Criteria references need explicit preferences even without a semantic hit.
+        # Keep broad knowledge summaries behind the strict scope boundary.
+        if not scope.strict or scope.criteria_reference:
             async with self.store._pool.acquire() as conn:
                 async with conn.cursor(row_factory=dict_row) as cur:
                     await cur.execute("""SELECT content,confidence FROM memory_items_v3
@@ -466,6 +467,7 @@ class MemoryV3Repository:
                       AND tenant_id IS NOT DISTINCT FROM %s::text AND confidence >= 0.65
                       ORDER BY confidence DESC,created_at DESC LIMIT 8""",(user_id,tenant_id))
                     profiles=[dict(x) for x in await cur.fetchall()]
+        if not scope.strict:
             docs = await self.search_knowledge(user_id=user_id,tenant_id=tenant_id,query=query,
                                                embedding=embedding,limit=6) if query.strip() else []
         # Version validity is enforced by SQL search. Add visible recency/source metadata

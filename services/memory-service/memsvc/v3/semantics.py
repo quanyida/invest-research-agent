@@ -210,7 +210,12 @@ class Scope:
         )
         self.attribute = re.search(r"持仓成本|成本价|止损位|目标价|持仓数量", query)
         self.position = bool(re.search(r"减仓|仓位|持仓.*多少|买.*了吗", query))
-        self.profile = bool(
+        # Resolve references to criteria even when the user omits “偏好/筛选”.
+        self.criteria_reference = bool(re.search(
+            r"(?:这个|那个|这些|那些|上述|前述|刚才(?:说的)?|之前(?:说的)?|前面(?:说的)?)"
+            r"(?:的)?(?:那|这)?(?:[一二三四五六七八九十0-9]+个)?(?:逻辑|条件|标准)", query
+        ))
+        self.profile = self.criteria_reference or bool(
             re.search(r"偏好|筛选|选股|风险承受|投资风格|持有周期|投资期限", query)
         )
         self.dimension = None

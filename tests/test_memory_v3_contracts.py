@@ -433,3 +433,20 @@ def test_anchored_report_followup_requires_unique_subject():
                                                "两个季度看下来，我暂时不买") == result
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("query", [
+    "前面我们讨论的个股还有哪些符合这个逻辑",
+    "它符合我刚才说的那三个条件吗",
+    "按照上述标准，还有哪些候选？",
+])
+def test_criteria_reference_recalls_preferences_without_embedding(query):
+    criteria = "营收增速转正、毛利率同比回升、海外收入占比超过30%"
+    result = _context(profiles=[criteria], query=query, budget=1800)
+    assert criteria in result["text"]
+    assert result["counts"]["knowledge"] == 0
+
+
+def test_strict_financial_query_does_not_inject_background_preferences():
+    result = _context(profiles=["偏好高毛利率公司"], query="安克创新毛利率同比如何", budget=1800)
+    assert result["counts"]["profile"] == 0
