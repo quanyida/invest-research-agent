@@ -1,0 +1,83 @@
+{
+  "tenant": "s01-criteria-check-dbd5117e",
+  "user": "s01-user-a22018a2",
+  "criteria": "用户明确将三项财务指标作为核心选股标准：营收增速转正、毛利率同比回升、海外收入占比超过30%",
+  "source_request": "69a76419-4421-4831-9d4d-45c0b9c7ad5e",
+  "results": [
+    {
+      "item": "写入三条件投资偏好",
+      "result": "通过",
+      "evidence": "id=e678c9f9-f8f0-4ead-b51f-ca6fb1fd56f1 source_request=69a76419-4421-4831-9d4d-45c0b9c7ad5e"
+    },
+    {
+      "item": "正向-这个逻辑",
+      "result": "通过",
+      "evidence": "chars=188 三条件=True source_request可回读=True"
+    },
+    {
+      "item": "正向-这些条件",
+      "result": "通过",
+      "evidence": "chars=253 三条件=True source_request可回读=True"
+    },
+    {
+      "item": "正向-那套标准",
+      "result": "通过",
+      "evidence": "chars=253 三条件=True source_request可回读=True"
+    },
+    {
+      "item": "向量兜底-无原词指代",
+      "result": "通过",
+      "evidence": "chars=253 三条件=True source_request可回读=True（query无营收/毛利率等原词）"
+    },
+    {
+      "item": "负向-持仓成本",
+      "result": "通过",
+      "evidence": "chars=0 三条件未串入=True"
+    },
+    {
+      "item": "负向-财报值",
+      "result": "通过",
+      "evidence": "chars=0 三条件未串入=True"
+    },
+    {
+      "item": "负向-买股意图",
+      "result": "通过",
+      "evidence": "chars=0 三条件未串入=True"
+    },
+    {
+      "item": "跨用户隔离",
+      "result": "通过",
+      "evidence": "chars=0 三条件不可见=True"
+    },
+    {
+      "item": "跨租户隔离",
+      "result": "通过",
+      "evidence": "chars=0 三条件不可见=True"
+    },
+    {
+      "item": "预算=200",
+      "result": "通过",
+      "evidence": "chars=188 三条件=True source完整=True"
+    },
+    {
+      "item": "预算=400",
+      "result": "通过",
+      "evidence": "chars=188 三条件=True source完整=True"
+    },
+    {
+      "item": "预算=800",
+      "result": "通过",
+      "evidence": "chars=188 三条件=True source完整=True"
+    },
+    {
+      "item": "预算=1800",
+      "result": "通过",
+      "evidence": "chars=188 三条件=True source完整=True"
+    },
+    {
+      "item": "清理合成记忆",
+      "result": "通过",
+      "evidence": "delete=200"
+    }
+  ]
+}
