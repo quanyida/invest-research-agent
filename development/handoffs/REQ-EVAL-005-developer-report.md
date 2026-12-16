@@ -28,3 +28,7 @@
 - 外部 API 注册实测返回 500。当前本地 auth_register 由 invest_api 持有，写 tenants 被 FORCE RLS 拒绝，与 infra/sql/api/004_auth_owner.sql 的预期角色配置不同。未擅自改权限。注册、Cookie 和 SSE 仅通过模拟测试，需修复本地认证配置后复测外部路径。
 - Q07 三未信安未披露题取得 21 条证据，修订轮未形成完整回答，结果为 degraded，原因为 digest。需独立分析回答生成。
 - 可选 web-search MCP 连接失败。当前数据来自已可用的工具。后续应优先从 raw_excerpt 提取可验证断言，并核验引用是否真正支持结论。
+
+## 认证修复后复测
+
+2026-12-16 在本地认证修复后执行 --live api --only Q01。8000 注册、Cookie 会话、聊天 SSE、Worker 和数据库回放链路已跑通，1/1 正常完成，有证据，用时 18718 ms，36027 Token。先前注册故障已解除。此为独立冒烟测试，不计入十题基线。
