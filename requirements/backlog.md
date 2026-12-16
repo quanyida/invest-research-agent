@@ -11,7 +11,6 @@
 | REQ-EVAL-001 | 沙箱计算层 + 计算凭证（receipt） | EVAL | P0 | BACKLOG | 待编写（源：TODO.md P0-1） |
 | REQ-EVAL-002 | 采集层硬约束：禁止引用聚合字段 | EVAL | P0 | BACKLOG | 待编写（源：TODO.md P0-2） |
 | REQ-EVAL-003 | claim checker：断言与证据一致性校验 | EVAL | P0 | BACKLOG | 待编写（源：TODO.md P0-3） |
-| REQ-EVAL-004 | 评测集首版（20–30 题，带硬约束 + 自动判分） | EVAL | P1 | BACKLOG | 待编写（源：TODO.md P1-6） |
 | REQ-MEM-001 | 记忆服务 V3 第三轮验收与 L2 指标达标 | MEM | P0 | BACKLOG | 待编写（源：TODO.md 记忆服务 V3 验收待办） |
 
 > 上表 REQ-ID 为本次初始化按编号规范预分配，供立项引用；如与既有编号冲突，以先立项者为准并更新本表。
@@ -21,3 +20,4 @@
 | REQ-ID | 需求名称 | 模块 | 优先级 | 状态 | 需求文档 |
 |---|---|---|---|---|---|
 | REQ-MEM-002 | L4 三通道检索与注入 | MEM | P0 | DEV_DONE | [规格](active/REQ-MEM-002.md) |
+| REQ-EVAL-004 | Answer Eval 投研证据链评测 | EVAL | P1 | DEV_DONE | [规格](active/REQ-EVAL-004.md) |
