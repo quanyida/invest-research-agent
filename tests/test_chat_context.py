@@ -152,3 +152,20 @@ def test_failed_sources_degrade_to_empty(monkeypatch) -> None:
     assert chat.history_source == "unavailable"
     assert chat.profile_text == ""
     assert chat.memories == []
+
+
+def test_l4_uses_only_current_window_user_questions(monkeypatch):
+    requests = []
+
+    async def capture(*args, **kwargs):
+        requests.append(kwargs)
+        return "L4"
+
+    monkeypatch.setattr("agent_service.agents.chat_context.fetch_memory_context", capture)
+    builder = ChatContextBuilder(_settings(memory_service_url="http://memory.local"),
+                                 history_loader=lambda *a, **kw: _Result(_turns(5)))
+    run = _run("它呢？")
+    chat = asyncio.run(builder.build(run, window=2, with_profile=False))
+    assert chat.memory_context == "L4"
+    assert requests[0]["query"] == run.question
+    assert requests[0]["recent_questions"] == ("Q4", "Q5")

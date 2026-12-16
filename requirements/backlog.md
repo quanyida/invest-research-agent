@@ -20,3 +20,4 @@
 | REQ-ID | 需求名称 | 模块 | 优先级 | 状态 | 需求文档 |
 |---|---|---|---|---|---|
 | REQ-MEM-001 | 记忆服务 V3 第三轮验收与 L2 指标达标 | MEM | P0 | DEV_DONE | [规格](active/REQ-MEM-001.md) |
+| REQ-MEM-002 | L4 三通道检索与注入 | MEM | P0 | DEV_DONE | [规格](active/REQ-MEM-002.md) |

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from datetime import datetime, timezone
@@ -7,6 +8,7 @@ from typing import Any, Mapping, Sequence
 
 from psycopg.rows import dict_row
 
+from .l4 import keywords, pack_context
 from .semantics import Scope, aliases, canonical, dimension_key, entities, wants_history
 
 
@@ -24,67 +26,6 @@ def _vec(values: Sequence[float] | None) -> str | None:
     if values is None:
         return None
     return "[" + ",".join(f"{float(v):.8f}" for v in values) + "]"
-
-
-def _pack_context(profiles, docs, hits, budget: int) -> tuple[str, dict[str, int]]:
-    """Reserve space for evidence and navigation before adding optional detail."""
-    sections = {"USER_PROFILE": [], "KNOWLEDGE_INDEX": [], "RELEVANT_MEMORIES": []}
-
-    def render() -> str:
-        return "\n\n".join(f"[{key}]\n" + "\n".join(lines)
-                           for key, lines in sections.items() if lines)
-
-    def add(key: str, line: str) -> bool:
-        lines = sections[key]
-        if line in lines:
-            return False
-        lines.append(line)
-        if len(render()) <= budget:
-            return True
-        lines.pop()
-        return False
-
-    # Keep the complete source reference with each claim, even at tiny budgets.
-    evidence = (
-        f"- [{x['memory_type']}|{x['subject'] or 'general'}|confidence={x['confidence']:.2f}|source={x.get('source_kind') or 'unknown'}] "
-        f"{x['content']} (source_request={x.get('source_request') or 'n/a'})"
-        for x in hits
-    )
-    index = sections["KNOWLEDGE_INDEX"]
-    selected_docs = []
-    pages = iter(docs)
-    profile = sections["USER_PROFILE"]
-    preferences = iter(profiles)
-    for turn in range(8):
-        for line in evidence:
-            if add("RELEVANT_MEMORIES", line):
-                break
-        if turn < 4:
-            for doc in pages:
-                if add("KNOWLEDGE_INDEX", f"- {doc['title']}（{doc['node_key']}）"):
-                    selected_docs.append(doc)
-                    break
-        if turn < 3:
-            for row in preferences:
-                content = row["content"].strip()
-                line = "- " + content
-                if not content or sum(map(len, profile)) + len(line) > min(450, budget // 4):
-                    continue
-                if add("USER_PROFILE", line):
-                    break
-
-    # A page key remains usable when the summary or graph labels don't fit.
-    for i, doc in enumerate(selected_docs):
-        summary = (doc["summary"] or doc["body"] or "").strip()
-        if len(summary) > 180:
-            summary = summary[:179] + "…"
-        neighbors = ", ".join(n["title"] for n in doc.get("neighbors", [])[:3])
-        for prefix, detail in (("：", summary), ("；关联：", neighbors)):
-            if detail and len(render()) + len(prefix) + len(detail) <= budget:
-                index[i] += prefix + detail
-
-    return render(), {"profile": len(profile), "knowledge": len(index),
-                      "relevant_memories": len(sections["RELEVANT_MEMORIES"])}
 
 
 class MemoryV3Repository:
@@ -310,7 +251,7 @@ class MemoryV3Repository:
                             embedding: Sequence[float] | None, top_k: int = 8,
                             kinds: Sequence[str] | None = None, topic: str | None = None,
                             sources: Sequence[str] | None = None,
-                            time_from: str | None = None, time_to: str | None = None) -> list[dict[str, Any]]:
+                            time_from: str | None = None, time_to: str | None = None, l4: bool = False) -> list[dict[str, Any]]:
         # Candidate union + reciprocal-rank fusion; exact subject/alias is an independent recall path.
         scope = Scope(query)
         names = aliases(scope.keys)
@@ -320,7 +261,10 @@ class MemoryV3Repository:
                 await cur.execute("""WITH dense_candidates AS (
                   SELECT id,content,memory_type,subject,dimension,stance,source_kind,source_request,confidence,created_at,
                          row_number() OVER(ORDER BY embedding <=> %(vec)s::vector) AS rnk,'dense' AS src
-                  FROM memory_items_v3 WHERE user_id=%(uid)s AND status='active' AND embedding IS NOT NULL
+                  FROM memory_items_v3 WHERE user_id=%(uid)s AND status='active'
+                    AND (NOT %(l4)s OR (confidence>=0.65 AND source_request IS NOT NULL AND valid_from<=now()
+                         AND (valid_until IS NULL OR valid_until>now())
+                         AND (memory_type NOT IN ('investment_preference','user_profile') OR source_kind='user_explicit'))) AND embedding IS NOT NULL
                     AND embedding <=> %(vec)s::vector <= 0.65
                     AND %(vec)s::vector IS NOT NULL AND (tenant_id IS NOT DISTINCT FROM %(tid)s::text)
                     AND (%(kinds)s::text[] IS NULL OR memory_type=ANY(%(kinds)s::text[]))
@@ -334,6 +278,9 @@ class MemoryV3Repository:
                   SELECT id,content,memory_type,subject,dimension,stance,source_kind,source_request,confidence,created_at,
                          row_number() OVER(ORDER BY (CASE WHEN upper(subject)=upper(%(q)s) THEN 1 ELSE 0 END) DESC, similarity(content,%(q)s) DESC,created_at DESC) AS rnk,'lexical' AS src
                   FROM memory_items_v3 WHERE user_id=%(uid)s AND status='active'
+                    AND (NOT %(l4)s OR (confidence>=0.65 AND source_request IS NOT NULL AND valid_from<=now()
+                         AND (valid_until IS NULL OR valid_until>now())
+                         AND (memory_type NOT IN ('investment_preference','user_profile') OR source_kind='user_explicit')))
                     AND (tenant_id IS NOT DISTINCT FROM %(tid)s::text)
                     AND (%(kinds)s::text[] IS NULL OR memory_type=ANY(%(kinds)s::text[]))
                     AND (%(topics)s::text[] IS NULL OR upper(subject)=ANY(%(topics)s::text[]))
@@ -341,7 +288,10 @@ class MemoryV3Repository:
                     AND (%(sources)s::text[] IS NULL OR source_kind=ANY(%(sources)s::text[]))
                     AND (%(time_from)s::timestamptz IS NULL OR created_at >= %(time_from)s::timestamptz)
                     AND (%(time_to)s::timestamptz IS NULL OR created_at <= %(time_to)s::timestamptz)
-                    AND (%(names)s::text[] IS NOT NULL OR content ILIKE '%%'||%(q)s||'%%' OR subject ILIKE '%%'||%(q)s||'%%' OR upper(subject)=upper(%(q)s))
+                    AND (%(names)s::text[] IS NOT NULL OR strpos(lower(content),lower(%(q)s))>0
+                         OR strpos(lower(subject),lower(%(q)s))>0
+                         OR EXISTS (SELECT 1 FROM unnest(%(terms)s::text[]) term
+                           WHERE strpos(lower(content),lower(term))>0 OR upper(subject)=upper(term)) OR upper(subject)=upper(%(q)s))
                   ORDER BY (CASE WHEN upper(subject)=upper(%(q)s) THEN 1 ELSE 0 END) DESC,
                     similarity(content,%(q)s) DESC LIMIT %(fetch)s
                 ), candidates AS (SELECT * FROM dense_candidates UNION ALL SELECT * FROM lexical_candidates), fused AS (
@@ -350,7 +300,7 @@ class MemoryV3Repository:
                     max(confidence) confidence,max(created_at) created_at,
                     sum(1.0/(60+rnk)) AS rrf_score FROM candidates GROUP BY id
                 ) SELECT * FROM fused ORDER BY rrf_score DESC,created_at DESC LIMIT %(limit)s""",
-                {"uid":user_id,"tid":tenant_id,"q":query,"vec":_vec(embedding),"fetch":fetch,"limit":fetch,
+                {"uid":user_id,"l4":l4,"terms":keywords(query) if l4 else [],"tid":tenant_id,"q":query,"vec":_vec(embedding),"fetch":fetch,"limit":fetch,
                  "kinds":list(kinds) if kinds else None,"topics":aliases({canonical(topic)}) if topic else None,"names":names or None,"sources":list(sources) if sources else None,
                  "time_from":time_from,"time_to":time_to})
                 rows = [dict(r) for r in await cur.fetchall()]
@@ -376,7 +326,7 @@ class MemoryV3Repository:
         return rows
 
     async def search_knowledge(self, *, user_id: str, tenant_id: str | None, query: str,
-                               embedding: Sequence[float] | None, limit: int = 8) -> list[dict[str, Any]]:
+                               embedding: Sequence[float] | None, limit: int = 8, l4: bool = False) -> list[dict[str, Any]]:
         async with self.store._pool.acquire() as conn:
             async with conn.cursor(row_factory=dict_row) as cur:
                 await cur.execute("""WITH dense AS (
@@ -392,8 +342,11 @@ class MemoryV3Repository:
                   FROM knowledge_documents_v3 d JOIN knowledge_nodes_v3 n ON n.id=d.node_id
                   WHERE d.user_id=%(uid)s AND d.is_current
                     AND (d.tenant_id IS NOT DISTINCT FROM %(tid)s::text)
-                    AND (d.title ILIKE '%%'||%(q)s||'%%' OR d.body ILIKE '%%'||%(q)s||'%%'
-                         OR n.node_key ILIKE '%%'||%(q)s||'%%' OR EXISTS (SELECT 1 FROM unnest(n.aliases) AS alias(value) WHERE upper(alias.value)=upper(%(q)s)))
+                    AND (EXISTS (SELECT 1 FROM unnest(%(terms)s::text[]) term
+                           WHERE strpos(lower(d.title||' '||d.summary||' '||n.node_key),lower(term))>0
+                             OR upper(term)=ANY(SELECT upper(a) FROM unnest(n.aliases) a))
+                         OR strpos(lower(d.title),lower(%(q)s))>0 OR strpos(lower(d.body),lower(%(q)s))>0
+                         OR strpos(lower(n.node_key),lower(%(q)s))>0 OR EXISTS (SELECT 1 FROM unnest(n.aliases) AS alias(value) WHERE upper(alias.value)=upper(%(q)s)))
                   ORDER BY (CASE WHEN upper(n.node_key)=upper(%(q)s) THEN 1 ELSE 0 END) DESC,
                     similarity(d.title||' '||d.summary||' '||d.body,%(q)s) DESC LIMIT %(fetch)s
                 ), fused AS (
@@ -401,43 +354,109 @@ class MemoryV3Repository:
                     sum(1.0/(60+rnk)) score FROM (
                       SELECT * FROM dense UNION ALL SELECT * FROM lexical
                     ) c GROUP BY id,node_id
-                ) SELECT f.*,n.node_key,n.node_type FROM fused f JOIN knowledge_nodes_v3 n ON n.id=f.node_id
+                ) SELECT f.*,n.node_key,n.node_type,d.version FROM fused f
+                  JOIN knowledge_nodes_v3 n ON n.id=f.node_id JOIN knowledge_documents_v3 d ON d.id=f.id
                   WHERE n.user_id=%(uid)s AND n.tenant_id=%(tid)s
+                    AND (NOT %(l4)s OR (
+                      n.node_type <> 'profile'
+                      AND EXISTS (SELECT 1 FROM knowledge_evidence_v3 k WHERE k.document_id=f.id)
+                      AND NOT EXISTS (
+                        SELECT 1 FROM knowledge_evidence_v3 k LEFT JOIN memory_items_v3 m
+                          ON m.id=k.memory_item_id AND m.user_id=%(uid)s AND m.tenant_id=%(tid)s
+                          AND m.status='active' AND m.confidence>=0.65 AND m.valid_from<=now()
+                          AND (m.valid_until IS NULL OR m.valid_until>now()) AND m.source_request IS NOT NULL
+                          AND (k.request_id IS NULL OR k.request_id=m.source_request)
+                        WHERE k.document_id=f.id AND m.id IS NULL)))
                   ORDER BY score DESC LIMIT %(limit)s""",
-                  {"uid":user_id,"tid":tenant_id,"q":query,"vec":_vec(embedding),"fetch":max(limit*3,12),"limit":limit})
+                  {"uid":user_id,"l4":l4,"terms":keywords(query) if l4 else [],"tid":tenant_id,"q":query,"vec":_vec(embedding),"fetch":max(limit*3,12),"limit":limit})
                 docs=[dict(r) for r in await cur.fetchall()]
                 # One-hop graph expansion: add neighboring node labels as navigable context, not raw full pages.
-                if docs:
+                labels = {alias.casefold() for alias in aliases(entities(query))}
+                related_terms = [term for term in keywords(query) if term.casefold() not in labels]
+                edges = []
+                if docs and (not l4 or related_terms):
                     ids=[r["node_id"] for r in docs]
-                    await cur.execute("""SELECT e.from_node AS anchor_node,n.title,n.node_key,e.relation,'out' AS direction,e.confidence
-                      FROM knowledge_edges_v3 e JOIN knowledge_nodes_v3 n ON n.id=e.to_node
+                    await cur.execute("""SELECT anchor.id AS anchor_node,n.title,n.node_key,e.relation,
+                        CASE WHEN e.from_node=anchor.id THEN 'out' ELSE 'in' END AS direction,
+                        e.confidence,e.evidence,nd.version
+                      FROM knowledge_edges_v3 e
+                      JOIN unnest(%(ids)s::uuid[]) anchor(id) ON anchor.id IN (e.from_node,e.to_node)
+                      JOIN knowledge_nodes_v3 n ON n.id=CASE WHEN e.from_node=anchor.id THEN e.to_node ELSE e.from_node END
                       JOIN knowledge_documents_v3 nd ON nd.node_id=n.id AND nd.is_current
-                      WHERE e.user_id=%s AND e.from_node=ANY(%s::uuid[]) AND e.tenant_id IS NOT DISTINCT FROM %s::text
-                      UNION ALL
-                      SELECT e.to_node AS anchor_node,n.title,n.node_key,e.relation,'in' AS direction,e.confidence
-                      FROM knowledge_edges_v3 e JOIN knowledge_nodes_v3 n ON n.id=e.from_node
-                      JOIN knowledge_documents_v3 nd ON nd.node_id=n.id AND nd.is_current
-                      WHERE e.user_id=%s AND e.to_node=ANY(%s::uuid[]) AND e.tenant_id IS NOT DISTINCT FROM %s::text
-                      ORDER BY confidence DESC LIMIT 12""",(user_id,ids,tenant_id,user_id,ids,tenant_id))
+                      WHERE n.user_id=e.user_id AND n.tenant_id=e.tenant_id
+                        AND nd.user_id=e.user_id AND nd.tenant_id=e.tenant_id
+                        AND e.user_id=%(uid)s AND e.tenant_id=%(tid)s
+                        AND (NOT %(l4)s OR (e.confidence>=0.75
+                          AND EXISTS (SELECT 1 FROM knowledge_evidence_v3 k WHERE k.document_id=nd.id)
+                          AND NOT EXISTS (
+                            SELECT 1 FROM knowledge_evidence_v3 k LEFT JOIN memory_items_v3 m
+                              ON m.id=k.memory_item_id AND m.user_id=e.user_id AND m.tenant_id=e.tenant_id
+                              AND m.status='active' AND m.confidence>=0.65 AND m.valid_from<=now()
+                              AND (m.valid_until IS NULL OR m.valid_until>now()) AND m.source_request IS NOT NULL
+                              AND (k.request_id IS NULL OR k.request_id=m.source_request)
+                            WHERE k.document_id=nd.id AND m.id IS NULL)
+                          AND n.node_type<>'profile'
+                          AND jsonb_typeof(e.evidence)='array' AND e.evidence<>'[]'::jsonb
+                          AND NOT EXISTS (
+                            SELECT 1 FROM jsonb_array_elements_text(e.evidence) ev(mid)
+                            WHERE NOT EXISTS (SELECT 1 FROM memory_items_v3 m
+                              WHERE m.id::text=ev.mid AND m.user_id=e.user_id AND m.tenant_id=e.tenant_id
+                                AND m.status='active' AND m.confidence>=0.65 AND m.source_request IS NOT NULL
+                                AND m.valid_from<=now() AND (m.valid_until IS NULL OR m.valid_until>now())))
+                          AND EXISTS (SELECT 1 FROM unnest(%(terms)s::text[]) term
+                            WHERE strpos(lower(n.title||' '||n.node_key),lower(term))>0)))
+                      ORDER BY e.confidence DESC LIMIT 12""",
+                      {"uid":user_id,"tid":tenant_id,"ids":ids,"l4":l4,"terms":related_terms})
                     edges=[dict(r) for r in await cur.fetchall()]
-                    for d in docs:
-                        d["neighbors"]=[e for e in edges if str(e.get("anchor_node")) == str(d.get("node_id"))]
-                        d["id"]=str(d["id"]); d["node_id"]=str(d["node_id"])
+                for d in docs:
+                    d["neighbors"]=[e for e in edges if str(e.get("anchor_node")) == str(d.get("node_id"))]
+                    d["id"]=str(d["id"]); d["node_id"]=str(d["node_id"])
         return docs
+
+    async def _profiles(self, user_id, tenant_id):
+        async with self.store._pool.acquire() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute("""SELECT content,dimension,confidence,source_request FROM memory_items_v3
+                  WHERE user_id=%s AND tenant_id=%s AND status='active' AND valid_from<=now()
+                    AND (valid_until IS NULL OR valid_until>now()) AND source_request IS NOT NULL
+                    AND memory_type IN ('user_profile','investment_preference')
+                    AND source_kind='user_explicit' AND confidence>=0.65
+                    AND (memory_type='user_profile' OR content ~ '长期|偏好|只投|不投|禁止|不碰|风险|期限|配置|风格|目标|承受')
+                  ORDER BY (dimension IN ('risk','constraint','风险承受能力') OR content ~ '禁止|不投|只投|不碰') DESC,
+                    created_at DESC,confidence DESC,id DESC LIMIT 12""",(user_id,tenant_id))
+                return [dict(x) for x in await cur.fetchall()]
+
+    async def _pages(self, user_id, tenant_id, query, embedding, scope):
+        # Entity-only requests may use verified pages. Narrow personal/financial
+        # requests must not bypass Scope.matches via a broad summary.
+        if query.strip() and not (scope.personal or scope.position or scope.attribute or scope.periods
+                                  or scope.metrics or scope.previous):
+            docs = await self.search_knowledge(user_id=user_id,tenant_id=tenant_id,query=query,
+                                               embedding=embedding,limit=6,l4=True)
+            if scope.keys:
+                docs = [d for d in docs if entities(d["node_key"] + " " + d["title"]) & scope.keys
+                        and not entities((d["summary"] or d["body"]) + " " + d["title"]) - scope.keys]
+            return docs
+        return []
 
     async def assemble_context(self, *, user_id: str, tenant_id: str | None, query: str,
                                embedding: Sequence[float] | None, budget: int = 1800,
-                               task_type: str = "chat") -> dict[str, Any]:
+                               task_type: str = "chat", task_context: str = "") -> dict[str, Any]:
+        if task_type == "deep_research":
+            task_type = "research"
         scope = Scope(query)
-        kinds = ("user_viewpoint", "research_conclusion", "hypothesis", "episode", "fact")
+        kinds = ("user_viewpoint", "research_conclusion", "hypothesis", "episode", "fact", "investment_preference")
         if scope.profile:
-            kinds += ("user_profile", "investment_preference")
-        hits = []
+            kinds += ("user_profile",)
         if query.strip():
-            hits = await self.hybrid_search(
-                user_id=user_id, tenant_id=tenant_id, query=query, embedding=embedding, top_k=16,
-                kinds=kinds,
+            profiles, hits, docs = await asyncio.gather(
+                self._profiles(user_id, tenant_id),
+                self.hybrid_search(user_id=user_id, tenant_id=tenant_id, query=query,
+                                   embedding=embedding, top_k=16, kinds=kinds, l4=True),
+                self._pages(user_id, tenant_id, query, embedding, scope),
             )
+        else:
+            profiles, hits, docs = await self._profiles(user_id, tenant_id), [], []
         criteria_ids = set()
         if scope.criteria_reference and not (
             scope.keys or scope.periods or scope.metrics or scope.attribute or scope.position or scope.theme
@@ -450,7 +469,8 @@ class MemoryV3Repository:
                         confidence,source_kind,source_request,created_at
                       FROM memory_items_v3 WHERE user_id=%s AND tenant_id=%s AND status='active'
                         AND memory_type='investment_preference' AND source_kind='user_explicit'
-                        AND source_request IS NOT NULL AND confidence>=0.65
+                        AND source_request IS NOT NULL AND confidence>=0.65 AND valid_from<=now()
+                        AND (valid_until IS NULL OR valid_until>now())
                       ORDER BY created_at DESC,id DESC LIMIT 3""", (user_id,tenant_id))
                     criteria = [dict(row) for row in await cur.fetchall()]
             criteria = [row for row in criteria if scope.matches(row)]
@@ -465,14 +485,19 @@ class MemoryV3Repository:
             "chat": {"user_viewpoint": 2, "research_conclusion": 1},
         }.get(task_type, {})
         now=datetime.now(timezone.utc)
-        hits=[row for row in hits if float(row.get("confidence") or 0)>=0.65]
+        hits = [row for row in hits if float(row.get("confidence") or 0) >= 0.65
+                and (row["memory_type"] not in ("investment_preference", "user_profile")
+                     or row["source_kind"] == "user_explicit")]
+        terms = keywords(query)
         hits.sort(key=lambda row: (
             str(row["id"]) in criteria_ids,
+            canonical(row.get("subject") or "") in scope.keys,
+            sum(term.casefold() in row["content"].casefold() for term in terms),
             priorities.get(str(row.get("memory_type")), 0),
-            float(row.get("confidence") or 0), float(row.get("rrf_score") or 0),
+            float(row.get("rrf_score") or 0), row.get("source_kind") == "user_explicit",
+            float(row.get("confidence") or 0), str(row.get("created_at") or ""),
         ), reverse=True)
-        profiles, docs = [], []
-        if wants_history(query) and hits:
+        if wants_history(query.removeprefix(task_context)) and hits:
             # Only expose the immediate superseded version of an active hit. Never retracted rows.
             async with self.store._pool.acquire() as conn:
                 async with conn.cursor(row_factory=dict_row) as cur:
@@ -481,7 +506,8 @@ class MemoryV3Repository:
                         FROM memory_items_v3 c JOIN memory_items_v3 p ON p.id=c.supersedes_id
                         AND p.user_id=c.user_id AND p.tenant_id=c.tenant_id AND p.logical_key=c.logical_key
                         WHERE c.id=ANY(%s::uuid[]) AND c.user_id=%s AND c.tenant_id=%s AND c.status='active'
-                        AND p.status='superseded' AND p.confidence>=0.65""",
+                        AND (p.memory_type NOT IN ('user_profile','investment_preference') OR p.source_kind='user_explicit')
+                        AND p.source_request IS NOT NULL AND p.status='superseded' AND p.confidence>=0.65""",
                         ([row["id"] for row in hits], user_id, tenant_id))
                     prior = {str(r["current_id"]): dict(r) for r in await cur.fetchall()}
             timeline = []
@@ -492,18 +518,6 @@ class MemoryV3Repository:
                     previous["content"] = "[已被更新，仅供回溯] " + previous["content"]
                     timeline.append(previous)
             hits = timeline
-        # Broad summaries and neighbors can reintroduce filtered or superseded claims.
-        if not scope.strict:
-            async with self.store._pool.acquire() as conn:
-                async with conn.cursor(row_factory=dict_row) as cur:
-                    await cur.execute("""SELECT content,confidence FROM memory_items_v3
-                      WHERE user_id=%s AND status='active' AND memory_type IN ('user_profile','investment_preference')
-                      AND source_kind='user_explicit'
-                      AND tenant_id IS NOT DISTINCT FROM %s::text AND confidence >= 0.65
-                      ORDER BY confidence DESC,created_at DESC LIMIT 8""",(user_id,tenant_id))
-                    profiles=[dict(x) for x in await cur.fetchall()]
-            docs = await self.search_knowledge(user_id=user_id,tenant_id=tenant_id,query=query,
-                                               embedding=embedding,limit=6) if query.strip() else []
         # Version validity is enforced by SQL search. Add visible recency/source metadata
         # so historical financial facts cannot be mistaken for live market data.
         for row in hits:
@@ -514,10 +528,11 @@ class MemoryV3Repository:
                     created=created.replace(tzinfo=timezone.utc)
                 age_days=max(0,(now-created).days)
             if row.get("memory_type")=="fact" or row.get("memory_type")=="research_conclusion":
+                row["original"] = row["content"]
                 row["content"]=f"[历史记忆，约 {age_days if age_days is not None else '未知'} 天前] {row['content']}"
-        text, counts = _pack_context(profiles, docs, hits, budget)
+        text, counts, usage = pack_context(profiles, docs, hits, budget, task_type, task_context)
         return {"text":text,"chars":len(text),"budget":budget,"task_type":task_type,
-                "counts": counts,
+                "counts": counts, **usage,
                 "provenance":"When source_request is present, resolve that request against API Service /internal/v1/messages/by-ids before quoting; L1 original messages remain authoritative."}
 
 
