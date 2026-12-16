@@ -110,3 +110,20 @@ def test_synthesis_context_does_not_reuse_tool_history():
 
     assert len(context) == 1
     assert context[0].get_text_content() == "深度分析下安克创新"
+
+
+def test_followup_synthesis_keeps_scope_and_only_current_evidence():
+    prompt = _synthesis_prompt(
+        [{"id": "E2-3", "raw_text": "中报毛利"}, {"id": "E2-4", "raw_text": ""}],
+        question="那毛利呢？", previous_question="公司上财年收入，单位百万美元",
+    )
+    assert "<previous_question>公司上财年收入，单位百万美元</previous_question>" in prompt
+    assert "[E2-3] 中报毛利" in prompt and "[E2-4]" not in prompt
+    assert "全年口径" in prompt and "80字" in prompt
+    assert "<previous_question>" not in _synthesis_prompt([], question="新问题")
+
+
+def test_rejected_revision_is_not_a_timeout():
+    answer = degraded_answer([{"tool": "ifind.stock_financials"}], "修订回答未通过证据校验")
+    assert "修订回答未通过证据校验" in answer
+    assert "限定时间" not in answer

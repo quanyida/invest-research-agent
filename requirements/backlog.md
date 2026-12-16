@@ -24,3 +24,4 @@
 | REQ-EVAL-005 | Answer Eval 真实聊天采集与冻结回放 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-005.md) |
 | REQ-EVAL-006 | Claim 拆解与混合判分 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-006.md) |
 | REQ-EVAL-007 | 投研独立参考基准 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-007.md) |
+| REQ-EVAL-008 | 投研回答降级诊断与优化 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-008.md) |

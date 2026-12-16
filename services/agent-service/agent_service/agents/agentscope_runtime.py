@@ -112,6 +112,7 @@ def _synthesis_prompt(
     *,
     question: str = "",
     draft: str = "",
+    previous_question: str = "",
 ) -> str:
     blocks: list[str] = []
     for evidence in evidences:
@@ -120,8 +121,9 @@ def _synthesis_prompt(
             continue
         eid = str(evidence.get("id") or f"E{evidence.get('seq', 1)}")
         tool = str(evidence.get("tool") or "tool")
+        label = f"[{eid}] " if evidence.get("id") and not evidence.get("facts") else ""
         blocks.append(
-            f'<tool_observation tool="{tool}" call="{eid}">\n{readable(raw)}\n</tool_observation>'
+            f'<tool_observation tool="{tool}" call="{eid}">\n{label}{readable(raw)}\n</tool_observation>'
         )
     body = "\n\n".join(blocks)
     if len(body) > 60000:
@@ -129,11 +131,19 @@ def _synthesis_prompt(
     question = (question or "").strip()
     draft = (draft or "").strip()
     question_block = f"用户问题：{question}\n\n" if question else ""
+    if previous_question:
+        question_block += (
+            "上一轮用户问题仅供解析指代和延续单位、期间，不作为证据，当前问题优先：\n"
+            f"<previous_question>{previous_question[:2000]}</previous_question>\n"
+        )
     draft_block = f"<draft>\n{draft[:6000]}\n</draft>\n\n" if draft else ""
     return (
         f"{question_block}"
         "本轮工具调用已结束。请只基于以下结构化数据工具与公开网页的原始数据，把上一版草稿补全为完整最终答案，不要再调用工具。\n"
         "用户问题中的标的是唯一分析对象，不得写其他公司。\n"
+        "正文至少80字，说明结论、证据字段、关键数据与待确认项。核对指定来源和单位，原文口径不符须说明。"
+        "财年数据须有全年口径支持，单个日期或固定年结月日不足以确认全年值或实际截止日，证据不足时明确缺口。"
+        "草稿可能有误，以原文为准。引用须完整保留方括号内的证据编号，禁止简写成纯数字序号。\n"
         "用 Markdown 自由组织答案，结构由你根据问题的性质决定；允许加粗、斜体、标题、列表、引用块和行内代码，禁止代码块、表格、图片和 []() 超链接；不要过程说明；有证据时至少出现一处有效引用。\n\n"
         f"{draft_block}{body}\n\n"
         "请给出完整分析，不要只写半句；无法从原文确认的内容直接标明。"
@@ -603,6 +613,7 @@ class AgentScopeRunner:
                                 evidences,
                                 question=run.question,
                                 draft=guard.answer,
+                                previous_question=recent_questions[-1] if recent_questions else "",
                             )
                         else:
                             revision_agent = Agent(
@@ -649,19 +660,13 @@ class AgentScopeRunner:
                                 revision_guard.verify.passed
                                 or citation_only_issues(revision_guard.verify)
                             )
-                            if not (
-                                revision_ok
-                                and answer_is_complete(revision_guard.answer)
-                            ):
+                            complete = answer_is_complete(revision_guard.answer)
+                            if not (revision_ok and complete):
                                 logger.warning(
-                                    "revision output rejected: %r",
-                                    (revision_msg.get_text_content() or "")[:2000],
+                                    "revision rejected complete=%s verification_ok=%s chars=%d",
+                                    complete, revision_ok, len(revision_guard.answer),
                                 )
-                                logger.warning(
-                                    "revision raw content: %r",
-                                    str(getattr(revision_msg, "content", ""))[:2000],
-                                )
-                            if revision_ok and answer_is_complete(revision_guard.answer):
+                            if revision_ok and complete:
                                 final_answer = revision_guard.answer
                                 final_verify = revision_guard.verify
                                 degraded = revision_guard.degraded or not revision_guard.verify.passed
@@ -669,7 +674,7 @@ class AgentScopeRunner:
                             else:
                                 final_answer = digest_answer(
                                     evidences,
-                                    "Agent 修订轮未产出完整答案",
+                                    "修订回答未通过完整性检查" if not complete else "修订回答未通过证据校验",
                                 )
                                 final_verify = revision_guard.verify
                                 degraded = True
