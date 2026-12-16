@@ -457,19 +457,28 @@ async def search_transcript_turns_v3(payload: ContextV3In) -> dict[str, Any]:
     return {"query": payload.query, "count": len(hits), "hits": hits}
 
 
+class L4ContextIn(ContextV3In):
+    recent_questions: list[str] = Field(default_factory=list, max_length=3)
+
+
 @app.post("/v3/context")
-async def assemble_context_v3(payload: ContextV3In) -> dict[str, Any]:
+async def assemble_context_v3(payload: L4ContextIn) -> dict[str, Any]:
     if os.getenv("MEMSVC_L4_ENABLED", "1") == "0":
         return {"text": "", "chars": 0, "budget": payload.budget, "counts": {}, "disabled": True}
+    from .v3.l4 import complete_query, policy
+
+    query, task = complete_query(payload.query, payload.recent_questions)
+    limits = policy(payload.task_type)
+    budget = payload.budget if "budget" in payload.model_fields_set else limits.chars
     vector = None
-    if payload.query.strip():
+    if query.strip():
         try:
-            vector = await _embedder().embed_one(payload.query)
+            vector = await _embedder().embed_one(query)
         except EmbeddingError:
             logger.warning("V3 context embedding 失败，使用关键词召回")
     return await _state["v3"].assemble_context(
         user_id=payload.user_id, tenant_id=payload.tenant_id,
-        query=payload.query, embedding=vector, budget=payload.budget,
+        query=query, embedding=vector, budget=budget, task_context=task,
         task_type=payload.task_type,
     )
 
