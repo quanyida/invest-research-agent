@@ -66,7 +66,8 @@ async def fetch_memory_context(
     *,
     base_url: str,
     user_id: str,
-    budget: int = 1800,
+    budget: int | None = None,
+    recent_questions: tuple[str, ...] = (),
     tenant_id: str,
     query: str = "",
     task_type: str = "chat",
@@ -77,8 +78,9 @@ async def fetch_memory_context(
     try:
         resp = await client.post(
             f"{base_url.rstrip('/')}/v3/context",
-            json={"user_id": user_id, "tenant_id": tenant_id, "query": (query or "")[:2000],
-                  "task_type": task_type, "budget": int(budget)},
+            json={"user_id": user_id, "tenant_id": tenant_id, "query": query if len(query) <= 2000 else query[:1000] + " " + query[-999:],
+                  "task_type": task_type, "recent_questions": [q[:240] for q in recent_questions[-3:]],
+                  **({"budget": budget} if budget is not None else {})},
         )
         resp.raise_for_status()
         payload: dict[str, Any] = resp.json()
