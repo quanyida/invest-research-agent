@@ -21,14 +21,25 @@ API = "http://127.0.0.1:8000/api/v1/"
 DEFAULT_CASES = HERE / "answer_live_v1.jsonl"
 
 
-async def submit(client, row):
+async def submit(client, row, *, drain=False):
+    if "conversation_id" not in row:
+        await register(client, row)
+    body = {"message": row["question"], "client_request_id": row["client_request_id"]}
+    if "conversation_id" in row:
+        body["conversation_id"] = row["conversation_id"]
+    await stream_chat(client, row, body, drain)
+
+
+async def register(client, row):
     auth = await client.post("auth/register", json={
         "email": f"answer-eval-{uuid4().hex}@example.invalid",
         "password": secrets.token_urlsafe(32), "tenant_name": "Answer Eval",
     })
     principal = auth.raise_for_status().json()
     row.update(tenant_id=principal["tenant"]["id"], user_id=principal["user"]["id"])
-    body = {"message": row["question"], "client_request_id": row["client_request_id"]}
+
+
+async def stream_chat(client, row, body, drain):
     async with client.stream("POST", "chat", json=body) as response:
         response.raise_for_status()
         event = ""
@@ -41,11 +52,14 @@ async def submit(client, row):
                     for key in ("message_id", "request_id", "conversation_id"):
                         if data.get(key):
                             row[key] = str(UUID(data[key]))
+                    if drain:
+                        continue
                     return
                 if event == "error":
                     row["error_code"] = data.get("code", "stream_error")
                     break
-    raise ValueError("missing_message_id")
+    if not row.get("message_id"):
+        raise ValueError("missing_message_id")
 
 
 async def submit_agent(client, row):
@@ -108,7 +122,20 @@ async def collect(case, timeout, mode):
             with local_agent_db() as conn:
                 conn.row_factory = dict_row
                 async with httpx.AsyncClient(base_url=API, trust_env=False, timeout=timeout) as client:
+                    if case.get("context"):
+                        first = dict(question=case["context"], client_request_id=str(uuid4()))
+                        # Let the API finalize the first message before submitting its follow-up.
+                        await submit(client, first, drain=True)
+                        while not snapshot(conn, first):
+                            await asyncio.sleep(1)
+                        row["previous"] = first
+                        if first["status"] != "done" or not first.get("answer"):
+                            raise ValueError("context_failed")
+                        for key in ("tenant_id", "user_id", "conversation_id"):
+                            row[key] = str(first[key])
                     await (submit_agent if mode == "agent" else submit)(client, row)
+                    if "previous" in row and row["conversation_id"] != str(first["conversation_id"]):
+                        raise ValueError("run_mismatch")
                 while not snapshot(conn, row):
                     await asyncio.sleep(1)
     except (TimeoutError, httpx.TimeoutException):
@@ -118,7 +145,7 @@ async def collect(case, timeout, mode):
         row["error_code"] = f"{endpoint}_http_{exc.response.status_code}"
     except (httpx.HTTPError, psycopg.Error, ValueError, KeyError, TypeError, AttributeError) as exc:
         row.setdefault("error_code", str(exc) if type(exc) is ValueError and str(exc) in
-                       {"missing_message_id", "run_mismatch", "message_mismatch"}
+                       {"missing_message_id", "run_mismatch", "message_mismatch", "context_failed"}
                        else type(exc).__name__)
     row["wall_ms"] = round((time.monotonic() - start) * 1000)
     return row
@@ -216,6 +243,8 @@ def main(argv=None):
     if len(set(keys)) != len(keys) or set(keys) - records.keys() or args.timeout <= 0:
         parser.error("题号不存在、重复或超时参数无效")
     rows = [records[key] for key in keys]
+    if args.live == "agent" and any(r.get("context") for r in rows):
+        parser.error("多轮采集需要 --live api")
     if any(not r["question"].strip() or len(r["question"]) > 2000 for r in rows):
         parser.error("问题为空或超过 2000 字符")
     args.out.mkdir(parents=True, exist_ok=False)
