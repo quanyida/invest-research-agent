@@ -142,10 +142,10 @@ pytest_mem_conflict → pytest_mem_conflict@pytest.local
 ## 6. 断言不短路
 
 一个用例里六层判据（链路 / 窗口 / 召回 / DB / Payload / 裁判）是**全跑完再一起报错**的，不是第一个失败就抛。
-原因：真实链路一次 15 轮要 8 分钟、几十万 token，短路等于后面四层观测点全部白跑。失败信息形如：
+原因：真实链路一次多轮要 8 分钟、几十万 token，短路等于后面四层观测点全部白跑。失败信息形如：
 
 ```
-s01_cross_turn 共 3 处不通过：
+memory_conflict 共 3 处不通过：
 
 [probe] 要求召回，但本轮没有调用记忆工具
 ...
@@ -160,10 +160,10 @@ s01_cross_turn 共 3 处不通过：
 
 ```bash
 # 全量复核：DB + Payload + 链路 + 裁判（只有裁判花 1 次 LLM）
-python -m core.replay runs/s01_cross_turn.traces.json cases/s01_cross_turn.yaml
+python -m core.replay runs/memory_conflict_001.traces.json cases/memory_conflict.yaml
 
 # 零 token：只复核 DB / Payload / 链路
-python -m core.replay runs/s01_cross_turn.traces.json cases/s01_cross_turn.yaml --no-judge
+python -m core.replay runs/memory_conflict_001.traces.json cases/memory_conflict.yaml --no-judge
 ```
 
 改断言逻辑时先回放验证，确认判据本身没写错，再决定要不要重新跑真实链路。
@@ -180,8 +180,7 @@ my-agent-testing/
 │   ├── llm_judge.py          # OpenAI 兼容裁判，结构化输出
 │   └── replay.py             # traces.json → 离线重跑断言
 ├── cases/
-│   ├── memory_conflict.yaml  # 偏好冲突（6 轮，probe 在第 6 轮）
-│   └── s01_cross_turn.yaml   # 跨轮指代（15 轮，probe 在第 15 轮）
+│   └── memory_conflict.yaml  # 偏好冲突（6 轮，probe 在第 6 轮）
 ├── runs/                     # 每次跑批的 traces.json（证据，别删）
 ├── test_main.py
 ├── requirements.txt

@@ -4,8 +4,8 @@
 失败之后想复核"到底是哪一层挂了"，绝不该再烧一遍。
 
 用法：
-    python -m core.replay runs/s01_cross_turn.traces.json cases/s01_cross_turn.yaml
-    python -m core.replay runs/s01_cross_turn.traces.json cases/s01_cross_turn.yaml --no-judge
+    python -m core.replay runs/memory_conflict_001.traces.json cases/memory_conflict.yaml
+    python -m core.replay runs/memory_conflict_001.traces.json cases/memory_conflict.yaml --no-judge
 
 --no-judge 会跳过裁判，只跑 DB / Payload / 链路三层，零 token。
 """
