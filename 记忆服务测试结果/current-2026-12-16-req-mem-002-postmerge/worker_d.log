@@ -1845,3 +1845,18 @@ ConnectionResetError: [WinError 10054] 远程主机强迫关闭了一个现有�
 2026-12-16 14:24:35,024 WARNING agent_service.core.nacos_source nacos_catalog_failed type=ConnectError
 2026-12-16 14:24:37,080 WARNING agent_service.mcp.manager mcp_connect_failed server=web-search type=ExceptionGroup
 2026-12-16 14:24:37,080 INFO agent_service.worker.runner nacos_mcp_applied {'added': 0, 'updated': 0, 'removed': 0, 'failed': 1}
+2026-12-16 14:24:44,226 WARNING agent_service.core.nacos_source nacos_catalog_failed type=ConnectError
+2026-12-16 14:24:46,289 WARNING agent_service.mcp.manager mcp_connect_failed server=web-search type=ExceptionGroup
+2026-12-16 14:24:46,289 INFO agent_service.worker.runner nacos_mcp_applied {'added': 0, 'updated': 0, 'removed': 0, 'failed': 1}
+2026-12-16 14:24:53,398 WARNING agent_service.core.nacos_source nacos_catalog_failed type=ConnectError
+2026-12-16 14:24:55,447 WARNING agent_service.mcp.manager mcp_connect_failed server=web-search type=ExceptionGroup
+2026-12-16 14:24:55,447 INFO agent_service.worker.runner nacos_mcp_applied {'added': 0, 'updated': 0, 'removed': 0, 'failed': 1}
+2026-12-16 14:25:02,598 WARNING agent_service.core.nacos_source nacos_catalog_failed type=ConnectError
+2026-12-16 14:25:04,645 WARNING agent_service.mcp.manager mcp_connect_failed server=web-search type=ExceptionGroup
+2026-12-16 14:25:04,645 INFO agent_service.worker.runner nacos_mcp_applied {'added': 0, 'updated': 0, 'removed': 0, 'failed': 1}
+2026-12-16 14:25:11,757 WARNING agent_service.core.nacos_source nacos_catalog_failed type=ConnectError
+2026-12-16 14:25:13,816 WARNING agent_service.mcp.manager mcp_connect_failed server=web-search type=ExceptionGroup
+2026-12-16 14:25:13,816 INFO agent_service.worker.runner nacos_mcp_applied {'added': 0, 'updated': 0, 'removed': 0, 'failed': 1}
+2026-12-16 14:25:20,971 WARNING agent_service.core.nacos_source nacos_catalog_failed type=ConnectError
+2026-12-16 14:25:23,038 WARNING agent_service.mcp.manager mcp_connect_failed server=web-search type=ExceptionGroup
+2026-12-16 14:25:23,039 INFO agent_service.worker.runner nacos_mcp_applied {'added': 0, 'updated': 0, 'removed': 0, 'failed': 1}

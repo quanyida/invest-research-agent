@@ -9352,3 +9352,12 @@ Traceback (most recent call last):
   File "F:\个人知识库\projects\投研Agent\services\memory-service\memsvc\v3\dreaming.py", line 105, in run_dreaming_v3
     raise RuntimeError(f"API Service 未返回 {len(missing_sources)} 个来源轮次；Dreaming 游标保持不动")
 RuntimeError: API Service 未返回 1 个来源轮次；Dreaming 游标保持不动
+2026-12-16 14:24:45,471 INFO httpx HTTP Request: POST http://127.0.0.1:8000/internal/v1/messages/by-ids "HTTP/1.1 200 OK"
+2026-12-16 14:24:45,472 ERROR memsvc V3 作业失败 id=2238 type=dream_reconcile: API Service 未返回 1 个来源轮次；Dreaming 游标保持不动
+Traceback (most recent call last):
+  File "F:\个人知识库\projects\投研Agent\services\memory-service\memsvc\main.py", line 129, in _v3_job_worker
+    await run_dreaming_v3(
+  File "F:\个人知识库\projects\投研Agent\services\memory-service\memsvc\v3\dreaming.py", line 105, in run_dreaming_v3
+    raise RuntimeError(f"API Service 未返回 {len(missing_sources)} 个来源轮次；Dreaming 游标保持不动")
+RuntimeError: API Service 未返回 1 个来源轮次；Dreaming 游标保持不动
+2026-12-16 14:25:18,019 INFO httpx HTTP Request: POST http://127.0.0.1:8000/internal/v1/messages/by-ids "HTTP/1.1 200 OK"
