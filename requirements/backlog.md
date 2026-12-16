@@ -22,3 +22,4 @@
 | REQ-MEM-002 | L4 三通道检索与注入 | MEM | P0 | DEV_DONE | [规格](active/REQ-MEM-002.md) |
 | REQ-EVAL-004 | Answer Eval 投研证据链评测 | EVAL | P1 | DEV_DONE | [规格](active/REQ-EVAL-004.md) |
 | REQ-EVAL-005 | Answer Eval 真实聊天采集与冻结回放 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-005.md) |
+| REQ-EVAL-006 | Claim 拆解与混合判分 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-006.md) |
