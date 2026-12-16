@@ -70,7 +70,8 @@ class UserProfileMiddleware(MiddlewareBase):
         header: str = DEFAULT_HEADER,
         max_chars: int = 2400,
         memory_base_url: str = "",
-        memory_budget: int = 1800,
+        memory_budget: int | None = None,
+        recent_questions: tuple[str, ...] = (),
         task_type_provider: Callable[[], str | None] | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
@@ -85,7 +86,8 @@ class UserProfileMiddleware(MiddlewareBase):
         self._max_chars = int(max_chars)
         # 注入层的第二段：记忆索引（画像摘要 + 主题页 + 最近结论），服务端已按预算拼好
         self._memory_base_url = str(memory_base_url or "").rstrip("/")
-        self._memory_budget = int(memory_budget)
+        self._memory_budget = memory_budget
+        self._recent_questions = recent_questions
         self._task_type_provider = task_type_provider
         self._client: httpx.AsyncClient | None = None
         # user_id -> (expire_at, 画像文本)；记忆段每轮现取，不进缓存
@@ -161,7 +163,8 @@ class UserProfileMiddleware(MiddlewareBase):
                 tenant_id=tenant_id,
                 query=query,
                 task_type=task_type,
-                budget=max(self._memory_budget, 1800),
+                budget=self._memory_budget,
+                recent_questions=self._recent_questions,
             )
         self._last_memory_text = memory_text
         if rendered and memory_text:
@@ -172,8 +175,7 @@ class UserProfileMiddleware(MiddlewareBase):
             text = memory_text
         else:
             text = EMPTY_HINT if self._profile_enabled else ""
-        if len(text) > self._max_chars:
-            text = text[: self._max_chars] + "…"
+        # API profile is capped on fetch. L4 already packs complete source references.
         return text
 
     def _build_message(self, text: str) -> Msg:

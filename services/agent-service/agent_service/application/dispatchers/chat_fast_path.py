@@ -834,10 +834,7 @@ class ChatFastPathRunner:
         历史仍由 ``_recent_turns`` 取（单测和运行期都只打这一个点），
         画像走 ``ChatContextBuilder``，两件事并行。
 
-        **不预取记忆**：要回溯既往对话的问题由 planner 判成 ``needs_recall``，
-        直接转 Agent（那边有记忆工具，模型自己查）；留在快路的都是不需要回溯的，
-        预取反而多一次 embedding + 向量检索，取回来也用不上。画像保留——它回答
-        "给谁答"，与是否回溯无关。
+        复用当前会话窗口补全 L4 检索，避免再次加载历史。
         """
 
         builder = context_builder_for(self.settings)
@@ -858,6 +855,10 @@ class ChatFastPathRunner:
         if isinstance(results[1], BaseException):
             logger.warning("fast_path context extras failed: %s", results[1])
         extras.recent_turns = list(turns or [])
+        if getattr(self.settings, "memory_service_url", ""):
+            extras.memory_context = await builder._memory_context(
+                run, run.question, tuple(str(t.get("question") or "") for t in turns[-3:])
+            )
         if extras.history_source == "none":
             # 历史由 _recent_turns 读，builder 只负责画像/记忆，来源标回 api 语义。
             extras.history_source = "api"

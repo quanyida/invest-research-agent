@@ -169,3 +169,26 @@ def test_dream_settings_have_bounded_defaults(monkeypatch):
     assert settings.dream_quiet_seconds >= 60
     assert settings.dream_schedule_seconds >= 30
     assert settings.dream_batch_size == 20
+
+
+def test_l4_rewrites_only_retrieval_and_honors_request_budget(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    monkeypatch.setenv("MEMSVC_L4_ENABLED", "1")
+    monkeypatch.setenv("MEMSVC_L4_RESEARCH_CHARS", "3100")
+    client, repo = _client()
+    repo.assemble_context = AsyncMock(return_value={"text": "ok"})
+    embedder = AsyncMock()
+    embedder.embed_one.return_value = [0.2]
+    mem_main._state["embedder"] = embedder
+    data = dict(user_id="u", tenant_id="t", query="它呢？", task_type="research",
+                recent_questions=["分析 NVDA", "重点分析估值"])
+    assert client.post("/v3/context", json=data).json()["text"] == "ok"
+    kwargs = repo.assemble_context.await_args.kwargs
+    assert kwargs["budget"] == 3100 and "NVDA" in kwargs["task_context"]
+    assert kwargs["query"].endswith(data["query"])
+    embedder.embed_one.assert_awaited_once_with(kwargs["query"])
+    assert client.post("/v3/context", json=dict(data, query="分析微软", budget=400)).status_code == 200
+    kwargs = repo.assemble_context.await_args.kwargs
+    assert kwargs["query"] == "分析微软" and kwargs["task_context"] == "" and kwargs["budget"] == 400
+    assert client.post("/v3/context", json=dict(data, recent_questions=["x"] * 4)).status_code == 422

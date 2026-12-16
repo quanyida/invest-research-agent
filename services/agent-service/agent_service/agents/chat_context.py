@@ -175,7 +175,7 @@ class ChatContextBuilder:
             self._profile_cache[cache_key] = (now + ttl, text)
         return text
 
-    async def _memory_context(self, run: Any, query: str = "") -> str:
+    async def _memory_context(self, run: Any, query: str = "", recent_questions=()) -> str:
         user_id = str(getattr(run, "user_id", "") or "")
         tenant_id = str(getattr(run, "tenant_id", "") or "")
         base_url = str(getattr(self.settings, "memory_service_url", "") or "")
@@ -184,7 +184,7 @@ class ChatContextBuilder:
         try:
             return await fetch_memory_context(
                 self._http(), base_url=base_url, user_id=user_id, tenant_id=tenant_id,
-                query=query, task_type="chat", budget=1800,
+                query=query, task_type="chat", recent_questions=recent_questions,
             )
         except Exception as exc:  # noqa: BLE001 - memory failure must not block the answer
             logger.warning("chat context memory V3 failed: %s", exc)
@@ -209,14 +209,19 @@ class ChatContextBuilder:
 
         size = max(1, int(window or getattr(self.settings, "history_turns", 3) or 3))
         question = (query if query is not None else str(getattr(run, "question", "") or "")).strip()
-        tasks = [
+        (turns, info), profile_text = await asyncio.gather(
             self._history(run) if with_history else _empty_history(),
             self._profile(run, question) if with_profile else _empty_text(),
-            self._memory_context(run, question) if with_memory else _empty_text(),
-        ]
-        (turns, info), profile_text, memory_context = await asyncio.gather(*tasks)
+        )
         memories: list[str] = []
         _early, recent = split_history(turns, size)
+        memory_context = ""
+        if with_memory:
+            if getattr(self.settings, "memory_service_url", "") and recent:
+                questions = tuple(str(t.get("question") or "") for t in recent[-3:])
+                memory_context = await self._memory_context(run, question, questions)
+            else:
+                memory_context = await self._memory_context(run, question)
         return ChatContext(
             recent_turns=recent,
             profile_text=profile_text,

@@ -417,14 +417,12 @@ class AgentScopeRunner:
         revised = False
         answer_source = "agent"
         context_middleware = ContextPruningMiddleware()
-        probe = ContextProbeMiddleware(
-            summary="",
-            recent_questions=[
-                str(item.get_text_content())
-                for item in recent_messages
-                if getattr(item, "role", "") == "user"
-            ],
-        )
+        recent_questions = [
+            str(item.get_text_content())
+            for item in recent_messages
+            if getattr(item, "role", "") == "user"
+        ]
+        probe = ContextProbeMiddleware(summary="", recent_questions=recent_questions)
         time_budget = TimeBudgetMiddleware(
             ctx.budget,
             ctx.budget.convergence_seconds or CONVERGENCE_SECONDS,
@@ -452,7 +450,10 @@ class AgentScopeRunner:
                 ),
                 memory_base_url=memory_service_url,
                 profile_enabled=profile_enabled,
-                task_type_provider=lambda: getattr(ctx.run, "task_type", None) or getattr(ctx.run, "mode", None),
+                recent_questions=tuple(recent_questions[-3:]),
+                task_type_provider=lambda: "research" if profile.key == "research" else (
+                    getattr(ctx.run, "task_type", None) or getattr(ctx.run, "mode", None)
+                ),
             )
 
         if memory_service_url:
