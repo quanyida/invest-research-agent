@@ -42,19 +42,23 @@ def load_run(conn, run_id, question):
     if not row or row[1] != question:
         raise ValueError(f"{run_id} 无成功结果或题目不一致")
     evidence = conn.execute("""
-        SELECT seq, tool, facts, data_as_of, source_published_at, period_end
+        SELECT seq, coalesce(nullif(tool, ''), upstream_tool), facts, data_as_of, source_published_at, period_end
         FROM evidence WHERE tenant_id=%s AND user_id=%s AND message_id=%s ORDER BY seq
     """, row[2:5])
+    return {"answer": row[0], "facts": flatten_facts(evidence), "run_id": run_id, "turn": row[5]}
+
+
+def flatten_facts(evidence):
     facts = []
     for seq, tool, items, as_of, published, period in evidence:
         for item in items or []:
             facts.append({**item, "source": f"{tool}#{seq}" if tool else "",
                           "as_of": str(as_of or published or period or "")[:10],
                           "published": str(published or "")[:10]})
-    return {"answer": row[0], "facts": facts, "run_id": run_id, "turn": row[5]}
+    return facts
 
 
-def replay(records, cases):
+def local_agent_db():
     import psycopg
     from psycopg.conninfo import conninfo_to_dict
 
@@ -65,10 +69,28 @@ def replay(records, cases):
     if (params.get("host"), params.get("port"), params.get("dbname")) != (
             "127.0.0.1", "55434", "invest_agent"):
         raise ValueError("仅允许本地 55434/invest_agent")
-    with psycopg.connect(host="127.0.0.1", hostaddr="127.0.0.1", port=55434, dbname="invest_agent",
-                         user=params["user"], password=params["password"], connect_timeout=3,
-                         options="-c default_transaction_read_only=on -c timezone=Asia/Shanghai") as conn:
-        return {k: load_run(conn, records[k]["run_id"], c["question"]) for k, c in cases.items()}
+    return psycopg.connect(
+        host="127.0.0.1", hostaddr="127.0.0.1", port=55434, dbname="invest_agent",
+        user=params["user"], password=params["password"], connect_timeout=3, autocommit=True,
+        options="-c default_transaction_read_only=on -c timezone=Asia/Shanghai -c statement_timeout=5000",
+    )
+
+
+def set_scope(conn, record):
+    scope = tuple(str(UUID(record[key])) for key in ("tenant_id", "user_id"))
+    conn.execute("SELECT set_config('app.tenant_id', %s, true), set_config('app.user_id', %s, true)", scope)
+
+
+def replay(records, cases):
+    results = {}
+    with local_agent_db() as conn:
+        for key, case in cases.items():
+            record = records[key]
+            with conn.transaction():
+                if "tenant_id" in record or "user_id" in record:
+                    set_scope(conn, record)
+                results[key] = load_run(conn, record["run_id"], case["question"])
+    return results
 
 
 def matches(value, claim):

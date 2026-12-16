@@ -2,6 +2,8 @@
 
 REQ-EVAL-004。离线评估一条回答能否从引用追到当时可见的事实，再用独立标注和计算复核结论。默认题库的数字、实体组合与披露状态均为模拟数据，不可作为投资依据。
 
+真实聊天批量采集见 [REQ-EVAL-005 操作说明](live.md)。
+
 ## 快速运行
 
 在项目根目录用 PowerShell 执行。每次使用独立输出目录，避免覆盖同名报告。
@@ -26,7 +28,7 @@ $runner = "scripts/eval_cases/run_answer_eval.py"
 {"id":"E5","turn":1,"answer":"2026-12-07，甲公司涨跌幅为1.22%[E1-1]。收盘快照仅代表当日。","facts":[{"fact_id":"E1-1","entity":"甲公司","metric":"涨跌幅","value":"1.20","unit":"%","source":"行情工具#1","as_of":"2026-12-07"}]}
 ```
 
-本地回放时 runs.jsonl 每行形如 `{"id":"E5","run_id":"实际任务 UUID"}`。只读取根目录 .env 的 AGENT_DATABASE_URL，限定 127.0.0.1 的 55434 端口和 invest_agent 库。要求 chat_runs 与 run_results 的任务、租户、用户、消息一致且问题逐字相符，按同租户、用户、消息查询 evidence。只消费结构化 facts，来源为工具和序号。日期依次取 data_as_of、source_published_at、period_end，另检查发布日期。未使用记忆库和 API 库。原始问题、引用事实会出现在 report.json，真实报告应在本地保管。
+本地回放时 runs.jsonl 每行形如 `{"id":"E5","run_id":"实际任务 UUID","tenant_id":"租户 UUID","user_id":"用户 UUID"}`，启用行级安全时需提供对应作用域。只读取根目录 .env 的 AGENT_DATABASE_URL，限定 127.0.0.1 的 55434 端口和 invest_agent 库。要求 chat_runs 与 run_results 的任务、租户、用户、消息一致且问题逐字相符，按同租户、用户、消息查询 evidence。只消费结构化 facts，来源为工具和序号。日期依次取 data_as_of、source_published_at、period_end，另检查发布日期。未使用记忆库和 API 库。原始问题、引用事实会出现在 report.json，真实报告应在本地保管。
 
 ## 判分规则
 
