@@ -1,0 +1,15 @@
+mean_ms_per_call {'task': 0.0022, 'hybrid_search': 116.783, 'search_knowledge': 157.1958}
+base {'hit': 0.5, 'recall': 0.41666666666666663, 'profile': 0, 'continuity': 0.3333333333333333, 'duplicate': 0, 'tokens': 139.8, 'ms': 234.2153099947609}
+新标的 {'USER_PROFILE': 52, 'TASK_CONTEXT': 0, 'RELEVANT_MEMORIES': 0, 'KNOWLEDGE_INDEX': 0}
+已讨论 {'USER_PROFILE': 52, 'TASK_CONTEXT': 0, 'RELEVANT_MEMORIES': 161, 'KNOWLEDGE_INDEX': 41}
+追问 {'USER_PROFILE': 52, 'TASK_CONTEXT': 49, 'RELEVANT_MEMORIES': 161, 'KNOWLEDGE_INDEX': 41}
+代词 {'USER_PROFILE': 52, 'TASK_CONTEXT': 49, 'RELEVANT_MEMORIES': 161, 'KNOWLEDGE_INDEX': 41}
+切换 {'USER_PROFILE': 52, 'TASK_CONTEXT': 0, 'RELEVANT_MEMORIES': 94, 'KNOWLEDGE_INDEX': 0}
+偏好 {'USER_PROFILE': 52, 'TASK_CONTEXT': 0, 'RELEVANT_MEMORIES': 0, 'KNOWLEDGE_INDEX': 0}
+历史 {'USER_PROFILE': 52, 'TASK_CONTEXT': 0, 'RELEVANT_MEMORIES': 243, 'KNOWLEDGE_INDEX': 41}
+关系 {'USER_PROFILE': 52, 'TASK_CONTEXT': 0, 'RELEVANT_MEMORIES': 161, 'KNOWLEDGE_INDEX': 66}
+长句 {'USER_PROFILE': 52, 'TASK_CONTEXT': 0, 'RELEVANT_MEMORIES': 100, 'KNOWLEDGE_INDEX': 0}
+研究 {'USER_PROFILE': 52, 'TASK_CONTEXT': 0, 'RELEVANT_MEMORIES': 161, 'KNOWLEDGE_INDEX': 41}
+mean_ms_per_call {'task': 0.142, 'search_knowledge': 228.7362, '_profiles': 154.8311, 'hybrid_search': 177.1487}
+new {'hit': 1, 'recall': 1.0, 'profile': 1, 'continuity': 1, 'duplicate': 0, 'tokens': 213.1, 'ms': 247.56231998908333}
+dense and isolation probes passed

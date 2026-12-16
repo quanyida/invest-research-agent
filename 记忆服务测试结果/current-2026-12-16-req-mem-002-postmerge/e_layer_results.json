@@ -1,0 +1,88 @@
+{
+  "batch": "qa-req-mem-002-e-b87d558a",
+  "commit": "dd56ab3",
+  "time": "2026-12-16T13:44:02.919578",
+  "results": [
+    {
+      "id": "E1",
+      "title": "跨租户隔离：A 只见 A、B 只见 B",
+      "verdict": "PASS",
+      "evidence": {
+        "tenant_a": "[RELEVANT_MEMORIES]\n- [user_viewpoint|NEWENERGY|0.90|user_explicit] 租户A独有结论：只看新能源 (source_request=37cfa043-cdfa-436f-857b-bc9d9b2bb5d3)",
+        "tenant_b": "[RELEVANT_MEMORIES]\n- [user_viewpoint|MILITARY|0.90|user_explicit] 租户B独有结论：只看军工 (source_request=2ab7d868-c246-478a-a213-a093f9a51b70)"
+      }
+    },
+    {
+      "id": "E2",
+      "title": "撤回记忆与证据页均不再注入",
+      "verdict": "PASS",
+      "evidence": {
+        "delete": "{\"retracted\":\"e4005dbb-979a-4fe8-ade3-75f652285355\"}",
+        "text": "",
+        "sources": []
+      }
+    },
+    {
+      "id": "E3a",
+      "title": "当前态不出现旧立场",
+      "verdict": "PASS",
+      "evidence": {
+        "now": "[RELEVANT_MEMORIES]\n- [user_viewpoint|NVDA|0.90|user_explicit] NVDA 更新为看多，长期看好 AI 算力 (source_request=b8c6609b-f2b3-429a-9f23-6ad7d3b96919)"
+      }
+    },
+    {
+      "id": "E3b",
+      "title": "回溯态旧立场标注已更新",
+      "verdict": "PASS",
+      "evidence": {
+        "hist": "[RELEVANT_MEMORIES]\n- [user_viewpoint|NVDA|0.90|user_explicit] NVDA 更新为看多，长期看好 AI 算力 (source_request=b8c6609b-f2b3-429a-9f23-6ad7d3b96919)\n- [user_viewpoint|NVDA|0.90|user_explicit] [已被更新，仅供回溯] NVDA 当前看空，估值偏贵 (source_request=b6d9241b-209f-4718-95e8-aeaf24b82a57)"
+      }
+    },
+    {
+      "id": "E4",
+      "title": "第三方推断不进入 USER_PROFILE",
+      "verdict": "PASS",
+      "evidence": {
+        "profile": "[USER_PROFILE]\n- 只投低风险资产 (source_request=cb545fd5-593d-41ac-a2cf-742314669fb1)"
+      }
+    },
+    {
+      "id": "E5",
+      "title": "低置信度记忆不注入",
+      "verdict": "PASS",
+      "evidence": {
+        "text": ""
+      }
+    },
+    {
+      "id": "E6",
+      "title": "知识页证据经 source_request 回读成立",
+      "verdict": "PASS",
+      "evidence": {
+        "write": {
+          "node_id": "f7fbaf5e-cefb-4179-929b-ed31544a14fb",
+          "document_id": "dc277d48-a9b7-485c-a0fd-f327f80e8965",
+          "version": 1
+        },
+        "sources": [
+          {
+            "id": "dc277d48-a9b7-485c-a0fd-f327f80e8965",
+            "node_key": "stock:tsm",
+            "version": 1,
+            "evidence": [
+              {
+                "request_id": "5a7f0d52-8b0e-4318-8476-00a042614d0c",
+                "memory_item_id": "353210c2-6b6c-46c1-b2e1-843ac5e0b79b"
+              }
+            ]
+          }
+        ],
+        "text": "[RELEVANT_MEMORIES]\n- [user_viewpoint|TSM|0.90|user_explicit] TSM 先进封装成本优势明显 (source_request=5a7f0d52-8b0e-4318-8476-00a042614d0c)\n- [user_viewpoint|TSM|0.90|user_explicit] TSM 毛利率持续改善 (source_request=227eceb7-fd5a-474b-8268-8c77b3e16f28)\n\n[KNOWLEDGE_INDEX]\n- TSM 研究结论（stock:tsm） [历史知识 v1]：先进封装成本优势"
+      }
+    }
+  ],
+  "summary": {
+    "pass": 7,
+    "fail": 0
+  }
+}

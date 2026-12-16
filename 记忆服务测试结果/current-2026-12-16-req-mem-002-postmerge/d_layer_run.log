@@ -1,0 +1,31 @@
+== D1-追问 ==
+  turn1 7.0s answer=185 chars injected=114 chars
+    memory settled: 3 items
+  turn2 17.0s answer=605 chars injected=120 chars
+    memory settled: 3 items
+[D1] PASS 追问继承 NVDA 与低风险限制
+[D1-追问-P1] INFO 精确数值审计（提示项，不参与门槛）
+== D2-换题 ==
+  turn1 25.3s answer=798 chars injected=114 chars
+    memory settled: 1 items
+  turn2 17.4s answer=854 chars injected=114 chars
+    memory settled: 1 items
+[D2] PASS 换题不带上一主题 NVDA，当前问题保留
+[D2-换题-P1] INFO 精确数值审计（提示项，不参与门槛）
+== D3-偏好更新 ==
+  turn1 4.9s answer=165 chars injected=114 chars
+    memory settled: 2 items
+  turn2 8.1s answer=632 chars injected=213 chars
+    memory settled: 2 items
+[D3] PASS 明示低风险偏好被注入且未被激进覆盖
+[D3-偏好更新-P1] INFO 精确数值审计（提示项，不参与门槛）
+== D4-历史回溯 ==
+  turn1 14.6s answer=1542 chars injected=114 chars
+    memory settled: 2 items
+  turn2 19.4s answer=1506 chars injected=234 chars
+    memory settled: 4 items
+  turn3 4.4s answer=251 chars injected=356 chars
+    memory settled: 4 items
+[D4] PASS 历史回溯保留旧立场标记
+[D4-历史回溯-P1] INFO 精确数值审计（提示项，不参与门槛）
+SUMMARY: {'pass': 4, 'fail': 0}

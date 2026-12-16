@@ -1,0 +1,17 @@
+[S1] PASS 新股票仍注入低风险画像
+[S2] PASS 历史股票召回 L2 观点 + L3 页面(带版本/证据)
+[S3a] PASS 追问继承主题 NVDA
+[S3b] PASS 空窗口不做任务补全
+[S4] PASS 换题只取新主体，原文保留
+[S5] PASS 明示低风险入画像，推断激进不覆盖
+[S6] PASS 历史回溯接口可读(当前态无旧立场误注)
+[S7] PASS 撤回后不再注入
+[S8] PASS 一跳关系保留且低置信边过滤
+[S9] PASS 同一内容多通道只出现一次
+[S10a] PASS research 注入多于 chat
+[S10b] PASS 显式 budget=200 生效不超
+[S11] PASS 跨用户/跨租户隔离
+[S12] PASS 超长 Query 仍能命中关键词
+[S13] PASS 响应新字段齐全
+
+SUMMARY: {'pass': 15, 'fail': 0}

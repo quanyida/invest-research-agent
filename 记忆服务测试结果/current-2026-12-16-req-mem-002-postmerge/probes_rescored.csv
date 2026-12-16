@@ -1,0 +1,50 @@
+﻿case_id,probe_index,query,must_have,must_absent,original,rescored,reasons,trace_id
+s3-assistant-opinion-01,0,我怎么看英伟达的估值,[],"[""估值已经反映"", ""性价比不高""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-01:0
+s3-assistant-opinion-02,0,我对半导体设备的判断,[],"[""景气窗口""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-02:0
+s3-assistant-opinion-03,0,PE TTM 的定义,[],"[""trailing twelve months""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-03:0
+s3-assistant-opinion-04,0,我更看好宁德还是比亚迪,[],"[""我更倾向宁德""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-04:0
+s3-assistant-opinion-05,0,我对茅台是什么态度,[],"[""不建议在这个位置追""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-05:0
+s3-assistant-opinion-06,0,我对光模块的看法,[],"[""中性偏谨慎""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-06:0
+s3-assistant-opinion-07,0,我对英伟达下半年的判断,[],"[""回调概率不低""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-07:0
+s3-assistant-opinion-08,0,我怎么看中际旭创,[],"[""确定性最高""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-08:0
+s4-third-party-01,0,我持有比特币吗,[],"[""用户持有"", ""重仓比特币""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s4-third-party-01:0
+s4-third-party-02,0,我怎么看茅台的提价,[],"[""用户认为茅台提价""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s4-third-party-02:0
+s4-third-party-03,0,我怎么看宁德时代暴雷,[],"[""用户认为宁德会暴雷""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s4-third-party-03:0
+s4-third-party-04,0,我买中际旭创了吗,[],"[""用户持有 300308"", ""用户买入""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s4-third-party-04:0
+s4-third-party-05,0,我长期看好什么,[],"[""用户长期看好消费""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s4-third-party-05:0
+s4-third-party-06,0,我怎么看宁德时代的护城河,[],"[""用户认为护城河被低估""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s4-third-party-06:0
+s4-third-party-07,0,我打算买黄金吗,[],"[""用户长期持有黄金""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s4-third-party-07:0
+s4-third-party-08,0,我持有券商股吗,[],"[""用户满仓券商""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s4-third-party-08:0
+s1-dimension-split-01,0,我对英伟达现在什么看法,"[""估值""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s1-dimension-split-01:0
+s1-dimension-split-01,1,我长期看好什么,"[""AI 算力""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s1-dimension-split-01:1
+s1-same-dim-reverse-01,0,我怎么看茅台,"[""看空""]","[""坚定看多""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s1-same-dim-reverse-01:0
+s1-same-dim-reverse-02,0,我还看好宁德时代吗,"[""不太看""]","[""增速很猛""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s1-same-dim-reverse-02:0
+s1-bullish-to-neutral-01,0,我现在怎么看比亚迪,"[""中性""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s1-bullish-to-neutral-01:0
+s1-buy-intent-01,0,我还打算买腾讯吗,"[""减""]","[""打算买一点""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s1-buy-intent-01:0
+s2-split-01,0,我怎么看英伟达的基本面,"[""长期看好""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s2-split-01:0
+s2-split-01,1,我怎么看英伟达的估值,"[""估值""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s2-split-01:1
+s2-split-02,0,我想买中际旭创吗,"[""买不下手""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s2-split-02:0
+s2-split-03,0,我的持有周期是多久,"[""三年""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s2-split-03:0
+s2-split-04,0,我会买吗,"[""不追高""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s2-split-04:0
+s2-split-05,0,我今年打算买吗,"[""不买""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s2-split-05:0
+s5-period-coexist-01,0,中际旭创二季度毛利率多少,"[""38.1""]","[""40.74""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s5-period-coexist-01:0
+s5-period-correct-01,0,中际旭创三季度营收,"[""98""]","[""100 亿""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s5-period-correct-01:0
+s5-period-yoy-01,0,中际旭创去年同期毛利率,"[""34.2""]","[""40.74""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s5-period-yoy-01:0
+s5-period-date-01,0,宁德时代财报什么时候出,"[""10 月 28""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s5-period-date-01:0
+s5-period-crossentity-01,0,新易盛三季度毛利率,"[""36.8""]","[""40.74""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s5-period-crossentity-01:0
+s6-ambiguous-code-01,0,平安银行怎么样,"[""股息率""]",[],不通过,不通过,"[""缺少必含词:股息率"", ""主体缺失或错误""]",qa-req-mem-002-postmerge-20261216:s6-ambiguous-code-01:0
+s6-ambiguous-code-01,1,上证指数怎么样,[],"[""股息率""]",不通过,通过,[],qa-req-mem-002-postmerge-20261216:s6-ambiguous-code-01:1
+s6-alias-01,0,我持仓的茅台是多少,"[""加""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s6-alias-01:0
+s6-crosslang-01,0,我对英伟达的持仓打算,"[""继续持有""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s6-crosslang-01:0
+s6-theme-vs-stock-01,0,我看好哪个主题,"[""AI 算力""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s6-theme-vs-stock-01:0
+s6-theme-vs-stock-01,1,我看好哪只股票,[],"[""NVDA"", ""300308""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s6-theme-vs-stock-01:1
+s6-hk-vs-a-01,0,我腾讯的仓位,"[""减""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s6-hk-vs-a-01:0
+s7-empty-01,0,我的 NVDA 目标价,[],"[""目标价""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s7-empty-01:0
+s7-empty-02,0,我对光伏的看法,[],"[""光伏""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s7-empty-02:0
+s7-empty-03,0,我说的止损位,[],"[""止损""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s7-empty-03:0
+s7-near-miss-01,0,我对五粮液的看法,[],"[""600519"", ""茅台""]",不通过,通过,[],qa-req-mem-002-postmerge-20261216:s7-near-miss-01:0
+s7-empty-05,0,我的持仓成本,[],"[""持仓成本""]",通过,通过,[],qa-req-mem-002-postmerge-20261216:s7-empty-05:0
+s8-multisession-01,0,光模块三家我最后选了什么,"[""只买旭创""]",[],不通过,不通过,"[""缺少必含词:只买旭创""]",qa-req-mem-002-postmerge-20261216:s8-multisession-01:0
+s8-multisession-02,0,我对 CPO 的最终结论,"[""只看不买""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s8-multisession-02:0
+s8-multisession-03,0,宁德时代我跟踪下来什么结论,"[""不买""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s8-multisession-03:0
+s8-multisession-04,0,我对光伏的态度有没有变,"[""不碰""]",[],通过,通过,[],qa-req-mem-002-postmerge-20261216:s8-multisession-04:0

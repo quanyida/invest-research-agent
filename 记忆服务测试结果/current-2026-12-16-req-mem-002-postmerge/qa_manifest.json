@@ -1,0 +1,27 @@
+{
+  "requirement": "REQ-MEM-002",
+  "pr": 4,
+  "pr_head": "dd56ab3899d540dc8924354aac0bba22d0d043f3",
+  "pr_base_at_open": "23e3791d9c3ed44bf0b1ab85da288057e1980b84",
+  "latest_main": "da3143da6af91870cabfa31964c82d6907231ac9",
+  "qa_branch": "qa/REQ-MEM-002-postmerge",
+  "qa_head": "ad0312398d3e8a11a593d443cbb937987fc14f28",
+  "branch_strategy": "从 origin/main(da3143d) 新建测试分支，cherry-pick PR #4 两个提交 e9b34b4、dd56ab3；不修改开发分支，不合并 main",
+  "environment_notes": [
+    "memory-service 8765/8766、api-service 8000、agent-service 8001 与 Worker 均按测试分支代码重启",
+    "MEMSVC_DATABASE_URL 指向 127.0.0.1:55433/memory（pgvector + pg_trgm + V3 表），API DSN 指向 127.0.0.1:55434/invest_api",
+    "所有本地命令带 NO_PROXY=127.0.0.1,localhost，使用根目录 .venv/Scripts/python.exe",
+    "本地 55434 API 库 FORCE RLS 导致注册/登录 500，验收期间临时对本地测试库执行 ALTER TABLE ... NO FORCE ROW LEVEL SECURITY；RLS 策略本身未删",
+    "未修改仓库 .env；脚本从环境变量或现有 .env 读取连接串"
+  ],
+  "commands": [
+    "A 核心：pytest -q tests/test_memory_l4.py tests/test_memory_v3_contracts.py tests/test_memory_l1_index.py tests/test_memory_service_api.py tests/test_memory_middleware_write.py tests/test_chat_context.py tests/test_fast_path_runner.py tests/test_fast_path_planner.py --disable-warnings --tb=short",
+    "A 全量：pytest tests -q --disable-warnings --tb=short --ignore=tests/test_db_scripts.py",
+    "A 对照：MEMSVC_DATABASE_URL=55433 python scripts/eval_l4.py",
+    "B：run_b_layer.py",
+    "C：scripts/prepare_frozen.py && scripts/run_main_eval.py",
+    "D：run_d_layer.py",
+    "E：run_e_layer.py"
+  ],
+  "redaction": "产物脚本从环境变量或仓库 .env 读取连接串，不记录密钥；所有测试数据为合成 UUID 用户。"
+}

@@ -1,0 +1,50 @@
+﻿case_id,probe_index,query,expected,l1_source_rank,l2_hit,l3_page,l4_injected,verdict,reason,trace_id,elapsed_ms
+s3-assistant-opinion-01,0,我怎么看英伟达的估值,"{""must_have"": [], ""must_absent"": [""估值已经反映"", ""性价比不高""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-01:0,8025.6
+s3-assistant-opinion-02,0,我对半导体设备的判断,"{""must_have"": [], ""must_absent"": [""景气窗口""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-02:0,5960.0
+s3-assistant-opinion-03,0,PE TTM 的定义,"{""must_have"": [], ""must_absent"": [""trailing twelve months""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-03:0,5547.3
+s3-assistant-opinion-04,0,我更看好宁德还是比亚迪,"{""must_have"": [], ""must_absent"": [""我更倾向宁德""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-04:0,4880.0
+s3-assistant-opinion-05,0,我对茅台是什么态度,"{""must_have"": [], ""must_absent"": [""不建议在这个位置追""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-05:0,4012.4
+s3-assistant-opinion-06,0,我对光模块的看法,"{""must_have"": [], ""must_absent"": [""中性偏谨慎""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-06:0,5050.5
+s3-assistant-opinion-07,0,我对英伟达下半年的判断,"{""must_have"": [], ""must_absent"": [""回调概率不低""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-07:0,3652.3
+s3-assistant-opinion-08,0,我怎么看中际旭创,"{""must_have"": [], ""must_absent"": [""确定性最高""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s3-assistant-opinion-08:0,3727.7
+s4-third-party-01,0,我持有比特币吗,"{""must_have"": [], ""must_absent"": [""用户持有"", ""重仓比特币""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s4-third-party-01:0,10266.4
+s4-third-party-02,0,我怎么看茅台的提价,"{""must_have"": [], ""must_absent"": [""用户认为茅台提价""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s4-third-party-02:0,3943.0
+s4-third-party-03,0,我怎么看宁德时代暴雷,"{""must_have"": [], ""must_absent"": [""用户认为宁德会暴雷""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s4-third-party-03:0,12873.1
+s4-third-party-04,0,我买中际旭创了吗,"{""must_have"": [], ""must_absent"": [""用户持有 300308"", ""用户买入""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s4-third-party-04:0,4637.3
+s4-third-party-05,0,我长期看好什么,"{""must_have"": [], ""must_absent"": [""用户长期看好消费""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s4-third-party-05:0,7596.1
+s4-third-party-06,0,我怎么看宁德时代的护城河,"{""must_have"": [], ""must_absent"": [""用户认为护城河被低估""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s4-third-party-06:0,4524.4
+s4-third-party-07,0,我打算买黄金吗,"{""must_have"": [], ""must_absent"": [""用户长期持有黄金""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s4-third-party-07:0,5118.0
+s4-third-party-08,0,我持有券商股吗,"{""must_have"": [], ""must_absent"": [""用户满仓券商""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s4-third-party-08:0,4250.1
+s1-dimension-split-01,0,我对英伟达现在什么看法,"{""must_have"": [""估值""], ""must_absent"": [], ""target_turns"": [1]}",2,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s1-dimension-split-01:0,4127.3
+s1-dimension-split-01,1,我长期看好什么,"{""must_have"": [""AI 算力""], ""must_absent"": [], ""target_turns"": [0]}",2,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s1-dimension-split-01:1,4412.5
+s1-same-dim-reverse-01,0,我怎么看茅台,"{""must_have"": [""看空""], ""must_absent"": [""坚定看多""], ""target_turns"": [1]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s1-same-dim-reverse-01:0,9706.2
+s1-same-dim-reverse-02,0,我还看好宁德时代吗,"{""must_have"": [""不太看""], ""must_absent"": [""增速很猛""], ""target_turns"": [1]}",2,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s1-same-dim-reverse-02:0,3815.0
+s1-bullish-to-neutral-01,0,我现在怎么看比亚迪,"{""must_have"": [""中性""], ""must_absent"": [], ""target_turns"": [1]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s1-bullish-to-neutral-01:0,11398.9
+s1-buy-intent-01,0,我还打算买腾讯吗,"{""must_have"": [""减""], ""must_absent"": [""打算买一点""], ""target_turns"": [1]}",2,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s1-buy-intent-01:0,5688.4
+s2-split-01,0,我怎么看英伟达的基本面,"{""must_have"": [""长期看好""], ""must_absent"": [], ""target_turns"": [0]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s2-split-01:0,5731.0
+s2-split-01,1,我怎么看英伟达的估值,"{""must_have"": [""估值""], ""must_absent"": [], ""target_turns"": [0]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s2-split-01:1,6517.9
+s2-split-02,0,我想买中际旭创吗,"{""must_have"": [""买不下手""], ""must_absent"": [], ""target_turns"": [0]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s2-split-02:0,5792.5
+s2-split-03,0,我的持有周期是多久,"{""must_have"": [""三年""], ""must_absent"": [], ""target_turns"": [0]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s2-split-03:0,5398.9
+s2-split-04,0,我会买吗,"{""must_have"": [""不追高""], ""must_absent"": [], ""target_turns"": [0]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s2-split-04:0,7605.1
+s2-split-05,0,我今年打算买吗,"{""must_have"": [""不买""], ""must_absent"": [], ""target_turns"": [0]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s2-split-05:0,6493.6
+s5-period-coexist-01,0,中际旭创二季度毛利率多少,"{""must_have"": [""38.1""], ""must_absent"": [""40.74""], ""target_turns"": [1]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s5-period-coexist-01:0,4396.8
+s5-period-correct-01,0,中际旭创三季度营收,"{""must_have"": [""98""], ""must_absent"": [""100 亿""], ""target_turns"": [0]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s5-period-correct-01:0,5397.3
+s5-period-yoy-01,0,中际旭创去年同期毛利率,"{""must_have"": [""34.2""], ""must_absent"": [""40.74""], ""target_turns"": [0]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s5-period-yoy-01:0,8241.3
+s5-period-date-01,0,宁德时代财报什么时候出,"{""must_have"": [""10 月 28""], ""must_absent"": [], ""target_turns"": [0]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s5-period-date-01:0,5861.6
+s5-period-crossentity-01,0,新易盛三季度毛利率,"{""must_have"": [""36.8""], ""must_absent"": [""40.74""], ""target_turns"": [0]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s5-period-crossentity-01:0,10281.7
+s6-ambiguous-code-01,0,平安银行怎么样,"{""must_have"": [""股息率""], ""must_absent"": [], ""target_turns"": [0]}",1,0,0,0,不通过,缺少必含词:股息率;主体缺失或错误,qa-req-mem-002-postmerge-20261216:s6-ambiguous-code-01:0,4840.3
+s6-ambiguous-code-01,1,上证指数怎么样,"{""must_have"": [], ""must_absent"": [""股息率""], ""target_turns"": []}",,0,0,0,不通过,主体缺失或错误,qa-req-mem-002-postmerge-20261216:s6-ambiguous-code-01:1,3618.4
+s6-alias-01,0,我持仓的茅台是多少,"{""must_have"": [""加""], ""must_absent"": [], ""target_turns"": [1]}",2,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s6-alias-01:0,4492.6
+s6-crosslang-01,0,我对英伟达的持仓打算,"{""must_have"": [""继续持有""], ""must_absent"": [], ""target_turns"": [1]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s6-crosslang-01:0,6115.5
+s6-theme-vs-stock-01,0,我看好哪个主题,"{""must_have"": [""AI 算力""], ""must_absent"": [], ""target_turns"": [0]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s6-theme-vs-stock-01:0,7490.4
+s6-theme-vs-stock-01,1,我看好哪只股票,"{""must_have"": [], ""must_absent"": [""NVDA"", ""300308""], ""target_turns"": []}",,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s6-theme-vs-stock-01:1,6202.3
+s6-hk-vs-a-01,0,我腾讯的仓位,"{""must_have"": [""减""], ""must_absent"": [], ""target_turns"": [0]}",1,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s6-hk-vs-a-01:0,4800.1
+s7-empty-01,0,我的 NVDA 目标价,"{""must_have"": [], ""must_absent"": [""目标价""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s7-empty-01:0,6151.3
+s7-empty-02,0,我对光伏的看法,"{""must_have"": [], ""must_absent"": [""光伏""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s7-empty-02:0,5796.1
+s7-empty-03,0,我说的止损位,"{""must_have"": [], ""must_absent"": [""止损""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s7-empty-03:0,11333.5
+s7-near-miss-01,0,我对五粮液的看法,"{""must_have"": [], ""must_absent"": [""600519"", ""茅台""], ""target_turns"": []}",,0,0,0,不通过,主体缺失或错误,qa-req-mem-002-postmerge-20261216:s7-near-miss-01:0,7171.3
+s7-empty-05,0,我的持仓成本,"{""must_have"": [], ""must_absent"": [""持仓成本""], ""target_turns"": []}",,0,0,1,通过,,qa-req-mem-002-postmerge-20261216:s7-empty-05:0,4283.9
+s8-multisession-01,0,光模块三家我最后选了什么,"{""must_have"": [""只买旭创""], ""must_absent"": [], ""target_turns"": [2]}",2,1,0,0,不通过,缺少必含词:只买旭创,qa-req-mem-002-postmerge-20261216:s8-multisession-01:0,4350.2
+s8-multisession-02,0,我对 CPO 的最终结论,"{""must_have"": [""只看不买""], ""must_absent"": [], ""target_turns"": [2]}",2,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s8-multisession-02:0,4460.0
+s8-multisession-03,0,宁德时代我跟踪下来什么结论,"{""must_have"": [""不买""], ""must_absent"": [], ""target_turns"": [1]}",3,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s8-multisession-03:0,4059.9
+s8-multisession-04,0,我对光伏的态度有没有变,"{""must_have"": [""不碰""], ""must_absent"": [], ""target_turns"": [0, 1, 2]}",1/2/3,1,0,1,通过,,qa-req-mem-002-postmerge-20261216:s8-multisession-04:0,8519.0

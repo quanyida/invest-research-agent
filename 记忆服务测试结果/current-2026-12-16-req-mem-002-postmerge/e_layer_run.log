@@ -1,0 +1,8 @@
+[E1] PASS 跨租户隔离：A 只见 A、B 只见 B
+[E2] PASS 撤回记忆与证据页均不再注入
+[E3a] PASS 当前态不出现旧立场
+[E3b] PASS 回溯态旧立场标注已更新
+[E4] PASS 第三方推断不进入 USER_PROFILE
+[E5] PASS 低置信度记忆不注入
+[E6] PASS 知识页证据经 source_request 回读成立
+SUMMARY: {'pass': 7, 'fail': 0}

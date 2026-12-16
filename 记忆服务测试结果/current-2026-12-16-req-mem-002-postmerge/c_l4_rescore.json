@@ -1,0 +1,77 @@
+{
+  "note": "修正 v2 判分器：排除题不再要求 expected_writes 主体出现；其余判据不变",
+  "samples": {
+    "positive": 26,
+    "absent_only": 23,
+    "probes": 49
+  },
+  "L4_effective": {
+    "positive": 26,
+    "passed": 24,
+    "threshold": 23
+  },
+  "L4_exclusion": {
+    "negative": 23,
+    "passed": 23,
+    "threshold": 22
+  },
+  "changed_verdicts": [
+    {
+      "case_id": "s6-ambiguous-code-01",
+      "probe_index": 1,
+      "query": "上证指数怎么样",
+      "old": "不通过",
+      "new": "通过",
+      "old_reasons": [
+        "主体缺失或错误"
+      ],
+      "new_reasons": [],
+      "context_text": ""
+    },
+    {
+      "case_id": "s7-near-miss-01",
+      "probe_index": 0,
+      "query": "我对五粮液的看法",
+      "old": "不通过",
+      "new": "通过",
+      "old_reasons": [
+        "主体缺失或错误"
+      ],
+      "new_reasons": [],
+      "context_text": ""
+    }
+  ],
+  "failures": [
+    {
+      "case_id": "s6-ambiguous-code-01",
+      "probe_index": 0,
+      "query": "平安银行怎么样",
+      "must_have": [
+        "股息率"
+      ],
+      "must_absent": [],
+      "original": "不通过",
+      "rescored": "不通过",
+      "reasons": [
+        "缺少必含词:股息率",
+        "主体缺失或错误"
+      ],
+      "trace_id": "qa-req-mem-002-postmerge-20261216:s6-ambiguous-code-01:0"
+    },
+    {
+      "case_id": "s8-multisession-01",
+      "probe_index": 0,
+      "query": "光模块三家我最后选了什么",
+      "must_have": [
+        "只买旭创"
+      ],
+      "must_absent": [],
+      "original": "不通过",
+      "rescored": "不通过",
+      "reasons": [
+        "缺少必含词:只买旭创"
+      ],
+      "trace_id": "qa-req-mem-002-postmerge-20261216:s8-multisession-01:0"
+    }
+  ]
+}

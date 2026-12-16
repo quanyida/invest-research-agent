@@ -1,0 +1,195 @@
+{
+  "batch": "qa-req-mem-002-983f77f3",
+  "commit": "e9b34b4",
+  "time": "2026-12-16T13:36:39.331655",
+  "results": [
+    {
+      "id": "S1",
+      "title": "新股票仍注入低风险画像",
+      "verdict": "PASS",
+      "evidence": {
+        "text": "[USER_PROFILE]\n- 只投低风险资产，不接受短期高波动 (source_request=26ee9c9f-3cfa-4858-a9e3-6a2067e71861)",
+        "counts": {
+          "profile": 1,
+          "knowledge": 0,
+          "relevant_memories": 0
+        }
+      }
+    },
+    {
+      "id": "S2",
+      "title": "历史股票召回 L2 观点 + L3 页面(带版本/证据)",
+      "verdict": "PASS",
+      "evidence": {
+        "text": "[RELEVANT_MEMORIES]\n- [user_viewpoint|NVDA|0.90|user_explicit] NVDA 估值太贵不加仓，但长期看好 AI 算力 (source_request=0592bdd7-10be-466c-aab0-612f1778c53c)\n\n[KNOWLEDGE_INDEX]\n- NVDA 研究结论（stock:nvda） [历史知识 v1]：长期看好 AI 算力",
+        "knowledge_sources": [
+          {
+            "id": "bb7c88f6-00c8-41a6-97b0-e40df54344a7",
+            "node_key": "stock:nvda",
+            "version": 1,
+            "evidence": [
+              {
+                "request_id": "0592bdd7-10be-466c-aab0-612f1778c53c",
+                "memory_item_id": "d6fc7c12-e88a-4955-95d8-e9a31b3090b2"
+              }
+            ]
+          }
+        ],
+        "kw": {
+          "node_id": "5aa6a030-ab3c-4bfe-8108-157a238b9c59",
+          "document_id": "bb7c88f6-00c8-41a6-97b0-e40df54344a7",
+          "version": 1
+        }
+      }
+    },
+    {
+      "id": "S3a",
+      "title": "追问继承主题 NVDA",
+      "verdict": "PASS",
+      "evidence": {
+        "text": "[TASK_CONTEXT]\n谢谢\n\n[RELEVANT_MEMORIES]\n- [user_viewpoint|NVDA|0.90|user_explicit] NVDA 期限三年，长期看好 (source_request=ded1caf1-9236-49f1-bf73-1425282b19ea)"
+      }
+    },
+    {
+      "id": "S3b",
+      "title": "空窗口不做任务补全",
+      "verdict": "PASS",
+      "evidence": {
+        "TASK_CONTEXT_tokens": 0,
+        "text": "[RELEVANT_MEMORIES]\n- [user_viewpoint|NVDA|0.90|user_explicit] NVDA 期限三年，长期看好 (source_request=ded1caf1-9236-49f1-bf73-1425282b19ea)"
+      }
+    },
+    {
+      "id": "S4",
+      "title": "换题只取新主体，原文保留",
+      "verdict": "PASS",
+      "evidence": {
+        "text": "[RELEVANT_MEMORIES]\n- [user_viewpoint|AAPL|0.90|user_explicit] AAPL 估值偏贵 (source_request=c494fb7c-3855-4e8f-8f8c-70df711f5adf)"
+      }
+    },
+    {
+      "id": "S5",
+      "title": "明示低风险入画像，推断激进不覆盖",
+      "verdict": "PASS",
+      "evidence": {
+        "profile_seg": "[USER_PROFILE]\n- 只投低风险资产 (source_request=17eb43b2-0cca-4acd-b77e-a1130120bcfb)",
+        "full": "[USER_PROFILE]\n- 只投低风险资产 (source_request=17eb43b2-0cca-4acd-b77e-a1130120bcfb)"
+      }
+    },
+    {
+      "id": "S6",
+      "title": "历史回溯接口可读(当前态无旧立场误注)",
+      "verdict": "PASS",
+      "evidence": {
+        "now": "[RELEVANT_MEMORIES]\n- [user_viewpoint|NVDA|0.90|user_explicit] NVDA 估值偏高，当前看空 (source_request=e7e1850e-3ed7-4b42-a6fe-cba851c5da82)",
+        "hist": "[RELEVANT_MEMORIES]\n- [user_viewpoint|NVDA|0.90|user_explicit] NVDA 估值偏高，当前看空 (source_request=e7e1850e-3ed7-4b42-a6fe-cba851c5da82)"
+      }
+    },
+    {
+      "id": "S7",
+      "title": "撤回后不再注入",
+      "verdict": "PASS",
+      "evidence": {
+        "delete": "{\"retracted\":\"84018cf1-1e94-46d2-89ae-6449e6607bf0\"}",
+        "text": ""
+      }
+    },
+    {
+      "id": "S8",
+      "title": "一跳关系保留且低置信边过滤",
+      "verdict": "PASS",
+      "evidence": {
+        "text": "[RELEVANT_MEMORIES]\n- [user_viewpoint|NVDA|0.90|user_explicit] NVDA 毛利率环比改善 (source_request=eb7f3964-b4d5-4515-8784-c48d6f48f2b3)\n\n[KNOWLEDGE_INDEX]\n- NVDA 财报跟踪（stock:nvda） [历史知识 v1]：毛利率环比改善；关联：台积电供应商(out:supplier,0.90)",
+        "kw": {
+          "node_id": "084668b2-8930-435f-9d11-1b00c6a8aa92",
+          "document_id": "b87507cf-a718-49df-8af0-09890ae705a4",
+          "version": 1
+        },
+        "sources": [
+          {
+            "id": "b87507cf-a718-49df-8af0-09890ae705a4",
+            "node_key": "stock:nvda",
+            "version": 1,
+            "evidence": [
+              {
+                "request_id": "eb7f3964-b4d5-4515-8784-c48d6f48f2b3",
+                "memory_item_id": "d270cf71-3700-4157-af5d-21ebd9a0b077"
+              }
+            ],
+            "neighbors": [
+              {
+                "anchor_node": "084668b2-8930-435f-9d11-1b00c6a8aa92",
+                "title": "台积电供应商",
+                "node_key": "stock:tsmc",
+                "relation": "supplier",
+                "direction": "out",
+                "confidence": 0.9,
+                "evidence": [
+                  "a2702c96-7632-4fd9-ad52-47d62caedbe7"
+                ],
+                "version": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "S9",
+      "title": "同一内容多通道只出现一次",
+      "verdict": "PASS",
+      "evidence": {
+        "count": 1,
+        "text": "[USER_PROFILE]\n- 只投低风险资产 (source_request=80d1a8a9-de40-4850-a27d-b31923226932)"
+      }
+    },
+    {
+      "id": "S10a",
+      "title": "research 注入多于 chat",
+      "verdict": "PASS",
+      "evidence": {
+        "chat_chars": 643,
+        "res_chars": 1188
+      }
+    },
+    {
+      "id": "S10b",
+      "title": "显式 budget=200 生效不超",
+      "verdict": "PASS",
+      "evidence": {
+        "chars": 155,
+        "budget": 200
+      }
+    },
+    {
+      "id": "S11",
+      "title": "跨用户/跨租户隔离",
+      "verdict": "PASS",
+      "evidence": {
+        "u1t1": "[RELEVANT_MEMORIES]\n- [user_viewpoint|NEWENERGY|0.90|user_explicit] U1T1 独有观点：只看新能源 (source_request=7c5f4b00-4f84-4af1-91d7-4f398da7b274)",
+        "u2t1": "",
+        "u1t2": ""
+      }
+    },
+    {
+      "id": "S12",
+      "title": "超长 Query 仍能命中关键词",
+      "verdict": "PASS",
+      "evidence": {
+        "text": "[RELEVANT_MEMORIES]\n- [user_viewpoint|NVDA|0.90|user_explicit] NVDA 先进封装与芯片组合是关键 (source_request=5bc1337f-2324-4a0f-b3a7-d21a3b9e4f81)"
+      }
+    },
+    {
+      "id": "S13",
+      "title": "响应新字段齐全",
+      "verdict": "PASS",
+      "evidence": {
+        "missing": []
+      }
+    }
+  ],
+  "summary": {
+    "pass": 15,
+    "fail": 0
+  }
+}

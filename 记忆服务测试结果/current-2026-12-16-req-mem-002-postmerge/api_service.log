@@ -1,0 +1,1272 @@
+INFO:     Started server process [36176]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:55569 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64355 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64401 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64419 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59846 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59321 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64192 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58155 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53356 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65200 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52009 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62977 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63040 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54525 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54601 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50197 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52341 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52351 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52357 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52358 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52359 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52360 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52361 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52362 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52366 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52367 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52368 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52369 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52370 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52371 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52373 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52374 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52379 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52380 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52382 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52383 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52385 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52387 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52388 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52391 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52392 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52395 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52397 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52398 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52399 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52402 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52406 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52407 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52408 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52410 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52412 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52416 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52417 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52421 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52422 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52418 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52423 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52428 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52429 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52430 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52431 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52432 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52437 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59866 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59907 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59959 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61135 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61185 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61238 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49709 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49759 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58502 - "POST /internal/v1/messages/by-ids HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:50596 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50644 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50696 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54832 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54869 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53772 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53823 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53862 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53460 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53509 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53558 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63312 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60478 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50230 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53123 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53169 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50412 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50463 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50533 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55451 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55503 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55556 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63121 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64984 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65014 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56036 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56088 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55580 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61587 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61633 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61795 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61845 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61891 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50871 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50905 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50966 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49898 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49936 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50893 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50942 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57482 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60106 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62479 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62576 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62860 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56966 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63680 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50951 - "POST /internal/v1/messages/by-ids HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:51008 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59828 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62004 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62049 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62108 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49857 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59631 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63880 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51557 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56771 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56834 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64048 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64108 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64890 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59480 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59527 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50991 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51047 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53442 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53488 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61247 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61330 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53356 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53417 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61781 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61836 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49324 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60589 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60635 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49749 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49798 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51228 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62070 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62493 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55100 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62262 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62309 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58455 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58504 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54635 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64471 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63372 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63431 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50679 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50721 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50772 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62285 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62339 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65238 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63689 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63450 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51356 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53946 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50079 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60235 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59845 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59947 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61811 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58878 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49715 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55056 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49687 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62457 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52740 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62160 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51314 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60127 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60196 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52771 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62188 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62230 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51575 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53919 - "POST /internal/v1/messages/by-ids HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:63600 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63655 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50509 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50555 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50124 - "POST /api/v1/auth/login HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:50124 - "POST /api/v1/auth/register HTTP/1.1" 500 Internal Server Error
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 941, in do_execute
+    cursor.execute(statement, parameters)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\psycopg\cursor.py", line 97, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: 新行违反表 "tenants" 的行级安全策略
+CONTEXT:  SQL 语句 "insert into tenants (id, name) values (p_tenant_id, p_tenant_name)"
+PL/pgSQL 函数 auth_register(uuid,uuid,text,text,text) 第 3 行的 SQL 语句 处
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\uvicorn\protocols\http\h11_impl.py", line 403, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\uvicorn\middleware\proxy_headers.py", line 60, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\fastapi\applications.py", line 1054, in __call__
+    await super().__call__(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\applications.py", line 113, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\middleware\errors.py", line 187, in __call__
+    raise exc
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\middleware\errors.py", line 165, in __call__
+    await self.app(scope, receive, _send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 62, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\routing.py", line 715, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\routing.py", line 735, in app
+    await route.handle(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\routing.py", line 288, in handle
+    await self.app(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\routing.py", line 76, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\routing.py", line 73, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\fastapi\routing.py", line 301, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\fastapi\routing.py", line 214, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\concurrency.py", line 39, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func, *args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\anyio\to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 2779, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 1124, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库/projects/投研Agent/services/api-service\api_service\api\routes\auth.py", line 76, in register
+    db.execute(
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2362, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2256, in _execute_internal
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1418, in execute
+    return meth(
+           ^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\sql\elements.py", line 515, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1640, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1846, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1986, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 2355, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 941, in do_execute
+    cursor.execute(statement, parameters)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\psycopg\cursor.py", line 97, in execute
+    raise ex.with_traceback(None)
+sqlalchemy.exc.ProgrammingError: (psycopg.errors.InsufficientPrivilege) 新行违反表 "tenants" 的行级安全策略
+CONTEXT:  SQL 语句 "insert into tenants (id, name) values (p_tenant_id, p_tenant_name)"
+PL/pgSQL 函数 auth_register(uuid,uuid,text,text,text) 第 3 行的 SQL 语句 处
+[SQL: select auth_register(%(tenant_id)s, %(user_id)s, %(email)s, %(password_hash)s, %(tenant_name)s)]
+[parameters: {'tenant_id': '2a84438d-551f-455e-99de-36d48837a6da', 'user_id': 'c1de060e-3dc4-4c18-8d1d-30d4affc1b38', 'email': 'qa-l4-d-f943fc640e25@pytest.local', 'password_hash': 'pbkdf2_sha256$120000$Q1LMBSlPIoPz6ZHYu9PunQ==$wUxdBGgaKNeX2O9vAW84mEJMBZd5Xybo96N-c22E0PI=', 'tenant_name': 'pytest'}]
+(Background on this error at: https://sqlalche.me/e/20/f405)
+INFO:     127.0.0.1:54368 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54805 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52814 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52900 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51451 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51508 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53126 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62936 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62738 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58506 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59141 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62647 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62737 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63588 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59335 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57946 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58000 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57495 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63680 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63731 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63769 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55005 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55049 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49820 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60603 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62610 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62655 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63318 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61185 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57752 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55595 - "POST /api/v1/auth/login HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:55595 - "POST /api/v1/auth/register HTTP/1.1" 500 Internal Server Error
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 941, in do_execute
+    cursor.execute(statement, parameters)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\psycopg\cursor.py", line 97, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: 新行违反表 "tenants" 的行级安全策略
+CONTEXT:  SQL 语句 "insert into tenants (id, name) values (p_tenant_id, p_tenant_name)"
+PL/pgSQL 函数 auth_register(uuid,uuid,text,text,text) 第 3 行的 SQL 语句 处
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\uvicorn\protocols\http\h11_impl.py", line 403, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\uvicorn\middleware\proxy_headers.py", line 60, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\fastapi\applications.py", line 1054, in __call__
+    await super().__call__(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\applications.py", line 113, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\middleware\errors.py", line 187, in __call__
+    raise exc
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\middleware\errors.py", line 165, in __call__
+    await self.app(scope, receive, _send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 62, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\routing.py", line 715, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\routing.py", line 735, in app
+    await route.handle(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\routing.py", line 288, in handle
+    await self.app(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\routing.py", line 76, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\routing.py", line 73, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\fastapi\routing.py", line 301, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\fastapi\routing.py", line 214, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\concurrency.py", line 39, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func, *args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\anyio\to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 2779, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 1124, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库/projects/投研Agent/services/api-service\api_service\api\routes\auth.py", line 76, in register
+    db.execute(
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2362, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2256, in _execute_internal
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1418, in execute
+    return meth(
+           ^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\sql\elements.py", line 515, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1640, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1846, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1986, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 2355, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 941, in do_execute
+    cursor.execute(statement, parameters)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\psycopg\cursor.py", line 97, in execute
+    raise ex.with_traceback(None)
+sqlalchemy.exc.ProgrammingError: (psycopg.errors.InsufficientPrivilege) 新行违反表 "tenants" 的行级安全策略
+CONTEXT:  SQL 语句 "insert into tenants (id, name) values (p_tenant_id, p_tenant_name)"
+PL/pgSQL 函数 auth_register(uuid,uuid,text,text,text) 第 3 行的 SQL 语句 处
+[SQL: select auth_register(%(tenant_id)s, %(user_id)s, %(email)s, %(password_hash)s, %(tenant_name)s)]
+[parameters: {'tenant_id': 'a5dae737-32ea-4e89-97eb-fb9634a1586a', 'user_id': '74830556-49c6-4d8b-9d78-c7c80c3340e9', 'email': 'qa-l4-d-1ea5af6f9ac8@pytest.local', 'password_hash': 'pbkdf2_sha256$120000$Uuu5D1Azw_KpACFWEgUSnQ==$J7W_RWHTntre-ITBRVQtOH0pkCjiNJ9xjw5fywQXfFg=', 'tenant_name': 'pytest'}]
+(Background on this error at: https://sqlalche.me/e/20/f405)
+INFO:     127.0.0.1:57954 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57026 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51392 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62958 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52996 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54667 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59921 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54025 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60924 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55753 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56651 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58587 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53731 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57826 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57034 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56765 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60107 - "POST /api/v1/auth/login HTTP/1.1" 500 Internal Server Error
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 941, in do_execute
+    cursor.execute(statement, parameters)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\psycopg\cursor.py", line 97, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: 新行违反表 "sessions" 的行级安全策略
+CONTEXT:  SQL 函数 "auth_session_create" 语句 1
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\uvicorn\protocols\http\h11_impl.py", line 403, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\uvicorn\middleware\proxy_headers.py", line 60, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\fastapi\applications.py", line 1054, in __call__
+    await super().__call__(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\applications.py", line 113, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\middleware\errors.py", line 187, in __call__
+    raise exc
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\middleware\errors.py", line 165, in __call__
+    await self.app(scope, receive, _send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 62, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\routing.py", line 715, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\routing.py", line 735, in app
+    await route.handle(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\routing.py", line 288, in handle
+    await self.app(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\routing.py", line 76, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\routing.py", line 73, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\fastapi\routing.py", line 301, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\fastapi\routing.py", line 214, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\starlette\concurrency.py", line 39, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func, *args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\anyio\to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 2779, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 1124, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库/projects/投研Agent/services/api-service\api_service\api\routes\auth.py", line 114, in login
+    token = create_session(db, principal)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库/projects/投研Agent/services/api-service\api_service\core\security.py", line 65, in create_session
+    db.execute(
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2362, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2256, in _execute_internal
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1418, in execute
+    return meth(
+           ^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\sql\elements.py", line 515, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1640, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1846, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1986, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 2355, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 941, in do_execute
+    cursor.execute(statement, parameters)
+  File "F:\个人知识库\projects\投研Agent\.venv\Lib\site-packages\psycopg\cursor.py", line 97, in execute
+    raise ex.with_traceback(None)
+sqlalchemy.exc.ProgrammingError: (psycopg.errors.InsufficientPrivilege) 新行违反表 "sessions" 的行级安全策略
+CONTEXT:  SQL 函数 "auth_session_create" 语句 1
+[SQL: select auth_session_create(%(session_id)s, %(token_hash)s, %(user_id)s, %(tenant_id)s, %(expires_at)s)]
+[parameters: {'session_id': '95759c07-ff5a-4f3e-8d00-d380a2db74da', 'token_hash': '0156a70b53b87bcb22c89ec54b4eafbfc21ef1c8e98c03e769ef868b61cd6f1f', 'user_id': 'fa9a2ae0-89e5-47e5-8372-5dbe2ab3e9fe', 'tenant_id': '2ffe0a32-0e4d-48d7-b825-f71a275e5ddd', 'expires_at': datetime.datetime(2026, 12, 17, 5, 47, 10, 927646, tzinfo=datetime.timezone.utc)}]
+(Background on this error at: https://sqlalche.me/e/20/f405)
+INFO:     127.0.0.1:60110 - "POST /api/v1/auth/register HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:60151 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64112 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57259 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62248 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62848 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62848 - "POST /api/v1/conversations HTTP/1.1" 200 OK
+2026-12-16 13:47:40,859 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:62848 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:47:40,890 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/5318d781-e773-478b-b704-390ef7892362 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:62859 - "GET /internal/v1/conversations/6ed19001-a9f9-48ca-939e-7db3f5fbcb71/history?limit=200&exclude_request_id=6931dfa8-9213-4958-9777-8b39c1ff7cea HTTP/1.1" 200 OK
+2026-12-16 13:47:41,098 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/5318d781-e773-478b-b704-390ef7892362/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:62863 - "GET /internal/v1/users/ae321566-b3fe-4097-b919-0bb948b9f6a5/profile HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49890 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:47:45,870 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/5318d781-e773-478b-b704-390ef7892362/result "HTTP/1.1 200 OK"
+2026-12-16 13:47:45,950 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:62848 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:47:45,965 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/5363a341-c2f0-424a-bebd-ffea634e6869 "HTTP/1.1 200 OK"
+2026-12-16 13:47:46,094 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/5363a341-c2f0-424a-bebd-ffea634e6869/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:62256 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55453 - "GET /internal/v1/conversations/6ed19001-a9f9-48ca-939e-7db3f5fbcb71/history?limit=200&exclude_request_id=10ca70a1-335b-4e58-8605-f50adc794aad HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55454 - "GET /internal/v1/users/ae321566-b3fe-4097-b919-0bb948b9f6a5/profile HTTP/1.1" 200 OK
+2026-12-16 13:47:59,929 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/5363a341-c2f0-424a-bebd-ffea634e6869/result "HTTP/1.1 200 OK"
+2026-12-16 13:47:59,941 INFO api_service.main reconciled 1 pending run result(s)
+2026-12-16 13:48:03,335 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/5363a341-c2f0-424a-bebd-ffea634e6869/result "HTTP/1.1 200 OK"
+2026-12-16 13:48:03,388 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:62848 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:48:03,407 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/c0eca827-ebd5-4aea-86ee-a1239fde80cc "HTTP/1.1 200 OK"
+2026-12-16 13:48:03,528 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/c0eca827-ebd5-4aea-86ee-a1239fde80cc/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:61042 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49677 - "GET /internal/v1/conversations/6ed19001-a9f9-48ca-939e-7db3f5fbcb71/history?limit=200&exclude_request_id=e99b3c64-3f9f-4c8a-b150-f6726e2fdcac HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49683 - "GET /internal/v1/users/ae321566-b3fe-4097-b919-0bb948b9f6a5/profile HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54491 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:48:17,504 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/c0eca827-ebd5-4aea-86ee-a1239fde80cc/result "HTTP/1.1 200 OK"
+2026-12-16 13:48:17,573 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:62848 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:48:17,589 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/d81403a2-d86f-43b1-8504-33ca3dde17a3 "HTTP/1.1 200 OK"
+2026-12-16 13:48:17,698 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/d81403a2-d86f-43b1-8504-33ca3dde17a3/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:65160 - "GET /internal/v1/conversations/6ed19001-a9f9-48ca-939e-7db3f5fbcb71/history?limit=200&exclude_request_id=4cd151cb-35dc-4198-ad5b-66e41ad3dace HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65163 - "GET /internal/v1/users/ae321566-b3fe-4097-b919-0bb948b9f6a5/profile HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61361 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61401 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:48:30,126 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/d81403a2-d86f-43b1-8504-33ca3dde17a3/result "HTTP/1.1 200 OK"
+2026-12-16 13:48:30,136 INFO api_service.main reconciled 1 pending run result(s)
+INFO:     127.0.0.1:57490 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49153 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:48:40,232 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/d81403a2-d86f-43b1-8504-33ca3dde17a3/result "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:51734 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51734 - "POST /api/v1/conversations HTTP/1.1" 200 OK
+2026-12-16 13:48:40,693 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:51734 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:48:40,709 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/01bb9050-7055-4f9b-a221-03dbc2e9e39b "HTTP/1.1 200 OK"
+2026-12-16 13:48:40,823 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/01bb9050-7055-4f9b-a221-03dbc2e9e39b/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:63404 - "GET /internal/v1/conversations/8066dce2-1adb-4ba4-bfcc-6be7c7d2dd4a/history?limit=200&exclude_request_id=9071668f-76d9-4f3b-bf3c-448e87aa19c7 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64160 - "GET /internal/v1/users/18d265fe-60b4-44b9-b32c-0d72e12e6ea1/profile HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64207 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56638 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61774 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:49:00,298 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/01bb9050-7055-4f9b-a221-03dbc2e9e39b/result "HTTP/1.1 200 OK"
+2026-12-16 13:49:00,305 INFO api_service.main reconciled 1 pending run result(s)
+INFO:     127.0.0.1:50604 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50666 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:49:06,638 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/01bb9050-7055-4f9b-a221-03dbc2e9e39b/result "HTTP/1.1 200 OK"
+2026-12-16 13:49:06,677 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:51734 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:49:06,689 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/2166b9bb-bfee-47c0-bbcb-92c75096a680 "HTTP/1.1 200 OK"
+2026-12-16 13:49:06,816 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/2166b9bb-bfee-47c0-bbcb-92c75096a680/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:54692 - "GET /internal/v1/conversations/8066dce2-1adb-4ba4-bfcc-6be7c7d2dd4a/history?limit=200&exclude_request_id=1eb9dce9-fe79-4ae9-b366-7072bb784f20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54694 - "GET /internal/v1/users/18d265fe-60b4-44b9-b32c-0d72e12e6ea1/profile HTTP/1.1" 200 OK
+2026-12-16 13:49:22,465 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/2166b9bb-bfee-47c0-bbcb-92c75096a680/result "HTTP/1.1 200 OK"
+2026-12-16 13:49:22,529 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:51734 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:49:22,546 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/d07f86a7-1d79-4b9b-b1e2-fa0eefdb8513 "HTTP/1.1 200 OK"
+2026-12-16 13:49:22,651 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/d07f86a7-1d79-4b9b-b1e2-fa0eefdb8513/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:53013 - "GET /internal/v1/conversations/8066dce2-1adb-4ba4-bfcc-6be7c7d2dd4a/history?limit=200&exclude_request_id=5e5ed5b1-2bb1-4112-bf48-25b0ac74d0fb HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53014 - "GET /internal/v1/users/18d265fe-60b4-44b9-b32c-0d72e12e6ea1/profile HTTP/1.1" 200 OK
+2026-12-16 13:49:30,466 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/d07f86a7-1d79-4b9b-b1e2-fa0eefdb8513/result "HTTP/1.1 200 OK"
+2026-12-16 13:49:30,473 INFO api_service.main reconciled 1 pending run result(s)
+INFO:     127.0.0.1:60595 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60658 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:49:44,975 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/d07f86a7-1d79-4b9b-b1e2-fa0eefdb8513/result "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:52012 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52012 - "POST /api/v1/conversations HTTP/1.1" 200 OK
+2026-12-16 13:49:45,508 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:52012 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:49:45,523 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/a6dc9022-492c-4cf5-8e31-3eb3e2eefe8e "HTTP/1.1 200 OK"
+2026-12-16 13:49:45,651 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/a6dc9022-492c-4cf5-8e31-3eb3e2eefe8e/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:52018 - "GET /internal/v1/conversations/55458255-78e0-48aa-b6d7-52b9e8070610/history?limit=200&exclude_request_id=f73ddfdb-3b60-4868-8ce5-f5fe9f9075af HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52024 - "GET /internal/v1/users/62f3d543-6c48-4de0-855e-9ae0c2b237e7/profile HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52049 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61306 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:49:49,738 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/a6dc9022-492c-4cf5-8e31-3eb3e2eefe8e/result "HTTP/1.1 200 OK"
+2026-12-16 13:49:49,794 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:52012 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:49:49,806 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/f50bc632-e830-410b-ade5-bbfcab074d2d "HTTP/1.1 200 OK"
+2026-12-16 13:49:49,926 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/f50bc632-e830-410b-ade5-bbfcab074d2d/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:61326 - "GET /internal/v1/conversations/55458255-78e0-48aa-b6d7-52b9e8070610/history?limit=200&exclude_request_id=b3c1f525-6a25-4826-849a-17dc5e6b3493 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61333 - "GET /internal/v1/users/62f3d543-6c48-4de0-855e-9ae0c2b237e7/profile HTTP/1.1" 200 OK
+2026-12-16 13:49:56,872 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/f50bc632-e830-410b-ade5-bbfcab074d2d/result "HTTP/1.1 200 OK"
+2026-12-16 13:49:56,925 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:52012 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:49:56,941 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/11091633-6b7c-4c2e-bfd7-1199664648fb "HTTP/1.1 200 OK"
+2026-12-16 13:49:57,057 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/11091633-6b7c-4c2e-bfd7-1199664648fb/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:62622 - "GET /internal/v1/conversations/55458255-78e0-48aa-b6d7-52b9e8070610/history?limit=200&exclude_request_id=d2437197-fb31-4509-9a5a-a5740db22eeb HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62624 - "GET /internal/v1/users/62f3d543-6c48-4de0-855e-9ae0c2b237e7/profile HTTP/1.1" 200 OK
+2026-12-16 13:50:00,649 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/11091633-6b7c-4c2e-bfd7-1199664648fb/result "HTTP/1.1 200 OK"
+2026-12-16 13:50:00,655 INFO api_service.main reconciled 1 pending run result(s)
+INFO:     127.0.0.1:60617 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:50:04,011 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/11091633-6b7c-4c2e-bfd7-1199664648fb/result "HTTP/1.1 200 OK"
+2026-12-16 13:50:04,061 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:52012 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:50:04,083 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/8f7277b2-b55a-4ee3-9758-f089714ce127 "HTTP/1.1 200 OK"
+2026-12-16 13:50:04,199 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/8f7277b2-b55a-4ee3-9758-f089714ce127/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:49356 - "GET /internal/v1/conversations/55458255-78e0-48aa-b6d7-52b9e8070610/history?limit=200&exclude_request_id=b17e9f8a-9269-46ed-9918-87e1da5cb883 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49357 - "GET /internal/v1/users/62f3d543-6c48-4de0-855e-9ae0c2b237e7/profile HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57671 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:50:10,981 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/8f7277b2-b55a-4ee3-9758-f089714ce127/result "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:50215 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50215 - "POST /api/v1/conversations HTTP/1.1" 200 OK
+2026-12-16 13:50:11,403 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:50215 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:50:11,416 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/863b86c2-c41a-45df-b54f-51d8d169e6f0 "HTTP/1.1 200 OK"
+2026-12-16 13:50:11,518 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/863b86c2-c41a-45df-b54f-51d8d169e6f0/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:56178 - "GET /internal/v1/conversations/0b485612-c4b5-4d87-aa07-177e2fa39ae5/history?limit=200&exclude_request_id=26693489-5410-4dab-b4c3-33638cd0de03 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56181 - "GET /internal/v1/users/441713a0-d7f6-444c-9d42-27587d4293a0/profile HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53088 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57506 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49202 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58929 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:50:30,808 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/863b86c2-c41a-45df-b54f-51d8d169e6f0/result "HTTP/1.1 200 OK"
+2026-12-16 13:50:30,817 INFO api_service.main reconciled 1 pending run result(s)
+2026-12-16 13:50:39,273 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/863b86c2-c41a-45df-b54f-51d8d169e6f0/result "HTTP/1.1 200 OK"
+2026-12-16 13:50:39,328 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:50215 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:50:39,342 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/93ac5735-17d8-4c54-94e6-5a78ef9da932 "HTTP/1.1 200 OK"
+2026-12-16 13:50:39,451 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/93ac5735-17d8-4c54-94e6-5a78ef9da932/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:56925 - "GET /internal/v1/conversations/0b485612-c4b5-4d87-aa07-177e2fa39ae5/history?limit=200&exclude_request_id=1b228918-3058-4252-b231-449dd6ce04be HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56926 - "GET /internal/v1/users/441713a0-d7f6-444c-9d42-27587d4293a0/profile HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56940 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62735 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59837 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54311 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:51:00,420 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/93ac5735-17d8-4c54-94e6-5a78ef9da932/result "HTTP/1.1 200 OK"
+2026-12-16 13:51:00,471 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:50215 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:51:00,488 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/9939a10e-1417-4def-a289-c93bf05324c5 "HTTP/1.1 200 OK"
+2026-12-16 13:51:00,608 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/9939a10e-1417-4def-a289-c93bf05324c5/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:64220 - "GET /internal/v1/conversations/0b485612-c4b5-4d87-aa07-177e2fa39ae5/history?limit=200&exclude_request_id=280fdbed-5ccf-48eb-99b9-c77b201fcc55 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64223 - "GET /internal/v1/users/441713a0-d7f6-444c-9d42-27587d4293a0/profile HTTP/1.1" 200 OK
+2026-12-16 13:51:00,981 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/9939a10e-1417-4def-a289-c93bf05324c5/result "HTTP/1.1 200 OK"
+2026-12-16 13:51:00,991 INFO api_service.main reconciled 1 pending run result(s)
+INFO:     127.0.0.1:57045 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:51:17,438 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/9939a10e-1417-4def-a289-c93bf05324c5/result "HTTP/1.1 200 OK"
+2026-12-16 13:51:17,488 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:50215 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:51:17,501 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/5ef4c943-51cd-4d62-8f2c-30c10938033f "HTTP/1.1 200 OK"
+2026-12-16 13:51:17,625 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/5ef4c943-51cd-4d62-8f2c-30c10938033f/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:63817 - "GET /internal/v1/conversations/0b485612-c4b5-4d87-aa07-177e2fa39ae5/history?limit=200&exclude_request_id=8860dabd-e68c-4720-89a8-46c0366aa76a HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56450 - "GET /internal/v1/users/441713a0-d7f6-444c-9d42-27587d4293a0/profile HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56655 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61526 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61564 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61604 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:51:31,161 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/5ef4c943-51cd-4d62-8f2c-30c10938033f/result "HTTP/1.1 200 OK"
+2026-12-16 13:51:31,171 INFO api_service.main reconciled 1 pending run result(s)
+2026-12-16 13:51:32,882 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/5ef4c943-51cd-4d62-8f2c-30c10938033f/result "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:57463 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61295 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55879 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51621 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62136 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61864 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63507 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52317 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63255 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60447 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55384 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61025 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49968 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49968 - "POST /api/v1/conversations HTTP/1.1" 200 OK
+2026-12-16 13:53:11,083 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:49968 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:53:11,101 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/8f4ef51d-1764-4f02-a3b8-805b61c02ce4 "HTTP/1.1 200 OK"
+2026-12-16 13:53:11,223 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/8f4ef51d-1764-4f02-a3b8-805b61c02ce4/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:49978 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61286 - "GET /internal/v1/conversations/1e7f6657-f6dd-4a7c-8296-e0921c1c5f37/history?limit=200&exclude_request_id=949f166d-35a0-4625-8321-78c94f09c57f HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61287 - "GET /internal/v1/users/c60815bd-248a-4526-bdbd-c8a5f05bb64b/profile HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64489 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:53:18,075 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/8f4ef51d-1764-4f02-a3b8-805b61c02ce4/result "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:61807 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49713 - "POST /internal/v1/messages/by-ids HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:51803 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49357 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49406 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49754 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52350 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55619 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60162 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61685 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63230 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55332 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61747 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:54:14,756 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:62679 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:54:14,772 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/c0d34abd-bcf5-4ae4-91ea-57349b295394 "HTTP/1.1 200 OK"
+2026-12-16 13:54:14,869 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/c0d34abd-bcf5-4ae4-91ea-57349b295394/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:64162 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52542 - "GET /internal/v1/conversations/1e7f6657-f6dd-4a7c-8296-e0921c1c5f37/history?limit=200&exclude_request_id=3ead63db-fdac-4bf8-9105-afbeb8f1aca3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49394 - "GET /internal/v1/users/c60815bd-248a-4526-bdbd-c8a5f05bb64b/profile HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49674 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50934 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50988 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:54:31,709 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/c0d34abd-bcf5-4ae4-91ea-57349b295394/result "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:60750 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50240 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61927 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63848 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62376 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53175 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53231 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50757 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50815 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57901 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59823 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59873 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55301 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55376 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55443 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61123 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61171 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50852 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63746 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63800 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50435 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50470 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57470 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57498 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57498 - "POST /api/v1/conversations HTTP/1.1" 200 OK
+2026-12-16 13:55:47,817 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:57498 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:55:47,829 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/c1439ddb-eff7-49e4-bf5b-ca2b3911fe06 "HTTP/1.1 200 OK"
+2026-12-16 13:55:47,947 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/c1439ddb-eff7-49e4-bf5b-ca2b3911fe06/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:57511 - "GET /internal/v1/conversations/73d283b7-85a9-4fe4-8e9f-e24fce8b2e74/history?limit=200&exclude_request_id=c2f7a909-a4dc-4db1-9670-8d32b336d169 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57512 - "GET /internal/v1/users/81dcae7f-92b3-4362-9df2-aaabbc99e1fc/profile HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53179 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53227 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62154 - "GET /internal/v1/conversations/73d283b7-85a9-4fe4-8e9f-e24fce8b2e74/stats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62155 - "GET /internal/v1/conversations/73d283b7-85a9-4fe4-8e9f-e24fce8b2e74/history?limit=100 HTTP/1.1" 200 OK
+2026-12-16 13:56:02,629 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/c1439ddb-eff7-49e4-bf5b-ca2b3911fe06/result "HTTP/1.1 200 OK"
+2026-12-16 13:56:02,641 INFO api_service.main reconciled 1 pending run result(s)
+INFO:     127.0.0.1:52296 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50339 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50388 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:56:13,096 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/c1439ddb-eff7-49e4-bf5b-ca2b3911fe06/result "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:52814 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52715 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54106 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62750 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62802 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49689 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49744 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55131 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55213 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57782 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:56:54,487 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:56417 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:56:54,502 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/158b27a5-5c0a-4c8c-b4f7-885998513d0d "HTTP/1.1 200 OK"
+2026-12-16 13:56:54,643 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/158b27a5-5c0a-4c8c-b4f7-885998513d0d/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:56419 - "GET /internal/v1/conversations/73d283b7-85a9-4fe4-8e9f-e24fce8b2e74/history?limit=200&exclude_request_id=977d03d2-842b-47f1-9c54-2b224d124705 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56422 - "GET /internal/v1/users/81dcae7f-92b3-4362-9df2-aaabbc99e1fc/profile HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61865 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:57:02,910 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/158b27a5-5c0a-4c8c-b4f7-885998513d0d/result "HTTP/1.1 200 OK"
+2026-12-16 13:57:02,920 INFO api_service.main reconciled 1 pending run result(s)
+2026-12-16 13:57:11,889 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/158b27a5-5c0a-4c8c-b4f7-885998513d0d/result "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:53644 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60126 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64449 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58045 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58102 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58100 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58100 - "POST /api/v1/conversations HTTP/1.1" 200 OK
+2026-12-16 13:57:28,826 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:58100 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:57:28,836 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/34d977bf-262e-4b96-b8da-547fbf12653c "HTTP/1.1 200 OK"
+2026-12-16 13:57:28,927 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/34d977bf-262e-4b96-b8da-547fbf12653c/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:58112 - "GET /internal/v1/conversations/6865a8a2-c673-4b75-8005-58246e7757ba/history?limit=200&exclude_request_id=f9b03d36-e234-40b8-8cca-f0cf516027a6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58125 - "GET /internal/v1/users/350230c3-f102-464e-9e5f-1d41e27bf208/profile HTTP/1.1" 200 OK
+2026-12-16 13:57:33,077 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/34d977bf-262e-4b96-b8da-547fbf12653c/result "HTTP/1.1 200 OK"
+2026-12-16 13:57:33,085 INFO api_service.main reconciled 1 pending run result(s)
+2026-12-16 13:57:33,664 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/34d977bf-262e-4b96-b8da-547fbf12653c/result "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:49763 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62041 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53523 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:58:10,186 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:61664 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:58:10,197 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/d73010e7-5606-4bad-9635-b95563690580 "HTTP/1.1 200 OK"
+2026-12-16 13:58:10,304 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/d73010e7-5606-4bad-9635-b95563690580/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:61671 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61675 - "GET /internal/v1/conversations/6865a8a2-c673-4b75-8005-58246e7757ba/history?limit=200&exclude_request_id=744d57b2-90ef-40f4-8375-8c6066e1a4ec HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61680 - "GET /internal/v1/users/350230c3-f102-464e-9e5f-1d41e27bf208/profile HTTP/1.1" 200 OK
+2026-12-16 13:58:18,199 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/d73010e7-5606-4bad-9635-b95563690580/result "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:61992 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64328 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57800 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58054 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58054 - "POST /api/v1/conversations HTTP/1.1" 200 OK
+2026-12-16 13:58:40,739 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:58054 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:58:40,753 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/e7240235-ff53-4edc-9a59-f5e49402ef00 "HTTP/1.1 200 OK"
+2026-12-16 13:58:40,861 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/e7240235-ff53-4edc-9a59-f5e49402ef00/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:58064 - "GET /internal/v1/conversations/a68c8ee8-f7b8-4f15-abe4-a99d8c73090a/history?limit=200&exclude_request_id=b39d663c-5e25-4ee9-bf75-1b08e91bc11b HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58067 - "GET /internal/v1/users/f091e719-6d6b-4e36-920b-772b49401339/profile HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58083 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:58:55,316 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/e7240235-ff53-4edc-9a59-f5e49402ef00/result "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:53001 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60288 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61679 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55453 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:59:24,846 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:55457 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 13:59:24,864 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/d4dddcc0-b4e6-4886-96b3-daa6ef7020fd "HTTP/1.1 200 OK"
+2026-12-16 13:59:24,979 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/d4dddcc0-b4e6-4886-96b3-daa6ef7020fd/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:57465 - "GET /internal/v1/conversations/a68c8ee8-f7b8-4f15-abe4-a99d8c73090a/history?limit=200&exclude_request_id=399a4f16-dd4d-45ac-828e-7796e0290434 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57472 - "GET /internal/v1/users/f091e719-6d6b-4e36-920b-772b49401339/profile HTTP/1.1" 200 OK
+2026-12-16 13:59:33,636 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/d4dddcc0-b4e6-4886-96b3-daa6ef7020fd/result "HTTP/1.1 200 OK"
+2026-12-16 13:59:33,644 INFO api_service.main reconciled 1 pending run result(s)
+INFO:     127.0.0.1:49936 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 13:59:44,209 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/d4dddcc0-b4e6-4886-96b3-daa6ef7020fd/result "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:60890 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50061 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 14:00:04,927 INFO httpx HTTP Request: POST http://127.0.0.1:8001/internal/v1/chat-runs "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:61652 - "POST /api/v1/chat HTTP/1.1" 200 OK
+2026-12-16 14:00:04,944 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/4474d19c-b948-4a93-952e-9b17303deaa7 "HTTP/1.1 200 OK"
+2026-12-16 14:00:05,093 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/4474d19c-b948-4a93-952e-9b17303deaa7/events?after_seq=0 "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:61661 - "GET /internal/v1/conversations/a68c8ee8-f7b8-4f15-abe4-a99d8c73090a/history?limit=200&exclude_request_id=8c300be1-4eac-40cb-b099-cd29425adcaf HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61662 - "GET /internal/v1/users/f091e719-6d6b-4e36-920b-772b49401339/profile HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54430 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+2026-12-16 14:00:09,256 INFO httpx HTTP Request: GET http://127.0.0.1:8001/internal/v1/runs/by-message/4474d19c-b948-4a93-952e-9b17303deaa7/result "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:60182 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56234 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57039 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54164 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51058 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49727 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56270 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54124 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57934 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52433 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59543 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60642 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61616 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54928 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53967 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65146 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57837 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57927 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55720 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60476 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65166 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59237 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52950 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50390 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57683 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60554 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53953 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55059 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51483 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55506 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57672 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62411 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54230 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51112 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52996 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65126 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49918 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52541 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52969 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57465 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49712 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62576 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57679 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57739 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62659 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54669 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50214 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62581 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59552 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55911 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64350 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64416 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63136 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63190 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57053 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57543 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57688 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59225 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59616 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62812 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57465 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58861 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59267 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53005 - "POST /internal/v1/messages/by-ids HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:53026 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53046 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62010 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62072 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57020 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57483 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57534 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49697 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54537 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51825 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53467 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53519 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59889 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50647 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50705 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60426 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60466 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60522 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51746 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51783 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59861 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59923 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62150 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59912 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59949 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55073 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61176 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64406 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64454 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54186 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53476 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53545 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50571 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55120 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65485 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50451 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50534 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51514 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51012 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64034 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64082 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51569 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51595 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51062 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52282 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52332 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59562 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54256 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54310 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60319 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60363 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60419 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53733 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63647 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63727 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61584 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61652 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65452 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63469 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52041 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60579 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64753 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64818 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58667 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58746 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64317 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62982 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54622 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56353 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64953 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60206 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60209 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60211 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64270 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64278 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64283 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52798 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52806 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52809 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52816 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52818 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52822 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57498 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57503 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57505 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55610 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55617 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55620 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52696 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52704 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52709 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64518 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61921 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61923 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58516 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58522 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58525 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60795 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60798 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50839 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56022 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56032 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49785 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63307 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62411 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62458 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63501 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63507 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54489 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54492 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52554 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52377 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49755 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49823 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49832 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49865 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59962 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59985 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59988 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62513 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56733 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56739 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56768 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52675 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49685 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49345 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62659 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62686 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62691 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59478 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53600 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53661 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53671 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53679 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53684 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53721 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62752 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62761 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62765 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54107 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54113 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54118 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55568 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55571 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55573 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55670 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57881 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57955 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57963 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52995 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53001 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50358 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50369 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58818 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58823 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49325 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49360 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64538 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64543 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57996 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58005 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56696 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56701 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56708 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52092 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52098 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57686 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57690 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57699 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60630 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59265 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50339 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54080 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54086 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59309 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52215 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52258 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52264 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52287 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52289 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63592 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63596 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63602 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63758 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63763 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63769 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57693 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57703 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59525 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59558 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59563 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64210 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64217 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64219 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64274 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64329 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64330 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64333 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64335 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64337 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59796 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59798 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62502 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62506 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53174 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53180 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49180 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49227 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49286 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49293 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49298 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60296 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51049 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51055 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57524 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57530 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57536 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57543 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65333 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65339 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65345 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65348 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65354 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65356 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55061 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55064 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55066 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55068 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55073 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55133 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56294 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56324 - "POST /internal/v1/messages/search HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56328 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56337 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56339 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56361 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56409 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49174 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49211 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58449 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50589 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64533 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64580 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50315 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50369 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57256 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50799 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53856 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64685 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64732 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64786 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49199 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49246 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49299 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58424 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58756 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58806 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54283 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56653 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56699 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59877 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59922 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49803 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62669 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50933 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52363 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52415 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58121 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61797 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61853 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61417 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53548 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62659 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51689 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52666 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62092 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53964 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54012 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58917 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53604 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53651 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50960 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51003 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52725 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60655 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60711 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64691 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63672 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52860 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50719 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53519 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53572 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53636 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51828 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58280 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56402 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56451 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56143 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50833 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54039 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56511 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56688 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53989 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54048 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57915 - "POST /internal/v1/messages/by-ids HTTP/1.1" 200 OK
