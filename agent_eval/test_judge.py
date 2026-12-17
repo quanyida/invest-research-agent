@@ -3,7 +3,8 @@ from decimal import Decimal
 
 import pytest
 
-from scripts.eval_cases import judge_answer_eval as judge
+from agent_eval import judge
+from agent_eval.domains import evaluators
 
 
 def row():
@@ -91,18 +92,11 @@ def test_invalid_reviews():
         judge.prepare(item)
 
 
-def test_replay_without_network(tmp_path, monkeypatch):
+def test_replay_without_network(monkeypatch):
     monkeypatch.setattr(judge, "judge", lambda *_: pytest.fail("network"))
     item = row()
-    src, reviews = tmp_path / "src", tmp_path / "reviews"
-    reviews.write_text(json.dumps(review(item) | {"id": "A"}), "utf8")
-    src.write_text(json.dumps(item), "utf8")
-    args = ["--frozen", str(src), "--reviews", str(reviews), "--out"]
-    assert judge.main(args + [str(tmp_path / "first")]) == 0
-    with pytest.raises(FileExistsError):
-        judge.main(args + [str(tmp_path / "first")])
+    six = evaluators({"A": review(item)})["six"]
+    assert six(item, {})["score"] == 100
     item["answer"] = "被修改"
-    src.write_text(json.dumps(item) + "\n" + json.dumps(dict(item, id="B", status="degraded")), "utf8")
-    assert judge.main(args + [str(tmp_path / "second")]) == 1
-    summary = json.loads((tmp_path / "second/report.json").read_text("utf8"))["summary"]
-    assert summary["total"] == 2 and summary["scored"] == 0 and summary["mean_score"] is None
+    assert six(item, {})["score"] is None
+    assert six(dict(item, id="B", status="degraded"), {})["score"] == 0

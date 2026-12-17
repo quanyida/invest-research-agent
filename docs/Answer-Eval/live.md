@@ -1,3 +1,5 @@
+> 历史文档。旧版独立脚本已移除，当前命令及用例见 [Agent Eval 使用说明](../../agent_eval/README.md)。
+
 # REQ-EVAL-005 · 真实聊天采集与离线回放
 
 从仓库根目录运行，使用项目 Python 3.12 虚拟环境。题库 [answer_live_v1.jsonl](../../scripts/eval_cases/answer_live_v1.jsonl) 含 10 道单轮问题。它没有独立标准答案，不能和 004 的模拟题库混合判分。

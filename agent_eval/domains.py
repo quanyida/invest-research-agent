@@ -13,7 +13,10 @@ def benchmark(case):
                                  required=True),
                   quality=dict(evaluator="six", path="research", required=True,
                                expected="six dimensions", dimensions=WEIGHTS, threshold=85))
-    steps.append(dict(input=dict(question=case["question"]), answer=checks))
+    question = dict(question=case["question"])
+    if steps:
+        question["requires_context"] = True
+    steps.append(dict(input=question, answer=checks))
     return dict(id=case["id"], domain="answer", version="benchmark-v1", steps=steps)
 
 

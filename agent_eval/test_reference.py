@@ -8,10 +8,14 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from scripts.eval_cases import collect_answer_eval as collector
-from scripts.eval_cases.check_benchmark import CASES, main, read_rows, screen
+from pathlib import Path
 
-cases = read_rows(CASES)
+from agent_eval import api as collector, live
+from agent_eval.__main__ import read, index
+from agent_eval.domains import benchmark
+from agent_eval.reference import screen
+
+cases = index(read(Path(__file__).parent/"cases/answer_benchmark_v1.jsonl"), "id")
 
 
 def test_coverage():
@@ -37,14 +41,9 @@ def test_screen(key, answer, result):
     assert screen(case, dict(question=case["question"], status="done", answer=answer)) == result
 
 
-def test_partial_run(tmp_path):
-    path = tmp_path / "input"
-    out = tmp_path / "output"
-    path.write_text(json.dumps(dict(id="B01", question=cases["B01"]["question"], status="degraded")))
-    assert main(["--frozen", str(path), "--out", str(out)]) == 1
-    rows = read_rows(out)
-    assert rows["B01"]["result"] == "unavailable"
-    assert rows["B02"]["result"] == "missing"
+def test_partial_run():
+    assert screen(cases["B01"], dict(question=cases["B01"]["question"], status="degraded")) == "unavailable"
+    assert screen(cases["B02"], None) == "missing"
 
 
 @pytest.mark.parametrize("failed", [True, False])
@@ -73,12 +72,17 @@ def test_followup(monkeypatch, failed):
         row.update(status="degraded" if failed else "done", answer="180683百万美元", turn=len(calls))
         return True
 
-    client = httpx.AsyncClient(base_url=collector.API, transport=httpx.MockTransport(handler))
-    monkeypatch.setattr(collector.httpx, "AsyncClient", lambda **kwargs: client)
+    factory = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: factory(transport=httpx.MockTransport(handler), **kw))
     monkeypatch.setattr(collector, "snapshot", snapshot)
     monkeypatch.setattr(collector, "local_agent_db", lambda: nullcontext(SimpleNamespace()))
     case = cases["B57"]
-    row = asyncio.run(collector.collect(case, 5, "api"))
+    async def run():
+        steps = benchmark(case)["steps"]
+        return [r async for r in live.chat([s["input"] for s in steps])]
+
+    first, row = asyncio.run(run())
+    row["previous"] = first
     assert calls[0]["message"] == case["context"]
     if failed:
         assert len(calls) == 1 and row["error_code"] == "context_failed"

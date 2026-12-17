@@ -15,6 +15,7 @@ from . import api
 async def chat(inputs):
     users = {}
     conversations = {}
+    completed = set()
     async with AsyncExitStack() as stack:
         conn = stack.enter_context(api.local_agent_db())
         conn.row_factory = dict_row
@@ -25,6 +26,10 @@ async def chat(inputs):
             user = item.get("actor", "default")
             key = user, item.get("session", "default")
             row = dict(started_at=datetime.now(timezone.utc).isoformat(), question=item["question"], status="error", client_request_id=str(uuid4()))
+            if item.get("requires_context") and key not in completed:
+                yield dict(row, error_code="context_failed", wall_ms=0)
+                continue
+            completed.discard(key)
             try:
                 async with asyncio.timeout(210):
                     if user not in users:
@@ -56,6 +61,8 @@ async def chat(inputs):
                     while not api.snapshot(conn, row):
                         await asyncio.sleep(.5)
                     conversations[key] = str(row["conversation_id"])
+                    if row["status"] == "done" and row.get("answer"):
+                        completed.add(key)
             except (TimeoutError, httpx.HTTPError, ValueError) as exc:
                 row.update(status="error", error_code=type(exc).__name__)
             row["wall_ms"] = round(1000 * (time.monotonic() - start))

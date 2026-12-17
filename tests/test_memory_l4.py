@@ -1,4 +1,4 @@
-"""REQ-MEM-002. Offline checks complement scripts/eval_l4.py on PostgreSQL."""
+"""REQ-MEM-002. Offline checks for L4 memory retrieval."""
 import asyncio
 import sys
 from pathlib import Path

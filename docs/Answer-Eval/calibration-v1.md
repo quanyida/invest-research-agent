@@ -1,3 +1,5 @@
+> 历史文档。旧版独立脚本已移除，当前命令及用例见 [Agent Eval 使用说明](../../agent_eval/README.md)。
+
 # Answer Eval · 模拟校准
 
 均分 100.0，通过 20/20

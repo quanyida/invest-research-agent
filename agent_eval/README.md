@@ -1,6 +1,6 @@
 # Agent Eval · REQ-EVAL-009
 
-从仓库根目录用项目 Python 运行。核心在 `agent_eval/__init__.py`，只依赖标准库。参考 [OpenEvals](https://github.com/langchain-ai/openevals) 的组合评分器和轨迹比较思路。既有脚本仍可用。
+从仓库根目录用项目 Python 运行。核心在 `agent_eval/__init__.py`，只依赖标准库。参考 [OpenEvals](https://github.com/langchain-ai/openevals) 的组合评分器和轨迹比较思路。统一使用 `python -m agent_eval`，旧版评测脚本已移除。
 
 ## 包边界
 
@@ -9,7 +9,7 @@
 - __init__.py、__main__.py 提供评分和命令行。domains.py 做格式转换。
 - api.py、live.py 负责真实采集。reference.py、judge.py、memory.py 提供领域规则。
 - cases/ 固定两份 v1 基准快照，后续在包内独立维护。根目录有两个多轮用例和一份替代评分方案。
-- test_agent_eval.py 是包内测试，需 pytest 与 httpx。旧命令从此包导入共用实现，新包不加载旧脚本。
+- 运行 `python -m pytest agent_eval` 检查评分、采集、裁判与参考规则，需 pytest、httpx、psycopg 3 与 pydantic 2。
 
 ## 快速运行
 
@@ -35,7 +35,7 @@ $a = ".eval_data/bench-$([guid]::NewGuid())"
 
 冻结文件路径仅为本地示例。可将 --frozen 和路径换为 --live 采集新回答。--judge 显式调用现有 answer_eval 模型配置，换模型后用新输出目录。--reviews 按输入摘要复用判决。缺判决时六维检查不可评估。数值、单位及拒答筛查与六维裁判各占一半，均必过，筛查仅表示文字命中，不能证明语义正确。六维内部沿用原权重，可通过 quality.dimensions 整体替换六个权重。
 
-导入旧记忆数据用 `run --format legacy --cases agent_eval/cases/memory_eval_cases_v1.jsonl --frozen <旧明细.jsonl> --out <新目录>`。旧探针可能截断，只按可见证据判定。pending 列出待补回答探针，旧脚本自带的模拟助手文本不算真实回答。
+导入旧记忆数据用 `run --format legacy --cases agent_eval/cases/memory_eval_cases_v1.jsonl --frozen <旧明细.jsonl> --out <新目录>`。旧探针可能截断，只按可见证据判定。pending 列出待补回答探针，旧数据中的模拟助手文本不算真实回答。
 
 ## 自定义用例和评分
 
