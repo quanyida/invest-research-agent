@@ -5,7 +5,7 @@ from . import result
 
 
 def benchmark(case):
-    from scripts.eval_cases.run_answer_eval import WEIGHTS
+    from .reference import WEIGHTS
     steps = []
     if case.get("context"):
         steps.append(dict(input=dict(question=case["context"])))
@@ -45,7 +45,7 @@ def observation(row):
 
 
 def reference(row, spec):
-    from scripts.eval_cases.check_benchmark import screen
+    from .reference import screen
     if row.get("status") in ("missing", "error", "timeout") or row.get("answer") is None:
         return result(None, "no answer")
     flag = screen(spec["expected"], row)
@@ -54,7 +54,7 @@ def reference(row, spec):
 
 def evaluators(reviews):
     def six(row, spec):
-        from scripts.eval_cases.judge_answer_eval import evaluate
+        from .judge import evaluate
         record = reviews.get(row["id"])
         if row.get("evidence") is None or not row.get("started_at") or row.get("answer") is None:
             return result(None, "missing judge inputs")
@@ -69,7 +69,7 @@ def evaluators(reviews):
             weights = spec["dimensions"]
             if weights.keys() != grade["dimensions"].keys() or any(w <= 0 for w in weights.values()):
                 raise ValueError("invalid dimension weights")
-            from scripts.eval_cases.run_answer_eval import WEIGHTS
+            from .reference import WEIGHTS
             if weights != WEIGHTS:
                 score = sum(grade["dimensions"][k]*w for k, w in weights.items()) / sum(weights.values())
         return dict(result(score, reason, grade), passed=not grade["gates"])
@@ -77,7 +77,7 @@ def evaluators(reviews):
 
 
 def writes(value, spec):
-    from scripts.eval_cases.run_memory_eval import greedy_match
+    from .memory import greedy_match
     expected = spec["expected"]
     actual = [v["action"] for v in value]
     _, missing, extra = greedy_match(expected["writes"], value)
@@ -86,7 +86,7 @@ def writes(value, spec):
 
 
 def probe(value, spec):
-    from scripts.eval_cases.run_memory_eval import content_hits
+    from .memory import content_hits
     p = spec["expected"]
     text = "\n".join(value["contents"])
     present = not p.get("must_have") or content_hits(text, p["must_have"])

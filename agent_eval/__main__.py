@@ -113,11 +113,17 @@ async def collect(args, driver=None):
                     observations.append(observation(row))
             for i, obs in enumerate(observations):
                 persist(i, obs)
-    rev = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True)
-    dirty = subprocess.run(["git", "status", "--porcelain", "--", "agent_eval",
-                            "scripts/eval_cases"], capture_output=True, text=True)
+    def git(*args):
+        try:
+            proc = subprocess.run(["git", *args], capture_output=True, text=True)
+        except FileNotFoundError:
+            return None
+        return proc.stdout.strip() if proc.returncode == 0 else None
+
+    revision = git("rev-parse", "HEAD")
+    status = git("status", "--porcelain", "--", "agent_eval") if revision else None
     save(out/"run.json", dict(id=uuid4().hex, schema=1, created=datetime.now(timezone.utc),
-         python=platform.python_version(), revision=rev.stdout.strip(), dirty=bool(dirty.stdout),
+         python=platform.python_version(), revision=revision, dirty=None if status is None else bool(status),
          source="import" if args.frozen else "api",
          files={p.name: digest(p) for p in out.glob("*.jsonl")}))
 
@@ -150,7 +156,7 @@ def score(args):
     out = args.out
     out.mkdir(parents=True)
     if args.judge:
-        from scripts.eval_cases.judge_answer_eval import review_batch
+        from .judge import review_batch
         path = out/"reviews.jsonl"
         review_batch([observations[c["id"], len(c["steps"])-1].get("research", {"status": "missing"})
                       for c in cases if c.get("domain") == "answer"], path)

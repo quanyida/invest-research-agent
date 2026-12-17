@@ -131,7 +131,7 @@ def test_trajectory_modes(mode, expected):
 
 def test_sse_context_opt_in():
     import httpx
-    from scripts.eval_cases.collect_answer_eval import stream_chat
+    from agent_eval.api import stream_chat
 
     async def run():
         stream = ('event: meta\ndata: {"message_id":"00000000-0000-0000-0000-000000000001"}\n\n'
@@ -156,3 +156,29 @@ def test_same_score_different_gate():
     assert "80.0 pass → 80.0 fail" in compare(dict(a, run="x"), dict(b, run="x"))
     with pytest.raises(ValueError):
         compare(dict(a, run="x"), dict(b, run="y"))
+
+
+def test_standalone_package(tmp_path):
+    import shutil
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    shutil.copytree(Path(__file__).parent, tmp_path/"agent_eval",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    code = """
+import sys
+sys.path.insert(0, ".")
+from agent_eval import api, domains, judge, live, memory, reference
+from agent_eval.__main__ import read, main
+from pathlib import Path
+assert len(read(Path("agent_eval/cases/answer_benchmark_v1.jsonl"))) == 60
+assert len(read(Path("agent_eval/cases/memory_eval_cases_v1.jsonl"))) == 45
+assert not any(m.split('.')[0] in {'scripts','packages','agent_service'} for m in sys.modules)
+sys.argv = ['agent_eval', 'run', '--cases', 'agent_eval/memory.jsonl',
+            '--frozen', 'empty.jsonl', '--out', 'output']
+main()
+assert read(Path('output/score/report.json'))[0]['unknown'] == 1
+"""
+    (tmp_path/"empty.jsonl").touch()
+    subprocess.run([sys.executable, "-I", "-c", code], cwd=tmp_path, check=True)

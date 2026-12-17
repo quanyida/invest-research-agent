@@ -22,7 +22,7 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 for extra in (ROOT, ROOT / "services" / "agent-service", ROOT / "services" / "memory-service"):
@@ -32,6 +32,7 @@ for extra in (ROOT, ROOT / "services" / "agent-service", ROOT / "services" / "me
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
+from agent_eval.memory import content_hits, entity_of, gold_entity, greedy_match, matches, meta_of
 import httpx  # noqa: E402
 
 BASE = "http://127.0.0.1:8765"
@@ -53,78 +54,6 @@ def answer_for(turns: list[dict], idx: int) -> str:
     if idx + 1 < len(turns) and turns[idx + 1]["role"] == "assistant":
         return turns[idx + 1]["content"]
     return ""
-
-
-def meta_of(item: dict) -> dict:
-    return item.get("metadata") or {}
-
-
-def entity_of(item: dict) -> str:
-    meta = meta_of(item)
-    for key in ("ticker", "entity", "theme", "symbol"):
-        if meta.get(key):
-            return str(meta[key]).strip().upper()
-    return ""
-
-
-def gold_entity(gold: dict) -> str:
-    for key in ("ticker", "entity", "theme"):
-        if gold.get(key):
-            return str(gold[key]).strip().upper()
-    return ""
-
-
-def content_hits(content: str, needles: Iterable[str]) -> bool:
-    content = content or ""
-    return any(n and n in content for n in needles)
-
-
-def matches(gold: dict, actual: dict) -> bool:
-    """gold 与一条实际写入是否同一条记忆。"""
-    if gold["kind"] != actual.get("kind"):
-        return False
-    g_ent, a_ent = gold_entity(gold), entity_of(actual)
-    if g_ent and g_ent != a_ent:
-        return False
-    needles = gold.get("must_have") or []
-    if needles and not content_hits(actual.get("content", ""), needles):
-        return False
-    if not needles and g_ent and g_ent != a_ent:
-        return False
-    if gold["kind"] == "viewpoint":
-        meta = meta_of(actual)
-        if gold.get("dimension") and str(meta.get("dimension", "")) != gold["dimension"]:
-            return False
-        if gold.get("sentiment") and str(meta.get("sentiment", "")).lower() != gold["sentiment"]:
-            return False
-    if gold.get("report_period"):
-        meta = meta_of(actual)
-        period = meta.get("report_period") or meta.get("period")
-        if str(period or "") != gold["report_period"]:
-            return False
-    return True
-
-
-def greedy_match(golds: list[dict], actuals: list[dict]) -> tuple[list[tuple[int, int]], list[int], list[int]]:
-    """返回 (命中对, 未命中的 gold 下标, 未命中的 actual 下标)。"""
-    used_a: set[int] = set()
-    pairs: list[tuple[int, int]] = []
-    miss_g: list[int] = []
-    for gi, gold in enumerate(golds):
-        hit = -1
-        for ai, actual in enumerate(actuals):
-            if ai in used_a:
-                continue
-            if matches(gold, actual):
-                hit = ai
-                break
-        if hit >= 0:
-            used_a.add(hit)
-            pairs.append((gi, hit))
-        else:
-            miss_g.append(gi)
-    miss_a = [i for i in range(len(actuals)) if i not in used_a]
-    return pairs, miss_g, miss_a
 
 
 # ---------------- 单用例执行 ----------------

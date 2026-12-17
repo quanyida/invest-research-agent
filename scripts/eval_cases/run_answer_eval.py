@@ -9,9 +9,10 @@ from pathlib import Path
 from statistics import mean
 from uuid import UUID
 
+from agent_eval.api import local_agent_db, set_scope
+from agent_eval.reference import REF, WEIGHTS
+
 HERE = Path(__file__).resolve().parent
-WEIGHTS = dict(事实准确性=25, 证据支撑=25, 推理质量=15, 回答完整性=15, 时效性=10, 证据可追溯性=10)
-REF = re.compile(r"\[(E\d+-\d+)\]")
 NUMBER = r"[+-]?\d+(?:\.\d+)?"
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 OPS = {"等权均值": mean, "合计": sum, "上涨家数": lambda xs: sum(x > 0 for x in xs),
@@ -56,29 +57,6 @@ def flatten_facts(evidence):
                           "as_of": str(as_of or published or period or "")[:10],
                           "published": str(published or "")[:10]})
     return facts
-
-
-def local_agent_db():
-    import psycopg
-    from psycopg.conninfo import conninfo_to_dict
-
-    env = (HERE.parents[1] / ".env").read_text(encoding="utf-8-sig")
-    url = next(line.split("=", 1)[1].strip().strip("'\"") for line in env.splitlines()
-               if line.startswith("AGENT_DATABASE_URL="))
-    params = conninfo_to_dict(url.replace("postgresql+psycopg://", "postgresql://", 1))
-    if (params.get("host"), params.get("port"), params.get("dbname")) != (
-            "127.0.0.1", "55434", "invest_agent"):
-        raise ValueError("仅允许本地 55434/invest_agent")
-    return psycopg.connect(
-        host="127.0.0.1", hostaddr="127.0.0.1", port=55434, dbname="invest_agent",
-        user=params["user"], password=params["password"], connect_timeout=3, autocommit=True,
-        options="-c default_transaction_read_only=on -c timezone=Asia/Shanghai -c statement_timeout=5000",
-    )
-
-
-def set_scope(conn, record):
-    scope = tuple(str(UUID(record[key])) for key in ("tenant_id", "user_id"))
-    conn.execute("SELECT set_config('app.tenant_id', %s, true), set_config('app.user_id', %s, true)", scope)
 
 
 def replay(records, cases):

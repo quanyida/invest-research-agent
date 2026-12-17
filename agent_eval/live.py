@@ -7,7 +7,9 @@ from uuid import uuid4
 
 import httpx
 
-from scripts.eval_cases import collect_answer_eval as api
+from psycopg.rows import dict_row
+
+from . import api
 
 
 async def chat(inputs):
@@ -15,7 +17,7 @@ async def chat(inputs):
     conversations = {}
     async with AsyncExitStack() as stack:
         conn = stack.enter_context(api.local_agent_db())
-        conn.row_factory = api.dict_row
+        conn.row_factory = dict_row
         memory = await stack.enter_async_context(httpx.AsyncClient(
             base_url="http://127.0.0.1:8765/v3/", trust_env=False, timeout=60))
         for item in inputs:
