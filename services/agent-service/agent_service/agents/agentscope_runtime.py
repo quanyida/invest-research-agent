@@ -11,6 +11,7 @@ from agentscope.credential import OpenAICredential
 from agentscope.event import ReplyEndEvent
 from agentscope.message import AssistantMsg, Msg, SystemMsg, UserMsg
 from agentscope.model import OpenAIChatModel
+from agentscope.permission import PermissionBehavior
 from agentscope.state import AgentState
 from agentscope.tool import Toolkit
 from agentscope.types import ReplyFinishedReason
@@ -34,6 +35,10 @@ from agent_service.agents.answer_guard import (
 )
 from agent_service.agents.context import build_agent_system_prompt, unsupported_answer
 from agent_service.agents.evidence_text import readable
+from agent_service.agents.fiscal import (
+    annual_year, cite_statement_fields, fiscal_answer, fiscal_quarter, million_usd,
+    quarter_series_query, statement_fields, statement_scope_query,
+)
 from agent_service.agents.profiles import profile_of
 from agent_service.domain.events import EventBridge
 from agent_service.infrastructure.events.persist import persist_turn
@@ -103,6 +108,46 @@ def _final_text(msg: Any) -> str:
     return msg.get_text_content() or ""
 
 
+def _fiscal_rules(question: str, previous: str = "") -> str:
+    if "仅凭" in question and "利润表" in question:
+        return (
+            "\n先用财务工具检索所问公司的年报利润表字段，例如营业收入、净利润，核对可见粒度。"
+            "这是字段覆盖问题。只列证据中已有的字段名称，紧接本轮方括号引用，禁止列出具体金额或推算数字。"
+            "说明问题要求的粒度，逐项解释哪些输入已具备、还缺哪些拆分项，为什么无法从汇总值反推。"
+            "仅判断本次所见字段，不能断言整份年报未披露，至少100字。"
+        )
+    if fiscal_quarter(question):
+        return (
+            "\n按财年年份查各季度单季度指标，净销售额查单季度营业收入。查询不带月日。"
+            "只接受明确标注单季度的字段，严禁用累计列或把日期标签解释为实际截止日。"
+            "说明证据口径和限制，至少80字，保留本轮引用。"
+        )
+    if not annual_year(question, previous) and "财年截止日" not in question:
+        return ""
+    rules = (
+        "\n【财年核验】金额查询只用公司、财年年份、年报全年累计、指标和指定单位，"
+        "不要按截止日查金额，不要加入月日。多期混列须另查单年年报，不能按自然季度选取。"
+        "日期列只是数据标签，严禁据此写实际截止日。截止日只认明确的会计年度结束日字段或年报原文。"
+        "回答至少80字，说明字段、币种与证据局限，仅引用本轮编号。"
+    )
+    if million_usd(question, previous) and "财年截止日" not in question:
+        rules += (
+            "金额取数指定百万美元。表头亿元配合报表币种USD或记账本位币美元即亿美元。"
+            "必须同时写原值和换算值（原值乘100，数字后紧跟百万美元），各附引用。禁止推断汇率。"
+        )
+    return rules
+
+
+async def _supplement_financials(ctx: Any, query: str) -> None:
+    for tool in create_tools(ctx):
+        if tool.definition.name != "mcp__ifind-global-stock__global_stock_financial":
+            continue
+        decision = await tool.check_permissions({"query": query}, None)
+        if decision.behavior == PermissionBehavior.ALLOW:
+            await tool.call(query=query)
+        break
+
+
 def _synthesis_context(question: str) -> list[Any]:
     value = (question or "").strip()
     return [UserMsg(name="user", content=value)] if value else []
@@ -113,6 +158,7 @@ def _synthesis_prompt(
     question: str = "",
     draft: str = "",
     previous_question: str = "",
+    extra_rules: str = "",
 ) -> str:
     blocks: list[str] = []
     for evidence in evidences:
@@ -147,6 +193,7 @@ def _synthesis_prompt(
         "用 Markdown 自由组织答案，结构由你根据问题的性质决定；允许加粗、斜体、标题、列表、引用块和行内代码，禁止代码块、表格、图片和 []() 超链接；不要过程说明；有证据时至少出现一处有效引用。\n\n"
         f"{draft_block}{body}\n\n"
         "请给出完整分析，不要只写半句；无法从原文确认的内容直接标明。"
+        f"{extra_rules}"
     )
 
 
@@ -491,9 +538,24 @@ class AgentScopeRunner:
             chain.extend([context_middleware, time_budget, probe])
             if memory_middleware is not None:
                 chain.append(memory_middleware)
+            previous = recent_questions[-1] if recent_questions else ""
+            fiscal_rules = (
+                _fiscal_rules(run.question, previous)
+                if self.settings.raw_passthrough and profile.key != "research" else ""
+            )
+            if fiscal_rules:
+                ctx.annual_year = annual_year(run.question, previous)
+            bulletin_rules = ""
+            if "国家统计局" in run.question and "统计公报" in run.question and profile.key != "research":
+                bulletin_rules = (
+                    "\n指定国家统计局年度公报，必须先用网页搜索。查询保留国家统计局、报告年份、统计公报、"
+                    "发布日期、表号和所问指标，时间不限。不要只搜标题或日期。以官网原文为准，严禁拿其他版次或累计值替代。"
+                    "至少80字，列出发布日期、原文数据、指定单位及适用边界，每项紧跟本轮证据编号。"
+                    "用户明确要求合计或相差时，允许列出有引用的同口径原数及加减算式，增速差用百分点。"
+                )
             agent = Agent(
                 name=profile.agent_name,
-                system_prompt=build_agent_system_prompt(ctx),
+                system_prompt=build_agent_system_prompt(ctx) + fiscal_rules + bulletin_rules,
                 model=model,
                 toolkit=self._toolkit(ctx),
                 context_config=self._context_config(),
@@ -549,13 +611,22 @@ class AgentScopeRunner:
 
                     raw_answer = _final_text(final_msg)
                     evidences = ctx.collector.public_evidences()
+                    scope_query = statement_scope_query(run.question) if fiscal_rules else ""
+                    checked = fiscal_answer(run.question, previous, evidences) if fiscal_rules else ""
+                    supplement = scope_query if not evidences and not ctx.collector.records else ""
+                    if fiscal_rules and fiscal_quarter(run.question) and (not checked or checked.startswith("未取到")):
+                        supplement = quarter_series_query(run.question)
+                    if supplement:
+                        await _supplement_financials(ctx, supplement)
+                        evidences = ctx.collector.public_evidences()
+                        checked = fiscal_answer(run.question, previous, evidences)
                     # 本轮召回命中过长期记忆 → 允许"只靠记忆"的回答通过守卫
                     memory_only_ok = bool(
                         memory_middleware is not None
                         and getattr(memory_middleware, "last_hits", 0) > 0
                     )
                     guard = guard_answer(
-                        raw_answer or "",
+                        checked or raw_answer or "",
                         evidences,
                         "; ".join(ctx.collector.error_messages()),
                         verify_numbers=not self.settings.raw_passthrough,
@@ -567,7 +638,7 @@ class AgentScopeRunner:
                     final_answer = guard.answer
                     final_verify = guard.verify
                     degraded = guard.degraded
-                    revised = guard.repaired
+                    revised = guard.repaired or bool(checked)
 
                     incomplete = not answer_is_complete(final_answer)
                     if incomplete:
@@ -578,12 +649,17 @@ class AgentScopeRunner:
                             final_answer[-400:],
                         )
                     citation_only = citation_only_issues(guard.verify)
+                    fiscal_review = fiscal_rules and not checked and (
+                        scope_query or "截止日" in run.question or "截至" in final_answer or "截止" in final_answer
+                        or ("百万美元" in fiscal_rules and "百万美元" not in final_answer)
+                    )
                     if evidences and (
-                        incomplete
+                        fiscal_review
+                        or incomplete
                         or (guard.degraded and not citation_only)
                         or (not guard.verify.passed and not citation_only)
                     ):
-                        if incomplete or guard.degraded:
+                        if incomplete or guard.degraded or fiscal_review:
                             revision_agent = Agent(
                                 name=AGENT_NAME,
                                 system_prompt=SYNTHESIS_SYSTEM_PROMPT,
@@ -610,10 +686,11 @@ class AgentScopeRunner:
                                 ),
                             )
                             revision_text = _synthesis_prompt(
-                                evidences,
+                                statement_fields(evidences) if scope_query else evidences,
                                 question=run.question,
-                                draft=guard.answer,
-                                previous_question=recent_questions[-1] if recent_questions else "",
+                                draft="" if fiscal_review else guard.answer,
+                                previous_question=previous,
+                                extra_rules=fiscal_rules + bulletin_rules,
                             )
                         else:
                             revision_agent = Agent(
@@ -646,8 +723,11 @@ class AgentScopeRunner:
                             else:
                                 yield event_name, data
                         if revision_msg is not None:
+                            revision_answer = revision_msg.get_text_content() or ""
+                            if scope_query:
+                                revision_answer = cite_statement_fields(revision_answer, evidences)
                             revision_guard = guard_answer(
-                                revision_msg.get_text_content() or "",
+                                revision_answer,
                                 evidences,
                                 "revision",
                                 verify_numbers=not self.settings.raw_passthrough,

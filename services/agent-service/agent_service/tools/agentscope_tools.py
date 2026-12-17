@@ -10,6 +10,7 @@ from agentscope.tool import ToolBase, ToolChunk
 
 from agent_service.agents.budget import BudgetExceeded
 from agent_service.agents.evidence_collector import args_hash
+from agent_service.agents.fiscal import annual_query
 from agent_service.agents.run_context import RunContext
 from agent_service.tools.definitions import ToolDefinition
 from agent_service.tools.outcome import ToolOutcome
@@ -96,6 +97,8 @@ class AuditedTool(ToolBase):
 
     async def call(self, **kwargs: Any) -> ToolChunk:
         args = {key: value for key, value in kwargs.items() if not key.startswith("_")}
+        if self.definition.name == "mcp__ifind-global-stock__global_stock_financial" and isinstance(args.get("query"), str):
+            args["query"] = annual_query(args["query"], getattr(self.ctx, "annual_year", ""))
         key = args_hash(args)
         existing = self.ctx.collector.lookup(self.definition.name, key)
         if existing is not None:

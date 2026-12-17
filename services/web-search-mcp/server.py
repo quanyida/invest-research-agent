@@ -15,6 +15,8 @@ import html
 import json
 import os
 import re
+import time
+from datetime import date
 from email.utils import parsedate_to_datetime
 from typing import Any
 from xml.etree import ElementTree
@@ -212,10 +214,104 @@ async def _search_google_news(
     return results
 
 
+NBS_INDEX = "https://www.stats.gov.cn/sj/tjgb/ndtjgb/"
+_bulletins = {}
+
+
+def _national_year(query: str) -> str:
+    if not re.search(r"国家统计局|全国|中国|中华人民共和国|国民经济和社会发展统计公报|site:stats\.gov\.cn", query) or "公报" not in query:
+        return ""
+    if re.search(r"省|自治区|直辖市|普查|专项|监测", query):
+        return ""
+    years = set(re.findall(r"(?:19|20)\d{2}(?!\d|年\d{1,2}月|[-/]\d)", query))
+    return years.pop() if len(years) == 1 else ""
+
+
+def _paragraphs(page: str) -> list[str]:
+    content = page.partition('class="txt-content">')[2].split('class="mobile-content')[0]
+    content = re.sub(r"<(style|script)\b[^>]*>.*?</\1>", "", content, flags=re.I | re.S)
+    paragraphs = []
+    caption = header = ""
+    for match in re.finditer(r"<(p|tr)\b[^>]*>.*?</\1>", content, re.I | re.S):
+        text = html.unescape(re.sub(r"<[^>]+>", "", match[0]))
+        text = " ".join(text.split())
+        if not text:
+            continue
+        if match[1].lower() == "tr":
+            if not header:
+                header = text
+            else:
+                paragraphs.append(f"{caption} | {header} | {text}")
+        elif re.match(r"表\s*\d+", text):
+            caption, header = text, ""
+        else:
+            header = ""
+            paragraphs.append(text)
+    return paragraphs
+
+
+async def _bulletin(year: str):
+    cached = _bulletins.get(year)
+    if cached and time.monotonic() - cached[0] < 3600:
+        return cached[1]
+    async with httpx.AsyncClient(timeout=_timeout(), follow_redirects=False) as client:
+        index = await client.get(NBS_INDEX)
+        index.raise_for_status()
+        entry = re.search(
+            rf'<a href="(/sj/[a-z0-9/]+/t\d+_\d+\.html)">\s*{year}年\s*</a>\s*<span>\s*(\d{{4}}-\d\d-\d\d)',
+            index.text,
+        )
+        if not entry:
+            return None
+        url = "https://www.stats.gov.cn" + entry[1]
+        response = await client.get(url)
+        response.raise_for_status()
+    title = re.search(r'<meta name="ArticleTitle" content="([^"]+)"', response.text)
+    published = re.search(r'<meta name="PubDate" content="(\d{4}/\d\d/\d\d)', response.text)
+    if not title or not published or published[1].replace("/", "-") != entry[2]:
+        return None
+    if f"中华人民共和国{year}年国民经济和社会发展统计公报" != title[1].strip():
+        return None
+    result = (url, title[1], entry[2], _paragraphs(response.text))
+    _bulletins[year] = (time.monotonic(), result)
+    return result
+
+
+async def _search_bulletin(query: str, year: str, count: int) -> list[dict[str, str]]:
+    bulletin = await _bulletin(year)
+    if not bulletin:
+        return []
+    url, title, published, paragraphs = bulletin
+    requested = re.search(r"(\d{4})[年/-](\d{1,2})[月/-](\d{1,2})", query)
+    if requested and date(*map(int, requested.groups())).isoformat() != published:
+        return []
+    words = re.sub(r"中华人民共和国|国家统计局|国民经济和社会发展|统计公报|中国|发布(?:日期)?|全国|全文|原文|site:\S+|\d{4}年?(?:\d+月\d+日)?", " ", query)
+    for short, full in (("GDP", "国内生产总值"), ("股转系统", "中小企业股份转让系统"),
+                        ("化纤", "化学纤维"), ("彩电", "彩色电视机"), ("房间空调", "房间空气调节器")):
+        words = words.replace(short, full)
+    terms = {words[i:i+n] for n in (2, 3, 4) for i in range(len(words)-n+1) if " " not in words[i:i+n]}
+    table = re.search(r"表\s*(\d+)", words)
+
+    def score(text):
+        target = text.rsplit(" | ", 1)[-1] if table else text
+        name = target.split()[0]
+        exact = 30 if table and name in words else 0
+        return exact + sum(len(term) for term in terms if term in target) + (0 if text.startswith("[") else 1)
+
+    if table:
+        paragraphs = [p for p in paragraphs if re.match(rf"表\s*{table[1]}(?!\d)", p)]
+    if not terms:
+        selected = [p for p in paragraphs if len(p) > 40][:count]
+    else:
+        selected = sorted(paragraphs, key=score, reverse=True)[:count]
+    return [_normalize(title=title, url=url, published_at=published, source="国家统计局", snippet=p)
+            for p in selected if not terms or score(p) > 1 or table]
+
+
 @mcp.tool(
     description=(
         "搜索公开网页与新闻，适合获取 iFinD 之外的公开信息：政策、行业动态、"
-        "公司新闻、媒体观点。返回标题、链接、摘要与发布时间。"
+        "公司新闻、媒体观点。全国年度统计公报用国家统计局、报告年份和具体指标查询。返回标题、链接、摘要与发布时间。"
     ),
     annotations=ToolAnnotations(readOnlyHint=True),
 )
@@ -239,6 +335,15 @@ async def web_search(query: str, count: int = 6, freshness: str = "oneMonth") ->
 
     window = freshness if freshness in FRESHNESS_DAYS else "oneMonth"
     provider = _env("WEB_SEARCH_PROVIDER", "auto").lower()
+    year = _national_year(text)
+    if year:
+        try:
+            results = await _search_bulletin(text, year, size)
+        except (httpx.HTTPError, ValueError):
+            results = []
+        if results:
+            return json.dumps({"provider": "stats.gov.cn", "query": text, "count": len(results),
+                               "results": results}, ensure_ascii=False)
 
     if provider == "auto":
         if _env("TAVILY_API_KEY"):

@@ -39,6 +39,7 @@ class RunContext:
     # 能力（工具注册表 + 能力发现）是否已经装配。快路的 answer_only 不需要
     # 任何工具，构造时就别建注册表——49 个工具的 schema 和 runtime 都不是白来的。
     capabilities_ready: bool = True
+    annual_year: str = ""
 
     def ensure_capabilities(self) -> "RunContext":
         """按需装配工具注册表与能力发现；已装配则直接返回自己。"""
