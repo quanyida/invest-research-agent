@@ -174,3 +174,15 @@ $r = "$d/v24/finance"
 & $p -m agent_eval score --run "$r/run" --rubric agent_eval/rubrics/investment-v2.json --verdicts "$r/verdicts.json" --out "$d/replay-finance"
 & $p -m agent_eval report "$d/replay-finance/report.json"
 ```
+
+## REQ-EVAL-015 · V2 原始失败归因
+
+本命令面向 014 的固定归档。先用原判决回放 100 题，核对原始采集、评分文件、成绩和 60 个未通过 ID，再合并 cases/investment_v2_audit.tsv 中逐题复核的主次因。人工编写的归因只适用于此归档。429、末轮工具调用次数、超期引用为独立信号，不能直接确定根因。
+
+```powershell
+$p = '.venv/Scripts/python.exe'
+$d = ".eval_data/REQ-EVAL-015/$([guid]::NewGuid())"
+& $p -m agent_eval.investment_audit .eval_data/REQ-EVAL-014 $d
+```
+
+输出 audit.md、audit.jsonl、summary.json。另选新目录并追加 --diagnose 可对原 8 条 unknown 调用 answer_eval 模型，会产生费用。独立版本 diagnostic-015 核对多行引用，保留全部行号和每个标签的一条有效原文，排除仅含题设数值的编造指控。每题单独保存判决和校验错误。模型仍可能把错期或错字段误标为编造，诊断结果不回填原报告。

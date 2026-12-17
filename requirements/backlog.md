@@ -30,3 +30,4 @@
 | REQ-EVAL-011 | 采集器插件与真实记忆链路 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-011.md) |
 | REQ-EVAL-012 | 独立 Rubric 与纯过程评测 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-012.md) |
 | REQ-EVAL-014 | Answer Eval 投研基准 V2 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-014.md) |
+| REQ-EVAL-015 | Answer V2 失败归因及裁判诊断 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-015.md) |
