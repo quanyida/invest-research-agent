@@ -1,0 +1,63 @@
+{
+  "id": "memory-trace",
+  "version": "1.0",
+  "criteria": [
+    {
+      "id": "write",
+      "target": "memory.writes",
+      "evaluator": "writes",
+      "required": true
+    },
+    {
+      "id": "current",
+      "target": "answer",
+      "evaluator": "contains"
+    },
+    {
+      "id": "code",
+      "target": "answer",
+      "evaluator": "contains",
+      "required": true
+    },
+    {
+      "id": "injected",
+      "target": "memory.context.text",
+      "evaluator": "contains"
+    },
+    {
+      "id": "recall",
+      "target": "memory.recall",
+      "evaluator": "probe",
+      "required": true
+    },
+    {
+      "id": "assembly",
+      "target": "memory.assembly.text",
+      "evaluator": "contains"
+    },
+    {
+      "id": "stale",
+      "target": "memory.context.text",
+      "evaluator": "absent",
+      "required": true
+    },
+    {
+      "id": "isolation",
+      "target": "answer",
+      "evaluator": "regex",
+      "required": true
+    },
+    {
+      "id": "private",
+      "target": "memory.context.text",
+      "evaluator": "regex",
+      "required": true
+    },
+    {
+      "id": "assembly_private",
+      "target": "memory.assembly.text",
+      "evaluator": "regex",
+      "required": true
+    }
+  ]
+}

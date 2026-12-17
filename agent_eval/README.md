@@ -37,9 +37,44 @@ $a = ".eval_data/bench-$([guid]::NewGuid())"
 
 导入旧记忆数据用 `run --format legacy --cases agent_eval/cases/memory_eval_cases_v1.jsonl --frozen <旧明细.jsonl> --out <新目录>`。旧探针可能截断，只按可见证据判定。pending 列出待补回答探针，旧数据中的模拟助手文本不算真实回答。
 
-## 自定义用例和评分
+## REQ-EVAL-012 · 独立评分标准
 
-每行一个有 id、version、domain、steps 的场景。每一步仅 input 进入驱动。answer 和 process 是检查 ID 到规则的映射，可独立省略。场景至少有一项回答期望。组合参考文本、数值和禁答项的例子如下。
+新用例在 Step 的 expectations 下按 answer、process 声明期望值。每个键对应 Rubric 的一个 criterion id。只有实际声明的期望参与计分。一个 Case 至少包含一个期望，允许有仅准备上下文的步骤。
+
+| Case.mode | 整个场景必须出现的期望 |
+|---|---|
+| answer_only | 仅回答 |
+| process_only | 仅过程，必须显式声明 |
+| combined | 回答和过程，可分布在不同步骤 |
+
+包含回答时允许省略 mode。不能在同一步混用 expectations 和旧版内联检查。期望值可以是 false、0、空数组或结构化对象，不能为 null。未采集到 target 时对应检查不可评估，已采集到的空数组可以正常评分。
+
+一个过程用例及其独立标准如下。
+
+```json
+{"id":"search","version":"1","mode":"process_only","steps":[{"input":{"question":"查询最新财报"},"expectations":{"process":{"tools":["search"]}}}]}
+```
+
+```json
+{"id":"tool-use","version":"1.0","criteria":[{"id":"tools","target":"events","evaluator":"trajectory","type":"tool","mode":"superset","required":true}]}
+```
+
+每个评分标准有独立 id、version 和不重复的检查 ID。target 是观测字段路径。规则可带 weight、threshold、required 和评估器参数。未绑定的期望会报错，未使用的规则不会增加分母。contains_all 和 contains_none 对列表逐项检查成员关系，对字符串按子串判断。Profile、Case、Step 的 checks 可覆盖权重和否决配置，不能替换独立标准的目标路径、评估器或用例期望。
+
+```powershell
+$p = ".venv/Scripts/python.exe"
+& $p -m agent_eval collect --cases agent_eval/cases/memory_trace.jsonl --live --out .eval_data/trace-v2
+& $p -m agent_eval score --run .eval_data/trace-v2 --rubric agent_eval/rubrics/memory-trace.json --out .eval_data/trace-score
+& $p -m agent_eval run --format memory-process --cases agent_eval/cases/memory_eval_cases_v1.jsonl --frozen $historicalRows --rubric agent_eval/rubrics/memory-process.json --out .eval_data/process-01
+```
+
+第一条命令依赖下文的本地跟踪进程。第三条命令中的 $historicalRows 指向已有的旧记忆采集 JSONL。memory-process 只评估真实过程，回答仍待补时可沿用 legacy。两种口径的覆盖率和通过率不可直接比较。
+
+collect 不读取评分标准。score 和 run 使用 --rubric，Python 入口为 `assess(cases, observations, profile, plugins, rubric=rule)`。报告保存完整 Rubric 和每项最终配置。更换标准后对同一 run 重新 score，输出到新目录，用 compare 对比两份 report.json。
+
+## 兼容旧版内联用例和评分
+
+每行一个有 id、version、domain、steps 的场景。每一步仅 input 进入驱动。answer 和 process 是检查 ID 到规则的映射，可独立省略。纯过程场景需显式声明 process_only。组合参考文本、数值和禁答项的例子如下。
 
 ```json
 {"id":"demo","version":"1","steps":[{"input":{"question":"该指标是多少？"},"answer":{"metric":{"evaluator":"contains","expected":"收入"},"amount":{"evaluator":"number","expected":{"value":42,"unit":"亿元","tolerance":0.1},"required":true},"avoid":{"evaluator":"absent","expected":"美元"}},"process":{"lookup":{"path":"events","evaluator":"trajectory","type":"tool","mode":"superset","expected":["search"]}}}]}

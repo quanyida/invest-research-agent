@@ -11,7 +11,8 @@ import re
 import subprocess
 from uuid import uuid4
 
-from . import assess, model_judge, validate
+from . import BUILTINS, assess, model_judge, validate
+from .rubric import bind
 from .domains import benchmark, evaluators, legacy
 from .collectors import observation, select
 
@@ -48,20 +49,32 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def scoring_config(args, cases):
+    rubric = json.loads(args.rubric.read_text(encoding="utf-8-sig")) if getattr(args, "rubric", None) else None
+    profile = json.loads(args.profile.read_text(encoding="utf8")) if args.profile else dict(version="default-v1")
+    if not profile.get("version"):
+        raise ValueError("profile version required")
+    bind(cases, rubric, profile, set(BUILTINS) | {"judge"} | set(evaluators({})))
+    return profile, rubric
+
+
 async def collect(args, driver=None, *, collectors=None):
     source = read(args.cases)
     raw = read(args.frozen) if args.frozen else []
     prepared = {}
-    if args.format == "legacy":
+    if args.format in ("legacy", "memory-process"):
         records = index(raw, "case_id")
         cases = []
         for item in source:
-            case, prepared[item["case_id"]] = legacy(item, records.get(item["case_id"], {}))
+            case, prepared[item["case_id"]] = legacy(
+                item, records.get(item["case_id"], {}), process_only=args.format == "memory-process")
             cases.append(case)
     else:
         cases = list(map(benchmark, source)) if args.format == "benchmark" else source
         records = index(raw, "id")
     validate(cases)
+    if getattr(args, "action", None) == "run":
+        scoring_config(args, cases)
     if records.keys() - index(cases, "id").keys():
         raise ValueError("unknown frozen case")
     for case in cases:
@@ -78,7 +91,7 @@ async def collect(args, driver=None, *, collectors=None):
                 data = dict(obs, case=cid, step=i, input=inputs[i])
                 print(json.dumps(clean(data), ensure_ascii=False, default=str), file=file, flush=True)
 
-            if args.format == "legacy":
+            if args.format in ("legacy", "memory-process"):
                 observations = prepared[cid]
             else:
                 if args.frozen:
@@ -133,9 +146,17 @@ async def collect(args, driver=None, *, collectors=None):
          files={p.name: digest(p) for p in out.glob("*.jsonl")}))
 
 
+def label(report):
+    name = report["profile"]["version"]
+    if "rubric" in report:
+        rule = report["rubric"]
+        return f"{name} / {rule['id']}@{rule['version']}"
+    return name
+
+
 def markdown(report):
     lines = [f"# Agent Eval · {report['run']['id']}", "",
-             f"方案 {report['profile']['version']}，加权分 {report['score']}，通过率 {report['pass_rate']:.2%}，"
+             f"方案 {label(report)}，加权分 {report['score']}，通过率 {report['pass_rate']:.2%}，"
              f"覆盖率 {report['coverage']:.2%}（{report['rated']}/{report['expected']}）",
              f"通过 {report['passed']}，失败 {report['failed']}，无法判定 {report['unknown']}"]
     for case in report["cases"]:
@@ -155,9 +176,7 @@ def score(args):
     cases = read(root/"cases.jsonl")
     rows = read(root/"observations.jsonl")
     observations = {(r["case"], r["step"]): r for r in rows}
-    profile = json.loads(args.profile.read_text(encoding="utf8")) if args.profile else dict(version="default-v1")
-    if not profile.get("version"):
-        raise ValueError("profile version required")
+    profile, rubric = scoring_config(args, cases)
     out = args.out
     out.mkdir(parents=True)
     if args.judge:
@@ -171,7 +190,7 @@ def score(args):
     plugins = evaluators(reviews)
     if args.verdicts:
         plugins["judge"] = model_judge(json.loads(args.verdicts.read_text(encoding="utf8")))
-    report = assess(cases, observations, profile, plugins)
+    report = assess(cases, observations, profile, plugins, rubric=rubric)
     report.update(run=run, id=uuid4().hex, created=datetime.now(timezone.utc),
                   reviews_sha256=digest(path) if path else None, pending=[c["id"] for c in cases if c.get("pending")])
     save(out/"results.jsonl", *report["cases"])
@@ -184,7 +203,7 @@ def score(args):
 def compare(before, after):
     if before["run"] != after["run"]:
         raise ValueError("reports must share the same collection")
-    lines = [f"{before['profile']['version']} → {after['profile']['version']}"]
+    lines = [f"{label(before)} → {label(after)}"]
     for a, b in zip(before["cases"], after["cases"], strict=True):
         lines.append(f"{a['domain']}/{a['id']}  {a['score']} {a['status']} → {b['score']} {b['status']}")
         for x, y in zip(a["steps"], b["steps"], strict=True):
@@ -212,13 +231,14 @@ def main():
         cmd.add_argument("--out", type=Path, required=True)
         if name != "score":
             cmd.add_argument("--cases", type=Path, required=True)
-            cmd.add_argument("--format", choices=["native", "benchmark", "legacy"], default="native")
+            cmd.add_argument("--format", choices=["native", "benchmark", "legacy", "memory-process"], default="native")
             mode = cmd.add_mutually_exclusive_group(required=True)
             mode.add_argument("--frozen", type=Path)
             mode.add_argument("--live", action="store_true")
         else:
             cmd.add_argument("--run", type=Path, required=True)
         if name != "collect":
+            cmd.add_argument("--rubric", type=Path)
             cmd.add_argument("--profile", type=Path)
             cmd.add_argument("--verdicts", type=Path)
             mode = cmd.add_mutually_exclusive_group()
@@ -232,8 +252,8 @@ def main():
         print(markdown(read(args.file)[0]))
         return
     if args.action != "score":
-        if args.format == "legacy" and not args.frozen:
-            parser.error("legacy requires --frozen")
+        if args.format in ("legacy", "memory-process") and not args.frozen:
+            parser.error(args.format + " requires --frozen")
         asyncio.run(collect(args))
         if args.action == "collect":
             return

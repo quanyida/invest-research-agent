@@ -6,6 +6,8 @@ import json
 import math
 import re
 
+from .rubric import bind, validate_mode
+
 
 def lookup(data, path):
     for key in path.split("."):
@@ -40,6 +42,11 @@ def rule(value, spec):
         ok = value == expected
     elif kind == "contains":
         ok = expected in value
+    elif kind in ("contains_all", "contains_none"):
+        if not isinstance(expected, list):
+            raise ValueError("list expectation required")
+        ok = (all(item in value for item in expected) if kind == "contains_all"
+              else not any(item in value for item in expected))
     elif kind == "absent":
         ok = expected not in value
     elif kind == "regex":
@@ -61,7 +68,7 @@ def rule(value, spec):
     return result(100 if ok else 0, "matched" if ok else "mismatch", value)
 
 
-BUILTINS = dict.fromkeys(("exact", "contains", "absent", "regex", "number", "trajectory"), rule)
+BUILTINS = dict.fromkeys(("exact", "contains", "contains_all", "contains_none", "absent", "regex", "number", "trajectory"), rule)
 
 
 def weight(obj):
@@ -83,15 +90,13 @@ def validate(cases):
     for case in cases:
         weight(case)
         threshold(case)
-        if not case.get("id") or not case.get("version") or not any(s.get("answer") for s in case["steps"]):
-            raise ValueError("version and expected answer required")
+        if not case.get("id") or not case.get("version"):
+            raise ValueError("case id and version required")
+        validate_mode(case)
         for step in case["steps"]:
             weight(step)
-            for spec in step.get("answer", {}).values():
-                if spec.get("expected") is None and not case.get("pending"):
-                    raise ValueError("missing expected answer")
-            if "input" not in step or step.get("answer", {}).keys() & step.get("process", {}).keys():
-                raise ValueError("invalid input or duplicate check id")
+            if "input" not in step:
+                raise ValueError("missing input")
 
 
 def threshold(obj):
@@ -101,9 +106,10 @@ def threshold(obj):
     return n
 
 
-def assess(cases, observations, profile, plugins=None):
+def assess(cases, observations, profile, plugins=None, *, rubric=None):
     validate(cases)
     registry = BUILTINS | {"judge": model_judge({})} | (plugins or {})
+    cases = bind(cases, rubric, profile, registry)
     reports = []
     for case in cases:
         steps, checks = [], []
@@ -150,6 +156,9 @@ def assess(cases, observations, profile, plugins=None):
     counts = Counter(c["status"] for c in reports)
     items = [r for c in reports for s in c["steps"] for r in s["checks"]]
     rated = sum(r["score"] is not None for r in items)
-    return dict(profile=profile, cases=reports, score=mean(reports), passed=counts["pass"],
+    report = dict(profile=profile, cases=reports, score=mean(reports), passed=counts["pass"],
                 failed=counts["fail"], unknown=counts["unknown"], pass_rate=counts["pass"]/len(cases),
                 rated=rated, expected=len(items), coverage=rated/len(items))
+    if rubric is not None:
+        report["rubric"] = rubric
+    return report

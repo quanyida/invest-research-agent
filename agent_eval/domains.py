@@ -74,13 +74,19 @@ def probe(value, spec):
     return result(100, "retrieval match", value)
 
 
-def legacy(case, record):
-    """Preserve the process assertions, leave final answer explicitly pending."""
+def legacy(case, record, *, process_only=False):
+    """Import actual process expectations or preserve historical pending-answer semantics."""
     gold = case["gold"]
     if record and record["case_id"] != case["case_id"]:
         raise ValueError("legacy case mismatch")
     if record.get("gold", gold) != gold:
         raise ValueError("legacy gold mismatch")
+    def check(step, key, expected, evaluator, path):
+        if process_only:
+            step["expectations"] = {"process": {key: expected}}
+        else:
+            step["process"] = {key: dict(evaluator=evaluator, expected=expected, path=path)}
+
     steps, rows = [], []
     for i, turn in enumerate(case["turns"]):
         if turn["role"] != "user":
@@ -89,7 +95,7 @@ def legacy(case, record):
                       actions=[w["action"] for w in gold["expected_actions"] if w["turn"] == i])
         step = dict(input=dict(question=turn["content"], turn=i))
         if any(target.values()) or any(d["turn"] == i for d in gold["expected_drops"]):
-            step["process"] = dict(write=dict(evaluator="writes", expected=target, path="memory.writes"))
+            check(step, "write", target, "writes", "memory.writes")
         steps.append(step)
         memory = {}
         if ("written" in record and any(g["turn"] == i for g in record.get("gate", []))
@@ -99,8 +105,9 @@ def legacy(case, record):
         memory["extracted"] = [x for x in record.get("extracted", []) if x["turn"] == i]
         rows.append(dict(status="legacy", memory=memory))
     for i, p in enumerate(case["probes"]):
-        steps.append(dict(input=dict(question=p["query"], top_k=p["top_k"]),
-                          process=dict(search=dict(evaluator="probe", expected=p, path="memory.ranking"))))
+        step = dict(input=dict(question=p["query"], top_k=p["top_k"]))
+        check(step, "search", p, "probe", "memory.ranking")
+        steps.append(step)
         old = record.get("probes", [])
         memory = {}
         if i < len(old) and old[i]["query"] == p["query"] and "top_contents" in old[i]:
@@ -108,6 +115,9 @@ def legacy(case, record):
             memory["ranking"] = dict(contents=items, complete=len(items) == old[i]["n_hits"]
                                      and all(len(t) < 60 for t in items))
         rows.append(dict(status="legacy", memory=memory))
+    if process_only:
+        return dict(id=case["case_id"], domain="memory", version="memory-process-v1",
+                    mode="process_only", steps=steps), rows
     steps[-1]["answer"] = dict(pending=dict(evaluator="exact", expected=None, required=True))
     return dict(id=case["case_id"], domain="memory", version="legacy-v1", steps=steps,
                 pending="add final answer probe"), rows

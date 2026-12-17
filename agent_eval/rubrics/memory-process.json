@@ -1,0 +1,16 @@
+{
+  "id": "memory-process",
+  "version": "1.0",
+  "criteria": [
+    {
+      "id": "write",
+      "target": "memory.writes",
+      "evaluator": "writes"
+    },
+    {
+      "id": "search",
+      "target": "memory.ranking",
+      "evaluator": "probe"
+    }
+  ]
+}
