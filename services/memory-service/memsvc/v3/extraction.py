@@ -114,7 +114,7 @@ def _assertion_quote(text, quote):
     return True
 
 
-_REFUSAL = re.compile(r"不(?:碰|追高|加仓|建仓|买入?|打算(?:买|建仓))|(?:下不了手|买不下手)")
+_REFUSAL = re.compile(r"不(?:碰|追高|加仓|建仓|买入?|打算再?(?:买入?|建仓|加仓))|(?:下不了手|买不下手)")
 _OTHER_TARGET = re.compile(r"另外|其他|其余|别的|前者|后者|那两家|这两家|两只")
 _VALUATION = re.compile(
     r"(?:估值|股价|价格).{0,12}?(太贵|偏贵|偏高|过高|太高|下不了手|不合理|合理|便宜)"
@@ -188,6 +188,12 @@ def _explicit_positions(text: str) -> list[dict[str, Any]]:
         # A preceding topic noun can supply the subject for an explicit sector action.
         topic = re.match(r"^([\u4e00-\u9fff]{2,6})(?:我说过|我(?:目前|暂时|仍然|还是)?)(?=不碰)", sentence)
         subject = next(iter(companies), topic[1] if topic else "")
+        # A positive business assessment alone is not an order intention.
+        if (companies and re.search(r"我(?:觉得|认为)(?:还)?(?:可以|不错)[，,]", sentence)
+                and re.search(r"(?:增速|增长)(?:很猛|很快|强劲|不错|超预期)", sentence)
+                and not re.search(r"不|但|买|卖|仓|持有|板块|行业", sentence.replace("不错", ""))):
+            result.append(dict(memory_type="user_viewpoint", subject=subject, dimension="fundamental",
+                               stance="bullish", content=sentence, quote=sentence, source_kind="user_explicit"))
         per_sentence: dict[str, list[dict[str, Any]]] = {}
         risk_clauses: list[str] = []
         for clause in re.split(r"[,，]", sentence):
@@ -363,6 +369,26 @@ async def process_extraction_job(*, repo: Any, embedder: Any, llm: dict[str, Any
                     continue
                 if subject and entities(content) - mentioned:
                     continue
+                if (dimension == "buy_intent" and re.search(r"我(?:觉得|认为)(?:还)?(?:可以|不错)", quote)
+                        and not re.search(r"买|卖|仓|持有|拿|碰|入场|加码|参与|配置|上车|下手", quote)):
+                    continue
+                # Naming beneficiaries does not express an outlook on the whole theme.
+                if (dimension == "fundamental" and re.search(r"受益的?(?:主要)?是", quote)
+                        and not re.search(r"看好|看多|看空|看跌|乐观|悲观|利好|利空", quote)):
+                    stance = "neutral"
+                    content = f"用户认为{quote}"
+                # A company segment is not evidence for an industry-wide assertion.
+                if (subject and mentioned and not entities(subject)
+                        and subject + "这块" in quote
+                        and re.search(r"板块|行业", content) and not re.search(r"板块|行业", quote)):
+                    continue
+                if (dimension == "valuation" and "买不下手" in quote
+                        and not _VALUATION.search(quote) and not re.search(r"贵|偏高|过高|太高", quote)):
+                    continue
+                if (dimension == "buy_intent" and _DEFERRED_ENTRY.search(quote)
+                        and not _OTHER_TARGET.search(quote) and len(mentioned) <= 1
+                        and not re.search(r"不是不|并非不|未必不|不一定不", quote)):
+                    content = f"用户明确表示：{quote}"
                 if dimension == "horizon":
                     if not re.search(r"年|月|短期|长期|期限|持有", quote):
                         continue
@@ -387,6 +413,11 @@ async def process_extraction_job(*, repo: Any, embedder: Any, llm: dict[str, Any
             continue
         subject = canonical(subject)
         if source == "user_explicit" and not (projected or structured):
+            # Difficulty selecting stocks alone does not establish a lasting preference.
+            if (memory_type in {"investment_preference", "user_profile"}
+                    and re.search(r"(?:挑不好|选不好|不会选|不擅长选|很难选)", quote)
+                    and not re.search(r"偏好|更喜欢|只做|习惯|通常|一般|为主", quote)):
+                continue
             if style_projected and memory_type in {"user_profile", "investment_preference"}:
                 if _STYLE.search(quote) or _STYLE.search(content):
                     continue

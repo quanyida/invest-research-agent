@@ -289,6 +289,8 @@ async def test_omitted_subject_outlook_and_buy_intent_both_reach_storage(monkeyp
     ("对比下来，三家里我只买旭创，另外两家不碰", []),
     ("研报说英伟达估值太贵，不加仓", []),
     ("我不是不买入", []),
+    ("英伟达我不打算再加仓", [("user_viewpoint", "NVDA", "buy_intent")]),
+    ("英伟达我不是不打算再加仓", []),
     ("看好三年，但今年肯定不买，等明年再说", [
         ("user_viewpoint", "", "horizon"), ("user_viewpoint", "", "buy_intent"),
     ]),
@@ -433,3 +435,41 @@ def test_anchored_report_followup_requires_unique_subject():
                                                "两个季度看下来，我暂时不买") == result
 
     asyncio.run(run())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("original,subject,dimension,content,expected", [
+    ("CPO 受益的主要是光引擎和封装环节", "CPO", "fundamental", "用户看好CPO", ["光引擎和封装"]),
+    ("但个股挑不好", "投资画像", "other", "偏好主题投资而非个股", []),
+    ("结论：CPO 我只看不买，2027 年前不建仓", "CPO", "buy_intent", "用户暂无买入意向", ["2027 年前不建仓"]),
+    ("中际旭创基本面没问题，就是这价格我买不下手", "300308", "valuation", "用户认为当前价格偏高", ["买不下手"]),
+    ("宁德时代我觉得可以，储能这块增速很猛", "储能", "fundamental", "用户认为储能板块增速很快", ["增速很猛"]),
+    ("宁德时代我觉得可以，储能这块增速很猛", "300750", "buy_intent", "用户有买入意向", ["增速很猛"]),
+    ("宁德时代我觉得可以，储能板块增速很猛", "储能", "fundamental", "用户认为储能板块增速很快", ["储能板块"]),
+])
+async def test_explicit_viewpoint_scope(monkeypatch, original, subject, dimension, content, expected):
+    from memsvc.v3 import extraction
+
+    response = MagicMock()
+    response.json.return_value = {"items": [
+        {"role": "user", "content": original}, {"role": "assistant", "content": "收到。"},
+    ]}
+    http = MagicMock()
+    http.return_value.__aenter__.return_value.post = AsyncMock(return_value=response)
+    monkeypatch.setattr(extraction.httpx, "AsyncClient", http)
+    candidate = dict(memory_type="investment_preference" if dimension == "other" else "user_viewpoint",
+                     source_kind="user_explicit", subject=subject,
+                     dimension=dimension, stance="bearish", quote=original, content=content)
+    monkeypatch.setattr(extraction, "_complete", AsyncMock(return_value=json.dumps([candidate])))
+    repo, embed = AsyncMock(), AsyncMock()
+    embed.embed.return_value = [[1.0]] * 5
+    repo.append_memory.return_value = {"action": "insert"}
+    await extraction.process_extraction_job(
+        repo=repo, embedder=embed, llm={"model": "fixture"}, api_url="http://fixture",
+        api_token="fixture", user_id="user", tenant_id="tenant", request_id="request",
+    )
+    rows = [call.kwargs["content"] for call in repo.append_memory.await_args_list]
+    if "受益的主要是" in original:
+        assert repo.append_memory.await_args.kwargs["stance"] == "neutral"
+    assert len(rows) == len(expected)
+    assert all(word in row for word, row in zip(expected, rows))

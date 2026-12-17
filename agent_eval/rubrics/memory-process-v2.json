@@ -1,0 +1,30 @@
+{
+  "id": "memory-process",
+  "version": "2.0",
+  "criteria": [
+    {
+      "id": "write",
+      "target": "memory.writes",
+      "evaluator": "calibrated_writes",
+      "required": true
+    },
+    {
+      "id": "search",
+      "target": "memory.ranking",
+      "evaluator": "calibrated_search",
+      "required": true
+    },
+    {
+      "id": "context",
+      "target": "memory.context",
+      "evaluator": "calibrated_search",
+      "required": true
+    },
+    {
+      "id": "state",
+      "target": "memory.lifecycle",
+      "evaluator": "lifecycle",
+      "required": true
+    }
+  ]
+}

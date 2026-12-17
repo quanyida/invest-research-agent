@@ -73,3 +73,18 @@ def test_research_changes_priority_not_only_size():
         result = asyncio.run(repo.assemble_context(user_id="u", tenant_id="t", query="NVDA",
                                                   embedding=None, task_type=mode))
         assert result["text"].index(hits[first]["memory_type"]) < result["text"].index(hits[1-first]["memory_type"])
+
+
+def test_personal_conclusion_survives_chat_budget_without_hijacking_fact_queries():
+    repo = MemoryV3Repository(MagicMock())
+    repo._profiles = AsyncMock(return_value=[])
+    repo._pages = AsyncMock(return_value=[])
+    for query, decision in [("宁德时代我跟踪下来什么结论", True), ("宁德时代毛利率", False)]:
+        hits = [dict(id=i, source_request=str(i), memory_type="fact", subject="300750",
+                     content=f"宁德时代毛利率第{i}季", confidence=.95, source_kind="user_explicit")
+                for i in range(5)]
+        hits.append(dict(id=6, source_request="6", memory_type="user_viewpoint", subject="300750",
+                         dimension="buy_intent", content="我暂时不买", confidence=.8, source_kind="user_explicit"))
+        repo.hybrid_search = AsyncMock(return_value=hits)
+        result = asyncio.run(repo.assemble_context(user_id="u", tenant_id="t", query=query, embedding=None))
+        assert ("我暂时不买" in result["text"]) == decision

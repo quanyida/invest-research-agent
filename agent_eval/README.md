@@ -123,3 +123,19 @@ plugins = {"duration": Collector(lambda row: {"seconds": row["wall_ms"] / 1000})
 # 在异步入口中调用，步骤 input.collectors 选择 ["agent", "duration"]
 await collect(args, collectors=plugins)
 ```
+
+## REQ-EVAL-013 本地 Memory V3 实测
+
+在仓库根目录运行。开发库需已初始化，使用 memory-service 的 .env，限定 127.0.0.1 的 55434 端口和 memory 库。模型与向量服务会产生真实调用。每批独立租户，按案例分用户、按日期分会话，数据库保留测试数据。输出目录须为新目录。
+
+```powershell
+$p = ".venv/Scripts/python.exe"
+& $p -m agent_eval.memory_v3 .eval_data/local45
+& $p -m agent_eval.memory_review .eval_data/local45 --out .eval_data/local45-score
+```
+
+采集入口从固定用例向本机临时 HTTP 服务提供原文，缺少助手轮时补“收到。”以满足抽取任务的完整性要求。实际执行 V3 抽取、写入、查库、混合检索和 L4 组装。未经过聊天生成、在线消息 API、异步队列或 Dreaming，组装文本不代表模型已经采纳。
+
+离线评分用同一份记录分别执行 v1 和 v2。v1 把 V3 类型和动作映射回旧格式。v2 使用 cases/memory_calibration.json 覆盖指定场景，沿用其余用例的语义要求。每个用户轮独立检查写入，缺失原始记录按未知处理。允许明确列出的附加条目，不允许任意多写。独立标注的助手研究结论不计入用户写入。市场别名、空格和限定的同义表达可归一，检查时间、数值、归属、否定与已落库版本。对重复陈述检查最终无新增副本，未观察到 duplicate 事件时不推断底层去重动作。
+
+定向复测可在采集目录后追加案例 ID。评分命令支持多个采集目录，后者按完整案例替换前者，报告 sources 记录每例来源。全量与合并结果应独立报告。

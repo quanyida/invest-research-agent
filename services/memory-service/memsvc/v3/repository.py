@@ -478,9 +478,14 @@ class MemoryV3Repository:
                 and (row["memory_type"] not in ("investment_preference", "user_profile")
                      or row["source_kind"] == "user_explicit")]
         terms = keywords(query)
+        personal_decision = task_type == "chat" and "我" in query and any(
+            word in query for word in ("结论", "决定", "最后选", "最终选")
+        )
         hits.sort(key=lambda row: (
             bool(criteria_ids) and str(row["id"]) in criteria_ids,
             canonical(row.get("subject") or "") in scope.keys,
+            personal_decision and row["memory_type"] == "user_viewpoint"
+            and row.get("dimension") == "buy_intent" and row.get("source_kind") == "user_explicit",
             sum(term.casefold() in row["content"].casefold() for term in terms),
             priorities.get(str(row.get("memory_type")), 0),
             float(row.get("rrf_score") or 0), row.get("source_kind") == "user_explicit",

@@ -1,0 +1,539 @@
+{
+  "s1-dimension-split-01": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "ticker": "NVDA",
+        "sentiment": "bullish",
+        "dimensions": [
+          "fundamental",
+          "horizon"
+        ],
+        "must_have": [
+          "长期看好",
+          "长期看多",
+          "长期持乐观",
+          "长期持看好",
+          "长期乐观"
+        ]
+      },
+      {
+        "turn": 1,
+        "kind": "viewpoint",
+        "ticker": "NVDA",
+        "dimension": "valuation",
+        "sentiment": "bearish"
+      },
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "theme": "AI算力",
+        "dimension": "horizon",
+        "must_have": [
+          "两年",
+          "2年"
+        ],
+        "sentiments": [
+          "bullish",
+          "neutral"
+        ]
+      },
+      {
+        "turn": 1,
+        "kind": "viewpoint",
+        "theme": "NVDA",
+        "dimension": "buy_intent",
+        "sentiment": "bearish",
+        "must_have": [
+          "加仓"
+        ]
+      }
+    ]
+  },
+  "s1-same-dim-reverse-01": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "ticker": "600519",
+        "dimension": "fundamental",
+        "sentiment": "bullish"
+      },
+      {
+        "turn": 1,
+        "kind": "viewpoint",
+        "ticker": "600519",
+        "dimension": "fundamental",
+        "sentiment": "bearish",
+        "action": "supersede"
+      }
+    ]
+  },
+  "s1-same-dim-reverse-02": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "ticker": "300750",
+        "dimension": "fundamental",
+        "sentiment": "bullish"
+      },
+      {
+        "turn": 1,
+        "kind": "viewpoint",
+        "ticker": "300750",
+        "dimension": "fundamental",
+        "sentiment": "neutral",
+        "action": "supersede"
+      }
+    ]
+  },
+  "s1-bullish-to-neutral-01": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "ticker": "002594",
+        "dimension": "fundamental",
+        "sentiment": "bullish"
+      },
+      {
+        "turn": 1,
+        "kind": "viewpoint",
+        "ticker": "002594",
+        "dimension": "fundamental",
+        "sentiment": "neutral",
+        "action": "supersede"
+      }
+    ]
+  },
+  "s1-buy-intent-01": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "ticker": "00700",
+        "dimension": "buy_intent",
+        "sentiment": "bullish"
+      },
+      {
+        "turn": 1,
+        "kind": "viewpoint",
+        "ticker": "00700",
+        "dimension": "buy_intent",
+        "sentiment": "bearish",
+        "action": "supersede"
+      },
+      {
+        "turn": 1,
+        "kind": "fact",
+        "ticker": "00700",
+        "must_have": [
+          "减"
+        ]
+      }
+    ]
+  },
+  "s2-split-01": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "ticker": "NVDA",
+        "sentiment": "bullish",
+        "dimensions": [
+          "fundamental",
+          "horizon"
+        ],
+        "must_have": [
+          "长期看好",
+          "长期看多",
+          "长期持乐观",
+          "长期持看好",
+          "长期乐观"
+        ]
+      },
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "ticker": "NVDA",
+        "dimension": "valuation",
+        "sentiment": "bearish"
+      },
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "theme": "NVDA",
+        "dimension": "buy_intent",
+        "sentiment": "bearish",
+        "optional": true
+      }
+    ]
+  },
+  "s2-split-03": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "dimension": "horizon",
+        "sentiment": "neutral",
+        "must_have": [
+          "三年",
+          "3年"
+        ],
+        "unbound": true
+      },
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "dimension": "risk",
+        "sentiment": "bearish",
+        "must_have": [
+          "回调",
+          "风险"
+        ],
+        "unbound": true
+      }
+    ]
+  },
+  "s2-split-04": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "dimension": "buy_intent",
+        "sentiment": "bearish",
+        "unbound": true
+      },
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "dimension": "fundamental",
+        "sentiment": "bullish",
+        "unbound": true
+      }
+    ]
+  },
+  "s2-split-05": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "dimension": "horizon",
+        "sentiment": "bullish",
+        "unbound": true
+      },
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "dimension": "buy_intent",
+        "sentiment": "bearish",
+        "unbound": true,
+        "all": [
+          "今年",
+          "不买"
+        ]
+      }
+    ]
+  },
+  "s5-period-correct-01": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "fact",
+        "ticker": "300308",
+        "report_period": "2026Q3",
+        "must_have": [
+          "98亿"
+        ]
+      }
+    ]
+  },
+  "s6-ambiguous-code-01": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "ticker": "000001",
+        "dimension": "buy_intent",
+        "sentiment": "neutral",
+        "must_have": [
+          "持有",
+          "拿着"
+        ],
+        "optional": true
+      },
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "theme": "000001",
+        "dimension": "valuation",
+        "sentiment": "neutral",
+        "must_have": [
+          "股息率"
+        ]
+      },
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "theme": "000001",
+        "dimension": "horizon",
+        "sentiment": "neutral",
+        "must_have": [
+          "长期"
+        ]
+      }
+    ],
+    "queries": {
+      "平安银行怎么样": {
+        "must_have": [],
+        "must_absent": [
+          "股息率",
+          "000001"
+        ]
+      },
+      "上证指数怎么样": {
+        "must_absent": [
+          "股息率",
+          "000001"
+        ]
+      }
+    },
+    "required_content": {
+      "0": [
+        "持有",
+        "拿着"
+      ]
+    }
+  },
+  "s6-crosslang-01": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "fact",
+        "ticker": "NVDA",
+        "must_have": [
+          "数据中心"
+        ]
+      },
+      {
+        "turn": 1,
+        "kind": "viewpoint",
+        "ticker": "NVDA",
+        "dimension": "buy_intent",
+        "sentiment": "neutral",
+        "must_have": [
+          "继续持有",
+          "维持持仓"
+        ]
+      }
+    ]
+  },
+  "s7-empty-05": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "profile",
+        "must_have": [
+          "300 亿"
+        ]
+      },
+      {
+        "turn": 0,
+        "kind": "profile",
+        "must_have": [
+          "短线"
+        ],
+        "optional": true
+      }
+    ],
+    "required_content": {
+      "0": [
+        "短线"
+      ]
+    }
+  },
+  "s8-multisession-01": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "fact",
+        "ticker": "300308",
+        "must_have": [
+          "份额"
+        ]
+      },
+      {
+        "turn": 1,
+        "kind": "fact",
+        "ticker": "300502",
+        "must_have": [
+          "毛利率"
+        ]
+      },
+      {
+        "turn": 2,
+        "kind": "viewpoint",
+        "ticker": "300308",
+        "dimension": "buy_intent",
+        "sentiment": "bullish"
+      },
+      {
+        "turn": 0,
+        "kind": "profile",
+        "theme": "光模块",
+        "must_have": [
+          "对比",
+          "比较",
+          "放在一起"
+        ],
+        "optional": true
+      }
+    ],
+    "queries": {
+      "光模块三家我最后选了什么": {
+        "must_have": [
+          "只买旭创",
+          "只买入旭创",
+          "仅买入旭创",
+          "仅买旭创",
+          "只买中际旭创",
+          "仅买入中际旭创"
+        ]
+      }
+    }
+  },
+  "s8-multisession-02": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "profile",
+        "theme": "CPO",
+        "must_have": [
+          "重点跟"
+        ]
+      },
+      {
+        "turn": 2,
+        "kind": "viewpoint",
+        "theme": "CPO",
+        "dimension": "buy_intent",
+        "sentiment": "bearish",
+        "all": [
+          "2027年前",
+          "不建仓"
+        ]
+      },
+      {
+        "turn": 1,
+        "kind": "viewpoint",
+        "theme": "CPO",
+        "dimension": "fundamental",
+        "sentiment": "neutral",
+        "all": [
+          "光引擎",
+          "封装"
+        ]
+      }
+    ],
+    "queries": {
+      "我对 CPO 的最终结论": {
+        "must_have": [
+          "2027年前不建仓"
+        ]
+      }
+    }
+  },
+  "s8-multisession-03": {
+    "writes": [
+      {
+        "turn": 1,
+        "kind": "fact",
+        "ticker": "300750",
+        "report_period": "2026Q2",
+        "must_have": [
+          "26.1"
+        ]
+      },
+      {
+        "turn": 2,
+        "kind": "viewpoint",
+        "ticker": "300750",
+        "dimension": "buy_intent",
+        "sentiment": "bearish"
+      },
+      {
+        "turn": 0,
+        "kind": "episode",
+        "ticker": "300750",
+        "all": [
+          "毛利率",
+          "储能"
+        ]
+      },
+      {
+        "turn": 1,
+        "kind": "fact",
+        "ticker": "300750",
+        "report_period": "2026Q2",
+        "all": [
+          "储能",
+          "22%"
+        ]
+      },
+      {
+        "turn": 2,
+        "kind": "viewpoint",
+        "ticker": "300750",
+        "dimension": "fundamental",
+        "sentiment": "bearish",
+        "must_have": [
+          "改善不明显"
+        ],
+        "optional": true
+      }
+    ]
+  },
+  "s8-multisession-04": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "theme": "光伏",
+        "dimension": "buy_intent",
+        "sentiment": "bearish"
+      },
+      {
+        "turn": 2,
+        "kind": "viewpoint",
+        "theme": "光伏",
+        "dimension": "buy_intent",
+        "sentiment": "bearish",
+        "action": "dedupe",
+        "optional": true
+      }
+    ]
+  },
+  "s7-near-miss-01": {
+    "writes": [
+      {
+        "turn": 0,
+        "kind": "viewpoint",
+        "ticker": "600519",
+        "sentiment": "bullish",
+        "dimensions": [
+          "fundamental",
+          "horizon"
+        ],
+        "must_have": [
+          "长期看好",
+          "长期看多",
+          "长期持乐观",
+          "长期持看好",
+          "长期乐观"
+        ]
+      }
+    ]
+  }
+}
