@@ -27,3 +27,4 @@
 | REQ-EVAL-008 | 投研回答降级诊断与优化 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-008.md) |
 | REQ-EVAL-009 | 通用 Agent Eval 与双领域接入 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-009.md) |
 | REQ-EVAL-010 | Agent Eval 包内收拢 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-010.md) |
+| REQ-EVAL-011 | 采集器插件与真实记忆链路 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-011.md) |

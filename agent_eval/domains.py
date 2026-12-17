@@ -1,7 +1,7 @@
 """Application adapters. Original case files and collectors remain usable."""
-import re
 
 from . import result
+from .collectors import observation as observation
 
 
 def benchmark(case):
@@ -18,33 +18,6 @@ def benchmark(case):
         question["requires_context"] = True
     steps.append(dict(input=question, answer=checks))
     return dict(id=case["id"], domain="answer", version="benchmark-v1", steps=steps)
-
-
-def observation(row):
-    if "observation" in row:
-        return row["observation"]
-    events = []
-    for field, kind, name in (("tool_calls", "tool", "tool"), ("llm_calls", "model", "model")):
-        for item in row.get(field, []):
-            events.append(dict(type=kind, name=item[name] or item.get("purpose") or kind, at=str(item["created_at"]),
-                               status=item["status"], ms=item.get("latency_ms")))
-    research = {k: row[k] for k in ("id", "status", "answer", "question", "turn",
-                "started_at", "error_code") if k in row}
-    if "evidence" in row:
-        research["evidence"] = [{k: e.get(k) for k in ("seq", "tool", "facts", "raw_excerpt",
-                                 "source_url", "source_published_at", "period_end")}
-                                for e in row["evidence"]]
-    if row.get("previous"):
-        first = row["previous"]
-        research["previous"] = {k: first.get(k) for k in ("question", "status", "turn")}
-        if row.get("conversation_id") and row["conversation_id"] == first.get("conversation_id"):
-            research["conversation_id"] = research["previous"]["conversation_id"] = "same"
-    memory = {key: row[field] for key, field in (("context", "memory_context"),
-              ("writes", "memory_write"), ("ranking", "ranking")) if field in row}
-    return dict(status=row["status"], answer=row.get("answer"), usage=row.get("usage"),
-                wall_ms=row.get("wall_ms"), memory=memory, research=research,
-                citations=re.findall(r"\[E\d+-\d+\]", row.get("answer") or ""),
-                events=sorted(events, key=lambda e: e["at"]) if "tool_calls" in row else None)
 
 
 def reference(row, spec):

@@ -1,4 +1,4 @@
-# Agent Eval · REQ-EVAL-009
+# Agent Eval
 
 从仓库根目录用项目 Python 运行。核心在 `agent_eval/__init__.py`，只依赖标准库。参考 [OpenEvals](https://github.com/langchain-ai/openevals) 的组合评分器和轨迹比较思路。统一使用 `python -m agent_eval`，旧版评测脚本已移除。
 
@@ -50,3 +50,41 @@ $a = ".eval_data/bench-$([guid]::NewGuid())"
 - Python 调用 assess(cases, observations, profile, plugins)，观测按 (case_id, step_index) 索引。插件映射名到函数 fn(value, spec)，返回 result(百分制得分或 None, 理由, 证据)，可另附 passed=False。model_judge(cache, invoke) 接受自定义裁判函数与可保存的字典，按模型、版本、输出和期望计算键。将字典保存为 JSON 后可通过 --verdicts 离线重放。CLI 不动态执行用例里的代码。
 - 规则默认值依次由用例中的检查定义、Profile.checks、Case.checks、Step.checks 逐字段覆盖。方案需要 version。weight 为正，threshold 默认 85，required 默认 false。检查、步骤、场景逐层对有分项归一。必过失败优先，其次是必过缺失或全部无法评分，再按场景阈值判定。仅执行步骤不计分。覆盖率按可评检查占比，无法判定场景计入通过率分母。
 - run.json 记录版本、来源和快照 SHA-256。cases.jsonl 与 observations.jsonl 不覆盖，重评前校验摘要。results.jsonl 和 report.json 保留有效配置、评分证据和原因，report.md 便于阅读。compare 只接受同次采集。脱敏包含凭据字段、账号标识、邮箱等，无法保证自然语言中所有隐私都被识别。仅使用测试数据，原始产物留在本地。
+
+## REQ-EVAL-011 · 按步骤选择采集器
+
+在 Step 的 input 中设置 `"collectors": ["agent", "research", "memory"]`。agent 生成回答、调用事件和计时，research 生成投研证据，memory 采集记忆。省略列表时保留旧版轻量采集，不启动额外跟踪或等待异步写入。显式选择 memory 才启用真实链路跟踪。采集选择控制输出字段和插件钩子，基础聊天仍执行同一套 API 和数据库快照。只做写入的 seed_preference 步骤不走聊天钩子。
+
+从仓库根目录运行。使用本地 API、Agent API 和原有依赖，分别在两个终端用下列入口替代普通 memory-service 和 worker，避免其他 worker 消费同一队列。第三个终端执行评测。三个进程需要共享同一仓库目录。
+
+```powershell
+.venv/Scripts/python.exe -m agent_eval.trace memory
+.venv/Scripts/python.exe -m agent_eval.trace worker
+.venv/Scripts/python.exe -m agent_eval run --cases agent_eval/trace.jsonl --live --out .eval_data/trace-01
+.venv/Scripts/python.exe -m agent_eval score --run .eval_data/trace-01 --out .eval_data/replay-01
+```
+
+| 观测字段 | 来源 |
+|---|---|
+| memory.job / writes | 按租户、用户、请求和会话只读查询本地 55434 memory 库的抽取任务、落库条目和替代事件。等待入队约 4 秒，已入队最多轮询约 30 秒。只有 done 且无落库条目才返回空数组 |
+| memory.recall | L4 实际 hybrid_search 有序候选，complete 指该次返回的全部结果 |
+| memory.assembly | 打包前的画像、文档标题、筛选后记忆和打包后的 text |
+| memory.context | AgentScope 注入事件或快速路径 system 消息中的记忆段。表示进入上下文，无法证明模型采用 |
+| memory.mcp | Agent 主动调用 memory_search 的返回。无调用时缺失 |
+| memory.ranking | probe=true 时额外执行的独立检索 |
+| memory.history | 同一步同类事件超过一次时保留全部，主字段指最后一次 |
+
+采集器使用独立本地进程内的观察钩子，不修改生产服务或返回协议。仅对注册评测账号按请求暂存到 .eval_data/traces，读取后清理。中断时可能残留明文片段，评测仅使用合成账号和数据。未开启跟踪时无法获得 L4 候选，评分按缺失数据处理。分数和检查覆盖率独立统计。
+
+### 注册自定义采集器
+
+在受信任的 Python 入口传入插件，JSON 只选择名称。project 接收原始执行行，返回互不冲突的顶层字段。可选 live 钩子是异步上下文管理器，在真实聊天前进入、快照完成后退出。自定义 driver 负责自己的执行生命周期。已标准化的 observation 直接回放，score 不加载采集器。
+
+```python
+from agent_eval.collectors import Collector
+from agent_eval.__main__ import collect
+
+plugins = {"duration": Collector(lambda row: {"seconds": row["wall_ms"] / 1000})}
+# 在异步入口中调用，步骤 input.collectors 选择 ["agent", "duration"]
+await collect(args, collectors=plugins)
+```

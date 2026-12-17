@@ -12,7 +12,8 @@ import subprocess
 from uuid import uuid4
 
 from . import assess, model_judge, validate
-from .domains import benchmark, evaluators, legacy, observation
+from .domains import benchmark, evaluators, legacy
+from .collectors import observation, select
 
 
 def read(path):
@@ -47,7 +48,7 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-async def collect(args, driver=None):
+async def collect(args, driver=None, *, collectors=None):
     source = read(args.cases)
     raw = read(args.frozen) if args.frozen else []
     prepared = {}
@@ -63,6 +64,9 @@ async def collect(args, driver=None):
     validate(cases)
     if records.keys() - index(cases, "id").keys():
         raise ValueError("unknown frozen case")
+    for case in cases:
+        for step in case["steps"]:
+            select(step["input"], collectors)
     out = args.out
     out.mkdir(parents=True)
     save(out/"cases.jsonl", *cases)
@@ -85,14 +89,15 @@ async def collect(args, driver=None):
                 else:
                     if driver is None:
                         from .live import chat
-                        driver = chat
+                        from functools import partial
+                        driver = partial(chat, collectors=collectors)
                     rows = []
                     async for raw_row in driver(deepcopy(inputs)):
                         i = len(rows)
                         row = dict(raw_row, id=cid)
                         if i and args.format == "benchmark":
                             row["previous"] = rows[i-1]
-                        persist(i, observation(row))
+                        persist(i, observation(row, inputs[i], collectors))
                         rows.append(raw_row)
                     if len(rows) != len(inputs):
                         raise ValueError("incomplete collection")
@@ -110,7 +115,7 @@ async def collect(args, driver=None):
                     row = dict(raw_row, id=cid)
                     if i and args.format == "benchmark":
                         row["previous"] = rows[i-1]
-                    observations.append(observation(row))
+                    observations.append(observation(row, inputs[i], collectors))
             for i, obs in enumerate(observations):
                 persist(i, obs)
     def git(*args):

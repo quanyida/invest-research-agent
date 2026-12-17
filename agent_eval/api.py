@@ -7,18 +7,26 @@ API = "http://127.0.0.1:8000/api/v1/"
 
 
 def local_agent_db():
+    return _local_db(".env", "AGENT_DATABASE_URL", "invest_agent")
+
+
+def local_memory_db():
+    return _local_db("services/memory-service/.env", "MEMSVC_DATABASE_URL", "memory")
+
+
+def _local_db(path, key, database):
     import psycopg
     from psycopg.conninfo import conninfo_to_dict
 
-    env = (Path(__file__).resolve().parents[1] / ".env").read_text(encoding="utf-8-sig")
+    env = (Path(__file__).resolve().parents[1] / path).read_text(encoding="utf-8-sig")
     url = next(line.split("=", 1)[1].strip().strip("'\"") for line in env.splitlines()
-               if line.startswith("AGENT_DATABASE_URL="))
+               if line.startswith(key + "="))
     params = conninfo_to_dict(url.replace("postgresql+psycopg://", "postgresql://", 1))
     if (params.get("host"), params.get("port"), params.get("dbname")) != (
-            "127.0.0.1", "55434", "invest_agent"):
-        raise ValueError("仅允许本地 55434/invest_agent")
+            "127.0.0.1", "55434", database):
+        raise ValueError(f"仅允许本地 55434/{database}")
     return psycopg.connect(
-        host="127.0.0.1", hostaddr="127.0.0.1", port=55434, dbname="invest_agent",
+        host="127.0.0.1", hostaddr="127.0.0.1", port=55434, dbname=database,
         user=params["user"], password=params["password"], connect_timeout=3, autocommit=True,
         options="-c default_transaction_read_only=on -c timezone=Asia/Shanghai -c statement_timeout=5000",
     )

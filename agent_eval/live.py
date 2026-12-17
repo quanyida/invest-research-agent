@@ -10,9 +10,10 @@ import httpx
 from psycopg.rows import dict_row
 
 from . import api
+from .collectors import select
 
 
-async def chat(inputs):
+async def chat(inputs, *, collectors=None):
     users = {}
     conversations = {}
     completed = set()
@@ -45,7 +46,7 @@ async def chat(inputs):
                             principal, content=item["question"], event_key=uuid4().hex,
                             memory_type="investment_preference", subject="投资风格",
                             dimension="风险偏好"))
-                        row.update(status="done", memory_write=response.raise_for_status().json())
+                        row.update(status="done", write_source="seed_preference", memory_write=response.raise_for_status().json())
                         row["wall_ms"] = round(1000 * (time.monotonic() - start))
                         yield row
                         continue
@@ -57,13 +58,19 @@ async def chat(inputs):
                     body = dict(message=row["question"], client_request_id=row["client_request_id"])
                     if key in conversations:
                         body["conversation_id"] = conversations[key]
-                    await api.stream_chat(client, row, body, True, capture_memory=True)
-                    while not api.snapshot(conn, row):
-                        await asyncio.sleep(.5)
+                    async with AsyncExitStack() as hooks:
+                        if "collectors" in item:
+                            for plugin in select(item, collectors):
+                                if plugin.live:
+                                    await hooks.enter_async_context(plugin.live(row))
+                        await api.stream_chat(client, row, body, True, capture_memory=True)
+                        while not api.snapshot(conn, row):
+                            await asyncio.sleep(.5)
+                        row["wall_ms"] = round(1000 * (time.monotonic() - start))
                     conversations[key] = str(row["conversation_id"])
                     if row["status"] == "done" and row.get("answer"):
                         completed.add(key)
             except (TimeoutError, httpx.HTTPError, ValueError) as exc:
                 row.update(status="error", error_code=type(exc).__name__)
-            row["wall_ms"] = round(1000 * (time.monotonic() - start))
+            row.setdefault("wall_ms", round(1000 * (time.monotonic() - start)))
             yield row
