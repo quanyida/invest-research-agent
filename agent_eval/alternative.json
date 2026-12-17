@@ -1,0 +1,11 @@
+{
+  "version": "sensitivity-v2",
+  "checks": {
+    "reference": {
+      "weight": 4
+    },
+    "injected": {
+      "required": true
+    }
+  }
+}

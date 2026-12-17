@@ -39,13 +39,15 @@ async def register(client, row):
     row.update(tenant_id=principal["tenant"]["id"], user_id=principal["user"]["id"])
 
 
-async def stream_chat(client, row, body, drain):
+async def stream_chat(client, row, body, drain, *, capture_memory=False):
     async with client.stream("POST", "chat", json=body) as response:
         response.raise_for_status()
         event = ""
         async for line in response.aiter_lines():
             if line.startswith("event:"):
                 event = line[6:].strip()
+            if capture_memory and event in ("memory_context", "memory_write") and line.startswith("data:"):
+                row[event] = json.loads(line[5:])
             if line.startswith("data:") and event in ("meta", "run_detached", "done", "error"):
                 data = json.loads(line[5:])
                 if data.get("message_id"):
