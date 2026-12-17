@@ -94,7 +94,8 @@
     delete fetchOptions.redirect401;
     let response;
     try {
-      response = await fetch(url, { credentials: "same-origin", ...fetchOptions });
+      // 证据面板等数据每次都真实请求接口，不走浏览器 HTTP 缓存。
+      response = await fetch(url, { credentials: "same-origin", ...fetchOptions, cache: "no-store" });
     } catch (error) {
       throw new Error("网络连接失败，请确认本地服务已启动。");
     }

@@ -164,7 +164,6 @@ def test_create_run_enqueues_with_stable_ids(monkeypatch):
     [
         ("new_turn", "done"),
         ("user_retry", None),
-        ("user_retry", "done"),
         ("regenerate", None),
         ("regenerate", "failed"),
     ],
@@ -197,7 +196,14 @@ def test_create_run_rejects_disallowed_transitions(
 
 @pytest.mark.parametrize(
     ("creation_reason", "latest_status"),
-    [("user_retry", "failed"), ("regenerate", "done")],
+    [
+        ("user_retry", "failed"),
+        ("user_retry", "done"),   # run 成功但结果未回填的孤儿态，允许重试重建
+        ("user_retry", "degraded"),
+        ("user_retry", "error"),
+        ("user_retry", "cancelled"),
+        ("regenerate", "done"),
+    ],
 )
 def test_create_run_allows_only_matching_terminal_transitions(
     monkeypatch, creation_reason, latest_status

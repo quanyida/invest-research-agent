@@ -59,6 +59,17 @@ app = FastAPI(
     docs_url="/docs" if get_settings().is_dev else None,
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def _no_store_api(request: Request, call_next):
+    """所有用户侧 API（含证据数据）都不走浏览器/代理缓存，每次取最新接口。"""
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 app.include_router(build_health_router(api_session_scope, "投研Agent API"))
 app.include_router(auth_router)
 app.include_router(conversations_router)
@@ -70,8 +81,24 @@ app.include_router(profile_router)
 app.include_router(usage_router)
 
 STATIC_DIR = ROOT / "static"
+
+class _NoCacheStaticFiles(StaticFiles):
+    """静态资源完全不走缓存：每次请求都从服务端重新返回最新内容。
+
+    本地体验时前端改动频繁，浏览器缓存（含协商缓存）会让用户看到旧版
+    JS/CSS，导致证据面板展示与最新代码不一致。这里统一设为 no-store。
+    """
+    async def get_response(self, path: str, scope: dict):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+def _ui_page(name: str) -> FileResponse:
+    """UI 页面不缓存，确保 html 里引用的静态资源版本号总是最新。"""
+    return FileResponse(STATIC_DIR / name, headers={"Cache-Control": "no-store"})
+
 if STATIC_DIR.exists():
-    app.mount("/assets", StaticFiles(directory=str(STATIC_DIR / "assets")), name="assets")
+    app.mount("/assets", _NoCacheStaticFiles(directory=str(STATIC_DIR / "assets")), name="assets")
 
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
@@ -92,17 +119,17 @@ def api_me(request: Request) -> dict:
 
 @app.get("/ui/login")
 def login_page() -> FileResponse:
-    return FileResponse(STATIC_DIR / "login.html")
+    return _ui_page("login.html")
 
 @app.get("/ui/")
 def chat_page() -> FileResponse:
-    return FileResponse(STATIC_DIR / "index.html")
+    return _ui_page("index.html")
 
 @app.get("/ui/usage")
 def usage_page() -> FileResponse:
-    return FileResponse(STATIC_DIR / "usage.html")
+    return _ui_page("usage.html")
 
 
 @app.get("/ui/profile")
 def profile_page() -> FileResponse:
-    return FileResponse(STATIC_DIR / "profile.html")
+    return _ui_page("profile.html")

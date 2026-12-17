@@ -191,6 +191,18 @@ def persist_turn(
     }
 
     with tenant_scope(tenant_id, user_id) as db:
+        # 重试会为同一 message 重新落一轮证据，而 evidence 的唯一约束是
+        # (message_id, seq)，新证据的 seq 从 1 重新递增。若不先清掉上一轮
+        # 留下的旧证据，第二次落库必然撞唯一键（UniqueViolation），导致
+        # 重试 run 失败、消息卡在错误态。带证据落库即视为替换上一轮证据。
+        if evidences:
+            db.execute(
+                text(
+                    "delete from evidence"
+                    " where tenant_id = :tenant_id and message_id = :message_id"
+                ),
+                {"tenant_id": str(tenant_id), "message_id": str(message_id)},
+            )
         for evidence in evidences:
             db.add(_evidence_row(tenant_id, user_id, message_id, evidence))
 

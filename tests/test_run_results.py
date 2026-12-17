@@ -102,6 +102,32 @@ def test_persist_writes_run_results_only(monkeypatch):
     assert not any("usage_daily" in sql for sql in _sql(fake))
 
 
+def test_retry_replaces_old_evidence_before_insert(monkeypatch):
+    """重试落证据时先删除该 message 的旧证据，避免撞 (message_id, seq) 唯一键。"""
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+
+    _persist(fake, evidences=[{"seq": 1, "tool": "ifind-news"}])
+
+    executed = _sql(fake)
+    delete_sqls = [sql for sql in executed if sql.startswith("delete from evidence")]
+    delete_params = [p for sql, p in fake.executed if sql.startswith("delete from evidence")]
+    assert len(delete_sqls) == 1
+    assert delete_params[0]["message_id"] == str(MESSAGE)
+    assert delete_params[0]["tenant_id"] == str(TENANT)
+    assert len(fake.added) == 1  # 新证据仍被写入
+
+
+def test_no_evidence_keeps_existing_rows(monkeypatch):
+    """本轮无证据时不删旧证据，避免误清上一轮可用证据。"""
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+
+    _persist(fake, evidences=[])
+
+    assert not any(sql.startswith("delete from evidence") for sql in _sql(fake))
+
+
 def test_run_results_upsert_is_idempotent(monkeypatch):
     fake = _FakeSession()
     monkeypatch.setattr(persist, "tenant_scope", _scope(fake))

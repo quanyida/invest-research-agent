@@ -123,12 +123,20 @@ def unsupported_answer(note: str) -> str:
 
 
 def no_evidence_answer(errors: list[str]) -> str:
-    detail = "；".join(dict.fromkeys(item for item in errors if item)) or "未返回可解析数据"
+    # "NO_EVIDENCE" 是内部占位符，并非真实的工具错误码；直接展示会误导用户
+    # 以为工具调用失败。过滤掉后给出中性表述。
+    placeholder = {"NO_EVIDENCE", ""}
+    meaningful = [item for item in dict.fromkeys(errors) if item and item not in placeholder]
+    if meaningful:
+        tail = "；".join(meaningful)
+        reason = f"原因：{tail}。可以补充标的、时间或指标后重试。"
+    else:
+        reason = "可以补充标的、时间或指标后重试，或换一种问法。"
     return (
         "结论：本次未取到可用于回答的数据。\n"
         "依据：工具没有返回可引用的事实或原始数据。\n"
         "关键数据：本次无关键数字。\n"
-        f"待确认：结构化数据工具或网页搜索返回错误：{detail}；请稍后重试或换一种问法。"
+        f"待确认：{reason}"
     )
 
 

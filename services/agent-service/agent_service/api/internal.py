@@ -92,7 +92,15 @@ def _assert_creation_allowed(payload: RunCreateRequest) -> None:
         (payload.creation_reason == "new_turn" and latest is None)
         or (
             payload.creation_reason == "user_retry"
-            and latest_status in {"failed", "error", "cancelled"}
+            # run 成功但结果未回填时，message 会落成 failed/未知状态，而 latest run
+            # 仍是 done/degraded。此时必须允许重建，否则重试永远被拒（孤儿 run 死锁）。
+            and latest_status in {
+                "failed",
+                "error",
+                "cancelled",
+                "done",
+                "degraded",
+            }
         )
         or (
             payload.creation_reason == "regenerate"
