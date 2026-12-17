@@ -139,3 +139,38 @@ $p = ".venv/Scripts/python.exe"
 离线评分用同一份记录分别执行 v1 和 v2。v1 把 V3 类型和动作映射回旧格式。v2 使用 cases/memory_calibration.json 覆盖指定场景，沿用其余用例的语义要求。每个用户轮独立检查写入，缺失原始记录按未知处理。允许明确列出的附加条目，不允许任意多写。独立标注的助手研究结论不计入用户写入。市场别名、空格和限定的同义表达可归一，检查时间、数值、归属、否定与已落库版本。对重复陈述检查最终无新增副本，未观察到 duplicate 事件时不推断底层去重动作。
 
 定向复测可在采集目录后追加案例 ID。评分命令支持多个采集目录，后者按完整案例替换前者，报告 sources 记录每例来源。全量与合并结果应独立报告。
+
+## REQ-EVAL-014 · 投研 Answer Benchmark V2
+
+十个独立场景位于 cases/investment_research_v2。每行包含用户输入、环境、停止预算和末轮 quality 期望。多轮先用新账号提问，再以同一会话追问。第一轮作为上下文，不参与计分。每轮超时 210 秒，执行次数取 steps 长度。参考快照、推导及容差不传入聊天接口。截止时间是问题要求，在线检索本身并未回滚到历史时点。
+
+本机按 .env 启动开发服务及 Worker。以下给出本次隔离入口的复现方式，常规 8000 入口健康时可省略另起 API 并把采集行替换为 python -m agent_eval collect --live --cases $file.FullName --out "$d/full/$name"。真实采集与裁判均会产生费用。按场景串行即可，首次实测各场景并发、场景内串行。
+
+```powershell
+# 单独终端
+.venv/Scripts/python.exe -m uvicorn api_service.main:app --app-dir services/api-service --host 127.0.0.1 --port 18000
+```
+
+```powershell
+$p = '.venv/Scripts/python.exe'
+$d = ".eval_data/bench-v2-$([guid]::NewGuid())"
+foreach ($file in Get-ChildItem agent_eval/cases/investment_research_v2/*.jsonl) {
+    $name = $file.BaseName
+    & $p -c "from agent_eval import api; from agent_eval.__main__ import main; api.API=api.API.replace(':8000/',':18000/'); main()" collect --live --cases $file.FullName --out "$d/full/$name"
+    if ($LASTEXITCODE) { throw $name }
+    & $p -m agent_eval.investment "$d/full/$name" "$d/v24/$name"
+    if ($LASTEXITCODE) { throw $name }
+}
+& $p -m agent_eval.investment_report "$d/full" "$d/v24"
+& $p -m pytest agent_eval -q -p no:cacheprovider --basetemp=".eval_data/t$([guid]::NewGuid().ToString('N').Substring(0,8))"
+```
+
+investment 调用现有 answer_eval 客户端生成模型判决，使用方案 investment-v2.4。通用 --judge 是历史六维合同，不能用于本题库。重评会校验原始采集哈希、步骤和输入，重新绑定题库参考，保留新快照及判决。仅计最终回答，不规定工具路径。按事实25、证据20、推理20、完整15、时效10、风险10加权。必须达到85、满足必答项、通过单位容差及指定日期核对且没有硬失败。硬失败分六类，须可定位到回答原文。无实质内容的服务错误模板为零分。普通降级回答照常评判。缺失判决按 unknown 统计，平均分排除 unknown，通过率分母包含全部用例。
+
+离线仅重放已保存的可信判决，不联网、不再调用模型。每个场景的结果在 score 子目录，汇总为 v24/summary.json 和 failures.jsonl。原始采集文件可能包含第三方数据，留在本地。
+
+```powershell
+$r = "$d/v24/finance"
+& $p -m agent_eval score --run "$r/run" --rubric agent_eval/rubrics/investment-v2.json --verdicts "$r/verdicts.json" --out "$d/replay-finance"
+& $p -m agent_eval report "$d/replay-finance/report.json"
+```

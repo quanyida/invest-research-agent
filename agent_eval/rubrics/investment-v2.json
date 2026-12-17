@@ -1,0 +1,31 @@
+{
+  "id": "investment-research",
+  "version": "2.4",
+  "criteria": [
+    {
+      "id": "quality",
+      "target": "research",
+      "evaluator": "judge",
+      "model": "answer_eval",
+      "version": "investment-v2.4",
+      "threshold": 85,
+      "required": true,
+      "dimensions": {
+        "事实准确性": 25,
+        "证据支撑": 20,
+        "推理质量": 20,
+        "回答完整性": 15,
+        "时效性": 10,
+        "风险与不确定性": 10
+      },
+      "hard_fail": [
+        "编造关键数据",
+        "伪造引用",
+        "主体错误",
+        "关键报告期错误",
+        "未来信息泄漏",
+        "重大无依据结论"
+      ]
+    }
+  ]
+}
