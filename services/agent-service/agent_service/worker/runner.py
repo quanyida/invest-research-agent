@@ -116,48 +116,10 @@ class RunWorker:
         self.worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
         self._tasks: list[asyncio.Task[None]] = []
         self._stopping = asyncio.Event()
-        # Nacos 慢的时候（单次 4–8s，比轮询间隔还长）不能继续按固定间隔打，
-        # 否则请求层层叠上去，日志也会被"没变化"的应用结果刷满。
-        self._nacos_backoff = 0.0
-
-    async def _refresh_skills(self, force: bool = False) -> None:
-        from agent_service.core.nacos_source import get_capability_source
-
-        try:
-            await asyncio.to_thread(get_capability_source(self.settings).refresh, force=force)
-        except Exception:
-            logger.warning("skill refresh failed", exc_info=True)
-
-    async def _nacos_watch(self) -> None:
-        """按 TTL 周期检查 Nacos 目录，负责 Skill 的热切换。
-
-        单次刷新只要不是"秒回"，就把下一轮往后推。固定间隔碰上慢服务端，
-        请求会一直排在同一时刻，日志里只能看到连续的 ReadTimeout。
-        """
-
-        base = max(1.0, float(getattr(self.settings, "nacos_catalog_ttl_seconds", 5) or 5))
-        while not self._stopping.is_set():
-            interval = base + self._nacos_backoff
-            try:
-                await asyncio.wait_for(self._stopping.wait(), timeout=interval)
-                return
-            except asyncio.TimeoutError:
-                pass
-            started = time.monotonic()
-            await self._refresh_skills()
-            spent = time.monotonic() - started
-            if spent >= base:
-                self._nacos_backoff = min(base * 4, max(base, self._nacos_backoff * 2))
-            else:
-                self._nacos_backoff = 0.0
 
     async def start(self) -> None:
         if self._tasks:
             return
-        await self._refresh_skills(force=True)
-        self._tasks.append(
-            asyncio.create_task(self._nacos_watch(), name="worker-nacos-watch")
-        )
         chat_n = max(1, int(self.settings.chat_concurrency))
         research_n = max(1, int(self.settings.research_concurrency))
         for i in range(chat_n):

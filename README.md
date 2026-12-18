@@ -1,7 +1,7 @@
 # 投研 Agent
 
 面向 C 端用户的垂直投研 Agent：用户在会话中提出 A 股 / 港股 / 美股、新闻、公告、宏观、
-指数、选股等问题，系统从 Nacos 3.3 注册中心发现 声明式 HTTP Skill并执行，按固定四段式输出回答。
+指数、选股等问题，系统从本地 skills/ 加载声明式 HTTP 工具，按固定四段式输出回答。
 
 四段式依次为：**结论 / 依据 / 关键数据 / 待确认**。
 
@@ -13,8 +13,8 @@ flowchart TB
   API -->|"内部 HTTP · AGENT_INTERNAL_TOKEN"| AAPI["Agent API :8001<br/>内部 Run 接口 · SSE Gateway"]
   AAPI <-->|"PG 队列 / 事件表"| WK["Agent Worker<br/>Chat × 8 · Research × 2"]
   WK --> AS["AgentScope ReAct<br/>多步规划 · Tool Calling"]
-  WK --> NACOS["Nacos 3.3.1<br/>Skill ZIP"]
-  NACOS -.->|"TTL 轮询物化"| CACHE[".cache/nacos 快照"]
+  WK --> SKILLS["本地 skills/"]
+  API --> SKILLS
   AS --> HTTP["FunctionTool · 声明式 HTTP"]
   HTTP --> TAVILY["Tavily Search"]
   AS --> LLM["LLM 网关"]
@@ -41,8 +41,7 @@ flowchart TB
 - 三级会话记忆：阶段摘要 + 主题阶段摘要 + 总览摘要，按当前问题筛选并受 Token 预算约束；配合 LLM 结构化记忆（事实 / 假设 / 结论演变），失败不阻塞回答
 - 工具返回原文直传：不抽 fact、不二次计算业务数字
 - 原生 FunctionTool 负责调用，业务中间件处理预算、超时、去重、证据与审计。
-- Worker 轮询 Nacos，按独立摘要核验版本，运行时只执行声明式 HTTP。
-- Skill 按需加载：Nacos ZIP 安全物化到本地缓存，按问题注入短目录，正文由模型通过 `skill_viewer` 读取
+- Worker 每轮读取本地工具定义，运行时只执行白名单内的 HTTP 请求。
 - 五段上下文：System / Memory / Conversation / Skill / Tool 分离；工具 Schema 走 LLM 原生 Tool Calling，支持单轮多工具与多轮连续调用
 - 引用编号校验、无效引用移除与降级标记
 - 工具调用与模型调用全量审计落库
@@ -69,7 +68,7 @@ cd invest-research-agent
 
 打开 <http://127.0.0.1:8000/ui/>，在 `dev` 环境可以直接注册账号。
 
-需要生成真实回答时，编辑 `.env` 填入 `LLM_API_KEY`。能力目录由 Nacos 3.3.1 提供：Nacos 未启动时 Agent 会使用上一次快照；没有快照时不提供 Skill，也不会回退仓库 `skills/`。没有 Nacos 或模型密钥也能启动并打开页面，只是没有对应的 Skill 工具。
+在 .env 设置 LLM_API_KEY 和网页检索所需的 TAVILY_API_KEY。工具文件随项目提供，详见 [HTTP Skill 接入指南](docs/http-skills.md)。
 
 ### 手动启动（等价步骤）
 
@@ -180,7 +179,6 @@ docker compose down -v
 | memory-service（可选） | `services/memory-service/run.py` | **8765** | 独立 PG + pgvector | 画像与长期记忆检索；未配置则不调用 |
 | PostgreSQL | 根 `docker-compose.yml` 的 `postgres` | 55432 | 两库 + 记忆库 | 单实例多库，账号隔离 |
 | Redis（可选） | 根 `docker-compose.yml` 的 `redis` | 6379 | — | 连不上自动回退进程内缓存 |
-| Nacos 3.3.1 | **外部部署，不随项目启动** | 8848 | — | 能力注册中心（Skill ZIP） |
 
 Agent API 与 Agent Worker 是**同一个包的两个进程**，共用 `invest_agent` 库；不是两个独立服务。
 
@@ -189,7 +187,6 @@ Agent API 与 Agent Worker 是**同一个包的两个进程**，共用 `invest_a
 - Python 3.12
 - Docker Desktop（或自备 PostgreSQL 15+ 与一个能建角色/建库的管理员账号）
 - 一个 OpenAI 兼容的模型接口（`LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`）
-- 一个可访问的 Nacos 3.3.1（没有也能启动，只是没有 Skill 能力）
 - 可选：memory-service 需要独立 PG + `pgvector` 与 embedding 服务（默认 `Qwen3-Embedding-8B`，服务端 4096 维、库内截断到 1024 维）
 
 ### 3. 单机部署（三个进程）
@@ -204,7 +201,7 @@ python -m venv .venv
 
 # 3) 配置
 Copy-Item .env.example .env
-#    至少填 LLM_API_KEY、LLM_BASE_URL、LLM_MODEL，以及 NACOS_SERVER_ADDR
+#    至少填 LLM_API_KEY、LLM_BASE_URL、LLM_MODEL 和 TAVILY_API_KEY
 
 # 4) 建库建角色（幂等，可重复执行）
 .\.venv\Scripts\python.exe scripts\bootstrap_db.py
@@ -235,7 +232,6 @@ docker compose -f deploy\docker-compose.yml up -d --build
 ```
 
 - 容器内数据库地址用 `postgres:5432`、Redis 用 `redis:6379`（与 compose 服务名一致）。
-- Nacos 走 `host.docker.internal:8848`（Docker Desktop）；Linux 需 `extra_hosts: host-gateway` 或改成内网地址。
 - `agent-worker` 的 `stop_grace_period` 必须大于 `WORKER_SHUTDOWN_GRACE_SECONDS`（默认 20s），否则在途 Run 会被 SIGKILL。
 - 停止：`docker compose -f deploy/docker-compose.yml down`；连数据一起清：加 `-v`。
 
@@ -243,9 +239,9 @@ docker compose -f deploy\docker-compose.yml up -d --build
 
 | 文件 | 作用范围 | 关键项 |
 |---|---|---|
-| `.env`（根，本地开发） | 三个本地进程共用 | `API_DATABASE_URL`、`AGENT_DATABASE_URL`、`LLM_*`、`NACOS_*`、`REDIS_URL` |
+| `.env`（根，本地开发） | 三个本地进程共用 | `API_DATABASE_URL`、`AGENT_DATABASE_URL`、`LLM_*`、`TAVILY_API_KEY`、`REDIS_URL` |
 | `deploy/env/api.env` | `api` 容器 | `API_DATABASE_URL`、`AGENT_SERVICE_URL`、`AGENT_INTERNAL_TOKEN`、`APP_SECRET`、`SESSION_TTL_HOURS` |
-| `deploy/env/agent.env` | `agent-api` + `agent-worker` 共用 | `AGENT_DATABASE_URL`、`API_SERVICE_URL`、`LLM_*`、`NACOS_*`、`RUN_*`、`CHAT_CONCURRENCY`、`RESEARCH_CONCURRENCY` |
+| `deploy/env/agent.env` | `agent-api` + `agent-worker` 共用 | `AGENT_DATABASE_URL`、`API_SERVICE_URL`、`LLM_*`、`TAVILY_API_KEY`、`RUN_*`、`CHAT_CONCURRENCY`、`RESEARCH_CONCURRENCY` |
 | `services/memory-service/.env` | 记忆服务 | `MEMSVC_DATABASE_URL`、`MEMSVC_EMBEDDING_*` |
 
 `api.env` / `agent.env` / `memory-service/.env` 均被 `.gitignore` 忽略，只提交 `.example`。
@@ -265,12 +261,12 @@ docker compose -f deploy\docker-compose.yml up -d --build
 | 前端 | 打开 `http://127.0.0.1:8000/ui/` | 页面正常，可注册/登录（`APP_ENV=dev`） |
 | API 就绪 | `GET http://127.0.0.1:8000/readyz` | `api_db` 连通 |
 | Agent 就绪 | `GET http://127.0.0.1:8001/readyz` | 数据库/Redis 状态；`llm: missing_key` 表示服务可用但没配模型 |
-| 能力同步 | 查看 Worker 的 skill rejected、nacos_catalog_failed 记录和本轮 plan | 可信操作出现在 allowed 中 |
+| 工具发现 | 查看本轮 plan 的 allowed | 包含 web_search 和六项召回 |
 | 端到端 | 页面提一个需要取数的问题 | 有流式输出 + 工具执行记录 + 完成态 |
 
-### 7. 能力注册（Nacos）
+### 7. 本地工具
 
-按 [HTTP Skill 接入指南](docs/http-skills.md) 配置 TAVILY_API_KEY、SKILL_TRUST_JSON 和可选 SKILL_SERVICES_JSON，再发布并核验版本。
+按 [HTTP Skill 接入指南](docs/http-skills.md) 添加工具目录并配置服务连接。
 
 ### 8. 可选：记忆服务
 
@@ -311,8 +307,7 @@ python services/memory-service/scripts/local_stub.py 8765   # 内存版，写日
 | `/readyz` 返回 `llm: missing_key` | 没填 `LLM_API_KEY` | 填好重启；服务本身可用 |
 | 回答停在「正在分析」 | Worker 没起，或队列没被消费 | 确认 `worker_main` 进程在跑，看 Worker 日志 |
 | 模型调用返回 429 `quota exceeded` | 模型账户配额耗尽 | 换 key 或换模型；不是代码问题 |
-| 页面能开但没有工具执行 | 未配置可信版本或没有有效快照 | 检查 `SKILL_TRUST_JSON`、`NACOS_SERVER_ADDR`、`.cache/nacos` |
-| `nacos_catalog_failed` 持续出现 | Nacos 不可达或认证失败 | 检查地址、命名空间、Token |
+| 页面能开但没有工具执行 | 本地文件缺失或校验失败 | 检查 skills/ 和 Worker 日志 |
 | 端口 55432 被占用 | 本机已有 PostgreSQL | 改 `docker-compose.yml` 端口映射，同步改两个连接串后重跑 `bootstrap_db.py` |
 
 ## 配置
@@ -323,11 +318,6 @@ python services/memory-service/scripts/local_stub.py 8765   # 内存版，写日
 - `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`：OpenAI 兼容接口。`LLM_BASE_URL` 只填到版本根（如 `https://api.siliconflow.cn/v1`），代码自己拼 `/chat/completions`
 - `LLM_ENABLE_THINKING`：混合推理模型（Qwen3 等）的思考开关。留空按厂商默认；填 `false` 关闭，避免先吐大段 reasoning 再出正文
 - `LLM_CONTEXT_SIZE`：模型上下文窗口，用于压缩阈值（`0.7 × context_size` 触发），必须按模型真实窗口填
-- `NACOS_ENABLED` / `NACOS_SERVER_ADDR` / `NACOS_CONTEXT_PATH`：Nacos 3.3 能力控制面；默认 `true` / `127.0.0.1:8848` / `/nacos`
-- `NACOS_NAMESPACE` / `NACOS_USERNAME` / `NACOS_PASSWORD` / `NACOS_ACCESS_TOKEN`：命名空间与认证；Token 优先于用户名密码
-- NACOS_CATALOG_TTL_SECONDS 控制目录刷新，默认 5 秒。
-- `NACOS_TIMEOUT_SECONDS` / `NACOS_DETAIL_TIMEOUT_SECONDS` / `NACOS_SKILL_MAX_BYTES`：目录超时、详情/ZIP 超时与 ZIP 大小上限
-- `NACOS_CACHE_DIR`：本地快照与 Skill 物化目录；留空使用 `.cache/nacos`
 - TOOL_TIMEOUT_SECONDS 控制 HTTP 超时，默认 30 秒。
 - `TOOL_MAX_CALLS_PER_TURN` / `TOOL_MAX_CALLS_PER_RUN`：工具调用次数上限，默认 `0` 表示不限
 - `SKILL_CONTEXT_ENABLED` 控制 Skill 装配，默认开启。
@@ -353,19 +343,18 @@ python services/memory-service/scripts/local_stub.py 8765   # 内存版，写日
 | `services/agent-service/` | Agent Service：内部 API、Worker、Chat/Research、AgentState、事件与报告 |
 | `services/memory-service/` | 记忆服务：四层记忆（L2 条目 / L3 知识页 / L4 动态注入），PG + pgvector + `Qwen3-Embedding-8B`；可选部署 |
 | `deploy/` | 容器化部署：`docker-compose.yml` 与 `env/*.example` |
-| `packages/` | 无数据库依赖的共享契约、环境读取、Nacos 客户端与来源元数据 |
+| `packages/` | 共享契约、环境读取、本地工具加载与来源元数据 |
 | `tests/` | pytest 测试 |
 | `static/` | 网页端静态资源 |
 | `infra/sql/` | `api/`（API 库）与 `agent/`（Agent 库）两套迁移；`legacy/` 是单库时代归档 |
 | `docs/` | 设计文档、版本方案与交接文档 |
 | `scripts/` | 初始化、启动与运维脚本 |
-| `skills/` | Skill 发布源；运行时只读 Nacos 快照，不扫描此目录 |
+| `skills/` | 本地工具定义与说明 |
 | `samples/` | 示例数据 |
 
 ## 安全约定
 
-- `.env`、API Key、Nacos 密码、数据库密码一律不入库。
-- Nacos 的账号、密码与 AccessToken 只放在 Agent Service 配置或密钥管理系统中；生产必须使用强随机值，并限制命名空间读权限。
+- `.env`、API Key、数据库密码一律不入库。
 - 业务表启用 RLS，新代码必须通过 `api_service.infrastructure.database.session` 的
   `api_tenant_scope()` 或 `agent_service.infrastructure.database.session` 的
   `agent_tenant_scope()` 访问；两个 Engine / Session 不得混用。

@@ -8,6 +8,7 @@ WORKDIR /app
 
 COPY services/api-service /app/services/api-service
 COPY packages /app/packages
+COPY skills /app/skills
 COPY static /app/static
 
 RUN pip install --no-cache-dir -e /app/services/api-service

@@ -1,4 +1,4 @@
-"""Nacos MCP server 必须映射到真实来源，不能统一显示成“MCP 工具”。"""
+"""历史 MCP server 必须映射到真实来源，不能统一显示成“MCP 工具”。"""
 
 from types import SimpleNamespace
 

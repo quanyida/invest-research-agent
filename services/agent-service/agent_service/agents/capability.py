@@ -1,7 +1,7 @@
 """Snapshot verified skills once per run."""
 from dataclasses import dataclass, field
 
-from agent_service.core.nacos_source import get_capability_source
+from packages.local_skills import local_skills
 
 
 @dataclass
@@ -18,9 +18,9 @@ class CapabilitySelection:
 
 def discover_capabilities(settings):
     selected = CapabilitySelection()
-    if getattr(settings, "nacos_enabled", False) and getattr(settings, "skill_context_enabled", True):
-        for name, (path, operations, _) in get_capability_source(settings).skills.items():
-            selected.skills.append(name)
-            selected.skill_paths.append(path)
+    if getattr(settings, "skill_context_enabled", True):
+        for path, _, operations in local_skills():
+            selected.skills.append(path.name)
+            selected.skill_paths.append(str(path))
             selected.operations.update(operations)
     return selected

@@ -175,7 +175,7 @@ Agent 侧地址由 `MEMORY_SERVICE_URL` 配置，为空则整条记忆链路不�
 
 ## 八、工具与 Skill 能力体系
 
-REQ-AGENT-001 取代此前的注册表、动态脚本和 MCP 方案。Worker 启动和周期刷新时只查询 Nacos Skill。通过版本与独立 SHA-256 校验的 ZIP 按摘要物化，每轮固定一份已验证快照。仓库 skills 仅供发布。
+REQ-AGENT-002 取代 REQ-AGENT-001 的远程发布与发现机制。API 和 Worker 从本地 skills/ 读取 SKILL.md 和 http.json，共用元数据、操作名、参数及服务白名单校验。Worker 每轮发现一次，API 仅返回展示字段。
 
 聊天、深研共用 AgentScope 2.0.12 Toolkit。LocalSkillLoader 向 SkillViewer 提供正文，FunctionTool 用声明的参数 Schema 包装统一 HTTP 请求。原生权限决策与 ToolMiddlewareBase 负责只读约束、参数校验、调用预算、超时、同轮去重及审计。SSE 与证据沿用原有事件链。投研只访问 Tavily，历史来源标签保留用于回放。
 

@@ -55,8 +55,7 @@ Write-Host '初始化数据库（可重复执行）…'
 & $python scripts\bootstrap_db.py
 if ($LASTEXITCODE -ne 0) { throw '数据库初始化失败。' }
 
-$nacosAddr = if ($env:NACOS_SERVER_ADDR) { $env:NACOS_SERVER_ADDR } else { '127.0.0.1:8848' }
-Write-Host "Nacos 能力源：$nacosAddr（不可用时自动使用本地快照）"
+Write-Host "本地工具目录：$root\skills"
 
 Write-Host ''
 Write-Host "API 地址：http://127.0.0.1:$Port/ui/"

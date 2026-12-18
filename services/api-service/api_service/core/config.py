@@ -5,7 +5,7 @@ import os
 from dataclasses import dataclass
 from functools import lru_cache
 
-from packages.env import ROOT, database_url, env_bool, env_float, env_int, load_dotenv, sanitize_no_proxy
+from packages.env import ROOT, database_url, env_float, env_int, load_dotenv, sanitize_no_proxy
 
 DEFAULT_API_DATABASE_URL = (
     "postgresql+psycopg://invest_api:ira_dev_9f3c@127.0.0.1:55432/invest_api"
@@ -29,14 +29,6 @@ class Settings:
     agent_service_url: str
     agent_internal_token: str
     agent_internal_timeout_seconds: float
-    nacos_enabled: bool
-    nacos_server_addr: str
-    nacos_context_path: str
-    nacos_namespace: str
-    nacos_username: str
-    nacos_password: str
-    nacos_access_token: str
-    nacos_timeout_seconds: float
 
     @property
     def is_dev(self) -> bool:
@@ -65,13 +57,4 @@ def get_settings() -> Settings:
         agent_service_url=os.getenv("AGENT_SERVICE_URL", "http://127.0.0.1:8001").rstrip("/"),
         agent_internal_token=os.getenv("AGENT_INTERNAL_TOKEN", "dev-internal-token"),
         agent_internal_timeout_seconds=env_float("AGENT_INTERNAL_TIMEOUT_SECONDS", 10.0),
-        nacos_enabled=env_bool("NACOS_ENABLED", True),
-        nacos_server_addr=os.getenv("NACOS_SERVER_ADDR", "127.0.0.1:8848").strip()
-        or "127.0.0.1:8848",
-        nacos_context_path=os.getenv("NACOS_CONTEXT_PATH", "/nacos").strip() or "/nacos",
-        nacos_namespace=os.getenv("NACOS_NAMESPACE", "").strip(),
-        nacos_username=os.getenv("NACOS_USERNAME", "").strip(),
-        nacos_password=os.getenv("NACOS_PASSWORD", "").strip(),
-        nacos_access_token=os.getenv("NACOS_ACCESS_TOKEN", "").strip(),
-        nacos_timeout_seconds=max(0.5, env_float("NACOS_TIMEOUT_SECONDS", 3.0)),
     )

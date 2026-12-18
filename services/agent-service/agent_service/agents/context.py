@@ -260,9 +260,7 @@ def build_agent_system_prompt(ctx: Any) -> str:
 
     profile = profile_of(ctx)
     research = profile.key == "research"
-    # 工具是否可用由 Toolkit 下发的 schema 决定，这里不按 allowed_tools 下结论：
-    # 该字段来自 discover_capabilities，Nacos 不可用时恒为空，按它判断会把
-    # 「没有工具」错报成事实，反而让模型不敢调用实际可用的工具。
+    # 工具是否可用由 Toolkit 下发的 schema 决定，这里不按 allowed_tools 下结论。
     header = "<tool_observation> 是工具原文，程序没有抽取字段。"
     blocks = (
         [

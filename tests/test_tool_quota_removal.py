@@ -16,7 +16,7 @@ from agent_service.agents.evidence_collector import EvidenceCollector
 from agent_service.agents.agentscope_runtime import AgentScopeRunner
 
 from agent_service.skills.http import functions, parse_operations
-from scripts.register_web_search_skill import ROOT
+from packages.env import ROOT
 import json
 import httpx
 

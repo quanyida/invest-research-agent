@@ -57,18 +57,6 @@ class Settings:
     tool_max_calls_per_run: int
     tool_allowed_permissions: tuple[str, ...]
     skill_context_enabled: bool
-    nacos_enabled: bool
-    nacos_server_addr: str
-    nacos_context_path: str
-    nacos_namespace: str
-    nacos_username: str
-    nacos_password: str
-    nacos_access_token: str
-    nacos_catalog_ttl_seconds: float
-    nacos_timeout_seconds: float
-    nacos_detail_timeout_seconds: float
-    nacos_cache_dir: str
-    nacos_skill_max_bytes: int
     run_queue_poll_seconds: float
     run_lease_seconds: float
     run_max_attempts: int
@@ -146,23 +134,6 @@ def get_settings() -> Settings:
             if item.strip()
         ),
         skill_context_enabled=env_bool("SKILL_CONTEXT_ENABLED", True),
-        nacos_enabled=env_bool("NACOS_ENABLED", True),
-        nacos_server_addr=os.getenv("NACOS_SERVER_ADDR", "127.0.0.1:8848").strip()
-        or "127.0.0.1:8848",
-        nacos_context_path=os.getenv("NACOS_CONTEXT_PATH", "/nacos").strip() or "/nacos",
-        nacos_namespace=os.getenv("NACOS_NAMESPACE", "").strip(),
-        nacos_username=os.getenv("NACOS_USERNAME", "").strip(),
-        nacos_password=os.getenv("NACOS_PASSWORD", "").strip(),
-        nacos_access_token=os.getenv("NACOS_ACCESS_TOKEN", "").strip(),
-        nacos_catalog_ttl_seconds=max(1.0, env_float("NACOS_CATALOG_TTL_SECONDS", 5.0)),
-        nacos_timeout_seconds=max(0.5, env_float("NACOS_TIMEOUT_SECONDS", 3.0)),
-        nacos_detail_timeout_seconds=max(
-            1.0, env_float("NACOS_DETAIL_TIMEOUT_SECONDS", 10.0)
-        ),
-        nacos_cache_dir=os.getenv("NACOS_CACHE_DIR", "").strip(),
-        nacos_skill_max_bytes=max(
-            1024, env_int("NACOS_SKILL_MAX_BYTES", 2 * 1024 * 1024)
-        ),
         run_queue_poll_seconds=env_float("RUN_QUEUE_POLL_SECONDS", 0.05),
         run_lease_seconds=env_float("RUN_LEASE_SECONDS", 120.0),
         run_max_attempts=env_int("RUN_MAX_ATTEMPTS", 2),

@@ -57,7 +57,7 @@ def resolve_channel(key: str | None) -> ChannelSpec:
     """Resolve a stored/request channel key, falling back to unknown."""
     return CHANNELS.get(str(key or ""), UNKNOWN_CHANNEL)
 
-# MCP server 名（来自 Nacos 目录）→ provider。只按 server 名前缀归类，
+# MCP server 名→ provider。只按 server 名前缀归类，
 # 不按工具名猜数据域；认不出的 server 保持 mcp/“MCP 工具”，宁可显示得粗也不编造。
 SERVER_PROVIDERS: tuple[tuple[str, str], ...] = (
     ("ifind", "ifind"),

@@ -104,7 +104,7 @@ def build_run_context(
         capabilities_ready=False,
     )
     if with_capabilities:
-        # 注册即能力：暴露 Nacos 里的全部工具与 Skill，不做关键词裁剪；
+        # 暴露本地目录里的全部工具与 Skill，不做关键词裁剪；
         # 单轮调用次数由 Budget.max_tools 兜底。
         ctx.ensure_capabilities()
     return ctx
