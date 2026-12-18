@@ -22,7 +22,7 @@ def context(user="alice"):
     for skill in ["web-search", "memory-recall"]:
         ops.update(parse_operations(json.loads((ROOT / "skills" / skill / "http.json").read_bytes())))
     return SimpleNamespace(
-        operations=ops, allowed_tools=list(ops), allowed_permissions=("read",), memory_hits=0, recalled_text=[],
+        operations=ops, allowed_tools=list(ops), allowed_permissions=("read",), memory_hits=0,
         settings=SimpleNamespace(memory_service_url="http://memory", api_service_url="http://api",
                                  agent_internal_token="private", tool_timeout_seconds=2),
         run=SimpleNamespace(user_id=user, tenant_id="t-" + user, conversation_id=str(uuid4())),
@@ -136,7 +136,8 @@ async def test_memory_scope_six_operations_and_empty_hits(client):
                                                       "x-internal-token": "private"}
         assert (await run(tools["memory_search"], query="offline")).state == ToolResultState.ERROR
         assert ctx.memory_hits == 2
-        assert "original" in ctx.recalled_text[-1]
+        assert "original" not in str(ctx.collector.audits())
+        assert not hasattr(ctx, "recalled_text")
         assert not ctx.collector.public_evidences()
         assert "original" not in str(ctx.collector.records)
         client.reset_mock()

@@ -77,7 +77,7 @@ def test_raw_verification_strips_metadata_inside_brackets():
     assert result.passed
 
 
-def test_guard_raw_marks_degraded_when_citations_are_removed():
+def test_guard_raw_marks_unverified_when_citations_are_removed():
     answer = (
         "结论：甲公司收入保持增长 [E2-1]。\n"
         "依据：这条判断没有证据 [E2-9]。\n"
@@ -91,7 +91,7 @@ def test_guard_raw_marks_degraded_when_citations_are_removed():
     )
 
     assert "[E2-9]" not in result.answer
-    assert result.degraded
+    assert result.answer_quality == "unverified"
     assert not result.verify.passed
     assert verify_payload(result.verify)["removed_citations"] == 1
 
@@ -105,7 +105,7 @@ def test_guard_raw_keeps_clean_answer_passed():
 
     assert result.answer == RAW_ANSWER
     assert result.verify.passed
-    assert not result.degraded
+    assert result.answer_quality == "normal"
 
 
 def test_strip_citations_and_history_text_remove_stale_ids():
@@ -287,3 +287,26 @@ def test_event_bridge_emits_one_tool_end_for_split_group():
         for name, payload in events
         if name == "evidence"
     )
+
+def test_raw_numbers_are_not_verified_by_citation_existence():
+    answer = "净利润折合约1.2亿元，估值10倍至12倍[E1-1]。"
+    result = guard_answer(answer, [{"id": "E1-1", "raw_text": "公告"}])
+    assert result.answer == answer
+    assert result.answer_quality == "unverified"
+    assert result.verify.number_count == 3
+    assert result.quality_issues == [{"code": "unverified_number", "count": 3}]
+
+
+def test_partial_tool_failure_keeps_valid_source():
+    result = guard_answer("公告已发布[E1-1]。", [{"id": "E1-1"}], errors=["HTTP_429"])
+    assert result.answer_quality == "partial"
+    assert result.verify.cited_fact_ids == ["E1-1"]
+    assert result.quality_issues == [{"code": "tool_failure", "reasons": ["HTTP_429"]}]
+
+
+def test_bad_citation_payload_not_logged_or_bound_to_valid_prefix():
+    result = guard_answer("已发布[E1-1secret]。", [{"id": "E1-1"}])
+    assert result.answer == "已发布。"
+    assert result.verify.removed_citations == 1
+    assert not result.verify.cited_fact_ids
+    assert "secret" not in str(verify_payload(result.verify))

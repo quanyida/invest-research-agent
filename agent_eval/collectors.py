@@ -74,7 +74,7 @@ def select(item, plugins=None):
 def observation(row, item=None, plugins=None):
     if "observation" in row:
         return row["observation"]
-    result = dict(status=row["status"])
+    result = {k: row[k] for k in ("status", "answer_quality", "quality_issues", "verification") if k in row}
     for plugin in select(item or {}, plugins):
         fields = plugin.project(row)
         if result.keys() & fields.keys() or {"case", "step", "input"} & fields.keys():

@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
-from agent_service.agents.context import SYSTEM_PROMPT, build_agent_system_prompt, build_repair_messages
+from agent_service.agents.context import SYSTEM_PROMPT, build_agent_system_prompt
+from agent_service.agents.answer_guard import guard_answer
 from agent_service.agents.verify import verify_answer
 
 FACTS = [
@@ -77,11 +78,12 @@ def test_both_agents_ask_for_markdown():
         for label in ("结论：", "依据：", "关键数据：", "待确认："):
             assert label not in prompt
 
-def test_repair_prompt_does_not_require_four_sections():
-    messages = build_repair_messages("问题", EVIDENCES, "初稿", ["缺引用"])
-    content = messages[-1]["content"]
-    assert "待确认：" not in content
-    assert "Markdown" in content
+def test_repair_preserves_markdown_without_imposing_four_sections():
+    result = guard_answer("**初稿**[E9-1]。", EVIDENCES)
+    assert result.answer == "**初稿**。"
+    assert result.repaired and result.answer_quality == "unverified"
+    assert "待确认：" not in result.answer
+
 
 def test_legacy_answer_still_passes_verification():
     answer = (

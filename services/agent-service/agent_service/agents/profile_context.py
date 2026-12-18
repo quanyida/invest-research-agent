@@ -222,7 +222,7 @@ class UserProfileMiddleware(MiddlewareBase):
         try:
             text = await self._fetch(user_id, tenant_id, query, task_type)
         except Exception as exc:  # noqa: BLE001
-            logger.warning("user_profile 拉取失败 user_id=%s: %s", user_id, exc)
+            logger.warning("user_profile 拉取失败 (%s)", type(exc).__name__)
 
         injected_msg: Msg | None = None
         try:
@@ -235,8 +235,8 @@ class UserProfileMiddleware(MiddlewareBase):
                     # 记忆索引段单独计：只有它才是"跨会话召回"，画像可能是用户手填的
                     self.last_memory_chars = len(self._last_memory_text)
                     logger.info(
-                        "user_profile 注入 user_id=%s chars=%d memory_chars=%d head=%r",
-                        user_id, len(text), self.last_memory_chars, text[:40],
+                        "user_profile 注入 chars=%d memory_chars=%d",
+                        len(text), self.last_memory_chars,
                     )
                 yield item
         finally:

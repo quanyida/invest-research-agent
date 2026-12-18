@@ -258,7 +258,7 @@ async def test_error_path_flushes_partial_answer_first(monkeypatch):
 
     assert recorder.names == ["delta", "error", "done"]
     assert recorder.events[0][1] == {"text": "半截正文"}
-    assert recorder.events[2][1]["status"] == "error"
+    assert recorder.events[2][1]["status"] == "failed"
 
 
 class _Result:

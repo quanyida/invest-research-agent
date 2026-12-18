@@ -29,7 +29,6 @@ class RunContext:
     collector: EvidenceCollector
     operations: dict = field(default_factory=dict)
     memory_hits: int = 0
-    recalled_text: list[str] = field(default_factory=list, repr=False)
     allowed_skills: list[str] = field(default_factory=list)
     skill_paths: list[str] = field(default_factory=list)
     allowed_permissions: tuple[str, ...] = ("read",)

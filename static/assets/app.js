@@ -75,12 +75,12 @@
   }
 
   function statusInfo(status, message) {
-    if (removedCitationCount(message) > 0 && (status === "done" || status === "degraded")) {
+    if (removedCitationCount(message) > 0 && status === "done") {
       return { label: "部分引用无法核实", dot: "warn" };
     }
     if (status === "done") return { label: "已完成", dot: "ok" };
-    if (status === "degraded") return { label: "已降级", dot: "warn" };
-    if (status === "failed" || status === "error" || status === "cancelled") {
+    if (status === "cancelled") return { label: "已取消", dot: "warn" };
+    if (status === "failed" || status === "error") {
       return { label: "异常", dot: "err" };
     }
     if (status === "queued") return { label: "排队中", dot: "" };
@@ -204,10 +204,9 @@
     running: { label: "运行中", tone: "running" },
     queued: { label: "排队中", tone: "running" },
     done: { label: "完成", tone: "done" },
-    degraded: { label: "部分完成", tone: "warn" },
     failed: { label: "异常", tone: "fail" },
     error: { label: "异常", tone: "fail" },
-    cancelled: { label: "异常", tone: "fail" },
+    cancelled: { label: "已取消", tone: "warn" },
   };
 
   function renderConversationList() {
@@ -367,7 +366,7 @@
     if (!total) {
       text = progress.finished ? "已结束" : "准备中";
     } else if (progress.finished) {
-      if (progress.finalStatus === "error" || progress.finalStatus === "cancelled") text = total + " 步 · 已中断";
+      if (isFailureStatus(progress.finalStatus)) text = total + " 步 · 已中断";
       else text = total + " 步" + (failed ? " · " + failed + " 步失败" : " · 已完成");
     } else {
       const parts = [total + " 步"];
@@ -646,10 +645,8 @@
             verify.removed_citations +
             " 条无效引用，对应内容缺少证据支撑"
         );
-      } else if (verify.mode === "raw") {
-        lines.push("原始数据模式 · 未经程序解析");
       } else if (verify.passed === false) {
-        lines.push("核对未通过" + (verify.issues && verify.issues.length ? " · " + verify.issues[0] : ""));
+        lines.push("部分信息待核实" + (verify.issues && verify.issues.length ? " · " + verify.issues[0] : ""));
       }
     }
     if (!lines.length) return;
@@ -1410,6 +1407,10 @@
         if (view && view.row) view.row.dataset.messageId = data.message_id;
       }
       current.meta = { ...(current.meta || {}), ...data };
+      if (state.streaming && current.id && data.request_id && $("#sendButton")) {
+        $("#sendButton").disabled = false;
+        setText($("#sendLabel"), "取消");
+      }
       if (Number(data.attempt) > 1) {
         current.content = "";
         current.evidence = [];
@@ -1516,7 +1517,7 @@
       const label =
         data.removed_citations > 0
           ? "部分引用无法核实 · 已移除 " + data.removed_citations + " 条"
-          : (data.mode === "raw" ? "原始数据已返回" : (data.passed ? "核对通过" : "核对未通过"));
+          : (data.passed ? "引用检查完成" : "部分信息待核实");
       if (view) setRowStatus(view, "running", label);
       return;
     }
@@ -1527,7 +1528,8 @@
     }
     if (eventName === "done") {
       current.status = data.status || "done";
-      if (typeof data.answer === "string" && data.answer) current.content = data.answer;
+      if (isFailureStatus(current.status)) current.content = "";
+      else if (typeof data.answer === "string") current.content = data.answer;
       stopResearchTimer();
       if (view) {
         renderAnswer(view.textNode, current.content, current.evidence, current.meta);
@@ -1537,7 +1539,7 @@
       finishRunProgress(current, current.status);
       if (view) setRowStatus(view, current.status, statusInfo(current.status, current.meta).label);
       setAgentStatus(
-        isFailureStatus(current.status)
+        current.status === "cancelled" ? "已取消" : isFailureStatus(current.status)
           ? "异常"
           : "完成 · " + statusInfo(current.status, current.meta).label
       );
@@ -1547,10 +1549,11 @@
       return;
     }
     if (eventName === "error") {
-      current.status = "error";
+      current.status = "failed";
+      current.content = "";
       stopResearchTimer();
-      finishRunProgress(current, "error");
-      if (view) setRowStatus(view, "error");
+      finishRunProgress(current, "failed");
+      if (view) setRowStatus(view, "failed");
       current.meta = {
         ...(current.meta || {}),
         error: data || { code: "EXECUTION_ERROR" },
@@ -1757,13 +1760,15 @@
         try {
           await resume();
         } catch (resumeError) {
-          current.status = "error";
+          current.status = "failed";
+          current.content = "";
         }
       } else {
-        current.status = "error";
+        current.status = "failed";
+        current.content = "";
       }
-      if (current.status === "error") {
-        finishRunProgress(current, "error");
+      if (current.status === "failed") {
+        finishRunProgress(current, "failed");
         renderFailure(current.view, current);
         setAgentStatus("异常");
       }
@@ -1980,9 +1985,9 @@
         await resume();
       }
       if (state.currentAssistant && state.currentAssistant.status === "running") {
-        state.currentAssistant.status = "error";
-        finishRunProgress(state.currentAssistant, "error");
-        setRowStatus(view, "error");
+        state.currentAssistant.status = "failed";
+        finishRunProgress(state.currentAssistant, "failed");
+        setRowStatus(view, "failed");
         renderFailure(view, state.currentAssistant);
         setAgentStatus("异常");
       }
@@ -1996,9 +2001,9 @@
         }
       }
       if (!recovered) {
-        state.currentAssistant.status = "error";
-        finishRunProgress(state.currentAssistant, "error");
-        setRowStatus(view, "error");
+        state.currentAssistant.status = "failed";
+        finishRunProgress(state.currentAssistant, "failed");
+        setRowStatus(view, "failed");
         renderFailure(view, state.currentAssistant);
         setAgentStatus("异常");
       }
@@ -2099,6 +2104,20 @@
     if (form) {
       form.addEventListener("submit", (event) => {
         event.preventDefault();
+        if (state.streaming) {
+          const current = state.currentAssistant;
+          if (!current?.id || !current.meta?.request_id) return;
+          const button = $("#sendButton");
+          button.disabled = true;
+          api("/api/v1/messages/" + encodeURIComponent(current.id) + "/cancel?request_id=" +
+            encodeURIComponent(current.meta.request_id), { method: "POST" }).catch((error) => {
+              if (state.currentAssistant === current && state.streaming) {
+                button.disabled = false;
+                showError(error.message);
+              }
+            });
+          return;
+        }
         if (input) sendQuestion(input.value);
       });
     }

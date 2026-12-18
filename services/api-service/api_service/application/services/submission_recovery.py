@@ -116,7 +116,7 @@ def recover_submission(
         run_status=run.status if run is not None else None,
     ):
         return False
-    if run is not None and run.status in {"done", "degraded", "failed", "error", "cancelled"}:
+    if run is not None and run.status in {"done", "failed", "error", "cancelled"}:
         from api_service.application.services.result_reconciliation import reconcile_message
 
         reconcile_message(tenant_id, user_id, message_id, client=agent)

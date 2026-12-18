@@ -35,7 +35,7 @@ def group_history(
             continue
         if role != "assistant":
             continue
-        if str(row.get("status") or "") not in {"done", "degraded"} or not content.strip():
+        if str(row.get("status") or "") != "done" or not content.strip():
             pending = ""
             pending_id = ""
             pending_request_id = ""

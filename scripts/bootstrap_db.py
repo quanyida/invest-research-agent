@@ -64,11 +64,13 @@ def _service_urls():
     刻意不回落到 DATABASE_URL：那是单库阶段的遗留变量，一旦回落到同一个库，
     两套 Engine 会悄悄指向同一个数据库，拆库就形同虚设。
     """
-    from _env import agent_settings, api_settings
+    from packages.env import load_dotenv
+
+    load_dotenv(ROOT / '.env')
 
     return (
-        make_url(api_settings().api_database_url or DEFAULT_API_URL),
-        make_url(agent_settings().agent_database_url or DEFAULT_AGENT_URL),
+        make_url(os.getenv('API_DATABASE_URL') or DEFAULT_API_URL),
+        make_url(os.getenv('AGENT_DATABASE_URL') or DEFAULT_AGENT_URL),
     )
 
 def _services() -> list[ServiceDB]:

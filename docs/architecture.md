@@ -106,7 +106,7 @@ Chat 与 Research 共用一条执行流（`agent_service/worker/runner.py`）：
 - delta 进入内存缓冲，按字符阈值或最大时间间隔合并落一条 delta。
 - 关键事件（plan/tool_start/tool_end/evidence/verify/usage/done/error）到来前先 flush delta，并可与关键事件同事务写入。
 - `delta_reset` 在重试（attempt>1）首次写事件时落一条，避免两次文本拼接。
-- 结束时 `flush_delta(force=True)`；异常/取消路径先落半截正文再写 error/done。
+- 定稿经 Guard 局部修复后写入结果。修复时用 delta_reset 和 delta 同步正文，done.answer 为准。异常残稿不进入成功历史。用户取消时在 Agent 库内撤销租约并写入 delta_reset 和 cancelled 终态事件。
 - Worker 通过 heartbeat 续租 + fencing 防止旧 Worker 污染新持有者（`test_worker_heartbeat_fence.py`）。
 
 解耦不重写以上语义，只把它归入 Agent Service，并把「写 API 表」改为「写 Agent DB + 由 API 回拉」。
@@ -144,7 +144,7 @@ SSE 追尾路径：
 
 ![记忆写入链路：两条执行路径到 memory_extract](assets/memory-write-path.png)
 
-普通 Agent Runtime 的 `MemoryServiceMiddleware.on_reply` 和 Fast Path Dispatcher 的 `_write_memory_turn()` 最终都走
+普通聊天和深研在结果持久化成功后通过 `MemoryServiceMiddleware.write_turn` 调用
 `_write_turn()` → `HTTP POST /turns`。记忆服务不再写任何会话索引，只用 `request_id` 建一个幂等键就投递
 `memory_extract` 作业；原文由作业运行时按 `request_id` 回 API 读，抽取看到的是完整原文而不是截断副本。
 

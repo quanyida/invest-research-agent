@@ -25,7 +25,7 @@ def _rows() -> list[dict]:
         {
             "role": "assistant",
             "content": "A3",
-            "status": "degraded",
+            "status": "done",
             "meta": {"turn": 3},
         },
     ]

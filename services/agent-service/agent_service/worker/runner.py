@@ -408,7 +408,7 @@ class RunWorker:
                     "run %s already finalized; ignoring late error", ticket.run_id
                 )
                 return
-            logger.exception("run %s failed", ticket.run_id)
+            logger.error("run %s failed (%s)", ticket.run_id, type(exc).__name__)
             error = {
                 "code": type(exc).__name__,
                 "message": "回答生成失败，可在原位置重试。",
@@ -416,13 +416,12 @@ class RunWorker:
             # 所有权校验在 append_event 里：被接管后第一条写入就被拒绝，
             # 后面的失败标记全部跳过，不会覆盖新持有者的状态。
             try:
-                # 已经生成的半截正文先落库，再报错，用户至少能看到停在哪。
                 await flush_delta(force=True)
                 await write_event("error", error)
                 await write_event(
                     "done",
                     {
-                        "status": "error",
+                        "status": "failed",
                         "message_id": str(ticket.message_id),
                         "conversation_id": str(ticket.conversation_id),
                         "request_id": str(ticket.request_id),
@@ -441,7 +440,7 @@ class RunWorker:
                 )
                 await asyncio.to_thread(
                     finish, ticket.run_id, "failed",
-                    error_code=type(exc).__name__, error_message=str(exc),
+                    error_code=type(exc).__name__, error_message=error["message"],
                     worker_id=ticket.worker_id, attempt=ticket.attempt,
                 )
             except RunFenced:
@@ -468,7 +467,7 @@ class RunWorker:
                 await write_event(
                     "done",
                     {
-                        "status": "error",
+                        "status": "failed",
                         "message_id": str(ticket.message_id),
                         "conversation_id": str(ticket.conversation_id),
                         "request_id": str(ticket.request_id),

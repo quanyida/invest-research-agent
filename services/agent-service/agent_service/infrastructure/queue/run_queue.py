@@ -9,6 +9,7 @@ from typing import Any, Sequence
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from agent_service.core.config import get_settings
 from agent_service.infrastructure.events.persist import RunFenced
 
 from agent_service.infrastructure.database.session import agent_session_scope as session_scope, agent_tenant_scope as tenant_scope
@@ -663,6 +664,34 @@ def run_state(
             {"id": str(run_id), "tenant_id": str(tenant_id), "user_id": str(user_id)},
         ).fetchone()
     return str(row[0]) if row is not None else None
+
+def cancel_run(tenant_id: uuid.UUID, user_id: uuid.UUID, message_id: uuid.UUID, request_id: uuid.UUID) -> bool:
+    """Fence the worker and publish cancellation in the same Agent DB transaction."""
+    with tenant_scope(tenant_id, user_id) as db:
+        row = db.execute(
+            text(
+                "update chat_runs set status = 'cancelled', finished_at = now(),"
+                " lease_until = null, worker_id = null, error_code = 'USER_CANCELLED',"
+                " error_message = '用户已取消任务'"
+                " where tenant_id = :tenant and user_id = :user and message_id = :message"
+                " and request_id = :request and status in ('queued', 'running') returning *"
+            ),
+            {"tenant": tenant_id, "user": user_id, "message": message_id, "request": request_id},
+        ).mappings().first()
+        if row is None:
+            return False
+        append_events_in_session(db, _ticket(row), [
+            ("delta_reset", {"reason": "cancelled"}),
+            ("done", {"status": "cancelled", "message_id": str(message_id),
+                      "request_id": str(request_id), "run_finalized": True, "answer": ""}),
+        ], fenced=False)
+        settings = get_settings()
+        hours = (settings.event_retention_chat_hours if row["run_type"] == "chat"
+                 else settings.event_retention_research_hours)
+        db.execute(text("update session_events set expires_at = now() + (:hours * interval '1 hour')"
+                        " where run_id = :run and expires_at is null"), {"run": row["id"], "hours": hours})
+        return True
+
 
 def run_for_message(
     tenant_id: uuid.UUID,

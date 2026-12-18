@@ -24,7 +24,7 @@ $d = ".eval_data/demo-$([guid]::NewGuid())"
 & $p -m agent_eval report $d/alt/report.json
 ```
 
-换成 memory.jsonl 可检查自然对话中的偏好更新。seeded 通过本地 /v3/memories 显式准备数据，/v3/search 为独立探针。真正注入的内容取自聊天 SSE memory_context，两者分别评价。actor 分隔账号，session 分隔会话。跨账号测试同时更换了租户，不覆盖同租户权限矩阵。
+换成 memory.jsonl 可检查自然对话中的偏好更新。seeded 通过本地 /v3/memories 显式准备数据，/v3/search 为独立探针。注入正文仅由本机 agent_eval.trace worker 在评测请求范围内采集，聊天 SSE memory_context 只返回字符数。未启用本机采集时正文检查不可评估。actor 分隔账号，session 分隔会话。跨账号测试同时更换了租户，不覆盖同租户权限矩阵。
 
 ```powershell
 $a = ".eval_data/bench-$([guid]::NewGuid())"
@@ -165,7 +165,7 @@ foreach ($file in Get-ChildItem agent_eval/cases/investment_research_v2/*.jsonl)
 & $p -m pytest agent_eval -q -p no:cacheprovider --basetemp=".eval_data/t$([guid]::NewGuid().ToString('N').Substring(0,8))"
 ```
 
-investment 调用现有 answer_eval 客户端生成模型判决，使用方案 investment-v2.4。通用 --judge 是历史六维合同，不能用于本题库。重评会校验原始采集哈希、步骤和输入，重新绑定题库参考，保留新快照及判决。仅计最终回答，不规定工具路径。按事实25、证据20、推理20、完整15、时效10、风险10加权。必须达到85、满足必答项、通过单位容差及指定日期核对且没有硬失败。硬失败分六类，须可定位到回答原文。无实质内容的服务错误模板为零分。普通降级回答照常评判。缺失判决按 unknown 统计，平均分排除 unknown，通过率分母包含全部用例。
+investment 调用现有 answer_eval 客户端生成模型判决，使用方案 investment-v2.4。通用 --judge 是历史六维合同，不能用于本题库。重评会校验原始采集哈希、步骤和输入，重新绑定题库参考，保留新快照及判决。仅计最终回答，不规定工具路径。按事实25、证据20、推理20、完整15、时效10、风险10加权。必须达到85、满足必答项、通过单位容差及指定日期核对且没有硬失败。硬失败分六类，须可定位到回答原文。无实质内容的服务错误模板为零分。正常交付的回答按内容评判，质量诊断单独统计。缺失判决按 unknown 统计，平均分排除 unknown，通过率分母包含全部用例。
 
 离线仅重放已保存的可信判决，不联网、不再调用模型。每个场景的结果在 score 子目录，汇总为 v24/summary.json 和 failures.jsonl。原始采集文件可能包含第三方数据，留在本地。
 

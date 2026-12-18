@@ -42,6 +42,18 @@ def instrument_worker():
     import httpx
     from agent_service.worker import runner
     from agent_service.skills import http
+    from agent_service.agents.profile_context import UserProfileMiddleware
+
+    # Only the opted-in local fixture needs text for memory.context.text.
+    reply = UserProfileMiddleware.on_reply
+
+    async def capture_injection(self, *args, **kwargs):
+        async for item in reply(self, *args, **kwargs):
+            yield item
+        emit(current.get(), "injection", dict(text=self.last_injected_text,
+             chars=self.last_injected_chars, recall_chars=self.last_memory_chars, source="middleware"))
+
+    UserProfileMiddleware.on_reply = capture_injection
 
     call = http.request
 
@@ -69,8 +81,6 @@ def instrument_worker():
         token = current.set(folder)
         try:
             async for event, data in dispatch(run, *args):
-                if event == "memory_context":
-                    emit(folder, "injection", dict(data, source="middleware"))
                 yield event, data
         finally:
             current.reset(token)

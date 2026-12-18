@@ -5,12 +5,6 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from agent_service.agents.answer_format import (
-    LEGACY_SECTION_PATTERNS,
-    section_body,
-)
-
-
 ## 模型偶尔会把引用写成中文方括号〔E1-1〕，这里一并认。
 CITATION_OPEN = r"[\[（(〔]"
 CITATION_CLOSE = r"[\]）)〕]"
@@ -19,12 +13,12 @@ CITATION_BLOCK_RE = re.compile(
     rf"(?:\s*[，,、;；]?\s*{CITATION_OPEN}E\d+-\d+{CITATION_CLOSE})+"
 )
 CITATION_LIKE_RE = re.compile(
-    r"[\[〔]E[^\]\n〕]{0,240}[\]〕]"
+    r"[\[〔【]\s*E(?=[\d?-])[^\]\n〕】]{0,240}[\]〕】]"
     r"|[（(]\s*E\d+-\d+(?:\s*[，,、;；]?\s*E\d+-\d+)*\s*[）)]"
 )
-CITATION_ID_RE = re.compile(r"E(\d+)-(\d+)")
+CITATION_ID_RE = re.compile(r"(?:^|[\s，,、;；])E(\d+)-(\d+)(?=$|[\s，,、;；])")
 NUMBER_RE = re.compile(
-    r"(?<![\w.])([-−－]?\d+(?:\.\d+)?)\s*"
+    r"(?<![A-Za-z0-9_.])([-−－]?\d+(?:\.\d+)?)\s*"
     r"(%|％|亿元|万元|元|亿股|万股|倍|股|个百分点|个基点|bp|BP|个月|月份|月|年|天|周|页|名|大|条|项)?"
 )
 DATE_RE = re.compile(
@@ -39,7 +33,7 @@ DIAGNOSTIC_RE = re.compile(r"(?m)^(?:边界|待确认)：\s*(?:事实校验未�
 BASE_INDEX_RE = re.compile(r"上年(?:同月|同期)?\s*=\s*100")
 CODE_RE = re.compile(r"(?<!\d)[0368]\d{5}(?!\d)")
 PAGE_RE = re.compile(r"第\s*\d+\s*[页条项名大]|前\s*\d+\s*[大名人]")
-RANK_RANGE_RE = re.compile(r"(?:第|前)\s*\d+\s*(?:至|-|~|—)\s*\d+\s*[名大]")
+RANK_RANGE_RE = re.compile(r"(?:第|前)\s*\d+\s*(?:至|-|~|—)\s*第?\s*\d+\s*[名大]")
 MONTH_RE = re.compile(r"(?<!\d)\d{1,2}\s*月份?(?!\d)")
 QUARTER_RE = re.compile(r"(?<![A-Za-z0-9])[QqHh][1-4](?![0-9])")
 LIST_RE = re.compile(r"(?m)^\s*(?:\d{1,2}\s*[.、)）]|[（(]\d{1,2}[）)])\s*")
@@ -73,6 +67,7 @@ class VerifyResult:
     removed_citations: int = 0
     removed_citation_ids: list[str] = field(default_factory=list)
     normalized_citations: int = 0
+    conflicts: int = 0
 
 
 def _unit(value: Any) -> str:
@@ -134,7 +129,8 @@ DIRECTION_UP_RE = re.compile(r"(增长|上升|增加|提高|扩大|高|多于|�
 
 def _numeric_fact_value(fact: dict[str, Any]) -> Decimal | None:
     try:
-        return Decimal(str(fact.get("value")))
+        value = Decimal(str(fact.get("value")))
+        return value if value.is_finite() else None
     except (InvalidOperation, TypeError, ValueError):
         return None
 
@@ -152,123 +148,16 @@ def _adjust_direction(value: Decimal, before: str, raw: str, answer_unit: str) -
     return value
 
 
-def _traceable(value: Decimal, answer_unit: str, cited_facts: list[dict[str, Any]]) -> bool:
-    for fact in cited_facts:
-        fact_value = _numeric_fact_value(fact)
-        if fact_value is None:
-            continue
-        ok, _ = _close(value, fact_value, _unit(fact.get("unit")), answer_unit)
-        if ok:
-            return True
-    return False
-
-def _matching_facts(value: Decimal, answer_unit: str, facts: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    matches: list[dict[str, Any]] = []
-    for fact in facts:
-        if _unit(fact.get("unit")) == "text":
-            continue
-        fact_value = _numeric_fact_value(fact)
-        if fact_value is None:
-            continue
-        ok, _ = _close(value, fact_value, _unit(fact.get("unit")), answer_unit)
-        if ok:
-            matches.append(fact)
-    return matches
-
-def repair_citations(answer: str, evidences: list[dict[str, Any]]) -> tuple[str, int]:
-    facts = _facts_by_id(evidences)
-    all_facts = list(facts.values())
-    cited_ids = [citation[1:-1] for citation in CITATION_RE.findall(answer)]
-    cited_facts = [facts[fact_id] for fact_id in cited_ids if fact_id in facts]
-    masked = _mask(answer)
-    replacements: list[tuple[int, int, str]] = []
-    for match in NUMBER_RE.finditer(masked):
-        raw_number = match.group(1).replace("−", "-").replace("－", "-")
-        answer_unit = _unit(match.group(2))
-        if answer_unit in TIME_UNITS:
-            continue
-        before = answer[max(0, match.start() - 16) : match.start()]
-        try:
-            answer_value = _adjust_direction(Decimal(raw_number), before, raw_number, answer_unit)
-        except InvalidOperation:
-            continue
-        after = answer[match.end() : match.end() + 80]
-        block_match = CITATION_BLOCK_RE.match(after)
-        if block_match:
-            block = block_match.group(0)
-            block_ids = [citation[1:-1] for citation in CITATION_RE.findall(block)]
-            if any(
-                fact_id in facts
-                and _numeric_fact_value(facts[fact_id]) is not None
-                and _close(
-                    answer_value,
-                    _numeric_fact_value(facts[fact_id]),
-                    _unit(facts[fact_id].get("unit")),
-                    answer_unit,
-                )[0]
-                for fact_id in block_ids
-            ):
-                continue
-            sign_fixed = False
-            for fact_id in block_ids:
-                fact = facts.get(fact_id)
-                if fact is None:
-                    continue
-                fact_value = _numeric_fact_value(fact)
-                if fact_value is None or _unit(fact.get("unit")) == "text":
-                    continue
-                if answer_value * fact_value < 0 and _close(
-                    abs(answer_value), abs(fact_value), _unit(fact.get("unit")), answer_unit
-                )[0]:
-                    signed = raw_number if fact_value > 0 else "-" + raw_number.lstrip("-")
-                    replacements.append((match.start(1), match.end(1), signed))
-                    sign_fixed = True
-                    break
-            if sign_fixed:
-                continue
-            candidates = _matching_facts(answer_value, answer_unit, all_facts)
-            if len(candidates) == 1:
-                first = CITATION_RE.search(block)
-                start = match.end() + block_match.start() + first.start()
-                end = match.end() + block_match.start() + first.end()
-                replacements.append((start, end, f"[{candidates[0]['fact_id']}]"))
-            continue
-        if _traceable(answer_value, answer_unit, cited_facts):
-            continue
-        candidates = _matching_facts(answer_value, answer_unit, all_facts)
-        if len(candidates) == 1:
-            replacements.append((match.end(), match.end(), f" [{candidates[0]['fact_id']}]"))
-    if not replacements:
-        return answer, 0
-    repaired = answer
-    for start, end, replacement in sorted(replacements, key=lambda item: (item[0], item[1]), reverse=True):
-        repaired = repaired[:start] + replacement + repaired[end:]
-    return repaired, len(replacements)
-
-
 def strip_citations(text: str) -> str:
     """Remove citation tokens from historical text before it enters the model context."""
     return CITATION_LIKE_RE.sub("", str(text or ""))
-
-
-
-def citation_only_issues(result: VerifyResult) -> bool:
-    """True when the only problem is that invalid citations were removed."""
-    return bool(result.removed_citations) and all(
-        issue.startswith("已移除 ") for issue in result.issues
-    )
 
 
 def verify_raw_answer(
     answer: str,
     evidences: list[dict[str, Any]],
 ) -> tuple[str, VerifyResult]:
-    """Validate evidence-level citations in raw mode.
-
-    Raw mode has no fact ids, so only the evidence ids ``E{turn}-{seq}`` are
-    checked. Invalid citations are removed from the body instead of failing the
-    whole answer; the caller must treat ``removed_citations > 0`` as degraded.
-    """
+    """Normalize citation syntax without inferring factual support."""
     evidence_ids = {
         str(item.get("id"))
         for item in evidences or []
@@ -289,7 +178,7 @@ def verify_raw_answer(
         ids = [f"E{number}-{index}" for number, index in CITATION_ID_RE.findall(inner)]
         if not ids:
             removed_count += 1
-            label = inner[:60] or token
+            label = "invalid_format"
             removed_ids.append(label)
             unverified.append({"fact_id": label, "reason": "引用格式无效，已移除"})
             pieces.append(answer[last : match.start()])
@@ -346,13 +235,6 @@ def verify_answer(answer: str, evidences: list[dict[str, Any]]) -> VerifyResult:
     unverified: list[dict[str, str]] = []
     cited: list[str] = []
 
-
-    conclusion = section_body(text, 0)
-    if conclusion is None:
-        conclusion = section_body(text, 0, LEGACY_SECTION_PATTERNS)
-    if conclusion is not None and not CITATION_RE.search(conclusion):
-        issues.append("结论段没有 fact 级引用")
-
     for citation in CITATION_RE.findall(text):
         fact_id = citation[1:-1]
         if fact_id not in cited:
@@ -361,7 +243,7 @@ def verify_answer(answer: str, evidences: list[dict[str, Any]]) -> VerifyResult:
             issues.append(f"引用了不存在的 {citation}")
             unverified.append({"fact_id": fact_id, "reason": "引用不存在"})
 
-    cited_facts = [facts[fact_id] for fact_id in cited if fact_id in facts]
+    conflicts = 0
     masked = _mask(text)
     number_count = 0
     for match in NUMBER_RE.finditer(masked):
@@ -375,15 +257,16 @@ def verify_answer(answer: str, evidences: list[dict[str, Any]]) -> VerifyResult:
         if block_match:
             citation_match = CITATION_RE.search(block_match.group(0))
         else:
-            citation_match = CITATION_RE.search(after[:18])
+            # A trailing citation group can cover several values in one clause.
+            clause = re.split(r"[。；;\n]", after, maxsplit=1)[0]
+            block_match = CITATION_BLOCK_RE.search(clause)
+            citation_match = CITATION_RE.search(block_match.group()) if block_match else None
         before = text[max(0, match.start() - 16) : match.start()]
         try:
             answer_value = _adjust_direction(Decimal(raw_number), before, raw_number, answer_unit)
         except InvalidOperation:
             continue
         if not citation_match:
-            if _traceable(answer_value, answer_unit, cited_facts):
-                continue
             reason = f"数字 {raw_number}{answer_unit} 后面没有 fact 引用"
             issues.append(reason)
             unverified.append({"fact_id": "", "reason": reason})
@@ -426,6 +309,8 @@ def verify_answer(answer: str, evidences: list[dict[str, Any]]) -> VerifyResult:
             continue
         ok, expected = _close(answer_value, fact_value, fact_unit, answer_unit)
         if not ok:
+            if expected is not None and block_match.start() == 0 and len(candidates) == 1:
+                conflicts += 1
             expected_text = f"{expected}" if expected is not None else f"{fact_value}{fact_unit}"
             reason = f"数字 {raw_number}{answer_unit} 与 {citation_match.group(0)} 的 {expected_text} 不一致"
             issues.append(reason)
@@ -440,4 +325,5 @@ def verify_answer(answer: str, evidences: list[dict[str, Any]]) -> VerifyResult:
         unverified=unverified,
         cited_fact_ids=cited,
         number_count=number_count,
+        conflicts=conflicts,
     )

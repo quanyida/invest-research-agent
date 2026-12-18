@@ -47,14 +47,14 @@ def test_raw_removes_unknown_fullwidth_citation():
     assert not result.passed
 
 
-def test_guard_marks_degraded_for_unknown_fullwidth_citation():
+def test_guard_marks_unverified_for_unknown_fullwidth_citation():
     answer = _sections("公司毛利率为 30%（E2-1）。", "这条判断来自不存在的证据（E2-9）。")
 
     guarded = guard_answer(answer, [{"id": "E2-1", "facts": []}], verify_numbers=False)
 
     assert "E2-9" not in guarded.answer
     assert "[E2-1]" in guarded.answer
-    assert guarded.degraded
+    assert guarded.answer_quality == "unverified"
     assert not guarded.verify.passed
 
 

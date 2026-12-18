@@ -54,7 +54,6 @@ class ContextProbeMiddleware(MiddlewareBase):
                 "recent_questions_present": sum(
                     1 for item in self.recent_questions if item in joined
                 ),
-                "prompt_head": joined[:160],
             }
         self.model_calls += 1
         return await next_handler()

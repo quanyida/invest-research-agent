@@ -33,7 +33,7 @@ def json_safe(value: Any) -> Any:
 
 def run_terminal_status(status: str) -> str:
     """Map a message status to the chat_runs terminal status."""
-    return "done" if status in {"done", "degraded"} else "failed"
+    return status if status in {"done", "cancelled"} else "failed"
 
 def _as_datetime(value: Any) -> datetime | None:
     if isinstance(value, datetime):
@@ -293,7 +293,7 @@ def persist_turn(
                         "user_id": str(user_id),
                         "conversation_id": str(conversation_id),
                         "message_id": str(message_id),
-                        "status": status,
+                        "status": run_terminal_status(status),
                         "answer": answer,
                         "usage": json.dumps(usage_payload, ensure_ascii=False),
                         "meta": json.dumps(json_safe(meta or {}), ensure_ascii=False),

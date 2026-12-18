@@ -42,7 +42,7 @@ def test_screen(key, answer, result):
 
 
 def test_partial_run():
-    assert screen(cases["B01"], dict(question=cases["B01"]["question"], status="degraded")) == "unavailable"
+    assert screen(cases["B01"], dict(question=cases["B01"]["question"], status="failed")) == "unavailable"
     assert screen(cases["B02"], None) == "missing"
 
 
@@ -69,7 +69,7 @@ def test_followup(monkeypatch, failed):
         return httpx.Response(200, stream=Events())
 
     def snapshot(conn, row):
-        row.update(status="degraded" if failed else "done", answer="180683百万美元", turn=len(calls))
+        row.update(status="failed" if failed else "done", answer="180683百万美元", turn=len(calls))
         return True
 
     factory = httpx.AsyncClient

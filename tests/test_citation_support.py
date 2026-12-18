@@ -242,7 +242,7 @@ def _message(**overrides):
         "id": uuid4(),
         "role": "assistant",
         "content": "营收 1 亿元 [E1-1]。",
-        "status": "degraded",
+        "status": "done",
         "created_at": now,
         "meta": {"turn": 1, "verify": {"passed": False, "removed_citations": 1}},
     }

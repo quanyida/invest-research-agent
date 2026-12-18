@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from agent_service.agents.answer_format import answer_is_complete, has_all_sections, section_body
-from agent_service.agents.answer_guard import extract_answer
+from agent_service.agents.answer_guard import guard_answer
 from agent_service.agents.verify import verify_answer, verify_raw_answer
 
 FACTS = [
@@ -67,10 +67,10 @@ def test_markdown_heads_do_not_leak_markers_into_body(heads):
 
 
 @pytest.mark.parametrize('head', [head[0] for head in CONSISTENT_FORMS])
-def test_extract_answer_trims_leading_chatter_for_markdown_heads(head):
+def test_extract_answer_preserves_preface_for_markdown_heads(head):
     raw = f'我先核对一下数据。\n{head}\n销售毛利率为 25.31% [E1-1]。'
-    extracted = extract_answer(raw)
-    assert '核对' not in extracted
+    extracted = guard_answer(raw, EVIDENCES).answer
+    assert extracted == raw
     assert '销售毛利率为 25.31%' in extracted
 
 
@@ -114,8 +114,9 @@ def test_answer_without_sections_still_rejects_unknown_citation():
     assert any("E1-99" in issue for issue in result.issues)
 
 
-def test_short_answer_without_sections_is_incomplete():
-    assert not answer_is_complete("太短了")
+def test_short_answer_without_sections_is_complete():
+    assert answer_is_complete("太短了")
+    assert not answer_is_complete("  ")
 
 
 def test_raw_mode_without_sections_still_requires_a_citation():

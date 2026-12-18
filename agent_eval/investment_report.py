@@ -34,8 +34,8 @@ def summarize(full, final):
         cases.extend(group)
         last = {r["case"]: r for r in rows}
         scenes[scene] = dict(total=len(group), score=report["score"], passed=report["passed"],
-                             unknown=report["unknown"], degraded=sum(
-                                 r["status"] == "degraded" for r in last.values()))
+                             unknown=report["unknown"], answer_quality=Counter(
+                                 r.get("answer_quality") or "unknown" for r in last.values()))
         for case in group:
             check, = case["steps"][-1]["checks"]
             checks.append(check)

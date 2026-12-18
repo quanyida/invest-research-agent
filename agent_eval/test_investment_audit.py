@@ -19,7 +19,7 @@ def test_review_coverage_and_labels():
 
 
 def test_signals_distinguish_absence_and_rate_limit():
-    obs = dict(status="degraded", research={}, answer="NO_EVIDENCE")
+    obs = dict(status="done", answer_quality="partial", research={}, answer="NO_EVIDENCE")
     assert signals(obs, "2025-03-31")["tools"] is None
     s = signals(dict(obs, usage={"tool_calls": 0}), "2025-03-31")
     assert s["tools"] == s["limited"] == 0
@@ -30,7 +30,7 @@ def test_signals_distinguish_absence_and_rate_limit():
         dict(seq=3, source_published_at="2025-04-02"),
         dict(seq=4, source_published_at=None, raw_excerpt="call failed, status: 429, response: {}"),
     ]
-    assert signals(obs, "2025-03-31") == dict(tools=1, limited=1, records=4, late=[2], degraded=True)
+    assert signals(obs, "2025-03-31") == dict(tools=1, limited=1, records=4, late=[2], answer_quality="partial")
 
 
 def test_multi_line_does_not_change_legacy_contract_or_remove_veto():

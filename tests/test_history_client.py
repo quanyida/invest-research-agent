@@ -128,7 +128,7 @@ def test_load_history_turns_groups_rows_into_turns(monkeypatch):
         {
             'role': 'assistant',
             'content': 'A2',
-            'status': 'degraded',
+            'status': 'done',
             'meta': {'turn': 2},
         },
     ]

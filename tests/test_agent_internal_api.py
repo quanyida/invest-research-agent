@@ -166,6 +166,7 @@ def test_create_run_enqueues_with_stable_ids(monkeypatch):
         ("user_retry", None),
         ("regenerate", None),
         ("regenerate", "failed"),
+        ("user_retry", "degraded"),
     ],
 )
 def test_create_run_rejects_disallowed_transitions(
@@ -199,10 +200,9 @@ def test_create_run_rejects_disallowed_transitions(
     [
         ("user_retry", "failed"),
         ("user_retry", "done"),   # run 成功但结果未回填的孤儿态，允许重试重建
-        ("user_retry", "degraded"),
+        ("regenerate", "done"),
         ("user_retry", "error"),
         ("user_retry", "cancelled"),
-        ("regenerate", "done"),
     ],
 )
 def test_create_run_allows_only_matching_terminal_transitions(
@@ -321,3 +321,16 @@ def test_watch_run_emits_detach_marker(monkeypatch):
     assert "event: run_detached" in chunks[1]
     assert '"last_seq":0' in chunks[1]
     assert f"/api/v1/messages/{MESSAGE}/events" in chunks[1]
+
+def test_cancel_scopes_attempt_and_rejects_stale_request(monkeypatch):
+    calls = []
+    def cancel(*args):
+        calls.append(args)
+        return len(calls) == 1
+
+    monkeypatch.setattr(internal_api.run_queue, "cancel_run", cancel)
+    assert internal_api.cancel_run(MESSAGE, REQUEST, _Req(_headers())) == {"status": "cancelled"}
+    assert calls == [(TENANT, USER, MESSAGE, REQUEST)]
+    with pytest.raises(HTTPException) as raised:
+        internal_api.cancel_run(MESSAGE, REQUEST, _Req(_headers()))
+    assert raised.value.status_code == 409

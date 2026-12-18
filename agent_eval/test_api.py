@@ -65,9 +65,9 @@ class Connection:
 
 def test_snapshot_keeps_result_status_and_scope():
     row = sample()
-    conn = Connection(dict(row, run_status="done", status="degraded"))
+    conn = Connection(dict(row, run_status="done", status="done", answer_quality="partial"))
     assert live.snapshot(conn, row)
-    assert row["status"] == "degraded"
+    assert row["status"] == "done" and row["answer_quality"] == "partial"
     scope = (row["tenant_id"], row["user_id"])
     assert conn.calls[0][1] == scope
     for sql, params in conn.calls[1:]:

@@ -135,7 +135,7 @@ def test_history_returns_completed_messages_with_turn_and_excludes_current(monke
     sql, params = fake.calls[0]
     lowered = sql.lower()
     assert "from messages" in lowered
-    assert "status in ('done', 'degraded')" in lowered
+    assert "status = 'done'" in lowered
     assert "request_id <> :exclude_request_id" in lowered
     assert "order by created_at" in lowered
     assert params["exclude_request_id"] == REQUEST

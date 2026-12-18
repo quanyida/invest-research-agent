@@ -26,7 +26,7 @@ def signals(obs, cutoff):
     return dict(tools=(obs.get("usage") or {}).get("tool_calls"),
                 records=len(evidence),
                 limited=sum("call failed, status: 429" in str(e.get("raw_excerpt")) for e in evidence),
-                late=late, degraded=obs["status"] == "degraded")
+                late=late, answer_quality=obs.get("answer_quality") or "unknown")
 
 
 def notes_for(ids, path=NOTES):
@@ -95,7 +95,7 @@ def audit(root, out, diagnose=False):
                    limited_cases=sum(bool(r["limited"]) for r in records),
                    limited_records=sum(r["limited"] for r in records),
                    late_cases=[r["id"] for r in records if r["late"]],
-                   degraded=sum(r["degraded"] for r in records))
+                   answer_quality=Counter(r["answer_quality"] for r in records))
     save(out / "audit.jsonl", *records)
     save(out / "summary.json", summary)
     lines = ["# REQ-EVAL-015 · 逐题复核", "",
