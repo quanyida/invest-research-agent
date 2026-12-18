@@ -80,7 +80,12 @@ async def _tail_run(
                             return
                     continue
                 await asyncio.sleep(0.1)
-            yield format_sse("done", {"status": state, "run_id": str(run_id)})
+            data = {"status": state, "run_id": str(run_id), "run_finalized": True}
+            if state == "done":
+                result = await asyncio.to_thread(run_queue.load_result, tenant_id, user_id, run_id)
+                if result and result.get("answer"):
+                    data["answer"] = result["answer"]
+            yield format_sse("done", data)
             return
 
         now = time.monotonic()
@@ -109,6 +114,7 @@ async def _replay_run(
         {
             "run_id": str(run_id),
             "run_type": run_type,
+            "request_id": str(run.get("request_id") or ""),
             "message_id": str(run["message_id"]),
             "conversation_id": str(run["conversation_id"]),
         },

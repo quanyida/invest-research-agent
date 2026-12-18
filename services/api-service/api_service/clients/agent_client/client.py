@@ -152,6 +152,14 @@ class AgentClient:
             raise
         return RunResult.model_validate(response.json())
 
+    def cancel_run(self, tenant_id: uuid.UUID, user_id: uuid.UUID,
+                   message_id: uuid.UUID, request_id: uuid.UUID) -> None:
+        self._request(
+            "POST", f"/internal/v1/runs/by-message/{message_id}/cancel",
+            headers=self._scope_headers(tenant_id, user_id),
+            params={"request_id": str(request_id)},
+        )
+
     def run_for_message(
         self,
         tenant_id: uuid.UUID,

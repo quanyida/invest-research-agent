@@ -93,18 +93,17 @@ def _assert_creation_allowed(payload: RunCreateRequest) -> None:
         or (
             payload.creation_reason == "user_retry"
             # run 成功但结果未回填时，message 会落成 failed/未知状态，而 latest run
-            # 仍是 done/degraded。此时必须允许重建，否则重试永远被拒（孤儿 run 死锁）。
+            # 仍是 done。此时必须允许重建，否则重试永远被拒（孤儿 run 死锁）。
             and latest_status in {
                 "failed",
                 "error",
                 "cancelled",
                 "done",
-                "degraded",
             }
         )
         or (
             payload.creation_reason == "regenerate"
-            and latest_status in {"done", "degraded"}
+            and latest_status == "done"
         )
     )
     if not allowed:
@@ -215,6 +214,14 @@ def list_evidence(request: Request, message_ids: str = Query(default="")) -> Evi
             ) from None
     rows = run_queue.read_evidence_for_messages(tenant_id, user_id, ids)
     return EvidenceList(items=[EvidenceRecord.model_validate(row) for row in rows])
+@router.post("/runs/by-message/{message_id}/cancel")
+def cancel_run(message_id: uuid.UUID, request_id: uuid.UUID, request: Request) -> dict[str, str]:
+    tenant_id, user_id = _scope(request)
+    if not run_queue.cancel_run(tenant_id, user_id, message_id, request_id):
+        raise HTTPException(status_code=409, detail={"code": "NOT_ACTIVE", "message": "任务已结束或已变更"})
+    return {"status": "cancelled"}
+
+
 @router.get("/runs/by-message/{message_id}", response_model=RunInfo)
 def get_run_for_message(message_id: uuid.UUID, request: Request) -> RunInfo:
     tenant_id, user_id = _scope(request)

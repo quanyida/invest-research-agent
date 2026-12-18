@@ -32,7 +32,7 @@ import psycopg
 from psycopg.types.json import Json, Jsonb
 from sqlalchemy.engine import make_url
 
-from _env import agent_settings, api_settings
+from packages.env import load_dotenv
 
 # ---------------------------------------------------------------------------
 # 表清单
@@ -275,8 +275,13 @@ def _copy_table(src, dst, table: str, wanted: Sequence[str], order: str, batch_s
     common = [col for col in wanted if col in src_cols]
     if not common:
         return 0
+    fields = list(common)
+    if table in {"messages", "run_results", "chat_runs"} and "status" in fields:
+        fields[fields.index("status")] = (
+            "case status when 'degraded' then 'done' when 'error' then 'failed' else status end"
+        )
     select_sql = (
-        "select " + ", ".join(common) + " from " + table + " order by " + order
+        "select " + ", ".join(fields) + " from " + table + " order by " + order
     )
     return _stream_insert(
         src,
@@ -295,7 +300,7 @@ def _derived_run_results_sql(chat_cols: set[str], has_meta: bool) -> str:
     return (
         "select r.id, r.tenant_id, r.user_id, r.conversation_id, r.message_id, "
         + run_type + ", "
-        "case when m.status in ('done', 'degraded') then m.status else r.status end, "
+        "r.status, "
         "coalesce(m.content, ''), '{}'::jsonb, " + meta + ", " + turn + ", "
         "null::uuid, r.error_code, r.error_message, "
         "coalesce(r.finished_at, now()), now()"
@@ -423,6 +428,7 @@ def _copy_agent(src, dst, batch_size: int, dry_run: bool) -> dict[str, int]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="把单库数据拆到 api_db / agent_db")
+    load_dotenv(ROOT / ".env")
     parser.add_argument(
         "--source-url",
         default=os.getenv("DATABASE_URL", ""),
@@ -434,8 +440,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     batch_size = max(1, int(args.batch_size))
 
     source_url = make_url(args.source_url)
-    api_target = Target("api", make_url(api_settings().api_database_url))
-    agent_target = Target("agent", make_url(agent_settings().agent_database_url))
+    api_target = Target("api", make_url(os.environ["API_DATABASE_URL"]))
+    agent_target = Target("agent", make_url(os.environ["AGENT_DATABASE_URL"]))
     if source_url.database in {None, "", "postgres"}:
         raise SystemExit("源库连接串无效：" + args.source_url)
 

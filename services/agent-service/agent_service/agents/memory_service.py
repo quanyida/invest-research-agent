@@ -194,7 +194,7 @@ class MemoryServiceMiddleware(MiddlewareBase):
                         await self._write_turn(user_id, query_text, answer)
                     except Exception as exc:  # noqa: BLE001 - 索引失败不该拖垮回答
                         logger.warning(
-                            "memory_service 轮次索引失败 user_id=%s: %s", user_id, exc,
+                            "memory_service 轮次索引失败 (%s)", type(exc).__name__,
                         )
             await self.aclose()
 

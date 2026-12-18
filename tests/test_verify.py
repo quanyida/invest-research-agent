@@ -1,8 +1,8 @@
 from agent_service.agents.verify import verify_answer
 
 
-from agent_service.agents.verify import repair_citations
-from agent_service.agents.context import degraded_answer
+import pytest
+from agent_service.agents.answer_guard import guard_answer
 
 FACTS = [
     {"fact_id": "E1-1", "entity": "宁德时代", "period": "2025-09-30", "metric": "销售毛利率", "value": "25.3098", "unit": "%"},
@@ -33,7 +33,7 @@ def test_conclusion_without_citation_fails():
     )
     result = verify_answer(answer, EVIDENCES)
     assert not result.passed
-    assert any("结论段" in issue for issue in result.issues)
+    assert any("没有 fact 引用" in issue for issue in result.issues)
 
 
 def test_fabricated_number_fails():
@@ -137,31 +137,31 @@ REPAIR_FACTS = [
 ]
 REPAIR_EVIDENCES = [{"facts": REPAIR_FACTS}]
 
-def test_misaligned_citation_is_repaired():
+def test_misaligned_citation_is_not_reassigned():
     answer = (
         "结论：销售净利率为 52.08% [E1-1]。\n"
         "关键数字：净利润 668.99 亿元 [E1-2]。\n"
         "正文：净利润同比增长 6.14% [E1-2]。\n"
         "边界：累计口径。"
     )
-    repaired, count = repair_citations(answer, REPAIR_EVIDENCES)
-    assert count == 1
-    assert "[E1-5]" in repaired
-    result = verify_answer(repaired, REPAIR_EVIDENCES)
-    assert result.passed, result.issues
+    guard = guard_answer(answer, REPAIR_EVIDENCES)
+    assert guard.answer == answer
+    assert not guard.repaired
+    assert guard.answer_quality == "unverified"
+    assert not guard.verify.passed
 
-def test_missing_citation_is_added_when_unique():
+def test_missing_citation_is_not_inferred_when_unique():
     answer = (
         "结论：销售净利率为 52.08% [E1-1]。\n"
         "关键数字：净利润同比增长 6.14%。\n"
         "正文：无。\n"
         "边界：累计口径。"
     )
-    repaired, count = repair_citations(answer, REPAIR_EVIDENCES)
-    assert count == 1
-    assert "6.14% [E1-5]" in repaired
-    result = verify_answer(repaired, REPAIR_EVIDENCES)
-    assert result.passed, result.issues
+    guard = guard_answer(answer, REPAIR_EVIDENCES)
+    assert guard.answer == answer
+    assert not guard.repaired
+    assert guard.answer_quality == "unverified"
+    assert not guard.verify.passed
 
 def test_ambiguous_number_is_not_auto_cited():
     facts = [
@@ -169,11 +169,11 @@ def test_ambiguous_number_is_not_auto_cited():
         {"fact_id": "E1-2", "entity": "B", "period": "2025-09-30", "metric": "同比", "value": "1.0", "unit": "%"},
     ]
     answer = "结论：同比为 1%。\n关键数字：无。\n正文：无。\n边界：无。"
-    repaired, count = repair_citations(answer, [{"facts": facts}])
-    assert count == 0
-    assert repaired == answer
-    result = verify_answer(repaired, [{"facts": facts}])
-    assert not result.passed
+    guard = guard_answer(answer, [{"facts": facts}])
+    assert guard.answer == answer
+    assert not guard.repaired
+    assert guard.answer_quality == "unverified"
+    assert not guard.verify.passed
 
 def test_numbered_list_marker_is_ignored():
     answer = (
@@ -198,8 +198,9 @@ def test_trailing_citation_block_is_not_misrewritten():
         "正文：无。\n"
         "边界：累计口径。"
     )
-    repaired, count = repair_citations(answer, [{"facts": facts}])
-    assert count == 0
+    guard = guard_answer(answer, [{"facts": facts}])
+    repaired = guard.answer
+    assert not guard.repaired
     assert repaired == answer
     result = verify_answer(repaired, [{"facts": facts}])
     assert result.passed, result.issues
@@ -218,7 +219,7 @@ def test_chinese_date_is_masked():
     result = verify_answer(answer, [{"facts": facts}])
     assert result.passed, result.issues
 
-def test_wrong_sign_is_repaired_against_cited_fact():
+def test_wrong_sign_is_flagged_against_cited_fact():
     facts = [
         {"fact_id": "E1-5", "entity": "比亚迪", "period": "2025-09-30", "metric": "净利润同比", "value": "-7.6803", "unit": "%"},
     ]
@@ -228,11 +229,12 @@ def test_wrong_sign_is_repaired_against_cited_fact():
         "正文：无。\n"
         "边界：累计口径。"
     )
-    repaired, count = repair_citations(answer, [{"facts": facts}])
-    assert count == 1
-    assert "增长 -7.68%" in repaired
-    result = verify_answer(repaired, [{"facts": facts}])
-    assert result.passed, result.issues
+    guard = guard_answer(answer, [{"facts": facts}])
+    assert guard.answer.startswith(answer)
+    assert "不一致" in guard.answer
+    assert guard.verify.conflicts == 1
+    assert guard.answer_quality == "unverified"
+
 
 def test_per_share_phrase_is_ignored():
     facts = [
@@ -258,11 +260,21 @@ def test_rank_range_is_ignored():
     result = verify_answer(answer, [{"facts": facts}])
     assert result.passed, result.issues
 
-def test_degraded_answer_is_verifiable():
+def test_no_fabricated_digest_after_failure():
     facts = [
         {"fact_id": "E1-1", "entity": "宁德时代", "period": "2025-09-30", "metric": "销售毛利率", "value": "25.3098", "unit": "%"},
         {"fact_id": "E1-2", "entity": "宁德时代", "period": "2025-09-30", "metric": "数据", "value": "证券代码=300750.SZ", "unit": "text"},
     ]
-    answer = degraded_answer([{"facts": facts}], "模型调用失败：TIMEOUT")
-    result = verify_answer(answer, [{"facts": facts}])
-    assert result.passed, result.issues
+    with pytest.raises(RuntimeError, match="INCOMPLETE_ANSWER"):
+        guard_answer("", [{"facts": facts}])
+
+
+def test_converted_rounded_and_derived_numbers_preserved():
+    converted = "净利润为66899万元[E1-2]。"
+    assert guard_answer(converted, REPAIR_EVIDENCES).answer_quality == "unverified"
+    rounded = "净利润为6689880万元[E1-2]。"
+    assert guard_answer(rounded, REPAIR_EVIDENCES).answer == rounded
+    assert guard_answer(rounded, REPAIR_EVIDENCES).answer_quality == "normal"
+    derived = "按上述估算约334.49亿元，另需确认币种。"
+    assert guard_answer(derived, REPAIR_EVIDENCES).answer == derived
+    assert guard_answer(derived, REPAIR_EVIDENCES).answer_quality == "unverified"

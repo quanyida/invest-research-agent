@@ -96,7 +96,8 @@ function textOf(node) {
 
 
 @pytest.mark.parametrize("status", ["failed", "error", "cancelled"])
-def test_failure_statuses_are_displayed_as_abnormal(status):
+def test_failure_and_cancellation_labels(status):
+    label, dot = ("已取消", "warn") if status == "cancelled" else ("异常", "err")
     source = _source()
     function = "function statusInfo" + _between(source, "function statusInfo", "async function api")
     _run_js(
@@ -104,7 +105,7 @@ def test_failure_statuses_are_displayed_as_abnormal(status):
         + "\n"
         + f"""
 const info = statusInfo("{status}");
-if (info.label !== "异常" || info.dot !== "err") {{
+if (info.label !== "{label}" || info.dot !== "{dot}") {{
   throw new Error(JSON.stringify(info));
 }}
 """
@@ -163,10 +164,10 @@ if (retries !== 1) throw new Error("retry did not use original message");
 def test_all_failure_paths_use_shared_failure_card():
     source = _source()
     assert "重新提问" not in source
-    assert 'if (status === "failed" || status === "error" || status === "cancelled") {' in source
+    assert 'if (status === "failed" || status === "error") {' in source
     assert 'failed: { label: "异常", tone: "fail" }' in source
     assert 'error: { label: "异常", tone: "fail" }' in source
-    assert 'cancelled: { label: "异常", tone: "fail" }' in source
+    assert 'cancelled: { label: "已取消", tone: "warn" }' in source
     assert "failureReason" not in source
     assert "answer-error" not in source
     assert "showError(reason)" not in source

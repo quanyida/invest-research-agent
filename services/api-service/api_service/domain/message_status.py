@@ -6,7 +6,7 @@ from typing import Any, Protocol
 from api_service.domain.message_text import failed_message_payload
 
 PENDING_STATUSES = {"queued", "running"}
-SUCCESS_STATUSES = {"done", "degraded"}
+SUCCESS_STATUSES = {"done"}
 FAILURE_STATUSES = {"failed", "error", "cancelled"}
 
 

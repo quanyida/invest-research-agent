@@ -40,5 +40,6 @@ async def test_write_result_is_returned_when_not_cancelled():
 
 def test_terminal_run_status_mapping():
     assert run_terminal_status("done") == "done"
-    assert run_terminal_status("degraded") == "done"
+    assert run_terminal_status("cancelled") == "cancelled"
+    assert run_terminal_status("degraded") == "failed"
     assert run_terminal_status("error") == "failed"

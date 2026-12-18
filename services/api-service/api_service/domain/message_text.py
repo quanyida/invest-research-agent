@@ -17,12 +17,7 @@ def failed_message_payload(
     code: str,
     message: str,
 ) -> tuple[str, dict[str, Any]]:
-    content = (
-        "结论：本次回答未完成。\n"
-        "依据：服务端没有保存到可用的完整回答。\n"
-        "关键数据：本轮无关键数字。\n"
-        f"待确认：{message}"
-    )
+    content = "用户已取消任务" if code == "USER_CANCELLED" else "回答未完成，请重试。"
     meta = {
         "error": {"code": code, "message": message},
         "failed_at": datetime.now(timezone.utc).isoformat(),

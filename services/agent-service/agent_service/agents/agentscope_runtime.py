@@ -9,12 +9,10 @@ from typing import Any, AsyncIterator
 from agentscope.agent import Agent, ContextConfig, ReActConfig
 from agentscope.credential import OpenAICredential
 from agentscope.event import ReplyEndEvent
-from agentscope.message import AssistantMsg, Msg, SystemMsg, UserMsg
+from agentscope.message import AssistantMsg, Msg, UserMsg
 from agentscope.model import OpenAIChatModel
-from agentscope.state import AgentState
 from agentscope.tool import Toolkit
 from agentscope.types import ReplyFinishedReason
-from openai import APITimeoutError
 
 from agent_service.agents.context_pruning import ContextPruningMiddleware
 from agent_service.agents.context_probe import ContextProbeMiddleware
@@ -24,40 +22,19 @@ from agentscope.skill import LocalSkillLoader
 from agent_service.agents.profile_context import UserProfileMiddleware
 from agent_service.agents.chat_context import ChatContextBuilder
 from agent_service.clients.history_client import load_history_turns
-from agent_service.agents.answer_format import answer_is_complete
-from agent_service.agents.answer_guard import (
-    digest_answer,
-    guard_answer,
-    revision_message,
-    verify_payload,
-)
+from agent_service.agents.answer_guard import guard_answer, verify_payload
 from agent_service.agents.context import build_agent_system_prompt, unsupported_answer
-from agent_service.agents.evidence_text import readable
 from agent_service.agents.profiles import profile_of
 from agent_service.domain.events import EventBridge
 from agent_service.infrastructure.events.persist import persist_turn
 from agent_service.agents.run_context import build_run_context, plan_payload
-from agent_service.agents.verify import (
-    VerifyResult,
-    citation_only_issues,
-    strip_citations,
-    verify_answer,
-    verify_raw_answer,
-)
+from agent_service.agents.verify import VerifyResult, strip_citations
 from agent_service.core.config import get_settings
 from agent_service.skills.http import functions
 
 logger = logging.getLogger(__name__)
 
-AGENT_NAME = "investment_research_agent"
-SYNTHESIS_MAX_TOKENS = 16384
-SYNTHESIS_TIMEOUT_SECONDS = 240.0
 PERSIST_GRACE_SECONDS = 150
-SYNTHESIS_SYSTEM_PROMPT = """这一步只做最终成文，不得调用任何工具。
-只使用用户消息中 <tool_observation> 里的原文，不得编造数字、事件和结论；取不到就写“未取到”。
-每个数字后紧跟工具返回里给出的编号，原样照抄行首的 [fact_id] 或 call 属性，不要自己拼；括号内只写编号，不加媒体名、日期和链接。
-历史回答里的编号一律作废，只引用本次 observation 给出的编号。
-"""
 
 
 async def _await_write(task: "asyncio.Task[Any]") -> Any:
@@ -99,68 +76,7 @@ def _final_text(msg: Any) -> str:
     ]
     if texts:
         return "\n".join(texts)
-    return msg.get_text_content() or ""
-
-
-def _synthesis_context(question: str) -> list[Any]:
-    value = (question or "").strip()
-    return [UserMsg(name="user", content=value)] if value else []
-
-def _synthesis_prompt(
-    evidences: list[dict[str, Any]],
-    *,
-    question: str = "",
-    draft: str = "",
-    previous_question: str = "",
-    extra_rules: str = "",
-) -> str:
-    blocks: list[str] = []
-    for evidence in evidences:
-        raw = str(evidence.get("raw_text") or evidence.get("raw_excerpt") or "").strip()
-        if not raw:
-            continue
-        eid = str(evidence.get("id") or f"E{evidence.get('seq', 1)}")
-        tool = str(evidence.get("tool") or "tool")
-        label = f"[{eid}] " if evidence.get("id") and not evidence.get("facts") else ""
-        blocks.append(
-            f'<tool_observation tool="{tool}" call="{eid}">\n{label}{readable(raw)}\n</tool_observation>'
-        )
-    body = "\n\n".join(blocks)
-    if len(body) > 60000:
-        body = body[:60000] + "\n[原始证据过长，已截断]"
-    question = (question or "").strip()
-    draft = (draft or "").strip()
-    question_block = f"用户问题：{question}\n\n" if question else ""
-    if previous_question:
-        question_block += (
-            "上一轮用户问题仅供解析指代和延续单位、期间，不作为证据，当前问题优先：\n"
-            f"<previous_question>{previous_question[:2000]}</previous_question>\n"
-        )
-    draft_block = f"<draft>\n{draft[:6000]}\n</draft>\n\n" if draft else ""
-    return (
-        f"{question_block}"
-        "本轮工具调用已结束。请只基于以下公开网页的原始数据，把上一版草稿补全为完整最终答案，不要再调用工具。\n"
-        "用户问题中的标的是唯一分析对象，不得写其他公司。\n"
-        "正文至少80字，说明结论、证据字段、关键数据与待确认项。核对指定来源和单位，原文口径不符须说明。"
-        "财年数据须有全年口径支持，单个日期或固定年结月日不足以确认全年值或实际截止日，证据不足时明确缺口。"
-        "草稿可能有误，以原文为准。引用须完整保留方括号内的证据编号，禁止简写成纯数字序号。\n"
-        "用 Markdown 自由组织答案，结构由你根据问题的性质决定；允许加粗、斜体、标题、列表、引用块和行内代码，禁止代码块、表格、图片和 []() 超链接；不要过程说明；有证据时至少出现一处有效引用。\n\n"
-        f"{draft_block}{body}\n\n"
-        "请给出完整分析，不要只写半句；无法从原文确认的内容直接标明。"
-        f"{extra_rules}"
-    )
-
-
-def _timeout_fallback(
-    evidences: list[dict[str, Any]],
-    *,
-    model_timeout: bool,
-) -> tuple[str, str, str]:
-    if model_timeout:
-        return digest_answer(evidences, "模型调用超时未完成"), "model_timeout", "MODEL_TIMEOUT"
-    reason = "本次分析超时未完成"
-    return digest_answer(evidences, reason), "timeout", "TIMEOUT"
-
+    return "" if start else msg.get_text_content() or ""
 
 
 class AgentScopeRunner:
@@ -169,14 +85,7 @@ class AgentScopeRunner:
     def __init__(self) -> None:
         self.settings = get_settings()
 
-    def _model(
-        self,
-        *,
-        max_tokens: int | None = None,
-        temperature: float | None = None,
-        timeout: float | None = None,
-        stream: bool = True,
-    ) -> OpenAIChatModel:
+    def _model(self) -> OpenAIChatModel:
         return OpenAIChatModel(
             credential=OpenAICredential(
                 api_key=self.settings.llm_api_key,
@@ -185,10 +94,10 @@ class AgentScopeRunner:
             model=self.settings.llm_model,
             context_size=self.settings.llm_context_size,
             parameters=OpenAIChatModel.Parameters(
-                temperature=self.settings.llm_temperature if temperature is None else temperature,
-                max_tokens=max_tokens or self.settings.llm_max_tokens,
+                temperature=self.settings.llm_temperature,
+                max_tokens=self.settings.llm_max_tokens,
             ),
-            stream=stream,
+            stream=True,
             max_retries=max(0, min(1, self.settings.model_max_attempts - 1)),
             # 与快路同一口径：混合推理模型默认开思考，ReAct 多步会把 token 烧在推理上。
             extra_body=(
@@ -196,11 +105,7 @@ class AgentScopeRunner:
                 if getattr(self.settings, "llm_enable_thinking", None) is not None
                 else None
             ),
-            client_kwargs={
-                "timeout": timeout
-                if timeout is not None
-                else self.settings.llm_timeout_seconds
-            },
+            client_kwargs={"timeout": self.settings.llm_timeout_seconds},
         )
 
     def _toolkit(self, ctx: Any) -> Toolkit:
@@ -403,13 +308,11 @@ class AgentScopeRunner:
 
 
         trace: list[dict[str, Any]] = []
-        agent: Agent | None = None
         bridge = EventBridge(ctx.collector, ctx.budget, getattr(ctx, "operations", None))
-        final_answer = ""
-        final_verify = VerifyResult(passed=False, issues=["not_started"])
-        status = "degraded"
-        degraded = True
-        revised = False
+        status = "done"
+        quality = "normal"
+        issues = []
+        repaired = False
         answer_source = "agent"
         context_middleware = ContextPruningMiddleware()
         recent_questions = [
@@ -464,8 +367,6 @@ class AgentScopeRunner:
         if ctx.plan.unsupported:
             final_answer = unsupported_answer(ctx.plan.note)
             final_verify = VerifyResult(passed=True)
-            status = "done"
-            degraded = False
             answer_source = "unsupported"
             trace.append({"state": "UNSUPPORTED", "ms": int((time.monotonic() - started) * 1000)})
         else:
@@ -474,15 +375,12 @@ class AgentScopeRunner:
             if profile_middleware is not None:
                 chain.append(profile_middleware)
             chain.extend([context_middleware, time_budget, probe])
-            if memory_middleware is not None:
-                chain.append(memory_middleware)
-            previous = recent_questions[-1] if recent_questions else ""
             bulletin_rules = ""
             if "国家统计局" in run.question and "统计公报" in run.question and profile.key != "research":
                 bulletin_rules = (
                     "\n指定国家统计局年度公报，必须先用网页搜索。查询保留国家统计局、报告年份、统计公报、"
                     "发布日期、表号和所问指标，时间不限。不要只搜标题或日期。以官网原文为准，严禁拿其他版次或累计值替代。"
-                    "至少80字，列出发布日期、原文数据、指定单位及适用边界，每项紧跟本轮证据编号。"
+                    "列出发布日期、原文数据、指定单位及适用边界，每项紧跟本轮证据编号。"
                     "用户明确要求合计或相差时，允许列出有引用的同口径原数及加减算式，增速差用百分点。"
                 )
             agent = Agent(
@@ -497,256 +395,67 @@ class AgentScopeRunner:
             if recent_messages:
                 await agent.observe(recent_messages)
 
-            async def drive(
-                target: Agent,
-                content: str,
-                metadata: dict[str, Any] | None = None,
-            ) -> AsyncIterator[tuple[str, Any]]:
-                final_msg: Msg | None = None
-                finished_reason: str | None = None
-                async for item in target.reply_stream(
-                    UserMsg(name="user", content=content, metadata=metadata),
+            async with asyncio.timeout(ctx.budget.timeout_seconds):
+                final_msg = None
+                finished_reason = None
+                async for item in agent.reply_stream(
+                    UserMsg(name="user", content=run.question, metadata={"turn": int(ctx.turn)}),
                     yield_final_msg=True,
                 ):
                     if isinstance(item, Msg):
                         final_msg = item
-                        yield ("_final_msg", item)
                         continue
                     if isinstance(item, ReplyEndEvent):
                         finished_reason = _reason_value(item.finished_reason)
-                    for event_name, data in bridge.handle(item):
-                        yield event_name, data
-                if finished_reason is None and final_msg is not None:
-                    finished_reason = _reason_value(final_msg.finished_reason)
-                if finished_reason is None:
-                    raise RuntimeError("AGENT_PAUSED_UNSUPPORTED")
-                if finished_reason == ReplyFinishedReason.INTERRUPTED.value:
+                    for event in bridge.handle(item):
+                        yield event
+
+                reason = finished_reason or _reason_value(getattr(final_msg, "finished_reason", None))
+                if reason == ReplyFinishedReason.INTERRUPTED.value:
                     raise TimeoutError("AGENT_FINISHED_INTERRUPTED")
-                if finished_reason not in {
-                    ReplyFinishedReason.COMPLETED.value,
-                    ReplyFinishedReason.EXCEED_MAX_ITERS.value,
+                # AgentScope performs a final tool-free call at the iteration limit.
+                if reason not in {ReplyFinishedReason.COMPLETED.value, ReplyFinishedReason.EXCEED_MAX_ITERS.value}:
+                    raise RuntimeError("AGENT_NOT_COMPLETED")
+                if bridge.llm_audits and bridge.llm_audits[-1]["finish_reason"] in {
+                    "interrupted", "length", "max_tokens", "content_filter", "error",
                 }:
-                    raise RuntimeError(f"AGENT_FINISHED_{finished_reason.upper()}")
-
-            try:
-                async with asyncio.timeout(ctx.budget.timeout_seconds):
-                    final_msg = None
-                    async for event_name, data in drive(
-                        agent,
-                        run.question,
-                        metadata={"turn": int(ctx.turn)},
-                    ):
-                        if event_name == "_final_msg":
-                            final_msg = data
-                        else:
-                            yield event_name, data
-
-                    raw_answer = _final_text(final_msg)
-                    evidences = ctx.collector.public_evidences()
-                    memory_only_ok = ctx.memory_hits > 0
-                    memory_text = "\n".join([
-                        getattr(profile_middleware, "last_injected_text", "") or "",
-                        *ctx.recalled_text,
-                    ])
-                    guard = guard_answer(
-                        raw_answer or "",
-                        evidences,
-                        "; ".join(ctx.collector.error_messages()),
-                        verify_numbers=not self.settings.raw_passthrough,
-                        memory_only=memory_only_ok,
-                        memory_text=memory_text,
-                    )
-                    final_answer = guard.answer
-                    final_verify = guard.verify
-                    degraded = guard.degraded
-                    revised = guard.repaired
-
-                    incomplete = not answer_is_complete(final_answer)
-                    if incomplete:
-                        logger.warning(
-                            "incomplete agent answer len=%d head=%r tail=%r",
-                            len(final_answer),
-                            final_answer[:400],
-                            final_answer[-400:],
-                        )
-                    citation_only = citation_only_issues(guard.verify)
-                    if evidences and (
-                        incomplete
-                        or (guard.degraded and not citation_only)
-                        or (not guard.verify.passed and not citation_only)
-                    ):
-                        if incomplete or guard.degraded:
-                            revision_agent = Agent(
-                                name=AGENT_NAME,
-                                system_prompt=SYNTHESIS_SYSTEM_PROMPT,
-                                model=self._model(
-                                    max_tokens=max(
-                                        self.settings.llm_max_tokens,
-                                        SYNTHESIS_MAX_TOKENS,
-                                    ),
-                                    temperature=0.1,
-                                    timeout=SYNTHESIS_TIMEOUT_SECONDS,
-                                    stream=False,
-                                ),
-                                toolkit=Toolkit(tools=[]),
-                                state=AgentState(
-                                    session_id=f"{run.conversation_id}:synthesis",
-                                    context=_synthesis_context(run.question),
-                                ),
-                                context_config=self._context_config(),
-                                middlewares=[context_middleware],
-                                react_config=ReActConfig(
-                                    max_iters=1,
-                                    interruption_message="本次修订已中断，正在整理已获取的数据。",
-                                    interruption_raise_cancelled_error=True,
-                                ),
-                            )
-                            revision_text = _synthesis_prompt(
-                                evidences,
-                                question=run.question,
-                                draft=guard.answer,
-                                previous_question=previous,
-                                extra_rules=bulletin_rules,
-                            )
-                        else:
-                            revision_agent = Agent(
-                                name=profile.agent_name,
-                                system_prompt=build_agent_system_prompt(ctx),
-                                model=model,
-                                toolkit=Toolkit(tools=[]),
-                                state=agent.state,
-                                context_config=self._context_config(),
-                                middlewares=[context_middleware],
-                                react_config=ReActConfig(
-                                    max_iters=1,
-                                    interruption_message="本次修订已中断，正在整理已获取的数据。",
-                                    interruption_raise_cancelled_error=True,
-                                ),
-                            )
-                            revision_text = revision_message(
-                                guard.answer, guard.verify.issues
-                            )
-                        revision_msg = None
-                        async for event_name, data in drive(
-                            revision_agent,
-                            revision_text,
-                            metadata={"turn": int(ctx.turn), "revision": True},
-                        ):
-                            if event_name == "_final_msg":
-                                text = data.get_text_content() or ""
-                                if text and "maximum reasoning-acting iterations" not in text:
-                                    revision_msg = data
-                            else:
-                                yield event_name, data
-                        if revision_msg is not None:
-                            revision_answer = revision_msg.get_text_content() or ""
-                            revision_guard = guard_answer(
-                                revision_answer,
-                                evidences,
-                                "revision",
-                                verify_numbers=not self.settings.raw_passthrough,
-                                memory_only=memory_only_ok,
-                                memory_text=memory_text,
-                            )
-                            revision_ok = (
-                                revision_guard.verify.passed
-                                or citation_only_issues(revision_guard.verify)
-                            )
-                            complete = answer_is_complete(revision_guard.answer)
-                            if not (revision_ok and complete):
-                                logger.warning(
-                                    "revision rejected complete=%s verification_ok=%s chars=%d",
-                                    complete, revision_ok, len(revision_guard.answer),
-                                )
-                            if revision_ok and complete:
-                                final_answer = revision_guard.answer
-                                final_verify = revision_guard.verify
-                                degraded = revision_guard.degraded or not revision_guard.verify.passed
-                                revised = True
-                            else:
-                                final_answer = digest_answer(
-                                    evidences,
-                                    "修订回答未通过完整性检查" if not complete else "修订回答未通过证据校验",
-                                )
-                                final_verify = revision_guard.verify
-                                degraded = True
-                                revised = True
-                                answer_source = "digest"
-                        else:
-                            final_answer = digest_answer(evidences, "Agent 修订轮未产出文本")
-                            degraded = True
-                            revised = True
-                            answer_source = "digest"
-
-                    if not revised and guard.repaired:
-                        revised = True
-                    status = "done" if final_verify.passed and not degraded else "degraded"
-                    if degraded and answer_source == "agent":
-                        answer_source = "degraded"
-                    trace.append(
-                        {
-                            "state": "AGENT",
-                            "ms": int((time.monotonic() - started) * 1000),
-                            "repaired": revised,
-                            "degraded": degraded,
-                        }
-                    )
-            except (TimeoutError, APITimeoutError) as exc:
-                model_timeout = isinstance(exc, APITimeoutError)
-                timeout_seconds = (
-                    self.settings.llm_timeout_seconds
-                    if model_timeout
-                    else ctx.budget.timeout_seconds
-                )
-                logger.warning(
-                    "agent %s timed out after %.1fs; returning evidence digest",
-                    "model call" if model_timeout else "turn",
-                    timeout_seconds,
-                )
-                evidences = ctx.collector.public_evidences()
-                final_answer, answer_source, timeout_state = _timeout_fallback(
-                    evidences,
-                    model_timeout=model_timeout,
-                )
-                if self.settings.raw_passthrough:
-                    _, final_verify = verify_raw_answer(final_answer, evidences)
-                else:
-                    final_verify = verify_answer(final_answer, evidences)
-                status = "degraded"
-                degraded = True
-                revised = False
-                agent = None
-                meta["timeout"] = True
-                meta["degraded_reason"] = answer_source
-                if model_timeout:
-                    meta["model_timeout"] = True
-                trace.append(
-                    {
-                        "state": timeout_state,
-                        "ms": int((time.monotonic() - started) * 1000),
-                        "timeout_seconds": int(timeout_seconds),
-                    }
-                )
+                    raise RuntimeError("MODEL_INCOMPLETE")
+                final_answer = _final_text(final_msg)
 
         evidences = ctx.collector.public_evidences()
+        errors = ctx.collector.error_messages()
+        if not ctx.plan.unsupported:
+            guard = guard_answer(
+                final_answer,
+                evidences,
+                verify_numbers=not self.settings.raw_passthrough,
+                errors=errors,
+                empty_results=sum(bool((r.evidence or {}).get("empty_result")) for r in ctx.collector.records),
+            )
+            final_answer, final_verify = guard.answer, guard.verify
+            quality, issues, repaired = guard.answer_quality, guard.quality_issues, guard.repaired
         tool_audits = ctx.collector.audits()
         llm_audits = list(bridge.llm_audits)
         usage = {**ctx.budget.snapshot(), **bridge.usage()}
-        if degraded:
-            meta.setdefault("degraded_reason", answer_source)
+        verdict = verify_payload(final_verify, final_answer, evidences)
+        verdict.update(answer_quality=quality, quality_issues=issues, repaired=repaired)
 
         meta.update(
             {
                 "plan": plan_payload(ctx),
-                "verify": verify_payload(final_verify, final_answer, evidences),
+                "verify": verdict,
                 "trace": trace,
-                "errors": ctx.collector.error_messages()[:20],
+                "errors": errors[:20],
                 "budget": usage,
                 "evidence_count": len(evidences),
                 "tool_runs": len(tool_audits),
+                "memory_hits": ctx.memory_hits,
                 "llm_runs": len(llm_audits),
-                "repaired": revised,
-                "degraded": degraded,
+                "repaired": repaired,
+                "answer_quality": quality,
+                "quality_issues": issues,
+                "revision_triggered": False,
+                "fallback_triggered": False,
                 "answer_source": answer_source,
                 "context_compression": context_middleware.snapshot(),
                 "context_prompt_probe": probe.snapshot(),
@@ -776,9 +485,12 @@ class AgentScopeRunner:
                 usage=usage,
             )
 
-        verdict = verify_payload(final_verify, final_answer, evidences)
-        verdict["repaired"] = revised
-        verdict["degraded"] = degraded
+        if run_finalized and memory_middleware and getattr(run, "user_id", None) and not ctx.plan.unsupported:
+            try:
+                await memory_middleware.write_turn(str(run.user_id), run.question, final_answer)
+            except Exception as exc:
+                logger.warning("memory indexing failed (%s)", type(exc).__name__)
+
         logger.info(
             "chat_metrics run=%s engine=agentscope route=agent_loop status=%s "
             "elapsed_ms=%s llm_calls=%s tool_calls=%s total_tokens=%s upgraded=%s",
@@ -790,6 +502,9 @@ class AgentScopeRunner:
             usage.get("total_tokens"),
             not emit_header,
         )
+        if repaired:
+            yield ("delta_reset", {"reason": "local_repair"})
+            yield ("delta", {"text": final_answer})
         yield ("verify", verdict)
         # 正文已由模型流式下发（EventBridge 转发 TextBlockDeltaEvent）；
         # 这里只补一份定稿，供前端在 done 时以校验后的文本为准。
@@ -801,10 +516,6 @@ class AgentScopeRunner:
             {
                 "chars": meta.get("memory_context_chars", 0),
                 "recall_chars": meta.get("memory_recall_chars", 0),
-                # 诊断字段：让 S01 能判断注入层实际注了什么，
-                # 区分召回排序问题（文本里没三条件）与模型取用问题（有却没用）。
-                "text": getattr(profile_middleware, "last_injected_text", ""),
-                "memory_text": getattr(profile_middleware, "_last_memory_text", ""),
             },
         )
         yield (

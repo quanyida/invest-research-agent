@@ -2,7 +2,7 @@
 """API 侧按 run_id 幂等回填最终结果。
 
 跨库没有共享事务：Agent 只保证 ``run_results`` 可重复读取，API 负责把结果
-写进消息，并且重复执行不会重复计数。这些测试覆盖成功 / 降级 / 失败 /
+写进消息，并且重复执行不会重复计数。这些测试覆盖成功 / 质量问题 / 失败 /
 未就绪 / Agent 不可用几条分支。
 """
 
@@ -87,14 +87,15 @@ def test_done_result_fills_content_status_and_meta():
     assert any("update conversations" in sql for sql, _ in db.executed)
 
 
-def test_degraded_keeps_message_status_and_counts_failed():
+def test_partial_answer_counts_as_success():
     db = _DB()
     message = _message(status="running")
 
-    assert rr.apply_run_result(db, message, _result(status="degraded")) is True
+    assert rr.apply_run_result(db, message, _result(meta={"answer_quality": "partial"})) is True
 
-    assert message.status == "degraded"
-    assert _usage_param(db)["failed"] == 1
+    assert message.status == "done"
+    assert message.meta["answer_quality"] == "partial"
+    assert _usage_param(db)["failed"] == 0
 
 
 def test_failed_result_uses_failed_payload_and_drops_run_id():

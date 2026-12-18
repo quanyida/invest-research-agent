@@ -117,8 +117,8 @@ def test_anchor_requires_an_actual_claim():
             anchor({"hard": {key: index}}, lines)
 
 
-def test_degraded_answer_scored_on_content():
-    req = dict(outputs=dict(status="degraded", answer="约50倍", question="估值"),
+def test_partial_answer_scored_on_content():
+    req = dict(outputs=dict(status="done", answer_quality="partial", answer="约50倍", question="估值"),
                reference_outputs=dict(numbers=[dict(value=50, unit="倍", tolerance=0)]))
     review = dict(scores=[90]*6, reason="口径正确", hard={}, must=True)
     assert grade(req, review)["passed"]

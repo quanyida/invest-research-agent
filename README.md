@@ -43,7 +43,7 @@ flowchart TB
 - 原生 FunctionTool 负责调用，业务中间件处理预算、超时、去重、证据与审计。
 - Worker 每轮读取本地工具定义，运行时只执行白名单内的 HTTP 请求。
 - 五段上下文：System / Memory / Conversation / Skill / Tool 分离；工具 Schema 走 LLM 原生 Tool Calling，支持单轮多工具与多轮连续调用
-- 引用编号校验、无效引用移除与降级标记
+- 引用编号校验、无效引用局部清理与独立回答质量诊断
 - 工具调用与模型调用全量审计落库
 - PostgreSQL 行级安全（RLS）租户隔离；Redis 可选，不可用时回退进程内缓存
 - SSE 流式回放，支持断线续看

@@ -99,4 +99,4 @@ def test_replay_without_network(monkeypatch):
     assert six(item, {})["score"] == 100
     item["answer"] = "被修改"
     assert six(item, {})["score"] is None
-    assert six(dict(item, id="B", status="degraded"), {})["score"] == 0
+    assert six(dict(item, id="B", status="failed"), {})["score"] == 0

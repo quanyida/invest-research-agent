@@ -109,7 +109,7 @@ def conversation_history(
             "  from messages"
             " where conversation_id = :conversation_id"
             "   and role in ('user', 'assistant')"
-            "   and status in ('done', 'degraded')"
+            "   and status = 'done'"
         )
         params: dict[str, Any] = {
             "conversation_id": conversation_id,
@@ -192,7 +192,7 @@ def messages_by_ids(payload: MessagesByIdsIn, request: Request) -> dict[str, Any
                 "  from messages"
                 " where (" + " or ".join(clauses) + ")"
                 "   and role in ('user', 'assistant')"
-                "   and status in ('done', 'degraded')"
+                "   and status = 'done'"
                 " order by created_at, " + ROLE_RANK_SQL + ", id"
                 " limit :limit"
             ),
@@ -282,7 +282,7 @@ def messages_search(payload: MessagesSearchIn, request: Request) -> dict[str, An
                 " where (" + clauses + ")"
                 + scope_clause +
                 "   and role in ('user', 'assistant')"
-                "   and status in ('done', 'degraded')"
+                "   and status = 'done'"
                 "   and request_id is not null"
                 " order by created_at desc"
                 " limit :limit"
@@ -333,7 +333,7 @@ def conversation_stats(conversation_id: uuid.UUID, request: Request) -> dict[str
                 "  from messages"
                 " where conversation_id = :conversation_id"
                 "   and role in ('user', 'assistant')"
-                "   and status in ('done', 'degraded')"
+                "   and status = 'done'"
             ),
             {"conversation_id": conversation_id},
         ).mappings().first()

@@ -171,12 +171,13 @@ def test_fenced_worker_does_not_write_run_results(monkeypatch):
     assert not any("insert into run_results" in sql for sql in _sql(fake))
 
 
-def test_degraded_answer_is_preserved_in_run_results(monkeypatch):
+def test_partial_answer_is_preserved_in_run_results(monkeypatch):
     fake = _FakeSession()
     monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
 
-    _persist(fake, status="degraded", answer="partial answer")
+    _persist(fake, status="done", answer="partial answer", meta={"answer_quality": "partial"})
 
     params = _result_params(fake)
-    assert params["status"] == "degraded"
+    assert params["status"] == "done"
+    assert json.loads(params["meta"])["answer_quality"] == "partial"
     assert params["answer"] == "partial answer"

@@ -638,6 +638,19 @@ def research(body: ChatBody, request: Request) -> dict[str, Any]:
     return _response_payload(prepared)
 
 
+@router.post("/messages/{message_id}/cancel")
+def cancel_message(message_id: uuid.UUID, request_id: uuid.UUID, request: Request) -> dict[str, str]:
+    check_origin(request)
+    principal = require_principal(request)
+    client = get_agent_client()
+    try:
+        client.cancel_run(principal.tenant_id, principal.user_id, message_id, request_id)
+    except AgentServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": exc.message}) from exc
+    reconcile_message(principal.tenant_id, principal.user_id, message_id, client=client)
+    return {"status": "cancelled"}
+
+
 @router.post("/messages/{message_id}/retry", status_code=202)
 def retry_message(message_id: uuid.UUID, request: Request) -> dict[str, Any]:
     check_origin(request)

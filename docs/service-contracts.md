@@ -80,7 +80,7 @@ API 会话列表用它判断 pending 消息是否还有对应任务。
 `GET /internal/v1/runs/by-message/{message_id}/result`
 
 ```json
-{"run_id":"uuid","request_id":"uuid","status":"done|degraded|failed|error|cancelled",
+{"run_id":"uuid","request_id":"uuid","status":"queued|running|done|failed|cancelled",
  "answer":"完整正文（含引用标记）",
  "message_id":"uuid","run_type":"chat|research",
  "usage":{"tool_calls":6,"llm_calls":4,"prompt_tokens":1200,
@@ -93,8 +93,11 @@ API 会话列表用它判断 pending 消息是否还有对应任务。
 - API 写回前校验结果中的 `request_id` 与消息当前 `request_id` 一致，旧 attempt 的迟到结果不能覆盖新重试。
 - `result_ready=false`：run 已到终态但 `run_results` 尚未写入；此时 `answer` 为空，
   API 只能把 `queued` 推进到 `running`，不能把消息标成完成。
-- `status=degraded` 表示有可用回答但执行降级；`chat_runs.status` 只有
-  `done|failed|cancelled`，消息级 `degraded` 由 `run_results.status` 保留。
+- 正常交付统一为 `done`。未完成、超时为 `failed`，用户取消为 `cancelled`。
+  `meta.answer_quality` 为 normal、partial、unverified 或 insufficient_evidence，
+  `meta.quality_issues` 保留各项原因。normal 仅表示未发现明确问题。
+- 用户取消调用 `POST /api/v1/messages/{message_id}/cancel?request_id=...`，由 API 转发至同作用域的 `POST /internal/v1/runs/by-message/{message_id}/cancel`。仅 queued/running 且请求号匹配可取消，过期请求返回 409。
+- SSE 的 verify 携带同一诊断，局部修正时先发 delta_reset 和定稿 delta，以 done.answer 为准。
 
 ### 订阅事件（SSE）
 
@@ -138,7 +141,7 @@ Agent 每轮开始前调用一次，取最近 N 轮拼上下文；失败则回�
 | `exclude_request_id` | 可选，排除当前轮请求，避免把正在执行的 turn 当历史 |
 | `limit` | 默认 200，范围 1..500 |
 
-只返回 `role in ('user','assistant')` 且 `status in ('done','degraded')` 的消息，按
+只返回 `role in ('user','assistant')` 且 `status = 'done'` 的消息，按
 `created_at, role(user 在前), id` 升序。游标不属于该会话时返回 `400 BAD_CURSOR`。
 
 ```json

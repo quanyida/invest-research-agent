@@ -79,7 +79,8 @@ def snapshot(conn, row):
             SELECT c.id AS run_id, c.request_id, c.conversation_id, c.turn, c.question,
                    c.status AS run_status, c.attempt, c.error_code AS run_error,
                    r.status, r.answer, r.usage, r.error_code,
-                   r.meta->>'degraded_reason' AS degraded_reason, r.meta->>'engine' AS engine
+                   r.meta->>'answer_quality' AS answer_quality, r.meta->'quality_issues' AS quality_issues,
+                   r.meta->'verify' AS verification, r.meta->>'engine' AS engine
             FROM chat_runs c LEFT JOIN run_results r ON r.run_id=c.id AND r.tenant_id=c.tenant_id
               AND r.user_id=c.user_id AND r.message_id=c.message_id AND r.conversation_id=c.conversation_id
             WHERE c.tenant_id=%s AND c.user_id=%s AND c.message_id=%s AND c.run_type='chat'
@@ -91,9 +92,8 @@ def snapshot(conn, row):
             raise ValueError("run_mismatch")
         row.update(run_id=str(run["run_id"]), run_status=run["run_status"])
         if run["run_status"] in ("queued", "running") or (
-                not run["status"] and run["run_status"] in ("done", "degraded")):
+                not run["status"] and run["run_status"] == "done"):
             return False
-        # A completed queue job can still carry a degraded answer.
         run["status"] = run["status"] or run["run_status"]
         for table, order in (("evidence", "seq"), ("tool_calls", "created_at,id"), ("llm_calls", "created_at,id")):
             query = f"SELECT * FROM {table} WHERE tenant_id=%s AND user_id=%s AND message_id=%s"

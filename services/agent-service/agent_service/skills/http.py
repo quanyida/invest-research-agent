@@ -108,8 +108,6 @@ class Audit(ToolMiddlewareBase):
                                       "knowledge_pages", "discussed_stocks", "turn_count")
             ):
                 ctx.memory_hits += 1
-                # Only text visible to the model can support a recalled numeric claim.
-                ctx.recalled_text.append(raw[:getattr(ctx.settings, "tool_result_limit", 32000)])
             outcome = ToolOutcome("ok", None, None, int((time.monotonic()-start)*1000),
                                   cached, "" if self.private else args.get("query", ""), [],
                                   None if self.private or cached else raw)

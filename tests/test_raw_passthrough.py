@@ -1,9 +1,9 @@
 from types import SimpleNamespace
 
-from agent_service.agents.agentscope_runtime import _synthesis_context, _synthesis_prompt
+import pytest
 from agent_service.agents.answer_format import answer_is_complete
 from agent_service.agents.answer_guard import guard_answer
-from agent_service.agents.context import build_agent_system_prompt, degraded_answer
+from agent_service.agents.context import build_agent_system_prompt
 from agent_service.agents.evidence_collector import EvidenceCollector
 from agent_service.agents.evidence_collector import ToolOutcome
 
@@ -62,23 +62,13 @@ def test_raw_prompt_tells_agent_to_read_original_payload():
     assert "第" not in prompt or "轮" not in prompt
 
 
-def test_raw_timeout_digest_reports_counts_without_raw_payload():
-    answer = degraded_answer(
-        [{"id": "E1-1", "channel": "ifind", "raw_text": RAW}],
-        "本次分析超时未完成",
-    )
-
-    assert "已获取 1 条数据" in answer
-    assert "iFinD 1 条" in answer
-    assert "松发股份" not in answer
-    assert "{" not in answer
-    assert "raw_text" not in answer
-    assert len(answer) >= 80
-    for section in ("结论：", "依据：", "关键数据：", "待确认："):
-        assert section in answer
+def test_raw_timeout_no_digest():
+    with pytest.raises(RuntimeError, match="INCOMPLETE_ANSWER") as exc:
+        guard_answer("", [{"id": "E1-1", "channel": "ifind", "raw_text": RAW}])
+    assert "松发股份" not in str(exc.value)
 
 
-def test_answer_completeness_requires_four_sections():
+def test_answer_completeness_accepts_free_structure():
     plain = (
         "结论：" + "甲" * 20 + "\n依据：" + "乙" * 20
         + "\n关键数据：" + "丙" * 20 + "\n待确认：" + "丁" * 20
@@ -89,41 +79,31 @@ def test_answer_completeness_requires_four_sections():
     )
     assert answer_is_complete(plain)
     assert answer_is_complete(marked)
-    assert not answer_is_complete("结论：只有开头")
-
-def test_synthesis_prompt_keeps_question_and_draft_anchor():
-    prompt = _synthesis_prompt(
-        [{"id": "E1-1", "tool": "ifind.stock_financials", "raw_text": RAW}],
-        question="深度分析下安克创新",
-        draft="结论：安克创新 2026 年前三季度收入",
-    )
-
-    assert "用户问题：深度分析下安克创新" in prompt
-    assert "<draft>" in prompt
-    assert "不得写其他公司" in prompt
-    # 证据会被摊平成可读文本（JSON 外壳去掉，字段与数值原样保留）
-    assert "603268.SH" in prompt
-    assert "松发股份" in prompt
-
-def test_synthesis_context_does_not_reuse_tool_history():
-    context = _synthesis_context("深度分析下安克创新")
-
-    assert len(context) == 1
-    assert context[0].get_text_content() == "深度分析下安克创新"
+    assert answer_is_complete("结论：只有开头")
+    assert not answer_is_complete("结论：")
 
 
-def test_followup_synthesis_keeps_scope_and_only_current_evidence():
-    prompt = _synthesis_prompt(
-        [{"id": "E2-3", "raw_text": "中报毛利"}, {"id": "E2-4", "raw_text": ""}],
-        question="那毛利呢？", previous_question="公司上财年收入，单位百万美元",
-    )
-    assert "<previous_question>公司上财年收入，单位百万美元</previous_question>" in prompt
-    assert "[E2-3] 中报毛利" in prompt and "[E2-4]" not in prompt
-    assert "全年口径" in prompt and "80字" in prompt
-    assert "<previous_question>" not in _synthesis_prompt([], question="新问题")
+def test_draft_is_not_replaced_by_unrelated_raw_material():
+    draft = "结论：安克创新 2026 年前三季度收入暂不能确认。"
+    result = guard_answer(draft, [{"id": "E1-1", "raw_text": RAW}])
+    assert result.answer == draft
+    assert result.answer_quality == "unverified"
 
 
-def test_rejected_revision_is_not_a_timeout():
-    answer = degraded_answer([{"tool": "ifind.stock_financials"}], "修订回答未通过证据校验")
-    assert "修订回答未通过证据校验" in answer
-    assert "限定时间" not in answer
+def test_no_tool_history_reuse_for_direct_answer():
+    result = guard_answer("深度分析下安克创新[E1-1]", [])
+    assert result.answer == "深度分析下安克创新"
+    assert result.verify.removed_citation_ids == ["E1-1"]
+
+
+def test_followup_keeps_scope_and_only_current_evidence():
+    result = guard_answer("公司上财年毛利，单位百万美元[E1-1][E2-3]。",
+                          [{"id": "E2-3", "raw_text": "中报毛利"}])
+    assert result.answer == "公司上财年毛利，单位百万美元[E2-3]。"
+    assert result.verify.cited_fact_ids == ["E2-3"]
+
+
+def test_invalid_citation_is_not_a_timeout():
+    result = guard_answer("未取到[E1-9]。", [{"id": "E1-1"}])
+    assert result.answer == "未取到。"
+    assert result.quality_issues[0]["code"] == "invalid_citation"

@@ -85,7 +85,7 @@ async def fetch_memory_context(
         resp.raise_for_status()
         payload: dict[str, Any] = resp.json()
     except Exception as exc:  # noqa: BLE001 - 注入失败不该影响回答
-        logger.warning("Memory V3 context 拉取失败 user_id=%s: %s", user_id, exc)
+        logger.warning("Memory V3 context 拉取失败 (%s)", type(exc).__name__)
         return ""
     return str(payload.get("text") or "").strip()
 

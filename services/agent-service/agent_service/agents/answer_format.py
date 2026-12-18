@@ -66,6 +66,6 @@ def section_body(
     return None
 
 
-def answer_is_complete(text: str, min_chars: int = 80) -> bool:
-    value = (text or '').strip()
-    return len(value) >= min_chars
+def answer_is_complete(text: str) -> bool:
+    value = (text or "").strip()
+    return bool(value) and not value.endswith(("，", "、", "：", "[", "（", "("))
