@@ -75,3 +75,15 @@ def test_message_payload_reads_turn_from_message_meta():
 
     assert payload["turn"] == 4
     assert payload["evidence"][0]["citation_id"] == "E4-1"
+
+
+def test_retry_filters_stale_evidence_even_when_turn_is_reused():
+    row = SimpleNamespace(id=uuid4(), request_id=uuid4(), role="assistant", content="[E1-1]",
+                          status="done", created_at=datetime.now(timezone.utc), meta={"turn": 1, "retry_count": 1})
+    old, new = _row("web"), _row("web")
+    old.payload["request_id"] = str(uuid4())
+    new.payload["request_id"] = str(row.request_id)
+    assert _message_payload(row, [old, _row("web")])["evidence"] == []
+    assert len(_message_payload(row, [old, new])["evidence"]) == 1
+    row.status = "running"
+    assert not _message_payload(row, [new])["evidence"]

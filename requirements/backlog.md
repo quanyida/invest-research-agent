@@ -34,3 +34,4 @@
 | REQ-EVAL-015 | Answer V2 失败归因及裁判诊断 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-015.md) |
 | REQ-AGENT-002 | 本地工具目录 | AGENT | P0 | DEV_DONE | [规格](active/REQ-AGENT-002.md) |
 | REQ-AGENT-003 | 执行状态与回答质量解耦 | AGENT | P0 | DEV_DONE | [规格](active/REQ-AGENT-003.md) |
+| REQ-AGENT-004 | 统一引用与逐轮来源展示 | AGENT | P0 | DEV_DONE | [规格](active/REQ-AGENT-004.md) |

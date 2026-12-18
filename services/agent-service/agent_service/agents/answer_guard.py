@@ -6,7 +6,7 @@ from typing import Any
 
 from agent_service.agents.answer_format import answer_is_complete
 from agent_service.agents.verify import VerifyResult, strip_citations, verify_answer, verify_raw_answer
-from packages.citations import build_citation_support
+from packages.citations import build_citation_support, mask_code
 
 
 @dataclass
@@ -26,12 +26,23 @@ def guard_answer(
     errors: list[str] | None = None,
     empty_results: int = 0,
 ) -> GuardResult:
-    """Only change citation syntax and flag unresolved structured discrepancies."""
+    """Validate citations and flag gaps without guessing supporting facts."""
     text = (raw_answer or "").strip()
     facts = [fact for item in evidences for fact in item.get("facts") or []]
     structured = verify_numbers and bool(facts)
     ids = [{"id": fact.get("fact_id")} for fact in facts] if structured else evidences
     answer, result = verify_raw_answer(text, ids)
+    # A failed or absent lookup cannot substantiate a negative search result.
+    if not evidences and not empty_results and (errors or result.removed_citations):
+        notice = "检索服务调用失败，本次无法核实" if errors else "本次未获得公开证据，无法核实"
+        claims = re.finditer(
+            r"(?:经过|经|通过|已完成|已)?(?:检索|搜索|查询)(?!失败|服务|出错|超时|未完成)"
+            r"[^。！？\n|]{0,40}?(?:未发现|没有发现|未找到|没有找到|未查到|无相关|没有相关)[^。！？\n|]*"
+            r"|(?:未能?检索到|没有检索到|未搜索到)[^。！？\n|]*",
+            mask_code(answer),
+        )
+        for claim in reversed(list(claims)):
+            answer = answer[:claim.start()] + notice + answer[claim.end():]
     if not answer_is_complete(strip_citations(answer)):
         raise RuntimeError("INCOMPLETE_ANSWER")
 

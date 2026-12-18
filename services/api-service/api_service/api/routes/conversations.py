@@ -139,13 +139,20 @@ def _evidence_payload(row: Any, turn: int | None = None) -> dict:
 
 def _message_payload(row: Message, evidence: list[Any]) -> dict:
     turn = _message_turn(row)
-    evidence_payload = [_evidence_payload(item, turn) for item in evidence]
+    # request_id 与 Run 一一对应，重试创建新请求时隔离尚未替换的旧证据。
+    request_id = str(getattr(row, "request_id", "") or "")
+    legacy_id = None if (row.meta or {}).get("retry_count") else request_id
+    evidence_payload = [
+        _evidence_payload(item, turn) for item in evidence
+        if row.status == "done"
+        and (_field(item, "payload") or {}).get("request_id", legacy_id) == request_id
+    ]
     meta = _public_meta(row.meta)
     if row.role == "assistant" and isinstance(meta, dict):
         verify = meta.get("verify")
         if isinstance(verify, dict):
             support = build_citation_support(row.content or "", evidence_payload)
-            if support or "citation_support" not in verify:
+            if support or evidence or "citation_support" not in verify:
                 meta = {**meta, "verify": {**verify, "citation_support": support}}
     return {
         "id": str(row.id),

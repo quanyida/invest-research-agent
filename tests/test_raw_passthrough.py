@@ -33,7 +33,7 @@ def test_raw_observation_passes_content_text_verbatim():
     record = collector.add_outcome("ifind.stock_financials", {"query": "松发股份"}, _outcome())
 
     assert RAW in record.observation
-    assert 'call="E1-1"' in record.observation
+    assert '[E1-1]' in record.observation
     assert collector.public_evidences()[0]["raw_text"] == RAW
 
 

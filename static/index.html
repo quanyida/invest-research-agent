@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>研究工作台 · 投研 Agent</title>
-  <link rel="stylesheet" href="/assets/app.css?v=1.20">
+  <link rel="stylesheet" href="/assets/app.css?v=1.24">
 </head>
 <body data-page="chat">
   <div class="app-shell">
@@ -40,9 +40,9 @@
       <header class="main-head">
         <div>
           <h1 class="main-title" id="pageTitle">研究工作台</h1>
-          <p class="main-sub" id="pageSub">用自然语言提问，得到带证据编号的答案。</p>
+          <p class="main-sub" id="pageSub">用自然语言提问，查看回答和原始来源。</p>
         </div>
-        <div class="head-note" id="headNote">EVIDENCE LEDGER · V1</div>
+        <div class="head-note" id="headNote"></div>
       </header>
 
       <div class="workspace">
@@ -51,7 +51,7 @@
           <div class="empty-state" id="emptyState">
             <div class="empty-kicker">ASK A RESEARCH QUESTION</div>
             <h2 class="empty-title">从一只股票、一个指标开始。</h2>
-            <p class="empty-copy">按需检索公开网页，无法核实的数据会列入待确认。右侧按轮次分组列出证据，点击正文引用可展开对应轮次。</p>
+            <p class="empty-copy">按需检索公开网页，无法核实的数据会列入待确认。点击正文引用查看摘要，回答下方可查阅本轮参考来源。</p>
             <div class="example-list" id="exampleList">
               <button class="example-chip" type="button" data-question="宁德时代 2025Q3 毛利率多少，同比变化？">宁德时代 2025Q3 毛利率</button>
               <button class="example-chip" type="button" data-question="比亚迪和宁德时代 2025Q3 净利率对比">两家公司净利率对比</button>
@@ -61,14 +61,6 @@
           </div>
           <div id="messages" aria-live="polite"></div>
         </section>
-
-        <aside class="evidence-panel" aria-label="证据">
-          <h2 class="panel-title">证据 <span class="panel-count" id="evidenceCount">0 条</span></h2>
-
-          <div id="evidenceList">
-            <div class="evidence-empty">提问后，这里会按轮次分组列出证据，点击正文引用可展开对应轮次。</div>
-          </div>
-        </aside>
       </div>
 
       <div class="composer-wrap">
@@ -88,6 +80,8 @@
       </div>
     </main>
   </div>
-  <script src="/assets/app.js?v=1.23" defer></script>
+  <script src="/assets/markdown-it.min.js" defer></script>
+  <script src="/assets/answer.js" defer></script>
+  <script src="/assets/app.js?v=1.24" defer></script>
 </body>
 </html>

@@ -578,7 +578,7 @@ class EvidenceCollector:
             lines = [
                 f'<tool_observation tool="{record.tool}" status="{record.status}" error="{_safe(detail, 160)}">',
                 f'query: {_safe(record.query_text, 300)}',
-                f"TOOL_ERROR: {_safe(detail, 300)}；本次没有可引用 fact，请不要编造数字。",
+                f"TOOL_ERROR: {_safe(detail, 300)}；本次调用失败，无法核实，不能声称检索无结果。",
                 "</tool_observation>",
             ]
             return "\n".join(lines)
@@ -596,7 +596,8 @@ class EvidenceCollector:
         if raw_text:
             eid = _safe(evidence.get("id"), 30)
             lines = [
-                f'<tool_observation tool="{record.tool}" status="ok" cached="{str(record.cached).lower()}" call="{eid}">',
+                f'<tool_observation tool="{record.tool}" status="ok" cached="{str(record.cached).lower()}">',
+                f"[{eid}]",
                 raw_text,
                 "</tool_observation>",
             ]

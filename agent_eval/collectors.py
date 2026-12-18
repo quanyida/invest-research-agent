@@ -1,7 +1,8 @@
 """Trusted plugins receive execution data, never scoring expectations."""
 from dataclasses import dataclass
-import re
 from typing import Callable
+
+from .reference import citation_ids
 
 
 @dataclass(frozen=True)
@@ -18,7 +19,7 @@ def agent(row):
                                status=item["status"], ms=item.get("latency_ms")))
     return dict(answer=row.get("answer"), usage=row.get("usage"),
                 wall_ms=row.get("wall_ms"),
-                citations=re.findall(r"\[E\d+-\d+\]", row.get("answer") or ""),
+                citations=[f"[{ref}]" for ref in citation_ids(row.get("answer") or "")],
                 events=sorted(events, key=lambda e: e["at"]) if "tool_calls" in row else None)
 
 
