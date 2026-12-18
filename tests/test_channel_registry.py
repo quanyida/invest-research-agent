@@ -1,15 +1,4 @@
-from agent_service.tools.definitions import ToolDefinition
 from packages.source_meta.channels import CHANNELS, channel_for_provider, resolve_channel
-
-
-def _definition(provider: str) -> ToolDefinition:
-    return ToolDefinition(
-        tool_id=f"mcp:{provider}:demo",
-        name="demo.tool",
-        description="demo",
-        parameters_schema={"type": "object", "properties": {}},
-        provider=provider,
-    )
 
 
 def test_provider_maps_to_channel():
@@ -29,10 +18,10 @@ def test_resolve_channel_falls_back_to_unknown():
 
 
 def test_tool_definition_channel_is_derived_from_provider():
-    assert _definition("ifind").channel == "ifind"
-    assert _definition("ifind").channel_label == "iFinD"
-    assert _definition("web").channel == "web"
-    assert _definition("web").channel_label == "网页"
+    assert channel_for_provider("ifind").key == "ifind"
+    assert channel_for_provider("ifind").label == "iFinD"
+    assert channel_for_provider("web").key == "web"
+    assert channel_for_provider("web").label == "网页"
 
 
 def test_channel_registry_declares_required_metadata():

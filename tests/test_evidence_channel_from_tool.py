@@ -2,7 +2,7 @@ from uuid import uuid4
 
 from agent_service.agents.evidence_collector import EvidenceCollector
 from agent_service.infrastructure.events.persist import _evidence_row
-from agent_service.tools.outcome import ToolOutcome
+from agent_service.agents.evidence_collector import ToolOutcome
 
 
 def _outcome() -> ToolOutcome:

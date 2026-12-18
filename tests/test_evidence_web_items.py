@@ -1,7 +1,7 @@
 import json
 
 from agent_service.agents.evidence_collector import EvidenceCollector
-from agent_service.tools.outcome import ToolOutcome
+from agent_service.agents.evidence_collector import ToolOutcome
 
 from packages.source_meta.source_registry import apply_source_naming
 

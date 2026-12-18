@@ -95,16 +95,11 @@ def test_job_scope_and_missing(state):
         assert "writes" not in data and len(calls) == 1
 
 
-def test_mcp_missing_and_empty():
-    response = SimpleNamespace(is_error=False, structured_content=None, content=[])
-    assert "contents" not in trace.tool_result(response)
-    response.content = [SimpleNamespace(type="text", text='{"hits":[]}')]
-    assert trace.tool_result(response)["contents"] == []
-    response.structured_content = dict(hits=[dict(id="a", content="hit")])
-    assert trace.tool_result(response)["contents"] == ["hit"]
-    response.is_error = True
-    assert "contents" not in trace.tool_result(response)
-
+def test_memory_search_missing_and_empty():
+    assert "contents" not in trace.tool_result(None)
+    assert trace.tool_result({"hits": []})["contents"] == []
+    assert trace.tool_result(dict(hits=[dict(id="a", content="hit")]))["contents"] == ["hit"]
+    assert "contents" not in trace.tool_result({"error": "failed"})
 
 
 def test_wait_for_committed_job(monkeypatch, tmp_path):

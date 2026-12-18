@@ -1,5 +1,5 @@
 from agent_service.agents.evidence_collector import EvidenceCollector
-from agent_service.tools.outcome import ToolOutcome
+from agent_service.agents.evidence_collector import ToolOutcome
 
 
 def _outcome(value: str) -> ToolOutcome:

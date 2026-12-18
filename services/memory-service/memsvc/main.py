@@ -2,7 +2,6 @@
 """记忆服务 HTTP 接口（Memory V3 主链路，V2 兼容）。
 
 V3 提供 L1-L4、持久化抽取队列和 event-cursor Dreaming；V2 接口保留用于数据迁移与回滚。
-MCP 工具面挂在同进程、同一个 Memory DB 上。
 
 启动：
     cd services/memory-service && python run.py
@@ -209,33 +208,10 @@ async def lifespan(app: FastAPI):
                     settings.dream_quiet_seconds, settings.dream_batch_size,
                     settings.dream_schedule_seconds)
 
-    mcp_task: asyncio.Task | None = None
-    if settings.mcp_enabled:
-        from . import mcp_server
-
-        mcp_server.bind(
-            store=store, embedder=embedder, v3=v3,
-            api_url=settings.api_service_url, api_token=settings.api_internal_token,
-        )
-        mcp_task = asyncio.create_task(
-            mcp_server.build_server().run_streamable_http_async(
-                host=settings.mcp_host,
-                port=settings.mcp_port,
-                streamable_http_path="/mcp",
-                stateless_http=True,
-            ),
-            name="memsvc-mcp",
-        )
-        logger.info("MCP 工具面已启动 http://%s:%d/mcp", settings.mcp_host, settings.mcp_port)
-
     logger.info("记忆服务已启动，向量模型=%s", settings.embedding_model)
     try:
         yield
     finally:
-        if mcp_task is not None:
-            mcp_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await mcp_task
         for task in tasks:
             task.cancel()
         for task in tasks:
@@ -425,8 +401,17 @@ async def retract_memory_v3(memory_id: str, user_id: str = Query(..., min_length
     return {"retracted": memory_id}
 
 
+class SearchIn(ContextV3In):
+    top_k: int = Field(12, ge=1, le=50)
+    kinds: list[str] | None = None
+    topic: str | None = None
+    sources: list[str] | None = None
+    time_from: str | None = None
+    time_to: str | None = None
+
+
 @app.post("/v3/search")
-async def search_v3(payload: ContextV3In) -> dict[str, Any]:
+async def search_v3(payload: SearchIn) -> dict[str, Any]:
     if not payload.query.strip():
         return {"query": payload.query, "count": 0, "hits": []}
     vector = None
@@ -434,9 +419,13 @@ async def search_v3(payload: ContextV3In) -> dict[str, Any]:
         vector = await _embedder().embed_one(payload.query)
     except EmbeddingError:
         logger.warning("V3 search embedding 失败，退化到 lexical")
+    aliases = {"profile": "user_profile", "viewpoint": "user_viewpoint"}
     hits = await _state["v3"].hybrid_search(
         user_id=payload.user_id, tenant_id=payload.tenant_id,
-        query=payload.query, embedding=vector, top_k=12,
+        query=payload.query, embedding=vector, top_k=payload.top_k,
+        kinds=[aliases.get(k, k) for k in payload.kinds or []] or None,
+        topic=payload.topic, sources=payload.sources,
+        time_from=payload.time_from, time_to=payload.time_to,
     )
     return {"query": payload.query, "count": len(hits), "hits": hits}
 
@@ -506,3 +495,70 @@ async def enqueue_dream_v3(user_id: str = Query(..., min_length=1), tenant_id: s
     )
     return {"job_id": job_id, "enqueued": job_id is not None}
 
+
+
+class RecallScope(BaseModel):
+    user_id: str = Field(min_length=1)
+    tenant_id: str = Field(min_length=1)
+
+
+class PageIn(RecallScope):
+    page_key: str = ""
+
+
+class OverviewIn(RecallScope):
+    conversation_id: uuid.UUID
+
+
+@app.post("/v3/knowledge/search")
+async def knowledge_search(payload: SearchIn) -> dict[str, Any]:
+    if not payload.query.strip():
+        return {"count": 0, "pages": []}
+    try:
+        vector = await _embedder().embed_one(payload.query)
+    except EmbeddingError:
+        vector = None
+    pages = await _state["v3"].search_knowledge(
+        user_id=payload.user_id, tenant_id=payload.tenant_id,
+        query=payload.query, embedding=vector, limit=payload.top_k,
+    )
+    return {"count": len(pages), "pages": pages}
+
+
+@app.post("/v3/knowledge/page")
+async def memory_page(payload: PageIn) -> dict[str, Any]:
+    repo = _state["v3"]
+    scope = payload.model_dump(exclude={"page_key"})
+    if payload.page_key.strip():
+        page = await repo.get_knowledge_page(**scope, node_key=payload.page_key.strip())
+        pages = [page] if page else []
+    else:
+        pages = await repo.list_knowledge_pages(**scope, limit=20)
+    return {"count": len(pages), "pages": pages}
+
+
+@app.post("/v3/session/overview")
+async def session_overview(payload: OverviewIn) -> dict[str, Any]:
+    from .v3.semantics import user_stock_mentions
+
+    settings = _state["settings"]
+    repo = _state["v3"]
+    scope = payload.model_dump(exclude={"conversation_id"})
+    cid = str(payload.conversation_id)
+    overview = await repo.conversation_overview(**scope, conversation_id=cid)
+    overview["knowledge_pages"] = await repo.list_knowledge_pages(**scope, limit=20)
+    overview["stock_mention_scan_complete"] = False
+    if settings.api_service_url and settings.api_internal_token:
+        base = f"{settings.api_service_url.rstrip('/')}/internal/v1/conversations/{cid}"
+        headers = {"x-internal-token": settings.api_internal_token,
+                   "x-user-id": payload.user_id, "x-tenant-id": payload.tenant_id}
+        async with httpx.AsyncClient(headers=headers, timeout=5, trust_env=False) as client:
+            try:
+                stats = (await client.get(base + "/stats")).raise_for_status().json()
+                overview.update(turn_count=stats.get("turn_count"), last_turn_at=stats.get("last_message_at"))
+                history = (await client.get(base + "/history", params={"limit": 100})).raise_for_status().json()
+                overview["discussed_stocks"] = user_stock_mentions(history.get("items") or [])
+                overview["stock_mention_scan_complete"] = "items" in history and not history.get("has_more")
+            except (httpx.HTTPError, ValueError):
+                logger.warning("会话统计或历史暂不可用")
+    return overview

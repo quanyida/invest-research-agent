@@ -14,45 +14,31 @@ from agent_service.agents.budget import Budget, BudgetExceeded
 from agent_service.agents.context import build_agent_system_prompt
 from agent_service.agents.evidence_collector import EvidenceCollector
 from agent_service.agents.agentscope_runtime import AgentScopeRunner
-from agent_service.tools.agentscope_tools import AuditedTool
-from agent_service.tools.definitions import ToolDefinition
-from agent_service.tools.outcome import ToolOutcome
 
-def _web_search_spec() -> ToolDefinition:
-    return ToolDefinition(
-        tool_id="mcp:web:search",
-        name="web.search",
-        description="web search",
-        parameters_schema={
-            "type": "object",
-            "properties": {"query": {"type": "string"}},
-        },
-        source_type="mcp",
-        source_id="web",
-        provider="web",
-        source_kind="search",
-        source_kind_label="网页搜索结果",
-        metadata={"agent_name": "web_search"},
-    )
-def _web_search_context():
+from agent_service.skills.http import functions, parse_operations
+from scripts.register_web_search_skill import ROOT
+import json
+import httpx
+
+
+def _web_search_context(monkeypatch):
+    async def fake(self, method, url, **kwargs):
+        return httpx.Response(200, request=httpx.Request(method, url),
+                              json={"results": [{"title": "ok", "url": "https://example.com", "content": "test"}]})
+    monkeypatch.setenv("TAVILY_API_KEY", "fake")
+    monkeypatch.setattr(httpx.AsyncClient, "request", fake)
     ctx = SimpleNamespace(
-        allowed_tools=["web.search"],
-        budget=Budget(timeout_seconds=60),
+        allowed_tools=["web_search"], allowed_permissions=("read",),
+        settings=SimpleNamespace(), budget=Budget(timeout_seconds=60),
         collector=EvidenceCollector(turn=1),
+        operations=parse_operations(json.loads((ROOT / "skills/web-search/http.json").read_text("utf8"))),
     )
+    return ctx, next(functions(ctx))
 
-    def executor(args):
-        return ToolOutcome(
-            status="ok",
-            evidence=None,
-            error_code=None,
-            latency_ms=1,
-            cached=False,
-            query_text=args["query"],
-            upstream_calls=[],
-        )
 
-    return ctx, AuditedTool(ctx, executor, definition=_web_search_spec())
+async def invoke(tool, **args):
+    return [chunk async for chunk in await tool(**args)][0]
+
 
 def test_budget_allows_more_than_four_tool_calls():
     budget = Budget(timeout_seconds=60)
@@ -105,11 +91,11 @@ def test_system_prompt_has_no_single_turn_tool_quota():
         assert "可用工具" not in prompt
         assert "stock_financials" not in prompt
 
-def test_audited_tool_executes_more_than_four_distinct_calls():
-    ctx, tool = _web_search_context()
+def test_native_tool_executes_more_than_four_distinct_calls(monkeypatch):
+    ctx, tool = _web_search_context(monkeypatch)
 
     for index in range(6):
-        asyncio.run(tool.call(query=f"query-{index}"))
+        asyncio.run(invoke(tool, query=f"query-{index}"))
 
     assert ctx.budget.tools_used == 6
     assert len(ctx.collector.records) == 6
@@ -148,8 +134,8 @@ class _AlwaysToolCallModel:
             is_last=True,
         )
 
-def test_react_loop_terminates_at_max_iters():
-    ctx, audit_tool = _web_search_context()
+def test_react_loop_terminates_at_max_iters(monkeypatch):
+    ctx, audit_tool = _web_search_context(monkeypatch)
     model = _AlwaysToolCallModel()
     runner_ctx = SimpleNamespace(
         settings=SimpleNamespace(max_steps=6, max_tool_calls=4),
@@ -191,3 +177,74 @@ def test_react_loop_terminates_at_max_iters():
     assert str(reason) == "exceed_max_iters"
     assert final is not None
     assert final.get_text_content() == "达到迭代上限后的收尾答案"
+
+
+class _TwoRoundModel:
+    model = "fake-two-round"
+    stream = False
+    context_size = 1_000_000
+    formatter = SimpleNamespace(supported_input_media_types=set())
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def count_tokens(self, messages, tools=None):
+        return 1
+
+    async def __call__(self, messages, tools=None, tool_choice=None, **kwargs):
+        self.calls += 1
+        if self.calls == 1:
+            return ChatResponse(
+                content=[
+                    ToolCallBlock(
+                        id="call-1",
+                        name="web_search",
+                        input='{"query":"q"}',
+                    )
+                ],
+                is_last=True,
+            )
+        return ChatResponse(content=[TextBlock(text="最终回答")], is_last=True)
+
+
+def test_native_tool_call_loop_returns_final_answer(monkeypatch):
+    ctx, tool = _web_search_context(monkeypatch)
+    model = _TwoRoundModel()
+    agent = Agent(
+        name="two_round_probe",
+        system_prompt="test",
+        model=model,
+        toolkit=Toolkit(tools=[tool]),
+    )
+    final = None
+    reason = None
+
+    async def run():
+        nonlocal final, reason
+        async for item in agent.reply_stream(
+            UserMsg(name="user", content="test"), yield_final_msg=True
+        ):
+            if isinstance(item, Msg):
+                final = item
+            elif isinstance(item, ReplyEndEvent):
+                reason = item.finished_reason
+
+    asyncio.run(run())
+
+    assert model.calls == 2
+    assert ctx.budget.tools_used == 1
+    assert len(ctx.collector.records) == 1
+    assert final is not None
+    assert "最终回答" in final.get_text_content()
+    assert reason is not None
+
+def test_budget_stops_at_configured_tool_limit():
+    budget = Budget(timeout_seconds=60, max_tools=2)
+
+    budget.take_tool()
+    budget.take_tool()
+
+    with pytest.raises(BudgetExceeded) as caught:
+        budget.take_tool()
+
+    assert str(caught.value) == "TOOL_LIMIT"

@@ -192,3 +192,34 @@ def test_l4_rewrites_only_retrieval_and_honors_request_budget(monkeypatch):
     kwargs = repo.assemble_context.await_args.kwargs
     assert kwargs["query"] == "分析微软" and kwargs["task_context"] == "" and kwargs["budget"] == 400
     assert client.post("/v3/context", json=dict(data, recent_questions=["x"] * 4)).status_code == 422
+
+
+def test_http_recall_filter_fallback_pages_and_overview(monkeypatch):
+    from unittest.mock import AsyncMock
+    from types import SimpleNamespace
+
+    client, repo = _client()
+    scope = {"tenant_id": "tenant", "user_id": "user"}
+    monkeypatch.setitem(mem_main._state, "embedder", SimpleNamespace(
+        embed_one=AsyncMock(side_effect=mem_main.EmbeddingError("offline"))))
+    repo.hybrid_search = AsyncMock(return_value=[{"id": "x", "content": "a"}])
+    repo.search_knowledge = AsyncMock(return_value=[{"node_key": "a"}])
+    repo.list_knowledge_pages = AsyncMock(return_value=[{"node_key": "b"}])
+    repo.get_knowledge_page = AsyncMock(return_value={"node_key": "b", "body": "detail"})
+    repo.conversation_overview = AsyncMock(return_value={"topics": []})
+    filters = dict(query="q", top_k=3, topic="stock", sources=["user"], time_from="2026-01-01", time_to=None)
+    response = client.post("/v3/search", json=dict(scope, **filters, kinds=["profile"]))
+    assert response.json()["count"] == 1
+    repo.hybrid_search.assert_awaited_once_with(**scope, **filters, kinds=["user_profile"], embedding=None)
+    assert client.post("/v3/knowledge/search", json=dict(scope, query="q")).json()["count"] == 1
+    repo.search_knowledge.assert_awaited_once_with(**scope, query="q", limit=12, embedding=None)
+    assert client.post("/v3/knowledge/page", json=scope).json()["pages"][0]["node_key"] == "b"
+    assert client.post("/v3/knowledge/page", json=dict(scope, page_key="b")).json()["pages"][0]["body"] == "detail"
+    repo.get_knowledge_page.assert_awaited_once_with(**scope, node_key="b")
+    monkeypatch.setattr(FakeSettings, "api_internal_token", "")
+    cid = "00000000-0000-0000-0000-000000000104"
+    result = client.post("/v3/session/overview", json=dict(scope, conversation_id=cid)).json()
+    assert not result["stock_mention_scan_complete"] and result["knowledge_pages"]
+    repo.conversation_overview.assert_awaited_once_with(**scope, conversation_id=cid)
+    assert client.post("/v3/search", json={"user_id": "u"}).status_code == 422
+    assert client.post("/v3/session/overview", json=dict(scope, conversation_id="../")).status_code == 422

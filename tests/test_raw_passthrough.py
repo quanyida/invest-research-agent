@@ -5,7 +5,7 @@ from agent_service.agents.answer_format import answer_is_complete
 from agent_service.agents.answer_guard import guard_answer
 from agent_service.agents.context import build_agent_system_prompt, degraded_answer
 from agent_service.agents.evidence_collector import EvidenceCollector
-from agent_service.tools.outcome import ToolOutcome
+from agent_service.agents.evidence_collector import ToolOutcome
 
 
 RAW = '{"code":0,"data":{"answer":"|证券代码|证券简称|\\n|603268.SH|松发股份|"}}'

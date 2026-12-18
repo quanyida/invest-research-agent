@@ -1,17 +1,7 @@
-"""把仓库里的 Skill 目录打包上传到 Nacos AI Registry 并发布。
-
-用法::
-
-    python scripts/register_web_search_skill.py                    # 发布 web-search
-    python scripts/register_web_search_skill.py --name ifind-finance-data
-    python scripts/register_web_search_skill.py --dry-run          # 只打包并打印元数据
-
-Nacos 侧走 ``POST /v3/admin/ai/skills/upload``：zip 内 ``SKILL.md`` 位于根目录，
-``autoPublishIfNew=true`` 让首次上传直接上线，``overwrite=true`` 覆盖已存在的草稿。
-"""
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import os
 import sys
@@ -32,12 +22,8 @@ def _zip_dir(directory: Path) -> bytes:
 
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        for path in sorted(directory.rglob("*")):
-            if not path.is_file():
-                continue
-            if "__pycache__" in path.parts:
-                continue
-            archive.write(path, path.relative_to(directory).as_posix())
+        for name in ("SKILL.md", "http.json"):
+            archive.writestr(zipfile.ZipInfo(name), (directory / name).read_bytes().replace(b"\r\n", b"\n"))
     return buffer.getvalue()
 
 
@@ -72,6 +58,9 @@ def main() -> int:
 
     meta = _front_matter(directory)
     payload = _zip_dir(directory)
+    if meta.get("name") != args.name or not meta.get("version") or (args.version and args.version != meta["version"]):
+        raise SystemExit("Skill name/version mismatch")
+    print(f"sha256={hashlib.sha256(payload).hexdigest()}")
     print(f"skill   {meta.get('name') or args.name}  zip={len(payload)}B  dir={directory}")
     if args.dry_run:
         return 0
@@ -89,7 +78,7 @@ def main() -> int:
     token = client.login()
     namespace = client.namespace or "public"
     headers = {"Authorization": f"Bearer {token}"} if token else {}
-    params = {"accessToken": token} if token else {}
+    params = {}
 
     data = {
         "namespaceId": namespace,
@@ -97,8 +86,7 @@ def main() -> int:
         "autoPublishIfNew": "true",
         "commitMsg": args.commit_msg,
     }
-    if args.version:
-        data["targetVersion"] = args.version
+    data["targetVersion"] = meta["version"]
 
     response = httpx.post(
         f"{client.base_url}/v3/admin/ai/skills/upload",

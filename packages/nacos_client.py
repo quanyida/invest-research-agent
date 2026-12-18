@@ -1,6 +1,6 @@
 """Nacos 3.3 AI Registry 的最小客户端。
 
-只封装登录、统一资源搜索、Skill 下载和 MCP 详情四类调用；Agent 与 API 服务
+只封装登录、统一资源搜索、Skill 下载三类调用；Agent 与 API 服务
 共用，避免 Nacos API 变更扩散到业务代码。
 """
 from __future__ import annotations
@@ -170,7 +170,7 @@ class NacosClient:
     def search_resources(
         self,
         *,
-        resource_types: str = "skill,mcp",
+        resource_types: str = "skill",
         query: str = "",
         limit: int = 200,
         cursor: str = "",
@@ -251,14 +251,3 @@ class NacosClient:
             return response
         response.raise_for_status()
         return response
-
-    def mcp_detail(self, name: str, *, version: str = "") -> dict[str, Any]:
-        payload = self.get(
-            "/v3/client/ai/mcp",
-            params={"mcpName": name, "version": version or None},
-            timeout=max(self.timeout, 5.0),
-        )
-        data = _unwrap(payload)
-        if not isinstance(data, dict):
-            raise NacosError(f"invalid mcp detail for {name}")
-        return data

@@ -6,13 +6,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY agentscope /app/agentscope
 COPY packages /app/packages
-COPY skills /app/skills
 COPY services/agent-service /app/services/agent-service
 
-RUN pip install --no-cache-dir /app/agentscope \
-    && pip install --no-cache-dir -e /app/services/agent-service
+RUN pip install --no-cache-dir -e /app/services/agent-service
 
 WORKDIR /app/services/agent-service
 EXPOSE 8001

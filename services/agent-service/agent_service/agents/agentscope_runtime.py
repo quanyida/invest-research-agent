@@ -11,7 +11,6 @@ from agentscope.credential import OpenAICredential
 from agentscope.event import ReplyEndEvent
 from agentscope.message import AssistantMsg, Msg, SystemMsg, UserMsg
 from agentscope.model import OpenAIChatModel
-from agentscope.permission import PermissionBehavior
 from agentscope.state import AgentState
 from agentscope.tool import Toolkit
 from agentscope.types import ReplyFinishedReason
@@ -21,8 +20,7 @@ from agent_service.agents.context_pruning import ContextPruningMiddleware
 from agent_service.agents.context_probe import ContextProbeMiddleware
 from agent_service.agents.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
 from agent_service.agents.memory_service import MemoryServiceMiddleware
-from agent_service.agents.memory_mcp import build_memory_mcp
-from agent_service.tools.memory_tools import ConversationReadTool
+from agentscope.skill import LocalSkillLoader
 from agent_service.agents.profile_context import UserProfileMiddleware
 from agent_service.agents.chat_context import ChatContextBuilder
 from agent_service.clients.history_client import load_history_turns
@@ -35,10 +33,6 @@ from agent_service.agents.answer_guard import (
 )
 from agent_service.agents.context import build_agent_system_prompt, unsupported_answer
 from agent_service.agents.evidence_text import readable
-from agent_service.agents.fiscal import (
-    annual_year, cite_statement_fields, fiscal_answer, fiscal_quarter, million_usd,
-    quarter_series_query, statement_fields, statement_scope_query,
-)
 from agent_service.agents.profiles import profile_of
 from agent_service.domain.events import EventBridge
 from agent_service.infrastructure.events.persist import persist_turn
@@ -51,7 +45,7 @@ from agent_service.agents.verify import (
     verify_raw_answer,
 )
 from agent_service.core.config import get_settings
-from agent_service.tools.agentscope_tools import create_tools
+from agent_service.skills.http import functions
 
 logger = logging.getLogger(__name__)
 
@@ -108,46 +102,6 @@ def _final_text(msg: Any) -> str:
     return msg.get_text_content() or ""
 
 
-def _fiscal_rules(question: str, previous: str = "") -> str:
-    if "仅凭" in question and "利润表" in question:
-        return (
-            "\n先用财务工具检索所问公司的年报利润表字段，例如营业收入、净利润，核对可见粒度。"
-            "这是字段覆盖问题。只列证据中已有的字段名称，紧接本轮方括号引用，禁止列出具体金额或推算数字。"
-            "说明问题要求的粒度，逐项解释哪些输入已具备、还缺哪些拆分项，为什么无法从汇总值反推。"
-            "仅判断本次所见字段，不能断言整份年报未披露，至少100字。"
-        )
-    if fiscal_quarter(question):
-        return (
-            "\n按财年年份查各季度单季度指标，净销售额查单季度营业收入。查询不带月日。"
-            "只接受明确标注单季度的字段，严禁用累计列或把日期标签解释为实际截止日。"
-            "说明证据口径和限制，至少80字，保留本轮引用。"
-        )
-    if not annual_year(question, previous) and "财年截止日" not in question:
-        return ""
-    rules = (
-        "\n【财年核验】金额查询只用公司、财年年份、年报全年累计、指标和指定单位，"
-        "不要按截止日查金额，不要加入月日。多期混列须另查单年年报，不能按自然季度选取。"
-        "日期列只是数据标签，严禁据此写实际截止日。截止日只认明确的会计年度结束日字段或年报原文。"
-        "回答至少80字，说明字段、币种与证据局限，仅引用本轮编号。"
-    )
-    if million_usd(question, previous) and "财年截止日" not in question:
-        rules += (
-            "金额取数指定百万美元。表头亿元配合报表币种USD或记账本位币美元即亿美元。"
-            "必须同时写原值和换算值（原值乘100，数字后紧跟百万美元），各附引用。禁止推断汇率。"
-        )
-    return rules
-
-
-async def _supplement_financials(ctx: Any, query: str) -> None:
-    for tool in create_tools(ctx):
-        if tool.definition.name != "mcp__ifind-global-stock__global_stock_financial":
-            continue
-        decision = await tool.check_permissions({"query": query}, None)
-        if decision.behavior == PermissionBehavior.ALLOW:
-            await tool.call(query=query)
-        break
-
-
 def _synthesis_context(question: str) -> list[Any]:
     value = (question or "").strip()
     return [UserMsg(name="user", content=value)] if value else []
@@ -185,7 +139,7 @@ def _synthesis_prompt(
     draft_block = f"<draft>\n{draft[:6000]}\n</draft>\n\n" if draft else ""
     return (
         f"{question_block}"
-        "本轮工具调用已结束。请只基于以下结构化数据工具与公开网页的原始数据，把上一版草稿补全为完整最终答案，不要再调用工具。\n"
+        "本轮工具调用已结束。请只基于以下公开网页的原始数据，把上一版草稿补全为完整最终答案，不要再调用工具。\n"
         "用户问题中的标的是唯一分析对象，不得写其他公司。\n"
         "正文至少80字，说明结论、证据字段、关键数据与待确认项。核对指定来源和单位，原文口径不符须说明。"
         "财年数据须有全年口径支持，单个日期或固定年结月日不足以确认全年值或实际截止日，证据不足时明确缺口。"
@@ -255,25 +209,7 @@ class AgentScopeRunner:
             for path in (getattr(ctx, "skill_paths", None) or [])
             if str(path).strip()
         ]
-        # Skill+Script 工具与 MCP 工具统一由 create_tools 注入审计链
-        # （manifest 声明 → ToolDefinition → AuditedTool → collector）。
-        tools = list(create_tools(ctx))
-        # 原文回读留在本地：api_db 只有 api-service 能查
-        tools.append(ConversationReadTool(ctx))
-
-        # 记忆检索走 MCP：身份按 run 注入 headers，模型看不到 user_id
-        mcps: list[Any] = []
-        run = getattr(ctx, "run", None)
-        memory_mcp = build_memory_mcp(
-            settings=self.settings,
-            user_id=getattr(run, "user_id", None),
-            tenant_id=getattr(run, "tenant_id", None),
-            conversation_id=getattr(run, "conversation_id", None),
-        )
-        if memory_mcp is not None:
-            mcps.append(memory_mcp)
-
-        return Toolkit(tools=tools, skills_or_loaders=skill_paths, mcps=mcps)
+        return Toolkit(tools=list(functions(ctx)), skills_or_loaders=[LocalSkillLoader(p) for p in skill_paths])
 
     def _context_config(self) -> ContextConfig:
         return ContextConfig(
@@ -468,7 +404,7 @@ class AgentScopeRunner:
 
         trace: list[dict[str, Any]] = []
         agent: Agent | None = None
-        bridge = EventBridge(ctx.collector, ctx.budget, getattr(ctx, "tool_registry", None))
+        bridge = EventBridge(ctx.collector, ctx.budget, getattr(ctx, "operations", None))
         final_answer = ""
         final_verify = VerifyResult(passed=False, issues=["not_started"])
         status = "degraded"
@@ -541,12 +477,6 @@ class AgentScopeRunner:
             if memory_middleware is not None:
                 chain.append(memory_middleware)
             previous = recent_questions[-1] if recent_questions else ""
-            fiscal_rules = (
-                _fiscal_rules(run.question, previous)
-                if self.settings.raw_passthrough and profile.key != "research" else ""
-            )
-            if fiscal_rules:
-                ctx.annual_year = annual_year(run.question, previous)
             bulletin_rules = ""
             if "国家统计局" in run.question and "统计公报" in run.question and profile.key != "research":
                 bulletin_rules = (
@@ -557,7 +487,7 @@ class AgentScopeRunner:
                 )
             agent = Agent(
                 name=profile.agent_name,
-                system_prompt=build_agent_system_prompt(ctx) + fiscal_rules + bulletin_rules,
+                system_prompt=build_agent_system_prompt(ctx) + bulletin_rules,
                 model=model,
                 toolkit=self._toolkit(ctx),
                 context_config=self._context_config(),
@@ -613,34 +543,23 @@ class AgentScopeRunner:
 
                     raw_answer = _final_text(final_msg)
                     evidences = ctx.collector.public_evidences()
-                    scope_query = statement_scope_query(run.question) if fiscal_rules else ""
-                    checked = fiscal_answer(run.question, previous, evidences) if fiscal_rules else ""
-                    supplement = scope_query if not evidences and not ctx.collector.records else ""
-                    if fiscal_rules and fiscal_quarter(run.question) and (not checked or checked.startswith("未取到")):
-                        supplement = quarter_series_query(run.question)
-                    if supplement:
-                        await _supplement_financials(ctx, supplement)
-                        evidences = ctx.collector.public_evidences()
-                        checked = fiscal_answer(run.question, previous, evidences)
-                    # 本轮召回命中过长期记忆 → 允许"只靠记忆"的回答通过守卫
-                    memory_only_ok = bool(
-                        memory_middleware is not None
-                        and getattr(memory_middleware, "last_hits", 0) > 0
-                    )
+                    memory_only_ok = ctx.memory_hits > 0
+                    memory_text = "\n".join([
+                        getattr(profile_middleware, "last_injected_text", "") or "",
+                        *ctx.recalled_text,
+                    ])
                     guard = guard_answer(
-                        checked or raw_answer or "",
+                        raw_answer or "",
                         evidences,
                         "; ".join(ctx.collector.error_messages()),
                         verify_numbers=not self.settings.raw_passthrough,
                         memory_only=memory_only_ok,
-                        memory_text=getattr(profile_middleware, "last_injected_text", "")
-                        if profile_middleware is not None
-                        else "",
+                        memory_text=memory_text,
                     )
                     final_answer = guard.answer
                     final_verify = guard.verify
                     degraded = guard.degraded
-                    revised = guard.repaired or bool(checked)
+                    revised = guard.repaired
 
                     incomplete = not answer_is_complete(final_answer)
                     if incomplete:
@@ -651,17 +570,12 @@ class AgentScopeRunner:
                             final_answer[-400:],
                         )
                     citation_only = citation_only_issues(guard.verify)
-                    fiscal_review = fiscal_rules and not checked and (
-                        scope_query or "截止日" in run.question or "截至" in final_answer or "截止" in final_answer
-                        or ("百万美元" in fiscal_rules and "百万美元" not in final_answer)
-                    )
                     if evidences and (
-                        fiscal_review
-                        or incomplete
+                        incomplete
                         or (guard.degraded and not citation_only)
                         or (not guard.verify.passed and not citation_only)
                     ):
-                        if incomplete or guard.degraded or fiscal_review:
+                        if incomplete or guard.degraded:
                             revision_agent = Agent(
                                 name=AGENT_NAME,
                                 system_prompt=SYNTHESIS_SYSTEM_PROMPT,
@@ -688,11 +602,11 @@ class AgentScopeRunner:
                                 ),
                             )
                             revision_text = _synthesis_prompt(
-                                statement_fields(evidences) if scope_query else evidences,
+                                evidences,
                                 question=run.question,
-                                draft="" if fiscal_review else guard.answer,
+                                draft=guard.answer,
                                 previous_question=previous,
-                                extra_rules=fiscal_rules + bulletin_rules,
+                                extra_rules=bulletin_rules,
                             )
                         else:
                             revision_agent = Agent(
@@ -726,17 +640,13 @@ class AgentScopeRunner:
                                 yield event_name, data
                         if revision_msg is not None:
                             revision_answer = revision_msg.get_text_content() or ""
-                            if scope_query:
-                                revision_answer = cite_statement_fields(revision_answer, evidences)
                             revision_guard = guard_answer(
                                 revision_answer,
                                 evidences,
                                 "revision",
                                 verify_numbers=not self.settings.raw_passthrough,
                                 memory_only=memory_only_ok,
-                                memory_text=getattr(profile_middleware, "last_injected_text", "")
-                                if profile_middleware is not None
-                                else "",
+                                memory_text=memory_text,
                             )
                             revision_ok = (
                                 revision_guard.verify.passed

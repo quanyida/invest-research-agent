@@ -1,8 +1,4 @@
-"""Agent Service 配置。
-
-能力目录只来自 Nacos：Skill 用 ZIP 分发，工具全部通过 MCP 执行。进程内不再
-保存 iFinD / Tushare / Web 的地址、token 或工具白名单。
-"""
+"""Agent Service 配置。"""
 from __future__ import annotations
 
 import os
@@ -61,10 +57,6 @@ class Settings:
     tool_max_calls_per_run: int
     tool_allowed_permissions: tuple[str, ...]
     skill_context_enabled: bool
-    skill_context_max_chars: int
-    skill_context_max_items: int
-    mcp_connect_timeout_seconds: float
-    # Nacos 3.3 AI Registry：Skill 与 MCP 的唯一控制面。
     nacos_enabled: bool
     nacos_server_addr: str
     nacos_context_path: str
@@ -73,7 +65,6 @@ class Settings:
     nacos_password: str
     nacos_access_token: str
     nacos_catalog_ttl_seconds: float
-    nacos_detail_ttl_seconds: float
     nacos_timeout_seconds: float
     nacos_detail_timeout_seconds: float
     nacos_cache_dir: str
@@ -101,9 +92,6 @@ class Settings:
     user_profile_cache_ttl_seconds: int
     # 混合推理模型（Qwen3 等）的思考开关：None 表示不干预，交厂商默认。
     llm_enable_thinking: bool | None = None
-    # 记忆服务 MCP 工具面（读链路）。为空则用默认 http://127.0.0.1:8766/mcp
-    memory_mcp_url: str = ""
-    memory_mcp_timeout_seconds: float = 30.0
 
     @property
     def is_dev(self) -> bool:
@@ -153,17 +141,11 @@ def get_settings() -> Settings:
         tool_timeout_seconds=max(1.0, env_float("TOOL_TIMEOUT_SECONDS", 30.0)),
         tool_max_calls_per_turn=max(0, env_int("TOOL_MAX_CALLS_PER_TURN", 0)),
         tool_max_calls_per_run=max(0, env_int("TOOL_MAX_CALLS_PER_RUN", 0)),
-    # MCP 数据源在 Nacos 里没有声明 read_only_tools，工具定义会被标成 write；
-    # 不放开这里，所有 iFinD 取数工具都会被权限检查拒绝，只剩网页搜索可用。
-    tool_allowed_permissions=tuple(
-        item.strip()
-        for item in os.getenv("TOOL_ALLOWED_PERMISSIONS", "read,write").split(",")
-        if item.strip()
-    ),
+        tool_allowed_permissions=tuple(
+            item.strip() for item in os.getenv("TOOL_ALLOWED_PERMISSIONS", "read").split(",")
+            if item.strip()
+        ),
         skill_context_enabled=env_bool("SKILL_CONTEXT_ENABLED", True),
-        skill_context_max_chars=max(0, env_int("SKILL_CONTEXT_MAX_CHARS", 1200)),
-        skill_context_max_items=max(0, env_int("SKILL_CONTEXT_MAX_ITEMS", 3)),
-        mcp_connect_timeout_seconds=max(1.0, env_float("MCP_CONNECT_TIMEOUT_SECONDS", 10.0)),
         nacos_enabled=env_bool("NACOS_ENABLED", True),
         nacos_server_addr=os.getenv("NACOS_SERVER_ADDR", "127.0.0.1:8848").strip()
         or "127.0.0.1:8848",
@@ -173,7 +155,6 @@ def get_settings() -> Settings:
         nacos_password=os.getenv("NACOS_PASSWORD", "").strip(),
         nacos_access_token=os.getenv("NACOS_ACCESS_TOKEN", "").strip(),
         nacos_catalog_ttl_seconds=max(1.0, env_float("NACOS_CATALOG_TTL_SECONDS", 5.0)),
-        nacos_detail_ttl_seconds=max(10.0, env_float("NACOS_DETAIL_TTL_SECONDS", 300.0)),
         nacos_timeout_seconds=max(0.5, env_float("NACOS_TIMEOUT_SECONDS", 3.0)),
         nacos_detail_timeout_seconds=max(
             1.0, env_float("NACOS_DETAIL_TIMEOUT_SECONDS", 10.0)
@@ -201,8 +182,4 @@ def get_settings() -> Settings:
         memory_service_url=os.getenv("MEMORY_SERVICE_URL", "").strip(),
         user_profile_enabled=env_bool("USER_PROFILE_ENABLED", True),
         user_profile_cache_ttl_seconds=max(0, env_int("USER_PROFILE_CACHE_TTL_SECONDS", 60)),
-        memory_mcp_url=os.getenv("MEMORY_MCP_URL", "").strip(),
-        memory_mcp_timeout_seconds=max(
-            1.0, env_float("MEMORY_MCP_TIMEOUT_SECONDS", 30.0)
-        ),
     )

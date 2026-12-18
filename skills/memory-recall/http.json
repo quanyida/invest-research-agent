@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "operations": [
+    {
+      "name": "memory_search",
+      "description": "查询历史观点和偏好，时间使用 ISO 8601",
+      "service": "memory",
+      "method": "POST",
+      "path": "/v3/search",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100
+          },
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100
+          },
+          "time_from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "time_to": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "top_k": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 5
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "body": {
+        "query": "$args.query",
+        "kinds": "$args.kinds",
+        "topic": "$args.topic",
+        "sources": "$args.sources",
+        "time_from": "$args.time_from",
+        "time_to": "$args.time_to",
+        "top_k": "$args.top_k"
+      },
+      "response": {
+        "hits": "$response.hits"
+      }
+    },
+    {
+      "name": "knowledge_search",
+      "description": "搜索个人知识页",
+      "service": "memory",
+      "method": "POST",
+      "path": "/v3/knowledge/search",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "top_k": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 5
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "body": {
+        "query": "$args.query",
+        "top_k": "$args.top_k"
+      },
+      "response": {
+        "pages": "$response.pages"
+      }
+    },
+    {
+      "name": "memory_page",
+      "description": "列出知识页或按键读取",
+      "service": "memory",
+      "method": "POST",
+      "path": "/v3/knowledge/page",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "page_key": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "body": {
+        "page_key": "$args.page_key"
+      },
+      "response": {
+        "pages": "$response.pages"
+      }
+    },
+    {
+      "name": "session_overview",
+      "description": "当前会话概览和讨论标的",
+      "service": "memory",
+      "method": "POST",
+      "path": "/v3/session/overview",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "body": {},
+      "response": {
+        "topics": "$response.topics",
+        "last_conclusion": "$response.last_conclusion",
+        "knowledge_pages": "$response.knowledge_pages",
+        "turn_count": "$response.turn_count",
+        "last_turn_at": "$response.last_turn_at",
+        "discussed_stocks": "$response.discussed_stocks",
+        "stock_mention_scan_complete": "$response.stock_mention_scan_complete"
+      }
+    },
+    {
+      "name": "conversation_search",
+      "description": "检索历史消息，默认当前会话",
+      "service": "api",
+      "method": "POST",
+      "path": "/internal/v1/messages/search",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "current",
+              "all"
+            ],
+            "default": "current"
+          },
+          "top_k": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 5
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "body": {
+        "query": "$args.query",
+        "scope": "$args.scope",
+        "limit": "$args.top_k"
+      },
+      "response": {
+        "items": "$response.items"
+      }
+    },
+    {
+      "name": "conversation_read",
+      "description": "按消息或请求标识读取原文",
+      "service": "api",
+      "method": "POST",
+      "path": "/internal/v1/messages/by-ids",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "message_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100
+          },
+          "request_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "body": {
+        "message_ids": "$args.message_ids",
+        "request_ids": "$args.request_ids"
+      },
+      "response": {
+        "items": "$response.items"
+      }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "operations": [
+    {
+      "name": "web_search",
+      "description": "检索公开网页，优先核实原始披露",
+      "service": "tavily",
+      "method": "POST",
+      "path": "/search",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 5
+          },
+          "topic": {
+            "type": "string",
+            "enum": [
+              "general",
+              "news"
+            ],
+            "default": "general"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "body": {
+        "query": "$args.query",
+        "max_results": "$args.max_results",
+        "topic": "$args.topic"
+      },
+      "response": {
+        "results": "$response.results"
+      }
+    }
+  ]
+}

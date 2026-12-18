@@ -338,6 +338,13 @@
     "ifind.global_events": "iFinD 事件",
     "ifind.global_screen": "iFinD 选股",
     "web.search": "网页搜索",
+    "web_search": "Tavily 网页搜索",
+    "memory_search": "检索记忆",
+    "knowledge_search": "检索知识页",
+    "memory_page": "读取知识页",
+    "conversation_search": "查找历史消息",
+    "conversation_read": "回读原文",
+    "session_overview": "查询会话概览",
   };
 
   function progressLabelForTool(tool) {
