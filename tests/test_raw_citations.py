@@ -190,7 +190,7 @@ def test_web_search_results_are_split_into_independent_evidence():
     ]
     assert len({record.split_group for record in collector.records}) == 1
     assert [record.is_primary for record in collector.records] == [True, False, False]
-    assert primary.observation.count('call="E1-') == 3
+    assert primary.observation.count('[E1-') == 3
     assert len(collector.audits()) == 1
 
 

@@ -5,6 +5,11 @@ WEIGHTS = dict(事实准确性=25, 证据支撑=25, 推理质量=15, 回答完�
 REF = re.compile(r"\[(E\d+-\d+)\]")
 
 
+def citation_ids(answer):
+    # Eval can be installed independently of the service packages.
+    return REF.findall(re.sub(r"`+[^`]*`+|~~~.*?~~~", "", answer, flags=re.S))
+
+
 def screen(case, row):
     if not row:
         return "missing"

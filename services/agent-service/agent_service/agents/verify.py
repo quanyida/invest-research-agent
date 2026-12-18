@@ -5,18 +5,10 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-## 模型偶尔会把引用写成中文方括号〔E1-1〕，这里一并认。
-CITATION_OPEN = r"[\[（(〔]"
-CITATION_CLOSE = r"[\]）)〕]"
-CITATION_RE = re.compile(rf"{CITATION_OPEN}E\d+-\d+{CITATION_CLOSE}")
-CITATION_BLOCK_RE = re.compile(
-    rf"(?:\s*[，,、;；]?\s*{CITATION_OPEN}E\d+-\d+{CITATION_CLOSE})+"
+from packages.citations import (
+    CITATION_BLOCK_RE, CITATION_ID_RE, CITATION_LIKE_RE, CITATION_RE, mask_code,
 )
-CITATION_LIKE_RE = re.compile(
-    r"[\[〔【]\s*E(?=[\d?-])[^\]\n〕】]{0,240}[\]〕】]"
-    r"|[（(]\s*E\d+-\d+(?:\s*[，,、;；]?\s*E\d+-\d+)*\s*[）)]"
-)
-CITATION_ID_RE = re.compile(r"(?:^|[\s，,、;；])E(\d+)-(\d+)(?=$|[\s，,、;；])")
+
 NUMBER_RE = re.compile(
     r"(?<![A-Za-z0-9_.])([-−－]?\d+(?:\.\d+)?)\s*"
     r"(%|％|亿元|万元|元|亿股|万股|倍|股|个百分点|个基点|bp|BP|个月|月份|月|年|天|周|页|名|大|条|项)?"
@@ -159,9 +151,9 @@ def verify_raw_answer(
 ) -> tuple[str, VerifyResult]:
     """Normalize citation syntax without inferring factual support."""
     evidence_ids = {
-        str(item.get("id"))
+        str(item.get("citation_id") or item.get("id"))
         for item in evidences or []
-        if item and item.get("id")
+        if item and (item.get("citation_id") or item.get("id"))
     }
     issues: list[str] = []
     unverified: list[dict[str, str]] = []
@@ -172,9 +164,9 @@ def verify_raw_answer(
 
     pieces: list[str] = []
     last = 0
-    for match in CITATION_LIKE_RE.finditer(answer):
+    for match in CITATION_LIKE_RE.finditer(mask_code(answer)):
         token = match.group(0)
-        inner = token[1:-1].strip()
+        inner = re.sub(r"^(?:fact_id|citation_id)\s*[:：]\s*", "", token[1:-1].strip())
         ids = [f"E{number}-{index}" for number, index in CITATION_ID_RE.findall(inner)]
         if not ids:
             removed_count += 1
@@ -229,14 +221,14 @@ def verify_raw_answer(
 
 
 def verify_answer(answer: str, evidences: list[dict[str, Any]]) -> VerifyResult:
-    text = answer.strip()
+    text = mask_code(answer.strip())
     facts = _facts_by_id(evidences)
     issues: list[str] = []
     unverified: list[dict[str, str]] = []
     cited: list[str] = []
 
-    for citation in CITATION_RE.findall(text):
-        fact_id = citation[1:-1]
+    for fact_id in CITATION_RE.findall(text):
+        citation = f"[{fact_id}]"
         if fact_id not in cited:
             cited.append(fact_id)
         if fact_id not in facts:
@@ -252,7 +244,7 @@ def verify_answer(answer: str, evidences: list[dict[str, Any]]) -> VerifyResult:
         if answer_unit in TIME_UNITS:
             continue
         number_count += 1
-        after = text[match.end() : match.end() + 80]
+        after = text[match.end() : match.end() + 80].lstrip()
         block_match = CITATION_BLOCK_RE.match(after)
         if block_match:
             citation_match = CITATION_RE.search(block_match.group(0))
@@ -272,7 +264,7 @@ def verify_answer(answer: str, evidences: list[dict[str, Any]]) -> VerifyResult:
             unverified.append({"fact_id": "", "reason": reason})
             continue
         block_ids = (
-            [citation[1:-1] for citation in CITATION_RE.findall(block_match.group(0))]
+            CITATION_RE.findall(block_match.group(0))
             if block_match
             else [citation_match.group(0)[1:-1]]
         )

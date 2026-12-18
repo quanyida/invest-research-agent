@@ -5,13 +5,30 @@ from typing import Any
 
 from packages.source_meta.source_registry import resolve_website
 
-CITATION_OPEN = r"[\[（(]"
-CITATION_CLOSE = r"[\]）)]"
+CITATION_OPEN = r"[\[（(〔]"
+CITATION_CLOSE = r"[\]）)〕]"
 CITATION_BLOCK_RE = re.compile(
     rf"{CITATION_OPEN}E\d+-\d+{CITATION_CLOSE}"
     rf"(?:[ \t]*[，,、;；]?[ \t]*{CITATION_OPEN}E\d+-\d+{CITATION_CLOSE})*"
 )
 CITATION_RE = re.compile(rf"{CITATION_OPEN}(E\d+-\d+){CITATION_CLOSE}")
+
+CITATION_LIKE_RE = re.compile(
+    r"[\[〔【]\s*(?:(?:fact_id|citation_id)\s*[:：]\s*)?E(?=[\d?-])[^\]\n〕】]{0,240}[\]〕】]"
+    r"|[（(]\s*E\d+-\d+(?:\s*[，,、;；]?\s*E\d+-\d+)*\s*[）)]"
+)
+CITATION_ID_RE = re.compile(r"(?:^|[\s，,、;；])E(\d+)-(\d+)(?=$|[\s，,、;；])")
+
+CODE_SPAN = re.compile(
+    r"^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?(?:^ {0,3}\1[ \t]*$|\Z)"
+    r"|(`+)[^\n]*?\2", re.MULTILINE | re.DOTALL
+)
+
+
+def mask_code(text: str) -> str:
+    """Keep offsets stable when validating and splicing the original Markdown."""
+    return CODE_SPAN.sub(lambda m: " " * len(m.group()), text)
+
 
 def _citation_id(evidence: dict[str, Any]) -> str:
     explicit = str(evidence.get("citation_id") or "")
@@ -138,7 +155,7 @@ def build_citation_support(
         if (citation_id := _citation_id(evidence))
     }
     groups: list[dict[str, Any]] = []
-    for block in CITATION_BLOCK_RE.finditer(str(answer or "")):
+    for block in CITATION_BLOCK_RE.finditer(mask_code(str(answer or ""))):
         ids: list[str] = []
         for match in CITATION_RE.finditer(block.group(0)):
             citation_id = match.group(1)

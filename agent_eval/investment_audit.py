@@ -5,11 +5,11 @@ import csv
 from functools import partial
 import json
 from pathlib import Path
-import re
 import sys
 
 from . import assess, model_judge
 from .__main__ import read, save
+from .reference import citation_ids
 from .investment import ROOT, invoke
 from .investment_report import summarize
 
@@ -20,7 +20,7 @@ LABELS = {"业务", "数据", "评分"}
 def signals(obs, cutoff):
     research = obs["research"]
     evidence = research.get("evidence", [])
-    cited = {int(s) for s in re.findall(r"\[E\d+-(\d+)\]", obs.get("answer") or "")}
+    cited = {int(ref.split("-")[1]) for ref in citation_ids(obs.get("answer") or "")}
     late = [e["seq"] for e in evidence if e["seq"] in cited
             and str(e.get("source_published_at") or "")[:10] > cutoff]
     return dict(tools=(obs.get("usage") or {}).get("tool_calls"),

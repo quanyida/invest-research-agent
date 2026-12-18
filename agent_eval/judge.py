@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from .reference import REF, WEIGHTS
+from .reference import citation_ids, WEIGHTS
 
 
 class Strict(BaseModel):
@@ -65,7 +65,7 @@ def unpack(raw):
 
 
 def prepare(row):
-    refs = set(REF.findall(row["answer"]))
+    refs = set(citation_ids(row["answer"]))
     sources, cells = {}, {}
     for e in row["evidence"]:
         ref = f"E{row['turn']}-{e['seq']}"
@@ -230,13 +230,13 @@ def check_claim(c, data):
     text = clean(c.text)
     line = locate(c, data["answer"])
     located = bool(line)
-    inline = set(REF.findall(line))
+    inline = set(citation_ids(line))
     if c.op in {"growth", "sum", "bp"} and not refs:
         refs = {data["cells"][key]["ref"] for key in c.cells if key in data["cells"]}
     identity = re.fullmatch(r"([^（）]+)（(\d{6}\.[A-Z]{2})）", text)
-    if identity and not refs and not inline and len(set(REF.findall(answer))) == 1:
-        refs = set(REF.findall(answer))
-    trace = bool(refs) and refs <= data["sources"].keys() and refs <= set(REF.findall(answer))
+    if identity and not refs and not inline and len(set(citation_ids(answer))) == 1:
+        refs = set(citation_ids(answer))
+    trace = bool(refs) and refs <= data["sources"].keys() and refs <= set(citation_ids(answer))
     if inline and c.op in {"value", "text"} and not refs <= inline:
         trace = False
     errors = []
@@ -309,7 +309,7 @@ def evaluate(row, record):
         return dict(base, gates=["无可核验断言"])
     gates = sorted({e for c in claims for e in c["errors"]})
     answer = clean("\n".join(data["answer"]))
-    unknown = set(REF.findall(answer)) - data["sources"].keys()
+    unknown = set(citation_ids(answer)) - data["sources"].keys()
     if unknown:
         gates.append("未知引用 " + ",".join(sorted(unknown)))
     covered = set()

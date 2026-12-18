@@ -18,6 +18,10 @@ from agent_service.agents.evidence_collector import ToolOutcome, args_hash
 from packages.local_skills import IDENTITY, connections, parse_operations
 
 
+class MissingCredential(Exception):
+    pass
+
+
 def source_fields(op):
     private = op["service"] in {"api", "memory"}
     return dict(source_type="skill", tool_id=op["name"],
@@ -46,7 +50,7 @@ async def request(ctx, op, connection, /, **args):
         else:
             token = getattr(ctx.settings, "agent_internal_token", "")
             if not token:
-                raise PermissionError
+                raise MissingCredential
             headers = {"x-internal-token": token, "x-user-id": ids["user_id"],
                        "x-tenant-id": ids["tenant_id"]}
             if op["path"].endswith("/search") and body.pop("scope", "current") != "all":
@@ -55,8 +59,8 @@ async def request(ctx, op, connection, /, **args):
             raise PermissionError
     elif connection.get("token_env"):
         token = os.getenv(connection["token_env"])
-        if not token:
-            raise PermissionError
+        if not token or not token.strip():
+            raise MissingCredential
         headers["Authorization"] = "Bearer " + token
     target = connection["url"].rstrip("/") + op["path"]
     options = {"params" if op["method"] == "GET" else "json": body}
@@ -132,8 +136,10 @@ class Audit(ToolMiddlewareBase):
             code = "TOOL_TIMEOUT"
         except httpx.HTTPStatusError as exc:
             code = f"HTTP_{exc.response.status_code}"
+        except MissingCredential:
+            code = "TOOL_CREDENTIAL_MISSING"
         except PermissionError:
-            code = "TOOL_DENIED"
+            code = "TOOL_NOT_ALLOWED" if tool.name not in ctx.allowed_tools else "TOOL_PERMISSION_DENIED"
         except ValidationError:
             code = "INVALID_ARGUMENTS"
         except (httpx.HTTPError, ValueError, KeyError, TypeError):
@@ -160,7 +166,9 @@ def functions(ctx):
             input_schema=op["parameters"], is_read_only=True,
             permission=PermissionDecision(
                 behavior=PermissionBehavior.ALLOW if permitted else PermissionBehavior.DENY,
-                message="trusted read-only Skill" if permitted else "read permission required",
+                message="trusted read-only Skill" if permitted else (
+                    "TOOL_NOT_ALLOWED" if name not in ctx.allowed_tools else "TOOL_PERMISSION_DENIED"
+                ),
             ),
             middlewares=[Audit(ctx, op)],
         )

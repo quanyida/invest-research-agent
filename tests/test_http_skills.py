@@ -63,7 +63,7 @@ async def test_search_evidence_and_deduplication(client):
     ev = ctx.collector.public_evidences()
     assert ev[0]["source_published_at"] == "2026-05-02"
     assert "报告" in ev[0]["raw_text"] and ev[1]["source_url"] == "https://b.org"
-    assert "E1-1" in one.content[0].text and "E1-2" in one.content[0].text
+    assert "[E1-1]" in one.content[0].text and "[E1-2]" in one.content[0].text
     assert len(ev) == 2
     assert any(r.cached for r in ctx.collector.records)
 
@@ -75,7 +75,7 @@ async def test_search_failures_empty_and_budget(client, monkeypatch):
     for args in ({}, {"query": "q", "max_results": 11}, {"query": "q", "user_id": "victim"}):
         assert (await run(tool, **args)).state == ToolResultState.ERROR
     monkeypatch.delenv("TAVILY_API_KEY")
-    assert (await run(tool, query="q")).content[0].text == "TOOL_DENIED"
+    assert (await run(tool, query="q")).content[0].text == "TOOL_CREDENTIAL_MISSING"
     client.assert_not_called()
     monkeypatch.setenv("TAVILY_API_KEY", "key")
     client.side_effect = [reply(429, error="secret"), httpx.ReadTimeout("secret"), reply(results=[])]
@@ -169,4 +169,19 @@ async def test_native_permissions_and_missing_identity(client):
     ctx.run.tenant_id = ""
     tool = next(t for t in functions(ctx) if t.name == "conversation_search")
     assert (await run(tool, query="q")).state == ToolResultState.ERROR
+    client.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("code", ["TOOL_NOT_ALLOWED", "TOOL_PERMISSION_DENIED"])
+async def test_permission_diagnostics(client, code):
+    ctx = context()
+    if code == "TOOL_NOT_ALLOWED":
+        ctx.allowed_tools = ()
+    else:
+        ctx.allowed_permissions = ()
+    tool = next(functions(ctx))
+    assert (await tool.check_permissions({}, None)).message == code
+    assert (await run(tool, query="q")).content[0].text == code
+    assert ctx.collector.errors == [code]
     client.assert_not_called()

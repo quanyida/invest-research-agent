@@ -7,9 +7,6 @@
     conversations: [],
     activeId: null,
     messages: [],
-    evidenceTurns: [],
-    openTurns: {},
-    liveTurn: null,
     streaming: false,
     currentAssistant: null,
     mode: "chat",
@@ -215,7 +212,7 @@
     list.replaceChildren();
     if (!state.conversations.length) {
       const empty = document.createElement("div");
-      empty.className = "evidence-empty";
+      empty.className = "conversation-empty";
       empty.textContent = "还没有会话。提第一个问题即可开始。";
       list.appendChild(empty);
       return;
@@ -609,10 +606,7 @@
     let textNode = null;
     if (message.role === "assistant") {
       textNode = document.createElement("div");
-      if (message.content) {
-        textNode.className = "answer-text";
-        renderAnswer(textNode, message.content, message.evidence || [], message.meta);
-      } else {
+      if (!message.content) {
         textNode.className = "answer-empty";
         textNode.textContent = message.status === "running" ? "正在取数与组织答案…" : "暂无回答";
       }
@@ -625,6 +619,7 @@
 
     row.append(meta, body);
     const view = { row, textNode, statusLabelNode, statusDotNode, body, progress };
+    if (message.role === "assistant" && message.content) renderAnswer(textNode, message.content, message.evidence || []);
     renderVerifyLine(view, message);
     if (message.role === "assistant" && isFailureStatus(message.status)) {
       renderFailure(view, message);
@@ -649,12 +644,15 @@
         lines.push("部分信息待核实" + (verify.issues && verify.issues.length ? " · " + verify.issues[0] : ""));
       }
     }
+    if ((verify?.quality_issues || meta.quality_issues || []).some(issue => issue.code === "tool_failure")) {
+      lines.push("部分工具调用失败，相关信息本次无法核实。");
+    }
     if (!lines.length) return;
     for (const text of lines) {
       const line = document.createElement("div");
       line.className = "tool-line verify-line";
       line.textContent = text;
-      view.body.appendChild(line);
+      view.body.insertBefore(line, view.body.querySelector(".answer-sources, .message-actions"));
     }
   }
 
@@ -674,693 +672,12 @@
     if (view.statusLabelNode) view.statusLabelNode.textContent = label || info.label;
   }
 
-  const ANSWER_SECTIONS = [
-    { key: "conclusion", label: "结论", marker: "结论：" },
-    { key: "evidence", label: "依据", marker: "依据：" },
-    { key: "numbers", label: "关键数据", marker: "关键数据：" },
-    { key: "pending", label: "待确认", marker: "待确认：" },
-  ];
-
-  const LEGACY_SECTIONS = [
-    { key: "conclusion", label: "结论", marker: "结论：" },
-    { key: "numbers", label: "关键数字", marker: "关键数字：" },
-    { key: "evidence", label: "正文", marker: "正文：" },
-    { key: "pending", label: "边界", marker: "边界：" },
-  ];
-
-  function sectionRegex(label) {
-    const escaped = String(label).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(
-      "^[ \\t]*(?:#{1,6}[ \\t]*)?(?:\\*\\*)?(?:" + escaped + ")(?:\\*\\*)?[ \\t]*(?:[:：][ \\t]*(?:\\*\\*)?|$)",
-      "m",
-    );
-  }
-
-  function collectSections(raw, definitions) {
-    const found = [];
-    for (const section of definitions) {
-      const match = sectionRegex(section.label).exec(raw);
-      if (!match) return null;
-      found.push({ ...section, index: match.index, start: match.index + match[0].length });
-    }
-    found.sort((left, right) => left.index - right.index);
-    if (found.map((item) => item.key).join(",") !== definitions.map((item) => item.key).join(",")) {
-      return null;
-    }
-    const sections = {};
-    for (let index = 0; index < found.length; index += 1) {
-      const end = index + 1 < found.length ? found[index + 1].index : raw.length;
-      sections[found[index].key] = raw.slice(found[index].start, end).trim();
-    }
-    return sections;
-  }
-
-  // Legacy-friendly path. Answers that still carry the old four-section
-  // headings render as sections; mostly historical messages. New answers
-  // usually have no headings and fall through to the Markdown renderer.
-  function parseAnswerSections(text) {
-    const raw = String(text || "");
-    return collectSections(raw, ANSWER_SECTIONS) || collectSections(raw, LEGACY_SECTIONS);
-  }
-
-  const SUBHEAD_RE = /^[\u4e00-\u9fa5A-Za-z0-9（）()·“”\- ]{2,24}：$/;
-
-  function channelInfo(evidence) {
-    const key = String((evidence && evidence.channel) || "").toLowerCase();
-    const kind = String((evidence && evidence.channel_kind) || "unknown").toLowerCase();
-    const label = (evidence && evidence.channel_label) || "\u672a\u77e5\u6765\u6e90";
-    const kindLabel = (evidence && (evidence.source_kind_label || evidence.channel_kind_label)) || "";
-    return {
-      key: key || "unknown",
-      cls: kind.replace(/[^a-z0-9_-]/g, "") || "unknown",
-      label,
-      kindLabel,
-    };
-  }
-
-  const CITATION_ID_RE = /^E\d+-\d+$/;
-
-  function citationIdOf(evidence) {
-    if (!evidence) return "";
-    const explicit = String(evidence.citation_id || "");
-    if (CITATION_ID_RE.test(explicit)) return explicit;
-    const legacy = String(evidence.id || "");
-    return CITATION_ID_RE.test(legacy) ? legacy : "";
-  }
-
-  function evidenceLocator(evidence) {
-    return String((evidence && evidence.id) || (evidence && evidence.citation_id) || "");
-  }
-
-  function buildCitationIndex(evidences) {
-    const map = new Map();
-    for (const evidence of evidences || []) {
-      for (const fact of evidence.facts || []) {
-        if (fact && fact.fact_id && !map.has(fact.fact_id)) map.set(fact.fact_id, evidence);
-      }
-      const citationId = citationIdOf(evidence);
-      if (citationId && !map.has(citationId)) map.set(citationId, evidence);
-    }
-    return map;
-  }
-
-  function turnForCitation(id) {
-    const match = /^E(\d+)-\d+$/.exec(String(id || ""));
-    return match ? Number(match[1]) : null;
-  }
-
-  function turnOfMessage(message) {
-    const value = Number(message && message.turn);
-    if (Number.isInteger(value) && value > 0) return value;
-    for (const evidence of (message && message.evidence) || []) {
-      const turn = turnForCitation(citationIdOf(evidence));
-      if (turn) return turn;
-    }
-    return null;
-  }
-
-  function evidenceTurnEntry(turn) {
-    if (!turn) return null;
-    return state.evidenceTurns.find((item) => item.turn === turn) || null;
-  }
-
-  function citationCounts(content) {
-    const counts = {};
-    const pattern = /[\[（(〔](E\d+-\d+)[\]）)〕]/g;
-    let match = pattern.exec(String(content || ""));
-    while (match) {
-      counts[match[1]] = (counts[match[1]] || 0) + 1;
-      match = pattern.exec(String(content || ""));
-    }
-    return counts;
-  }
-
-  function dedupeEvidence(evidenceList) {
-    const seen = new Set();
-    const items = [];
-    for (const evidence of evidenceList || []) {
-      const key = citationIdOf(evidence) || evidence.id || "";
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
-      items.push(evidence);
-    }
-    return items;
-  }
-
-  function collectEvidenceTurns(messages) {
-    const turns = [];
-    let question = "";
-    for (const message of messages || []) {
-      if (!message) continue;
-      if (message.role === "user") {
-        question = String(message.content || "").replace(/\s+/g, " ").trim();
-        continue;
-      }
-      if (message.role !== "assistant") continue;
-      const evidence = dedupeEvidence(message.evidence);
-      if (!evidence.length) continue;
-      const turn = turnOfMessage(message);
-      if (!turn) continue;
-      turns.push({
-        turn,
-        evidence,
-        counts: citationCounts(message.content),
-        hint: question.slice(0, 28),
-        messageId: message.id || "",
-      });
-    }
-    return turns.sort((left, right) => left.turn - right.turn);
-  }
-
-  function focusTurnQuestion(turn) {
-    const number = Number(turn);
-    if (!Number.isInteger(number) || number <= 0) return;
-    const assistant = document.querySelector('#messages article.assistant[data-turn="' + number + '"]');
-    if (!assistant) return;
-    let target = assistant.previousElementSibling;
-    while (target && !target.classList.contains("user")) target = target.previousElementSibling;
-    if (!target) target = assistant;
-    target.scrollIntoView({ block: "center", behavior: "smooth" });
-  }
-
-  function focusCitation(citationId) {
-    const turn = turnForCitation(citationId);
-    if (!turn) return;
-    const group = document.querySelector('#evidenceList .evidence-group[data-turn="' + turn + '"]');
-    const card = group && group.querySelector('[data-citation-id="' + citationId + '"]');
-    if (!card) return;
-    group.open = true;
-    state.openTurns[turn] = true;
-    requestAnimationFrame(() => {
-      card.scrollIntoView({ block: "center", behavior: "smooth" });
-      card.classList.remove("fact-flash", "is-focused");
-      void card.offsetWidth;
-      card.classList.add("fact-flash", "is-focused");
-      window.setTimeout(() => card.classList.remove("is-focused"), 1800);
-    });
-  }
-
-  function questionHint() {
-    for (let index = state.messages.length - 1; index >= 0; index -= 1) {
-      const message = state.messages[index];
-      if (message && message.role === "user") {
-        return String(message.content || "").replace(/\s+/g, " ").trim().slice(0, 28);
-      }
-    }
-    return "";
-  }
-
-  function registerLiveEvidence(current, evidence) {
-    const turn = turnForCitation(citationIdOf(evidence));
-    if (!turn) return;
-    let entry = evidenceTurnEntry(turn);
-    if (!entry) {
-      entry = { turn, evidence: [], counts: {}, hint: questionHint(), messageId: "" };
-      state.evidenceTurns.push(entry);
-      state.evidenceTurns.sort((left, right) => left.turn - right.turn);
-    }
-    if (current && current.id) entry.messageId = current.id;
-    const key = citationIdOf(evidence) || evidence.id || "";
-    if (key && !entry.evidence.some((item) => (citationIdOf(item) || item.id || "") === key)) {
-      entry.evidence.push(evidence);
-    }
-    if (current) current.evidence = entry.evidence.slice();
-    state.liveTurn = turn;
-    renderEvidencePanel();
-    if (current && current.view && current.view.row) current.view.row.dataset.turn = String(turn);
-  }
-
-  function refreshLiveCounts(current) {
-    const entry = evidenceTurnEntry(state.liveTurn);
-    if (entry && current) entry.counts = citationCounts(current.content);
-    renderEvidencePanel();
-  }
-  function sourceInfoOf(evidence, fallbackId) {
-    const info = channelInfo(evidence);
-    if (!evidence) {
-      return { key: "missing:" + String(fallbackId || ""), name: info.label, cls: info.cls };
-    }
-    const name = String(evidence.source_name || info.label || "\u672a\u77e5\u6765\u6e90");
-    const key = String(evidence.source_key || ((evidence.channel || "unknown") + ":" + name));
-    return { key, name, cls: info.cls };
-  }
-
-  function appendCitationPill(node, raw, ids, source) {
-    const primary = String((ids && ids[0]) || "");
-    const pill = document.createElement("button");
-    pill.type = "button";
-    pill.className = "citation-pill " + source.cls;
-    pill.dataset.sourceId = primary;
-    pill.dataset.raw = raw;
-    pill.dataset.sourceKey = source.key;
-    const suffix = ids && ids.length > 1 ? "\uff08\u5171 " + ids.length + " \u6761\u5f15\u7528\uff09" : "";
-    pill.title = "\u67e5\u770b\u6765\u6e90 " + source.name + suffix + " " + raw;
-    pill.textContent = source.name;
-    pill.addEventListener("click", () => focusCitation(primary));
-    node.appendChild(pill);
-  }
-
-  function extractCitations(text, citationIndex) {
-    const raw = String(text || "");
-    const index = citationIndex || new Map();
-    const tokenPattern = /[\[（(〔](E\d+-\d+)[\]）)〕]/g;
-    const blockPattern = /[\[（(〔]E\d+-\d+[\]）)〕](?:[ \t]*[，,、;；]?[ \t]*(?:以及|和|与)?[ \t]*[\[（(〔]E\d+-\d+[\]）)〕])*/g;
-    const seen = new Set();
-    const sources = new Map();
-    let token = tokenPattern.exec(raw);
-    while (token) {
-      const id = token[1];
-      if (!seen.has(id)) {
-        seen.add(id);
-        const source = sourceInfoOf(index.get(id), id);
-        if (!sources.has(source.key)) {
-          sources.set(source.key, { source, ids: [], raws: [] });
-        }
-        const group = sources.get(source.key);
-        group.ids.push(id);
-        group.raws.push(token[0]);
-      }
-      token = tokenPattern.exec(raw);
-    }
-    let textOnly = raw.replace(blockPattern, "");
-    if (seen.size) {
-      textOnly = textOnly.replace(/[ \t]+([，,。；;：:！？!?、])/g, "$1");
-      textOnly = textOnly.replace(/[ \t]{2,}/g, " ");
-      textOnly = textOnly.trim();
-    }
-    return { text: textOnly, groups: Array.from(sources.values()) };
-  }
-
-  function appendCitationPills(node, groups) {
-    if (!groups || !groups.length) return;
-    const wrap = document.createElement("span");
-    wrap.className = "answer-citations";
-    for (const group of groups) {
-      appendCitationPill(wrap, group.raws.join(""), group.ids, group.source);
-    }
-    node.appendChild(wrap);
-  }
-
-  const MD_UL_RE = /^\s*[-*+]\s+/;
-  const MD_OL_RE = /^\s*([0-9]{1,2})[.)]\s+/;
-  const LEGACY_LIST_RE = /^\s*(?:[0-9]{1,2}、|(?:[（(][0-9]{1,2}[）)]|[一二三四五六七八九十]+、))\s*/;
-  const FENCE_RE = /^\s*```/;
-
-  function appendInlineMarkdown(node, text) {
-    const value = String(text || "");
-    const pattern = /`([^`\n]*)`|\*\*([^*\n]*)\*\*|\*([^*\n]*)\*/g;
-    let last = 0;
-    let match = pattern.exec(value);
-    while (match) {
-      if (match.index > last) {
-        node.appendChild(document.createTextNode(value.slice(last, match.index)));
-      }
-      if (match[1] !== undefined) {
-        const code = document.createElement("code");
-        code.className = "answer-code";
-        code.textContent = match[1];
-        node.appendChild(code);
-      } else if (match[2] !== undefined) {
-        const strong = document.createElement("strong");
-        strong.textContent = match[2];
-        node.appendChild(strong);
-      } else {
-        const em = document.createElement("em");
-        em.textContent = match[3];
-        node.appendChild(em);
-      }
-      last = match.index + match[0].length;
-      match = pattern.exec(value);
-    }
-    if (last < value.length) {
-      node.appendChild(document.createTextNode(value.slice(last)));
-    }
-  }
-
-  function appendCitedText(node, text, citationIndex) {
-    const extracted = extractCitations(text, citationIndex);
-    if (extracted.text) appendInlineMarkdown(node, extracted.text);
-    appendCitationPills(node, extracted.groups);
-  }
-
-  function appendPlainCitedText(node, text, citationIndex) {
-    const extracted = extractCitations(text, citationIndex);
-    if (extracted.text) node.appendChild(document.createTextNode(extracted.text));
-    appendCitationPills(node, extracted.groups);
-  }
-
-  function parseMarkdownBlocks(text) {
-    const normalized = String(text || "")
-      .replace(/\r\n?/g, "\n")
-      .replace(
-        /([。；;！？!?])\s*(?=(?:[0-9]{1,2}[.、)）](?![0-9])|[（(][0-9]{1,2}[）)]|[一二三四五六七八九十]+、)\s*)/g,
-        "$1\n",
-      );
-    const lines = normalized.split("\n");
-    const blocks = [];
-    let index = 0;
-    while (index < lines.length) {
-      const line = lines[index];
-      const trimmed = line.trim();
-      if (!trimmed) {
-        index += 1;
-        continue;
-      }
-      if (FENCE_RE.test(line)) {
-        index += 1;
-        const plain = [];
-        while (index < lines.length && !FENCE_RE.test(lines[index])) {
-          if (lines[index].trim()) plain.push(lines[index].trim());
-          index += 1;
-        }
-        if (index < lines.length) index += 1;
-        if (plain.length) blocks.push({ type: "plain", text: plain.join("\n") });
-        continue;
-      }
-      const heading = /^(#{1,6})\s+(.*)$/.exec(trimmed);
-      if (heading) {
-        blocks.push({ type: "heading", text: heading[2].trim() });
-        index += 1;
-        continue;
-      }
-      if (/^>\s?/.test(trimmed)) {
-        const quotes = [];
-        while (index < lines.length && /^\s*>\s?/.test(lines[index])) {
-          const quoted = lines[index].replace(/^\s*>\s?/, "").trim();
-          if (quoted) quotes.push(quoted);
-          index += 1;
-        }
-        if (quotes.length) blocks.push({ type: "quote", lines: quotes });
-        continue;
-      }
-      if (MD_UL_RE.test(line)) {
-        const items = [];
-        while (index < lines.length && MD_UL_RE.test(lines[index])) {
-          items.push(lines[index].replace(MD_UL_RE, "").trim());
-          index += 1;
-        }
-        blocks.push({ type: "ul", items });
-        continue;
-      }
-      if (MD_OL_RE.test(line)) {
-        const startMatch = MD_OL_RE.exec(line);
-        const start = Number(startMatch[1]) || 1;
-        const items = [];
-        while (index < lines.length) {
-          const match = MD_OL_RE.exec(lines[index]);
-          if (!match) break;
-          items.push(lines[index].replace(MD_OL_RE, "").trim());
-          index += 1;
-        }
-        blocks.push({ type: "ol", start, items });
-        continue;
-      }
-      if (LEGACY_LIST_RE.test(trimmed)) {
-        blocks.push({ type: "legacy-item", text: trimmed });
-        index += 1;
-        continue;
-      }
-      if (SUBHEAD_RE.test(trimmed)) {
-        blocks.push({ type: "heading", text: trimmed.replace(/：$/, "") });
-        index += 1;
-        continue;
-      }
-      const paragraph = [];
-      while (index < lines.length) {
-        const current = lines[index];
-        const currentTrimmed = current.trim();
-        if (!currentTrimmed) break;
-        if (FENCE_RE.test(current)) break;
-        if (/^(#{1,6})\s+/.test(currentTrimmed)) break;
-        if (/^>\s?/.test(currentTrimmed)) break;
-        if (MD_UL_RE.test(current) || MD_OL_RE.test(current)) break;
-        if (LEGACY_LIST_RE.test(currentTrimmed)) break;
-        if (SUBHEAD_RE.test(currentTrimmed)) break;
-        paragraph.push(currentTrimmed);
-        index += 1;
-      }
-      blocks.push({ type: "paragraph", text: paragraph.join("\n") });
-    }
-    return blocks;
-  }
-
-  function appendMarkdown(container, text, citationIndex) {
-    for (const block of parseMarkdownBlocks(text)) {
-      if (block.type === "ul" || block.type === "ol") {
-        const list = document.createElement(block.type === "ul" ? "ul" : "ol");
-        list.className = "answer-list";
-        if (block.type === "ol" && block.start > 1) list.start = block.start;
-        for (const itemText of block.items) {
-          const item = document.createElement("li");
-          appendCitedText(item, itemText, citationIndex);
-          list.appendChild(item);
-        }
-        container.appendChild(list);
-        continue;
-      }
-      if (block.type === "quote") {
-        const quote = document.createElement("blockquote");
-        quote.className = "answer-quote";
-        for (const quoteText of block.lines) {
-          const para = document.createElement("p");
-          para.className = "answer-paragraph";
-          appendCitedText(para, quoteText, citationIndex);
-          quote.appendChild(para);
-        }
-        container.appendChild(quote);
-        continue;
-      }
-      if (block.type === "heading") {
-        const head = document.createElement("h4");
-        head.className = "answer-subhead";
-        appendCitedText(head, block.text, citationIndex);
-        container.appendChild(head);
-        continue;
-      }
-      const para = document.createElement("p");
-      para.className = block.type === "legacy-item"
-        ? "answer-paragraph answer-list-item"
-        : "answer-paragraph";
-      if (block.type === "plain") appendPlainCitedText(para, block.text, citationIndex);
-      else appendCitedText(para, block.text, citationIndex);
-      container.appendChild(para);
-    }
-  }
-
-  function renderAnswer(textNode, content, evidences, meta) {
-    if (!textNode) return;
-    const text = String(content || "");
-    textNode.classList.remove("answer-empty");
-    textNode.classList.add("answer-text");
-    textNode.replaceChildren();
-    const sections = parseAnswerSections(text);
-    const citationIndex = buildCitationIndex(evidences);
-    if (!sections) {
-      appendMarkdown(textNode, text, citationIndex);
-      return;
-    }
-    for (const section of ANSWER_SECTIONS) {
-      const block = document.createElement("section");
-      block.className = "answer-section answer-" + section.key;
-      const label = document.createElement("div");
-      label.className = "answer-label";
-      label.textContent = section.label;
-      block.appendChild(label);
-      const value = sections[section.key];
-      appendMarkdown(block, value, citationIndex);
-      textNode.appendChild(block);
-    }
-  }
-
-  function buildEvidenceCard(evidence, citeCount) {
-    const card = document.createElement("article");
-    card.className = "evidence-card";
-    card.dataset.evidenceId = evidence.id || "";
-    card.dataset.citationId = citationIdOf(evidence);
-    const head = document.createElement("div");
-    head.className = "evidence-head";
-    const id = document.createElement("span");
-    id.className = "evidence-id";
-    id.textContent = citationIdOf(evidence) || evidence.id || ("E" + (evidence.seq || ""));
-    const tool = document.createElement("span");
-    tool.className = "evidence-tool";
-    tool.textContent = evidence.tool || evidence.server || "unknown";
-    tool.title = tool.textContent;
-    const quality = document.createElement("span");
-    quality.className = "evidence-quality";
-    const q = Number(evidence.parse_quality);
-    quality.textContent = Number.isFinite(q) ? Math.round(q * 100) + "%" : "";
-    const info = channelInfo(evidence);
-    const badge = document.createElement("span");
-    badge.className = "channel-badge " + info.cls;
-    badge.textContent = info.label;
-    head.append(id, badge, tool);
-    if (Number(citeCount) > 1) {
-      const refs = document.createElement("span");
-      refs.className = "evidence-ref-count";
-      refs.textContent = "引用 " + citeCount + " 次";
-      head.appendChild(refs);
-    }
-    head.appendChild(quality);
-
-    const meta = document.createElement("div");
-    meta.className = "evidence-meta";
-    const bits = [];
-    if (info.kindLabel) bits.push(info.kindLabel);
-    if (evidence.as_of_label) bits.push(evidence.as_of_label);
-    else if (evidence.fetched_at) bits.push("取数 " + formatTime(evidence.fetched_at));
-    if (evidence.query_text) bits.push(evidence.query_text.slice(0, 48));
-    meta.textContent = bits.join(" · ");
-    card.append(head, meta);
-
-    const sourceItems = Array.isArray(evidence.source_items) ? evidence.source_items : [];
-    if (sourceItems.length) {
-      const sourceList = document.createElement("div");
-      sourceList.className = "source-items";
-      for (const item of sourceItems.slice(0, 6)) {
-        const row = document.createElement(item.url ? "a" : "div");
-        row.className = "source-item";
-        if (item.url) {
-          row.href = item.url;
-          row.target = "_blank";
-          row.rel = "noreferrer noopener";
-        }
-        const title = document.createElement("span");
-        title.className = "source-item-title";
-        title.textContent = item.title || item.url || "未命名来源";
-        row.appendChild(title);
-        const subText = [item.site || "", item.published_at || ""].filter(Boolean).join(" · ");
-        if (subText) {
-          const sub = document.createElement("span");
-          sub.className = "source-item-meta";
-          sub.textContent = subText;
-          row.appendChild(sub);
-        }
-        sourceList.appendChild(row);
-      }
-      card.appendChild(sourceList);
-    } else if (evidence.source_title || evidence.source_url) {
-      const row = document.createElement(evidence.source_url ? "a" : "div");
-      row.className = "source-item";
-      if (evidence.source_url) {
-        row.href = evidence.source_url;
-        row.target = "_blank";
-        row.rel = "noreferrer noopener";
-      }
-      const title = document.createElement("span");
-      title.className = "source-item-title";
-      title.textContent = evidence.source_title || evidence.source_url;
-      row.appendChild(title);
-      const subText = [evidence.source_publisher || "", evidence.source_published_at || ""]
-        .filter(Boolean)
-        .join(" · ");
-      if (subText) {
-        const sub = document.createElement("span");
-        sub.className = "source-item-meta";
-        sub.textContent = subText;
-        row.appendChild(sub);
-      }
-      card.appendChild(row);
-    }
-
-    const facts = Array.isArray(evidence.facts) ? evidence.facts : [];
-    if (facts.length) {
-      const factList = document.createElement("div");
-      factList.className = "fact-list";
-      for (const fact of facts.slice(0, 10)) {
-        const factRow = document.createElement("div");
-        factRow.className = "fact-row";
-        factRow.dataset.factId = fact.fact_id || "";
-        const factId = document.createElement("span");
-        factId.className = "fact-id";
-        factId.textContent = fact.fact_id || "";
-        const metric = document.createElement("span");
-        metric.className = "fact-metric";
-        metric.textContent = [fact.metric || "记录", fact.period].filter(Boolean).join(" · ");
-        metric.title = metric.textContent;
-        const value = document.createElement("span");
-        value.className = "fact-value";
-        value.textContent = String(fact.value == null ? "—" : fact.value) + (fact.unit && fact.unit !== "text" ? fact.unit : "");
-        factRow.append(factId, metric, value);
-        factList.appendChild(factRow);
-      }
-      const total = Number(evidence.facts_total || facts.length);
-      if (total > 10) {
-        const more = document.createElement("div");
-        more.className = "fact-more";
-        more.textContent = "另有 " + (total - 10) + " 条事实未展开";
-        factList.appendChild(more);
-      }
-      card.appendChild(factList);
-    } else if (
-      !sourceItems.length &&
-      !evidence.source_title &&
-      !evidence.source_url &&
-      evidence.raw_excerpt
-    ) {
-      const excerpt = document.createElement("div");
-      excerpt.className = "evidence-excerpt";
-      excerpt.textContent = "原文片段：" + String(evidence.raw_excerpt).slice(0, 240);
-      card.appendChild(excerpt);
-    }
-    return card;
-  }
-
-  function renderEvidencePanel() {
-    const list = $("#evidenceList");
-    if (!list) return;
-    const turns = state.evidenceTurns;
-    const total = turns.reduce((sum, item) => sum + item.evidence.length, 0);
-    setText($("#evidenceCount"), total ? total + " 条" : "0 条");
-    list.replaceChildren();
-    if (!turns.length) {
-      const empty = document.createElement("div");
-      empty.className = "evidence-empty";
-      empty.textContent = "提问后，这里会按轮次列出证据。";
-      list.appendChild(empty);
-      return;
-    }
-    for (const entry of turns) {
-      const group = document.createElement("details");
-      group.className = "evidence-group";
-      group.dataset.turn = String(entry.turn);
-      group.open = Boolean(state.openTurns[entry.turn]);
-      const summary = document.createElement("summary");
-      summary.className = "evidence-group-summary";
-      const title = document.createElement("span");
-      title.className = "evidence-group-title";
-      title.textContent = "第 " + entry.turn + " 轮";
-      const count = document.createElement("span");
-      count.className = "evidence-group-count";
-      count.textContent = entry.evidence.length + " 条";
-      const hint = document.createElement("span");
-      hint.className = "evidence-group-hint";
-      hint.textContent = entry.hint || "";
-      hint.title = entry.hint || "";
-      summary.append(title, count, hint);
-      const body = document.createElement("div");
-      body.className = "evidence-group-body";
-      for (const evidence of entry.evidence) {
-        body.appendChild(buildEvidenceCard(evidence, entry.counts[citationIdOf(evidence)] || 0));
-      }
-      summary.title = "定位到左侧第 " + entry.turn + " 轮提问";
-      summary.addEventListener("click", () => focusTurnQuestion(entry.turn));
-      group.append(summary, body);
-      group.addEventListener("toggle", () => {
-        if (group.open) state.openTurns[entry.turn] = true;
-        else delete state.openTurns[entry.turn];
-      });
-      list.appendChild(group);
-    }
-  }
   function renderHistory() {
     const messages = $("#messages");
     if (messages) messages.replaceChildren();
     const empty = $("#emptyState");
     if (empty) empty.hidden = state.messages.length > 0;
     for (const message of state.messages) appendMessage(message);
-    state.evidenceTurns = collectEvidenceTurns(state.messages);
-    renderEvidencePanel();
     scrollBottom();
   }
 
@@ -1370,15 +687,11 @@
     stopResearchTimer();
     state.activeId = null;
     state.messages = [];
-    state.evidenceTurns = [];
-    state.openTurns = {};
-    state.liveTurn = null;
     state.currentAssistant = null;
     const messages = $("#messages");
     if (messages) messages.replaceChildren();
     const empty = $("#emptyState");
     if (empty) empty.hidden = false;
-    renderEvidencePanel();
     updateTitle("研究工作台");
     renderConversationList();
     hideError();
@@ -1414,12 +727,8 @@
       if (Number(data.attempt) > 1) {
         current.content = "";
         current.evidence = [];
-        if (state.liveTurn) {
-          state.evidenceTurns = state.evidenceTurns.filter((item) => item.turn !== state.liveTurn);
-          delete state.openTurns[state.liveTurn];
-          state.liveTurn = null;
-        }
-        renderEvidencePanel();
+        current.meta.verify = null;
+        if (view) view.body.querySelectorAll(".answer-sources, .verify-line").forEach(el => el.remove());
         if (view) {
           view.textNode.textContent = "";
           view.textNode.classList.add("answer-empty");
@@ -1453,7 +762,12 @@
     }
     if (eventName === "evidence") {
       const evidence = data && data.evidence;
-      if (evidence) registerLiveEvidence(current, evidence);
+      if (evidence) {
+        const id = evidence.citation_id || evidence.id;
+        current.evidence = current.evidence.filter(e => (e.citation_id || e.id) !== id);
+        current.evidence.push(evidence);
+        if (view) renderAnswer(view.textNode, current.content, current.evidence);
+      }
       return;
     }
     if (eventName === "thinking") {
@@ -1478,16 +792,7 @@
       current.content = data.text;
       current.shown = data.text.length;
       current.typing = false;
-      if (view) {
-        if (data.text) {
-          view.textNode.classList.remove("answer-empty");
-          view.textNode.classList.add("answer-text");
-          view.textNode.textContent = data.text;
-        } else {
-          view.textNode.classList.add("answer-empty");
-          view.textNode.classList.remove("answer-text");
-        }
-      }
+      if (view) renderAnswer(view.textNode, current.content, current.evidence);
       setRunProgressPhase(current, "正在组织答案…");
       scrollBottom();
       return;
@@ -1504,11 +809,7 @@
       current.content = "";
       current.shown = 0;
       current.typing = false;
-      if (view) {
-        view.textNode.textContent = "";
-        view.textNode.classList.add("answer-empty");
-        view.textNode.classList.remove("answer-text");
-      }
+      if (view) renderAnswer(view.textNode, "", current.evidence);
       return;
     }
     if (eventName === "verify") {
@@ -1532,8 +833,7 @@
       else if (typeof data.answer === "string") current.content = data.answer;
       stopResearchTimer();
       if (view) {
-        renderAnswer(view.textNode, current.content, current.evidence, current.meta);
-        refreshLiveCounts(current);
+        renderAnswer(view.textNode, current.content, current.evidence);
         renderVerifyLine(view, current);
       }
       finishRunProgress(current, current.status);
@@ -1577,8 +877,8 @@
     renderConversationList();
     try {
       const data = await api("/api/v1/conversations/" + encodeURIComponent(id) + "/messages");
+      if (pollToken !== state.pollToken) return;
       state.messages = Array.isArray(data.items) ? data.items : [];
-      state.openTurns = {};
       const conversation = data.conversation || {};
       updateTitle(conversation.title || "研究工作台", "会话记录 · " + state.messages.length + " 条消息");
       renderHistory();
@@ -1681,7 +981,9 @@
 
   function renderFailure(view, current) {
     if (!current) return;
+    current.evidence = [];
     if (view && view.textNode) {
+      view.body.querySelectorAll(".answer-sources, .verify-line").forEach(el => el.remove());
       view.textNode.textContent = "";
       view.textNode.classList.remove("answer-text");
       view.textNode.classList.add("answer-empty");
@@ -1712,7 +1014,7 @@
       statusDotNode: row.querySelector(".status-dot"),
       statusLabelNode: row.querySelector(".message-status span:last-child"),
     };
-    const current = { ...original, status: "running", evidence: [], view };
+    const current = { ...original, status: "running", evidence: [], meta: {}, view };
     state.currentAssistant = current;
     setRowStatus(view, "running", "正在重试");
     setAgentStatus("正在重新执行原任务…");
@@ -1891,13 +1193,8 @@
 
   function appendDelta(assistant, text) {
     if (!assistant || !assistant.view) return;
-    if (!assistant.content) {
-      assistant.view.textNode.classList.remove("answer-empty");
-      assistant.view.textNode.classList.add("answer-text");
-      assistant.view.textNode.textContent = "";
-    }
     assistant.content += text;
-    assistant.view.textNode.textContent = assistant.content;
+    renderAnswer(assistant.view.textNode, assistant.content, assistant.evidence);
     scrollBottom();
   }
 
@@ -1923,12 +1220,14 @@
     state.messages.push(userMessage, assistant);
     appendMessage(userMessage);
     const view = appendMessage(assistant, { live: true });
-    state.currentAssistant = { ...assistant, view };
+    const active = { ...assistant, view };
+    state.currentAssistant = active;
     setAgentStatus("Agent 正在分析并选择工具…");
     scrollBottom();
 
     let lastEventId = 0;
     const handle = (eventName, data, eventId) => {
+      if (state.currentAssistant !== active) return;
       if (Number.isInteger(eventId)) lastEventId = Math.max(lastEventId, eventId);
       applyAgentEvent(eventName, data);
     };
@@ -2123,7 +1422,7 @@
     }
 
     const note = $("#headNote");
-    if (note) note.textContent = "EVIDENCE LEDGER · " + new Date().toLocaleDateString("zh-CN");
+    if (note) note.textContent = new Date().toLocaleDateString("zh-CN");
     try {
       await loadConversations();
       if (state.conversations.length) await openConversation(state.conversations[0].id);

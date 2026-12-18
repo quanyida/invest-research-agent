@@ -116,6 +116,7 @@ def test_retry_replaces_old_evidence_before_insert(monkeypatch):
     assert delete_params[0]["message_id"] == str(MESSAGE)
     assert delete_params[0]["tenant_id"] == str(TENANT)
     assert len(fake.added) == 1  # 新证据仍被写入
+    assert fake.added[0].payload["request_id"] == str(REQUEST)
 
 
 def test_no_evidence_keeps_existing_rows(monkeypatch):

@@ -204,7 +204,9 @@ def persist_turn(
                 {"tenant_id": str(tenant_id), "message_id": str(message_id)},
             )
         for evidence in evidences:
-            db.add(_evidence_row(tenant_id, user_id, message_id, evidence))
+            row = _evidence_row(tenant_id, user_id, message_id, evidence)
+            row.payload["request_id"] = str(request_id)
+            db.add(row)
 
         for audit in tool_audits:
             for row in _tool_rows(
