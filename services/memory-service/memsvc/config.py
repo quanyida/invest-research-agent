@@ -39,9 +39,6 @@ class Settings:
     embed_timeout: float
     hnsw_ef_search: int
     db_pool_size: int
-    mcp_enabled: bool
-    mcp_host: str
-    mcp_port: int
     # LLM 用于完整原文抽取与离线 Dreaming；未配置时相关作业会失败重试并进入 dead 状态
     llm_base_url: str
     llm_api_key: str
@@ -84,11 +81,6 @@ def load_settings() -> Settings:
         hnsw_ef_search=int(os.environ.get("MEMSVC_HNSW_EF_SEARCH", "100")),
         # PG 每条连接是一个进程，池开太大会把时间浪费在进程切换上
         db_pool_size=int(os.environ.get("MEMSVC_DB_POOL_SIZE", "5")),
-        # MCP 工具面与 HTTP 面同进程，指向同一个 store：关掉则只保留 hook 用的 HTTP
-        mcp_enabled=os.environ.get("MEMSVC_MCP_ENABLED", "1").strip().lower()
-        not in ("0", "false", "no", ""),
-        mcp_host=os.environ.get("MEMSVC_MCP_HOST", "127.0.0.1").strip(),
-        mcp_port=int(os.environ.get("MEMSVC_MCP_PORT", "8766")),
         llm_base_url=os.environ.get("MEMSVC_LLM_BASE_URL", "").strip(),
         llm_api_key=os.environ.get("MEMSVC_LLM_API_KEY", "").strip(),
         llm_model=os.environ.get("MEMSVC_LLM_MODEL", "qwen3.6-flash").strip(),

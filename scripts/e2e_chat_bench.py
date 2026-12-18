@@ -1,6 +1,6 @@
 """端到端聊天冒烟 / 时延测量。
 
-走真实链路：api-service(8000) -> agent-service(8001) -> worker -> LLM + MCP。
+走真实链路：api-service(8000) -> agent-service(8001) -> worker -> LLM + HTTP Skills。
 注册一个临时 dev 账号，逐条发问题，记录首个事件时间和终态时间。
 
 用法：

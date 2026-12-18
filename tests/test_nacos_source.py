@@ -17,9 +17,6 @@ from packages.nacos_client import NacosClient
 from agent_service.core.nacos_source import (
     NacosCapabilitySource,
     NacosError,
-    SkillRef,
-    _config_from_detail,
-    _safe_zip_path,
 )
 
 
@@ -35,11 +32,9 @@ def _settings(tmp_path: Path, **overrides):
         "nacos_access_token": "",
         "nacos_timeout_seconds": 0.5,
         "nacos_catalog_ttl_seconds": 1.0,
-        "nacos_detail_ttl_seconds": 300.0,
         "nacos_detail_timeout_seconds": 1.0,
         "nacos_skill_max_bytes": 2 * 1024 * 1024,
         "tool_timeout_seconds": 30.0,
-        "mcp_connect_timeout_seconds": 10.0,
     }
     values.update(overrides)
     return SimpleNamespace(**values)
@@ -65,149 +60,13 @@ def _zip(entries: dict[str, bytes | str], *, symlink: tuple[str, str] | None = N
 
 def test_refresh_degrades_when_nacos_unavailable(tmp_path: Path):
     source = _source(tmp_path)
+    source.trust = {"demo": {}}
     source._client.search_resources = Mock(side_effect=NacosError("down"))
 
     assert source.refresh(force=True) is False
     assert source.degraded is True
     assert source.last_error == "NacosError"
 
-
-def test_state_round_trip_keeps_revision(tmp_path: Path):
-    source = _source(tmp_path)
-    source._snapshot.skills["demo"] = SkillRef(
-        name="demo",
-        version="1.0.0",
-        revision="rev-42",
-        description="demo skill",
-    )
-    source._save_state()
-
-    restored = _source(tmp_path)
-    refs = restored.skill_refs()
-    assert len(refs) == 1
-    assert refs[0].name == "demo"
-    assert refs[0].revision == "rev-42"
-    assert json.loads((tmp_path / "nacos" / "state.json").read_text("utf-8"))["version"] == 1
-
-
-def test_mcp_only_catalog_first_refresh_applies_config(tmp_path: Path):
-    source = _source(tmp_path)
-    item = {"resourceType": "mcp", "resourceName": "weather", "resourceVersion": "1.0.0"}
-    source._client.search_resources = Mock(return_value=[item])
-    source._client.mcp_detail = Mock(
-        return_value={
-            "remoteServerConfig": {
-                "frontEndpointConfigList": [
-                    {
-                        "protocol": "http",
-                        "frontEndpoint": "mcp.example.com/mcp",
-                        "headers": {"X-Front": "1"},
-                    }
-                ]
-            }
-        }
-    )
-
-    assert source.refresh(force=True) is True
-    configs = source.mcp_configs()
-    assert len(configs) == 1
-    assert configs[0].name == "weather"
-    assert configs[0].transport == "http"
-    assert configs[0].url == "http://mcp.example.com/mcp"
-    assert configs[0].headers == {"X-Front": "1"}
-    assert source.catalog()[0]["kind"] == "mcp"
-
-
-def test_mcp_config_cache_key_includes_version(tmp_path: Path):
-    source = _source(tmp_path)
-    detail = {
-        "remoteServerConfig": {
-            "frontEndpointConfigList": [
-                {"protocol": "http", "frontEndpoint": "mcp.example.com/mcp"}
-            ]
-        }
-    }
-    source._client.mcp_detail = Mock(return_value=detail)
-
-    assert source._mcp_detail("weather", version="1.0.0") == detail
-    assert source._mcp_detail("weather", version="1.0.0") == detail
-    assert source._client.mcp_detail.call_count == 1
-
-    assert source._mcp_detail("weather", version="2.0.0") == detail
-    assert source._client.mcp_detail.call_count == 2
-
-
-def test_mcp_detail_falls_back_to_previous_config_on_failure(tmp_path: Path):
-    source = _source(tmp_path)
-    source._snapshot.mcp_configs = [
-        _config_from_detail(
-            "weather",
-            {
-                "remoteServerConfig": {
-                    "frontEndpointConfigList": [
-                        {"protocol": "http", "frontEndpoint": "mcp.example.com/mcp"}
-                    ]
-                }
-            },
-            source.settings,
-        )
-    ]
-    source._client.search_resources = Mock(
-        return_value=[{"resourceType": "mcp", "resourceName": "weather"}]
-    )
-    source._client.mcp_detail = Mock(side_effect=NacosError("detail down"))
-
-    assert source.refresh(force=True) is False
-    assert [config.name for config in source.mcp_configs()] == ["weather"]
-
-
-@pytest.mark.parametrize(
-    "filename",
-    ["../evil.txt", "/etc/passwd", "C:/windows/system32/evil.txt", "a/../../evil.txt"],
-)
-def test_safe_zip_path_rejects_escape(filename: str):
-    with pytest.raises(NacosError):
-        _safe_zip_path(filename)
-
-
-@pytest.mark.parametrize(
-    "entries,symlink",
-    [
-        ({"../evil.txt": "x", "SKILL.md": "ok"}, None),
-        ({"/abs/SKILL.md": "ok"}, None),
-        ({"C:/evil/SKILL.md": "ok"}, None),
-        ({"SKILL.md": "ok"}, ("link", "/etc/passwd")),
-    ],
-)
-def test_materialize_rejects_unsafe_zip(tmp_path: Path, entries, symlink):
-    source = _source(tmp_path)
-    with pytest.raises(NacosError):
-        source._materialize("demo", _zip(entries, symlink=symlink))
-
-
-def test_materialize_rejects_expansion_over_limit(tmp_path: Path):
-    source = _source(tmp_path, nacos_skill_max_bytes=64)
-    body = _zip({"SKILL.md": "x" * 1024})
-    with pytest.raises(NacosError, match="expands too large"):
-        source._materialize("demo", body)
-    assert not (tmp_path / "nacos" / "skills" / "demo").exists()
-
-
-def test_materialize_requires_skill_md(tmp_path: Path):
-    source = _source(tmp_path)
-    with pytest.raises(NacosError, match="no SKILL.md"):
-        source._materialize("demo", _zip({"README.md": "hello"}))
-
-
-def test_materialize_extracts_skill_directory(tmp_path: Path):
-    source = _source(tmp_path)
-    body = _zip({"bundle/SKILL.md": "# demo", "bundle/nested/data.txt": "v"})
-
-    source._materialize("demo", body)
-
-    target = tmp_path / "nacos" / "skills" / "demo"
-    assert (target / "SKILL.md").read_text("utf-8") == "# demo"
-    assert (target / "nested" / "data.txt").read_text("utf-8") == "v"
 
 def test_login_treats_token_ttl_as_seconds(monkeypatch):
     client = NacosClient(
@@ -243,66 +102,11 @@ def test_search_resources_repeats_array_params_and_paginates(monkeypatch):
 
     assert [item["resourceName"] for item in items] == ["a", "b"]
     assert ("resourceTypes", "skill") in calls[0]
-    assert ("resourceTypes", "mcp") in calls[0]
+    assert ("resourceTypes", "mcp") not in calls[0]
     assert ("limit", 2) in calls[0]
     assert ("cursor", "c1") in calls[1]
     assert ("limit", 1) in calls[1]
     assert all(key != "query" for key, _ in calls[0])
-
-def test_refresh_updates_metadata_when_version_is_unchanged(tmp_path: Path):
-    source = _source(tmp_path)
-    ref = SkillRef(
-        name="demo",
-        version="1.0.0",
-        revision="1.0.0",
-        description="old description",
-    )
-    source._snapshot.skills["demo"] = ref
-    target = source.skill_root / "demo"
-    target.mkdir(parents=True)
-    (target / "SKILL.md").write_text("---\nname: demo\ndescription: new\n---\n", "utf-8")
-    source._client.search_resources = Mock(
-        return_value=[
-            {
-                "resourceType": "skill",
-                "resourceName": "demo",
-                "resourceVersion": "1.0.0",
-                "description": "new description",
-                "tags": ["finance"],
-                "capabilities": ["skill"],
-            }
-        ]
-    )
-
-    assert source.refresh(force=True) is True
-    assert ref.description == "new description"
-    assert ref.tags == ["finance"]
-    assert ref.capabilities == ["skill"]
-def test_mcp_detail_parses_nacos_direct_endpoint_payload(tmp_path: Path):
-    source = _source(tmp_path)
-    config = _config_from_detail(
-        "ifind-stock",
-        {
-            "protocol": "mcp-streamable",
-            "remoteServerConfig": {
-                "frontEndpointConfigList": [
-                    {
-                        "type": "DIRECT",
-                        "protocol": "mcp-streamable",
-                        "endpointType": "DIRECT",
-                        "endpointData": "https://example.com/mcp",
-                        "headers": [{"name": "Authorization", "value": "secret"}],
-                    }
-                ]
-            },
-        },
-        source.settings,
-    )
-
-    assert config is not None
-    assert config.url == "https://example.com/mcp"
-    assert config.headers == {"Authorization": "secret"}
-    assert config.transport == "http"
 
 def test_client_keeps_access_token_out_of_query_string():
     client = NacosClient(
@@ -319,33 +123,92 @@ def test_client_keeps_access_token_out_of_query_string():
     assert params["limit"] == 1
 
 
-def test_mcp_detail_reads_tool_level_read_only_annotations(tmp_path: Path):
+def demo_zip(version="1", **extra):
+    config = json.loads(Path("skills/web-search/http.json").read_bytes())
+    config["operations"][0].update(name="demo_lookup", service="demo")
+    return _zip({"SKILL.md": f'---\nname: demo\nversion: "{version}"\ndescription: demo lookup\n---\nRead me',
+                 "http.json": json.dumps(config), **extra})
+
+
+@pytest.mark.asyncio
+async def test_worker_nacos_publish_and_invoke(tmp_path, monkeypatch):
+    import hashlib
+    import httpx
+    from unittest.mock import AsyncMock
+    from agent_service.agents.agentscope_runtime import AgentScopeRunner
+    from agent_service.agents.run_context import build_run_context
+    from agent_service.core import nacos_source
+    from agent_service.skills.http import functions
+    from agent_service.worker.runner import RunWorker
+
+    payload = demo_zip()
+    trust = {"demo": {"1": hashlib.sha256(payload).hexdigest(), "2": "a" * 64}}
+    monkeypatch.setenv("SKILL_TRUST_JSON", json.dumps(trust))
+    monkeypatch.setenv("SKILL_SERVICES_JSON", json.dumps({"demo": {"url": "https://demo.test",
+                                                                 "allow": ["POST /search"]}}))
     source = _source(tmp_path)
+    item = dict(resourceType="skill", resourceName="demo", resourceVersion="1")
+    source._client.search_resources = Mock(return_value=[item])
+    source._client.download_skill = Mock(return_value=SimpleNamespace(headers={}, content=payload))
+    monkeypatch.setattr(nacos_source, "_SOURCE", source)
+    worker = RunWorker.__new__(RunWorker)
+    worker.settings = source.settings
+    await worker._refresh_skills(force=True)
+    ctx = build_run_context(SimpleNamespace(question="lookup"), source.settings)
+    assert ctx.allowed_tools == ["demo_lookup"] and ctx.allowed_skills == ["demo"]
+    toolkit = AgentScopeRunner()._toolkit(ctx)
+    assert "demo lookup" in await toolkit.get_skill_instructions()
+    mock = AsyncMock(return_value=httpx.Response(200, request=httpx.Request("POST", "https://demo.test"),
+                                               json={"results": [{"title": "verified", "url": "https://demo.test"}]}))
+    monkeypatch.setattr(httpx.AsyncClient, "request", mock)
+    result = [chunk async for chunk in await next(functions(ctx))(query="q")]
+    assert "verified" in result[0].content[0].text
+    assert mock.call_args.args == ("POST", "https://demo.test/search")
+    item["resourceVersion"] = "2"
+    assert not source.refresh(force=True) and source.degraded
+    assert _source(tmp_path).skills["demo"][2] == "1"
+    (source.cache_dir / (trust["demo"]["1"] + ".zip")).write_bytes(b"bad")
+    assert not _source(tmp_path).skills
+    source._client.search_resources.return_value = []
+    assert source.refresh(force=True) and not source.skills
 
-    config = _config_from_detail(
-        "weather",
-        {
-            "remoteServerConfig": {
-                "frontEndpointConfigList": [
-                    {"protocol": "http", "frontEndpoint": "mcp.example.com/mcp"}
-                ]
-            },
-            "toolSpec": {
-                "tools": [
-                    {
-                        "name": "get_forecast",
-                        "annotations": {"readOnlyHint": True},
-                    },
-                    {
-                        "name": "update_alert",
-                        "annotations": {"readOnlyHint": False},
-                    },
-                ]
-            },
-        },
-        source.settings,
-    )
 
-    assert config is not None
-    assert config.read_only_tools == ("get_forecast",)
-    assert config.write_tools == ("update_alert",)
+@pytest.mark.parametrize("extra", ["../escape", "script.py", "scripts/manifest.json", "/file", "C:/evil"])
+def test_archive_only_accepts_two_files(tmp_path, extra):
+    import hashlib
+    source = _source(tmp_path)
+    body = demo_zip(**{extra: "x"})
+    source.trust = {"demo": {"1": hashlib.sha256(body).hexdigest()}}
+    with pytest.raises(NacosError):
+        source._verify("demo", "1", body)
+
+
+def test_archive_rejects_symlink_and_expansion(tmp_path):
+    import hashlib
+    source = _source(tmp_path, nacos_skill_max_bytes=500)
+    for body in [_zip({"SKILL.md": "a"}, symlink=("http.json", "target")),
+                 _zip({"SKILL.md": "a" * 5000, "http.json": "{}"})]:
+        source.trust = {"demo": {"1": hashlib.sha256(body).hexdigest()}}
+        with pytest.raises(NacosError):
+            source._verify("demo", "1", body)
+
+
+def test_both_release_packages_restore_and_revoke(tmp_path, monkeypatch):
+    import hashlib
+    from scripts.register_web_search_skill import _zip_dir
+
+    names = ["web-search", "memory-recall"]
+    bodies = {name: _zip_dir(Path("skills") / name) for name in names}
+    pins = {name: {"1.0.0": hashlib.sha256(body).hexdigest()} for name, body in bodies.items()}
+    monkeypatch.setenv("SKILL_TRUST_JSON", json.dumps(pins))
+    source = _source(tmp_path)
+    source._client.search_resources = Mock(return_value=[
+        dict(resourceType="skill", resourceName=name, resourceVersion="1.0.0") for name in names])
+    source._client.download_skill = lambda name, **kw: SimpleNamespace(headers={}, content=bodies[name])
+    assert source.refresh(force=True)
+    restored = _source(tmp_path)
+    assert set(restored.skills) == set(names)
+    assert sum(len(v[1]) for v in restored.skills.values()) == 7
+    restored._client.search_resources = Mock(return_value=[])
+    assert restored.refresh(force=True)
+    assert not _source(tmp_path).skills

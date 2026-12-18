@@ -9,7 +9,7 @@ from agent_service.agents.context import history_text
 from agent_service.agents.evidence_collector import EvidenceCollector
 from agent_service.domain.events import EventBridge
 from agent_service.agents.verify import strip_citations, verify_raw_answer
-from agent_service.tools.outcome import ToolOutcome
+from agent_service.agents.evidence_collector import ToolOutcome
 
 
 RAW_ANSWER = (

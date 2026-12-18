@@ -70,9 +70,9 @@ API 会话列表用它判断 pending 消息是否还有对应任务。
 - 供 API 渲染历史消息引用，不暴露 Agent 执行明细。
 
 ```json
-{"items":[{"id":"uuid","message_id":"uuid","seq":1,"tool":"ifind_news",
-           "server":"ifind","args":{},"fetched_at":"2026-01-01T12:00:00Z",
-           "payload":{},"facts":[],"channel":"ifind","source_title":"...","source_url":"..."}]}
+{"items":[{"id":"uuid","message_id":"uuid","seq":1,"tool":"web_search",
+           "server":"tavily","args":{},"fetched_at":"2026-01-01T12:00:00Z",
+           "payload":{},"facts":[],"channel":"web","source_title":"...","source_url":"..."}]}
 ```
 
 ### 查询最终结果
@@ -176,3 +176,15 @@ Agent 每轮开始前调用一次，取最近 N 轮拼上下文；失败则回�
 - API Service 不 import Agent 业务模块；Agent Service 不 import API 业务模块。
 - 只共享 `packages/contracts`（DTO / SSE 帧），其中不含 DB / ORM / 业务逻辑。
 - 任一服务重启不破坏另一服务数据：结果按 `message_id` 可回拉，SSE 断开不影响后台执行。
+## REQ-AGENT-001 内部只读召回
+
+Memory Service 在 8765 接收 POST JSON，均由服务端注入 user_id、tenant_id。仅限服务内网，沿用 /v3/context 与 /turns。无 8766 监听。
+
+| 路径 | 输入 | 结果 |
+|---|---|---|
+| /v3/search | query，可选 kinds、topic、sources、time_from、time_to、top_k | count、hits |
+| /v3/knowledge/search | query、top_k | count、pages |
+| /v3/knowledge/page | page_key，省略时列目录 | count、pages |
+| /v3/session/overview | 当前 conversation_id | topics、last_conclusion、knowledge_pages、可用的会话统计与标的、stock_mention_scan_complete |
+
+API Service 的 /internal/v1/messages/search 与 /internal/v1/messages/by-ids 仍使用 x-internal-token、x-tenant-id、x-user-id。默认仅搜索当前会话，明确 scope=all 仅移除会话范围，不解除用户与租户约束。

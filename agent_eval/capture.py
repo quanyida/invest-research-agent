@@ -45,7 +45,7 @@ def extraction(conn, row):
 def read_trace(row):
     folder = trace.scope(row["tenant_id"], row["user_id"]) / str(UUID(str(row["request_id"])))
     result = {}
-    for kind in ("recall", "assembly", "injection", "mcp"):
+    for kind in ("recall", "assembly", "injection", "memory_search"):
         records = []
         for path in sorted(folder.glob(kind + "-*.json")):
             records.append(json.loads(path.read_text(encoding="utf8")))

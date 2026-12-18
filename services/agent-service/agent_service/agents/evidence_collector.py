@@ -10,7 +10,20 @@ from typing import Any
 from urllib.parse import urlparse
 
 from packages.source_meta.source_registry import apply_source_naming
-from agent_service.tools.outcome import ToolOutcome
+
+@dataclass
+class ToolOutcome:
+    """执行器返回的统一结果；与任何具体数据源无关。"""
+
+    status: str
+    evidence: dict[str, Any] | None
+    error_code: str | None
+    latency_ms: int
+    cached: bool
+    query_text: str
+    upstream_calls: list[dict[str, Any] | str]
+    raw_text: str | None = None
+
 
 FACT_ID_RE = re.compile(r"E\d+-\d+")
 
@@ -30,7 +43,7 @@ class ToolRecord:
     emitted: bool = False
     upstreams: list[str] = field(default_factory=list)
     channel: str = "unknown"
-    source_type: str = "mcp"
+    source_type: str = "skill"
     tool_id: str = ""
     source_kind: str = "unknown"
     source_kind_label: str = "未知来源"
@@ -114,8 +127,8 @@ def _web_source_items(
                 "title": title[:300],
                 "url": url[:1000],
                 "site": (str(row.get("source") or "")[:120].strip() or _host(url)),
-                "published_at": str(row.get("published_at") or "").strip()[:64],
-                "snippet": " ".join(str(row.get("snippet") or "").split())[:600],
+                "published_at": str(row.get("published_at") or row.get("published_date") or "").strip()[:64],
+                "snippet": " ".join(str(row.get("snippet") or row.get("content") or "").split())[:600],
             }
         )
     return items, total, total == 0
@@ -182,9 +195,9 @@ def _split_web_evidence(evidence: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _structured_rows(envelope: Any) -> list[dict[str, Any]]:
-    """从 MCP 结果信封里取出条目数组。
+    """从历史工具结果里取出条目数组。
 
-    iFinD 各工具的外层不统一：``data`` 可能直接是数组、是 JSON 字符串，
+    历史工具的外层不统一：``data`` 可能直接是数组、是 JSON 字符串，
     也可能是再包一层的对象（资讯是 ``data.data`` 字符串）。这里只做逐层解包，
     取不到数组就返回空，不对内容做猜测。
     """
@@ -265,7 +278,7 @@ def _split_structured_evidence(evidence: dict[str, Any]) -> list[dict[str, Any]]
     except (TypeError, ValueError):
         return []
     rows = _structured_rows(envelope)
-    # 只保留能标识来源的条目（iFinD 会在数组末尾塞一条“备注”说明）
+    # 只保留能标识来源的条目（部分来源会在数组末尾塞一条“备注”说明）
     rows = [
         row
         for row in rows
@@ -371,7 +384,7 @@ class EvidenceCollector:
         outcome: ToolOutcome,
         *,
         channel: str = "",
-        source_type: str = "mcp",
+        source_type: str = "skill",
         tool_id: str = "",
         source_kind: str = "",
         source_kind_label: str = "",
@@ -506,7 +519,7 @@ class EvidenceCollector:
         latency_ms: int = 0,
         *,
         channel: str = "",
-        source_type: str = "mcp",
+        source_type: str = "skill",
         tool_id: str = "",
         source_kind: str = "",
         source_kind_label: str = "",

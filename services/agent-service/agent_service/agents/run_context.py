@@ -8,12 +8,9 @@ from agent_service.agents.capability import discover_capabilities
 from agent_service.agents.evidence_collector import EvidenceCollector
 from agent_service.agents.profiles import get_profile
 from agent_service.core.config import Settings
-from agent_service.tools.runtime import ToolRuntime
-from agent_service.tools.tool_registry import build_tool_registry
-
 @dataclass
 class Plan:
-    """Minimal plan metadata; tool selection is delegated to MCP discovery."""
+    """Minimal plan metadata; tool selection is delegated to Skill discovery."""
 
     intent: str
     note: str = ""
@@ -30,29 +27,20 @@ class RunContext:
     allowed_tools: list[str]
     budget: Budget
     collector: EvidenceCollector
-    runtime: Any = None
-    tool_registry: Any = None
+    operations: dict = field(default_factory=dict)
+    memory_hits: int = 0
+    recalled_text: list[str] = field(default_factory=list, repr=False)
     allowed_skills: list[str] = field(default_factory=list)
     skill_paths: list[str] = field(default_factory=list)
-    allowed_permissions: tuple[str, ...] = ("read", "write")
+    allowed_permissions: tuple[str, ...] = ("read",)
     profile: Any = None
-    # 能力（工具注册表 + 能力发现）是否已经装配。快路的 answer_only 不需要
-    # 任何工具，构造时就别建注册表——49 个工具的 schema 和 runtime 都不是白来的。
     capabilities_ready: bool = True
-    annual_year: str = ""
 
     def ensure_capabilities(self) -> "RunContext":
-        """按需装配工具注册表与能力发现；已装配则直接返回自己。"""
-
-        if self.capabilities_ready and self.tool_registry is not None:
+        if self.capabilities_ready:
             return self
-        registry = build_tool_registry(self.settings)
-        selection = discover_capabilities(
-            str(getattr(self.run, "question", "") or ""),
-            self.settings,
-            registry=registry,
-        )
-        self.tool_registry = registry
+        selection = discover_capabilities(self.settings)
+        self.operations = selection.operations
         self.domain = selection.domain
         self.allowed_tools = selection.tools
         self.allowed_skills = selection.skills
@@ -69,8 +57,7 @@ def build_run_context(
 ) -> RunContext:
     """构造 RunContext。
 
-    ``with_capabilities=False`` 时只建"执行必需"的部分（预算、证据收集器、
-    tool runtime），工具注册表与能力发现留到真正要取数时再 ``ensure_capabilities``。
+    ``with_capabilities=False`` 时只建"执行必需"的部分（预算、证据收集器），Skill 发现留到真正要取数时再 ``ensure_capabilities``。
     深度研究与 AgentScope 路径保持默认值，语义不变。
     """
 
@@ -80,7 +67,6 @@ def build_run_context(
     )
     entities: list[str] = []
     turn = max(1, int(getattr(run, "turn", 1) or 1))
-    timeout = float(getattr(settings, "tool_timeout_seconds", 30.0) or 30.0)
     limits = [
         value
         for value in (
@@ -110,12 +96,10 @@ def build_run_context(
         allowed_tools=[],
         budget=budget,
         collector=EvidenceCollector(turn=turn),
-        runtime=ToolRuntime(default_timeout=timeout),
-        tool_registry=None,
         allowed_skills=[],
         skill_paths=[],
         allowed_permissions=tuple(
-            getattr(settings, "tool_allowed_permissions", None) or ("read", "write")
+            getattr(settings, "tool_allowed_permissions", ("read",))
         ),
         capabilities_ready=False,
     )

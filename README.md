@@ -1,7 +1,7 @@
 # 投研 Agent
 
 面向 C 端用户的垂直投研 Agent：用户在会话中提出 A 股 / 港股 / 美股、新闻、公告、宏观、
-指数、选股等问题，系统从 Nacos 3.3 注册中心发现 Skill 与 MCP 工具并执行，按固定四段式输出回答。
+指数、选股等问题，系统从 Nacos 3.3 注册中心发现 声明式 HTTP Skill并执行，按固定四段式输出回答。
 
 四段式依次为：**结论 / 依据 / 关键数据 / 待确认**。
 
@@ -12,17 +12,14 @@ flowchart TB
   U["浏览器 · static 前端 /ui/"] -->|"HTTP + SSE"| API["API Service :8000<br/>认证 · 会话 · 消息 · Run 创建<br/>SSE 代理与回放 · 结果对账"]
   API -->|"内部 HTTP · AGENT_INTERNAL_TOKEN"| AAPI["Agent API :8001<br/>内部 Run 接口 · SSE Gateway"]
   AAPI <-->|"PG 队列 / 事件表"| WK["Agent Worker<br/>Chat × 8 · Research × 2"]
-  WK --> FP["Fast Path<br/>规则路由 · 单跳取数 · 直答"]
   WK --> AS["AgentScope ReAct<br/>多步规划 · Tool Calling"]
-  AAPI --> NACOS["Nacos 3.3.1<br/>Skill ZIP + MCP 注册"]
-  WK --> NACOS
+  WK --> NACOS["Nacos 3.3.1<br/>Skill ZIP"]
   NACOS -.->|"TTL 轮询物化"| CACHE[".cache/nacos 快照"]
-  FP --> MCP["MCP 能力<br/>iFinD · web-search"]
-  AS --> MCP
-  FP --> LLM["LLM 网关<br/>主备模型 · 重试 · 超时预算"]
-  AS --> LLM
-  FP --> MEM["memory-service :8765<br/>画像 / 长期记忆检索（可选）"]
-  AS --> MEM
+  AS --> HTTP["FunctionTool · 声明式 HTTP"]
+  HTTP --> TAVILY["Tavily Search"]
+  AS --> LLM["LLM 网关"]
+  HTTP --> MEM["memory-service :8765"]
+  HTTP --> API
   API --> PGA[("PG invest_api")]
   AAPI --> PGB[("PG invest_agent")]
   WK --> PGB
@@ -32,10 +29,10 @@ flowchart TB
 ```
 
 - **一条主链**：浏览器 → API Service → Agent API → Worker，回到 SSE 推给浏览器。
-- **两条执行路径**：Worker 内按路由分派，概念题 / 寒暄走 Fast Path（单次 LLM），需要取数或多步推理走 AgentScope ReAct；Fast Path 判断不确定时升级到 ReAct，并复用已取证据。
-- **能力外置**：Skill 与 MCP 全部注册在外部 Nacos，Agent 只按快照装配，新增数据源不改代码、不重启。
+- 聊天与深度研究共用 AgentScope ReAct。
+- 发布与部署请参阅 [HTTP Skill 接入指南](docs/http-skills.md)。
 - **三个库物理隔离**：`invest_api` 与 `invest_agent` 账号互不可见；记忆服务用独立 PG + pgvector。
-- **记忆可选**：`MEMORY_SERVICE_URL` 为空时整条记忆链路跳过，主链路不受影响。
+- MEMORY_SERVICE_URL 为空时，长期记忆不可用。会话原文由 API Service 提供。
 
 ## 主要能力
 
@@ -43,8 +40,8 @@ flowchart TB
 - AgentScope ReAct Agent，单会话串行提问，避免并发覆盖
 - 三级会话记忆：阶段摘要 + 主题阶段摘要 + 总览摘要，按当前问题筛选并受 Token 预算约束；配合 LLM 结构化记忆（事实 / 假设 / 结论演变），失败不阻塞回答
 - 工具返回原文直传：不抽 fact、不二次计算业务数字
-- 统一 Tool Runtime：所有工具都经 MCP 执行，共用权限校验、JSON Schema 参数校验、单工具超时、失败兜底和审计
-- Nacos 3.3 能力控制面：Skill 与 MCP 统一注册，Agent 按缓存 TTL 热同步；新增 Skill / Tool / MCP 不改 Agent 代码
+- 原生 FunctionTool 负责调用，业务中间件处理预算、超时、去重、证据与审计。
+- Worker 轮询 Nacos，按独立摘要核验版本，运行时只执行声明式 HTTP。
 - Skill 按需加载：Nacos ZIP 安全物化到本地缓存，按问题注入短目录，正文由模型通过 `skill_viewer` 读取
 - 五段上下文：System / Memory / Conversation / Skill / Tool 分离；工具 Schema 走 LLM 原生 Tool Calling，支持单轮多工具与多轮连续调用
 - 引用编号校验、无效引用移除与降级标记
@@ -72,7 +69,7 @@ cd invest-research-agent
 
 打开 <http://127.0.0.1:8000/ui/>，在 `dev` 环境可以直接注册账号。
 
-需要生成真实回答时，编辑 `.env` 填入 `LLM_API_KEY`。能力目录由 Nacos 3.3.1 提供：Nacos 未启动时 Agent 会使用上一次快照；没有快照时不提供 Skill，也不会回退仓库 `skills/`。没有 Nacos 或模型密钥也能启动并打开页面，只是没有对应的 Skill / MCP 工具。
+需要生成真实回答时，编辑 `.env` 填入 `LLM_API_KEY`。能力目录由 Nacos 3.3.1 提供：Nacos 未启动时 Agent 会使用上一次快照；没有快照时不提供 Skill，也不会回退仓库 `skills/`。没有 Nacos 或模型密钥也能启动并打开页面，只是没有对应的 Skill 工具。
 
 ### 手动启动（等价步骤）
 
@@ -183,8 +180,7 @@ docker compose down -v
 | memory-service（可选） | `services/memory-service/run.py` | **8765** | 独立 PG + pgvector | 画像与长期记忆检索；未配置则不调用 |
 | PostgreSQL | 根 `docker-compose.yml` 的 `postgres` | 55432 | 两库 + 记忆库 | 单实例多库，账号隔离 |
 | Redis（可选） | 根 `docker-compose.yml` 的 `redis` | 6379 | — | 连不上自动回退进程内缓存 |
-| Nacos 3.3.1 | **外部部署，不随项目启动** | 8848 | — | 能力注册中心（Skill ZIP + MCP） |
-| web-search MCP（可选） | `services/web-search-mcp/server.py` | 8770 | — | 需注册到 Nacos 后才被 Agent 发现 |
+| Nacos 3.3.1 | **外部部署，不随项目启动** | 8848 | — | 能力注册中心（Skill ZIP） |
 
 Agent API 与 Agent Worker 是**同一个包的两个进程**，共用 `invest_agent` 库；不是两个独立服务。
 
@@ -193,7 +189,7 @@ Agent API 与 Agent Worker 是**同一个包的两个进程**，共用 `invest_a
 - Python 3.12
 - Docker Desktop（或自备 PostgreSQL 15+ 与一个能建角色/建库的管理员账号）
 - 一个 OpenAI 兼容的模型接口（`LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`）
-- 一个可访问的 Nacos 3.3.1（没有也能启动，只是没有 Skill / MCP 能力）
+- 一个可访问的 Nacos 3.3.1（没有也能启动，只是没有 Skill 能力）
 - 可选：memory-service 需要独立 PG + `pgvector` 与 embedding 服务（默认 `Qwen3-Embedding-8B`，服务端 4096 维、库内截断到 1024 维）
 
 ### 3. 单机部署（三个进程）
@@ -269,29 +265,12 @@ docker compose -f deploy\docker-compose.yml up -d --build
 | 前端 | 打开 `http://127.0.0.1:8000/ui/` | 页面正常，可注册/登录（`APP_ENV=dev`） |
 | API 就绪 | `GET http://127.0.0.1:8000/readyz` | `api_db` 连通 |
 | Agent 就绪 | `GET http://127.0.0.1:8001/readyz` | 数据库/Redis 状态；`llm: missing_key` 表示服务可用但没配模型 |
-| 能力同步 | Worker 日志出现 `nacos_mcp_applied` / `mcp_connected` | 能力已装配；`nacos_catalog_failed` 应为 0 |
+| 能力同步 | 查看 Worker 的 skill rejected、nacos_catalog_failed 记录和本轮 plan | 可信操作出现在 allowed 中 |
 | 端到端 | 页面提一个需要取数的问题 | 有流式输出 + 工具执行记录 + 完成态 |
 
 ### 7. 能力注册（Nacos）
 
-能力不在代码里配，全部注册到 Nacos 后由 Agent 按 TTL 拉取：
-
-```powershell
-# 注册 MCP Server
-.\.venv\Scripts\python.exe scripts\register_ifind_mcp.py
-.\.venv\Scripts\python.exe scripts\register_web_search_mcp.py --url http://127.0.0.1:8770/mcp
-
-# 注册 Skill（ZIP，含 SKILL.md）
-.\.venv\Scripts\python.exe scripts\register_web_search_skill.py
-
-# 给 iFinD 工具补只读标注等元数据
-.\.venv\Scripts\python.exe scripts\annotate_ifind_mcp_readonly.py
-```
-
-注册后在 Nacos 控制台可见；Agent 侧无需重启，最迟 `NACOS_CATALOG_TTL_SECONDS`（默认 5s）后生效。
-Nacos 不可用时使用 `.cache/nacos` 的上一次快照；没有快照则不提供 Skill，**不会**回退仓库 `skills/`。
-
-Nacos 的用户名、密码、AccessToken 只放 `agent.env` 或密钥管理系统，不进入 Prompt 与日志。
+按 [HTTP Skill 接入指南](docs/http-skills.md) 配置 TAVILY_API_KEY、SKILL_TRUST_JSON 和可选 SKILL_SERVICES_JSON，再发布并核验版本。
 
 ### 8. 可选：记忆服务
 
@@ -332,7 +311,7 @@ python services/memory-service/scripts/local_stub.py 8765   # 内存版，写日
 | `/readyz` 返回 `llm: missing_key` | 没填 `LLM_API_KEY` | 填好重启；服务本身可用 |
 | 回答停在「正在分析」 | Worker 没起，或队列没被消费 | 确认 `worker_main` 进程在跑，看 Worker 日志 |
 | 模型调用返回 429 `quota exceeded` | 模型账户配额耗尽 | 换 key 或换模型；不是代码问题 |
-| 页面能开但没有工具执行 | Nacos 未连上且无快照 | 检查 `NACOS_SERVER_ADDR`、`.cache/nacos` |
+| 页面能开但没有工具执行 | 未配置可信版本或没有有效快照 | 检查 `SKILL_TRUST_JSON`、`NACOS_SERVER_ADDR`、`.cache/nacos` |
 | `nacos_catalog_failed` 持续出现 | Nacos 不可达或认证失败 | 检查地址、命名空间、Token |
 | 端口 55432 被占用 | 本机已有 PostgreSQL | 改 `docker-compose.yml` 端口映射，同步改两个连接串后重跑 `bootstrap_db.py` |
 
@@ -346,22 +325,15 @@ python services/memory-service/scripts/local_stub.py 8765   # 内存版，写日
 - `LLM_CONTEXT_SIZE`：模型上下文窗口，用于压缩阈值（`0.7 × context_size` 触发），必须按模型真实窗口填
 - `NACOS_ENABLED` / `NACOS_SERVER_ADDR` / `NACOS_CONTEXT_PATH`：Nacos 3.3 能力控制面；默认 `true` / `127.0.0.1:8848` / `/nacos`
 - `NACOS_NAMESPACE` / `NACOS_USERNAME` / `NACOS_PASSWORD` / `NACOS_ACCESS_TOKEN`：命名空间与认证；Token 优先于用户名密码
-- `NACOS_CATALOG_TTL_SECONDS` / `NACOS_DETAIL_TTL_SECONDS`：目录与 MCP 详情缓存，默认 `5` / `300` 秒
+- NACOS_CATALOG_TTL_SECONDS 控制目录刷新，默认 5 秒。
 - `NACOS_TIMEOUT_SECONDS` / `NACOS_DETAIL_TIMEOUT_SECONDS` / `NACOS_SKILL_MAX_BYTES`：目录超时、详情/ZIP 超时与 ZIP 大小上限
 - `NACOS_CACHE_DIR`：本地快照与 Skill 物化目录；留空使用 `.cache/nacos`
-- `TOOL_TIMEOUT_SECONDS` / `MCP_CONNECT_TIMEOUT_SECONDS`：单工具超时与 MCP Server 连接超时，默认 `30` / `10` 秒
+- TOOL_TIMEOUT_SECONDS 控制 HTTP 超时，默认 30 秒。
 - `TOOL_MAX_CALLS_PER_TURN` / `TOOL_MAX_CALLS_PER_RUN`：工具调用次数上限，默认 `0` 表示不限
-- `TOOL_CONTEXT_MAX_ITEMS`：Tool Context 最多列出的工具数，默认 `24`
-- `SKILL_CONTEXT_ENABLED` / `SKILL_CONTEXT_MAX_CHARS` / `SKILL_CONTEXT_MAX_ITEMS`：Skill 目录注入开关与预算，默认 `true` / `1200` / `3`
+- `SKILL_CONTEXT_ENABLED` 控制 Skill 装配，默认开启。
 - `REDIS_URL`：不填或连不上时自动回退进程内缓存
 - `DATABASE_URL`：单库时代的遗留变量，只被 `scripts/migrate_split_db.py` 读取，两个服务都不使用
 
-Nacos 只负责“有什么能力”，MCP Server 负责“怎么执行”。新增数据源只需在 Nacos 注册 MCP Server
-（或在已有 MCP Server 里增加 tool）；新增投研方法只需上传包含 `SKILL.md` 的 ZIP。Agent 服务不再
-保存具体数据源的地址、token 或工具白名单，新增能力不需要改代码、不需要重启。
-
-凭证放在 Nacos MCP 配置或 MCP Server 自己的密钥管理里，不会进入 Prompt、工具定义或日志；
-外部工具返回内容按不可信数据处理。
 
 ## 测试
 
@@ -380,7 +352,6 @@ Nacos 只负责“有什么能力”，MCP Server 负责“怎么执行”。新
 | `services/api-service/` | API Service：用户认证、会话、消息、最终回答、AgentClient、SSE 代理 |
 | `services/agent-service/` | Agent Service：内部 API、Worker、Chat/Research、AgentState、事件与报告 |
 | `services/memory-service/` | 记忆服务：四层记忆（L2 条目 / L3 知识页 / L4 动态注入），PG + pgvector + `Qwen3-Embedding-8B`；可选部署 |
-| `services/web-search-mcp/` | 自带 web-search MCP Server，需注册到 Nacos 后被 Agent 发现 |
 | `deploy/` | 容器化部署：`docker-compose.yml` 与 `env/*.example` |
 | `packages/` | 无数据库依赖的共享契约、环境读取、Nacos 客户端与来源元数据 |
 | `tests/` | pytest 测试 |
@@ -393,7 +364,7 @@ Nacos 只负责“有什么能力”，MCP Server 负责“怎么执行”。新
 
 ## 安全约定
 
-- `.env`、API Key、MCP 凭据、Nacos 密码、数据库密码一律不入库。
+- `.env`、API Key、Nacos 密码、数据库密码一律不入库。
 - Nacos 的账号、密码与 AccessToken 只放在 Agent Service 配置或密钥管理系统中；生产必须使用强随机值，并限制命名空间读权限。
 - 业务表启用 RLS，新代码必须通过 `api_service.infrastructure.database.session` 的
   `api_tenant_scope()` 或 `agent_service.infrastructure.database.session` 的

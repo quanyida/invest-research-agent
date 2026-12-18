@@ -116,49 +116,20 @@ class RunWorker:
         self.worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
         self._tasks: list[asyncio.Task[None]] = []
         self._stopping = asyncio.Event()
-        self._mcp_manager: Any = None
         # Nacos 慢的时候（单次 4–8s，比轮询间隔还长）不能继续按固定间隔打，
         # 否则请求层层叠上去，日志也会被"没变化"的应用结果刷满。
         self._nacos_backoff = 0.0
 
-    async def _start_mcp(self) -> None:
+    async def _refresh_skills(self, force: bool = False) -> None:
+        from agent_service.core.nacos_source import get_capability_source
+
         try:
-            from agent_service.mcp.manager import get_mcp_manager
-
-            self._mcp_manager = get_mcp_manager(self.settings)
-            await self._mcp_manager.start()
-            await self._apply_nacos_mcp(force=True)
-        except Exception:  # noqa: BLE001 - MCP 不可用不能阻止 Worker 执行
-            logger.exception("mcp manager start failed; continuing without mcp")
-            self._mcp_manager = None
-
-    async def _apply_nacos_mcp(self, *, force: bool = False) -> None:
-        """把 Nacos 目录里的 MCP 配置增量应用到运行中的 Manager。"""
-
-        manager = getattr(self, "_mcp_manager", None)
-        if manager is None:
-            return
-        try:
-            from agent_service.core.nacos_source import get_capability_source
-
-            source = get_capability_source(self.settings)
-            if not source.enabled:
-                return
-            await asyncio.to_thread(source.refresh, force=force)
-            stats = await manager.apply_configs(source.mcp_configs())
-            changed = sum(
-                int(stats.get(key) or 0)
-                for key in ("added", "updated", "removed", "failed")
-            )
-            if changed:
-                logger.info("nacos_mcp_applied %s", stats)
-            else:
-                logger.debug("nacos_mcp_applied %s", stats)
-        except Exception:  # noqa: BLE001 - 控制面故障不能中断 Worker
-            logger.warning("nacos_mcp_apply_failed", exc_info=True)
+            await asyncio.to_thread(get_capability_source(self.settings).refresh, force=force)
+        except Exception:
+            logger.warning("skill refresh failed", exc_info=True)
 
     async def _nacos_watch(self) -> None:
-        """按 TTL 周期检查 Nacos 目录，负责 MCP 的热切换。
+        """按 TTL 周期检查 Nacos 目录，负责 Skill 的热切换。
 
         单次刷新只要不是"秒回"，就把下一轮往后推。固定间隔碰上慢服务端，
         请求会一直排在同一时刻，日志里只能看到连续的 ReadTimeout。
@@ -173,27 +144,17 @@ class RunWorker:
             except asyncio.TimeoutError:
                 pass
             started = time.monotonic()
-            await self._apply_nacos_mcp()
+            await self._refresh_skills()
             spent = time.monotonic() - started
             if spent >= base:
                 self._nacos_backoff = min(base * 4, max(base, self._nacos_backoff * 2))
             else:
                 self._nacos_backoff = 0.0
 
-    async def _stop_mcp(self) -> None:
-        manager = getattr(self, "_mcp_manager", None)
-        self._mcp_manager = None
-        if manager is None:
-            return
-        try:
-            await manager.stop()
-        except Exception:  # noqa: BLE001
-            logger.exception("mcp manager stop failed")
-
     async def start(self) -> None:
         if self._tasks:
             return
-        await self._start_mcp()
+        await self._refresh_skills(force=True)
         self._tasks.append(
             asyncio.create_task(self._nacos_watch(), name="worker-nacos-watch")
         )
@@ -220,7 +181,6 @@ class RunWorker:
         tasks = list(self._tasks)
         if not tasks:
             self._tasks = []
-            await self._stop_mcp()
             logger.info("run worker stopped: %s", self.worker_id)
             return
 
@@ -249,7 +209,6 @@ class RunWorker:
                 self.worker_id,
             )
         self._tasks = []
-        await self._stop_mcp()
         logger.info("run worker stopped: %s", self.worker_id)
 
     async def _sleep(self, seconds: float) -> None:

@@ -15,7 +15,7 @@ from agentscope.message import ToolResultState
 
 from agent_service.agents.budget import Budget
 from agent_service.agents.evidence_collector import EvidenceCollector, ToolRecord, public_evidence_payload
-from agent_service.tools.agentscope_tools import pretty_name
+from agent_service.skills.http import source_fields
 
 def _public_evidence(record: ToolRecord) -> dict[str, Any]:
     return public_evidence_payload(record.evidence or {})
@@ -23,8 +23,8 @@ def _public_evidence(record: ToolRecord) -> dict[str, Any]:
 def _state_label(state: Any) -> str:
     """把 AgentScope 工具状态归一到前端约定的 ok/error/running。
 
-    审计链工具（AuditedTool）的 ``record.status`` 用 ``ok``/``error``，而框架
-    内置工具（如 Skill、ConversationRead）走 ``ToolResultState``，其枚举名
+    审计链工具（HTTP Skill）的 ``record.status`` 用 ``ok``/``error``，而框架
+    内置工具（如 Skill）走 ``ToolResultState``，其枚举名
     ``success``/``error`` 原本被原样下发。前端只认 ``ok``，导致内置工具成功
     也被显示成"取数失败"。这里统一口径，避免前端为每种状态做特判。
     """
@@ -35,21 +35,9 @@ def _state_label(state: Any) -> str:
     # success -> ok，其余保持（error/interrupted/denied/running 语义不变）
     return "ok" if name == "success" else name
 
-def _source_fields(registry: Any, name: str) -> dict[str, Any]:
-    if registry is None:
-        return {}
-    try:
-        definition = registry.get(name)
-    except Exception:  # noqa: BLE001 - 事件扩展不能影响主流程
-        return {}
-    if definition is None:
-        return {}
-    return {
-        "source_type": definition.source_type,
-        "tool_id": definition.tool_id,
-        "source_kind": definition.source_kind,
-        "source_kind_label": definition.source_kind_label,
-    }
+def _source_fields(operations, name):
+    return source_fields(operations[name]) if operations and name in operations else {}
+
 
 class EventBridge:
     """Translate AgentScope events into the existing SSE vocabulary."""
@@ -58,11 +46,11 @@ class EventBridge:
         self,
         collector: EvidenceCollector,
         budget: Budget | None = None,
-        tool_registry: Any = None,
+        operations: Any = None,
     ) -> None:
         self.collector = collector
         self.budget = budget
-        self.tool_registry = tool_registry
+        self.operations = operations
         self.tool_names: dict[str, str] = {}
         self.model_starts: dict[str, float] = {}
         self.streamed_replies: set[str] = set()
@@ -97,7 +85,7 @@ class EventBridge:
             (
                 "tool_start",
                 {
-                    "tool": pretty_name(record.tool),
+                    "tool": str(record.tool),
                     "tool_call_id": f"bridge-{record.seq}",
                     "source_type": getattr(record, "source_type", "builtin"),
                     "tool_id": getattr(record, "tool_id", ""),
@@ -113,7 +101,7 @@ class EventBridge:
             (
                 "tool_end",
                 {
-                    "tool": pretty_name(record.tool),
+                    "tool": str(record.tool),
                     "status": record.status,
                     "latency_ms": record.latency_ms,
                     "cached": record.cached,
@@ -165,9 +153,9 @@ class EventBridge:
                 (
                     "tool_start",
                     {
-                        "tool": pretty_name(event.tool_call_name),
+                        "tool": str(event.tool_call_name),
                         "tool_call_id": event.tool_call_id,
-                        **_source_fields(self.tool_registry, event.tool_call_name),
+                        **_source_fields(self.operations, event.tool_call_name),
                     },
                 )
             )
@@ -189,7 +177,7 @@ class EventBridge:
                         (
                             "tool_end",
                             {
-                                "tool": pretty_name(record.tool),
+                                "tool": str(record.tool),
                                 "status": record.status,
                                 "latency_ms": record.latency_ms,
                                 "cached": record.cached,
@@ -208,14 +196,14 @@ class EventBridge:
                     (
                         "tool_end",
                         {
-                            "tool": pretty_name(display) if display else "tool",
+                            "tool": str(display) if display else "tool",
                             "status": _state_label(event.state),
                             "latency_ms": 0,
                             "cached": False,
                             "error_code": None,
                             "duration_ms": 0,
                             "error": None,
-                            **_source_fields(self.tool_registry, display),
+                            **_source_fields(self.operations, display),
                         },
                     )
                 )

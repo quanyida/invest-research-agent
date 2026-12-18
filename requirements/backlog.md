@@ -8,6 +8,7 @@
 
 | REQ-ID | 需求名称 | 模块 | 优先级 | 状态 | 需求文档 |
 |---|---|---|---|---|---|
+| REQ-AGENT-001 | 声明式 HTTP Skill | AGENT | P0 | DEV_DONE | [规格](active/REQ-AGENT-001.md) |
 | REQ-EVAL-001 | 沙箱计算层 + 计算凭证（receipt） | EVAL | P0 | BACKLOG | 待编写（源：TODO.md P0-1） |
 | REQ-EVAL-002 | 采集层硬约束：禁止引用聚合字段 | EVAL | P0 | BACKLOG | 待编写（源：TODO.md P0-2） |
 | REQ-EVAL-003 | claim checker：断言与证据一致性校验 | EVAL | P0 | BACKLOG | 待编写（源：TODO.md P0-3） |

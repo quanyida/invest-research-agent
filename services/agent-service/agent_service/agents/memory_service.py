@@ -3,7 +3,7 @@
 本模块不再在 Agent 进程内执行 LLM 抽取或 Dreaming，也不负责预取 L2/L3：
 - 每轮回答完成后，通过 HTTP 提交 request_id 和检索索引文本；
 - Memory Service 将完整原文读取、L2 抽取和 Dreaming 投递到持久化作业队列；
-- L2/L3 的按需检索由 MCP 工具提供，L4 由 context_sources 统一组装。
+- L2/L3 的按需检索由 HTTP Skill 提供，L4 由 context_sources 统一组装。
 
 失败只记录 warning，不阻断用户回答；提交请求本身是短 HTTP 调用，不承载 LLM。
 """
@@ -18,7 +18,6 @@ from agentscope.event import ExternalExecutionResultEvent, UserConfirmResultEven
 from agentscope.message import Msg
 from agentscope.middleware import MiddlewareBase
 
-from agent_service.agents.memory_mcp import MEMORY_TOOL_NAMES
 
 logger = logging.getLogger(__name__)
 
@@ -91,18 +90,9 @@ class MemoryServiceMiddleware(MiddlewareBase):
         self._enabled = bool(enabled)
         self._timeout = float(timeout)
         self._client: httpx.AsyncClient | None = None
-        # 本轮是否调用过记忆工具（不是召回条数）：答案守卫据此放行"只靠记忆"的回答
-        self._last_hits = 0
-        # 写入需要的三个标识：会话、轮次、本轮请求。读取侧走 MCP，不需要它们。
         self._conversation_id_provider = conversation_id_provider
         self._turn_provider = turn_provider
         self._request_id_provider = request_id_provider
-
-    @property
-    def last_hits(self) -> int:
-        return self._last_hits
-
-    # ---------------- 内部工具 ----------------
 
     def _http(self) -> httpx.AsyncClient:
         if self._client is None or self._client.is_closed:
@@ -189,7 +179,6 @@ class MemoryServiceMiddleware(MiddlewareBase):
 
         user_id = self._resolve_user_id()
         query_text = extract_query_text(input_kwargs.get("inputs"))
-        self._last_hits = 0
         final_msg: Msg | None = None
 
         try:
@@ -198,10 +187,6 @@ class MemoryServiceMiddleware(MiddlewareBase):
                     final_msg = item
                 yield item
         finally:
-            # 不再预取记忆塞进 context：查不查历史由模型通过 MCP 工具自己决定。
-            # 这里只统计"本轮调过几次记忆工具"，供答案守卫放行"只靠记忆"的回答。
-            self._last_hits = self._count_memory_calls(agent)
-
             if user_id and query_text and final_msg is not None:
                 answer = final_msg.get_text_content() or ""
                 if answer.strip():
@@ -214,29 +199,6 @@ class MemoryServiceMiddleware(MiddlewareBase):
             await self.aclose()
 
     # ---------------- 轮次索引 ----------------
-
-    @staticmethod
-    def _count_memory_calls(agent: Any) -> int:
-        """数本轮 context 里出现过多少次记忆工具调用。"""
-        try:
-            messages = list(getattr(getattr(agent, "state", None), "context", None) or [])
-        except Exception:  # noqa: BLE001
-            return 0
-        count = 0
-        for message in messages:
-            content = getattr(message, "content", None)
-            if not isinstance(content, (list, tuple)):
-                continue
-            for block in content:
-                name = getattr(block, "name", None)
-                if not name:
-                    continue
-                # AgentScope 会把 MCP 工具名加前缀：mcp__memory__memory_search
-                text = str(name)
-                core = text.split("__")[-1] if text.startswith("mcp__") else text
-                if core in MEMORY_TOOL_NAMES:
-                    count += 1
-        return count
 
     async def _write_turn(self, user_id: str, query: str, answer: str) -> dict[str, Any] | None:
         """登记 L1 引用（不是写入原文）。

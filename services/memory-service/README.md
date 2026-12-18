@@ -50,7 +50,7 @@ MEMSVC_API_INTERNAL_TOKEN=<与 API Service 内部认证一致的 token>
 | GET | `/v3/jobs/{id}?user_id=&tenant_id=` | 查看持久化作业状态 |
 | GET | `/health` | 服务状态、L1 Reader 配置状态、V3 计数 |
 
-MCP 工具：`memory_search`、`knowledge_search`、`conversation_search`、`session_overview`、兼容工具 `memory_page`。`conversation_read` 在 Memory MCP 实现，通过 API Service 内部只读接口读取完整原文。
+主动召回由 memory-recall Skill 调用 [内部 HTTP 接口](../../docs/service-contracts.md)。记忆与知识页由本服务提供，原文搜索和回读由 API Service 负责。
 
 ## 数据迁移
 

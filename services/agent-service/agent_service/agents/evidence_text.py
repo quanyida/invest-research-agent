@@ -1,6 +1,6 @@
 """把工具返回的 JSON 证据摊平成可读文本。
 
-MCP 工具常见三种形态，直接塞进成文 prompt 都会掉信息：
+历史工具常见三种形态，直接塞进成文 prompt 都会掉信息：
 
 - 双层包 JSON：``{"code":1,"msg":"success","data":"[{\\"公告标题\\":…}]"}``
   —— ``data`` 是一段**被转义的 JSON 字符串**，模型看到一坨反斜杠，容易误判成"没数据"；
@@ -68,7 +68,7 @@ def rows_of(data: object) -> list[dict] | None:
 def _clean(value: object) -> str:
     text = str(value if value is not None else "")
     text = _TAG.sub("", text)
-    # 只压空格、不压换行：iFinD 的财务数据常常是 markdown 表格，换行就是结构。
+    # 只压空格、不压换行：历史财务数据常常是 markdown 表格，换行就是结构。
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
     if len(text) > MAX_FIELD_CHARS:

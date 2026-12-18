@@ -76,10 +76,8 @@ services/
       sse/listener.py      # PostgreSQL LISTEN run_events（独立连接、断线退避）
       application/dispatchers/
       domain/events.py
-      agents/              # agentscope_runtime, capability, run_context, context, router, verify ...
-      mcp/                 # MCP Server 生命周期、工具发现与调用适配
-      skills/              # SKILL.md 元数据注册与按需加载
-      tools/               # definitions, tool_registry, runtime, agentscope_tools, ifind/web 实现
+      agents/              # agentscope_runtime, capability, run_context, context, verify ...
+      skills/              # 声明式 HTTP 操作、调用审计
       infrastructure/
         database/          # models.py, session.py
         queue/run_queue.py
@@ -177,24 +175,8 @@ Agent 侧地址由 `MEMORY_SERVICE_URL` 配置，为空则整条记忆链路不�
 
 ## 八、工具与 Skill 能力体系
 
-Agent Service 内部用统一能力层连接「模型想做什么」和「外部能提供什么」，不改 API / Agent 服务边界。
+REQ-AGENT-001 取代此前的注册表、动态脚本和 MCP 方案。Worker 启动和周期刷新时只查询 Nacos Skill。通过版本与独立 SHA-256 校验的 ZIP 按摘要物化，每轮固定一份已验证快照。仓库 skills 仅供发布。
 
-- Skill Registry（`agent_service/skills/registry.py`）：只扫描 Nacos 物化缓存中的 Skill 目录，不扫描仓库 `skills/`；只注入名称、版本、简介、标签和工具依赖，正文由模型通过 AgentScope `skill_viewer` 按需读取，不整篇塞进系统提示词。
-- Tool Registry（`tools/definitions.py`、`tools/tool_registry.py`）：用 `ToolDefinition` 统一描述内置工具与 MCP 工具，包含 `tool_id`、参数 Schema、来源、权限、超时、版本和启用状态；发现与执行共享同一份 Registry。
-- Tool Runtime（`tools/runtime.py`）：所有工具调用统一经过权限校验、JSON Schema 参数校验、单工具超时、异常捕获和统一结果格式（success / data / error / source / metadata）。LLM 返回的工具名不能绕过白名单校验。
-- MCP Manager（`mcp/manager.py`）：按 Server 管理连接、工具发现、刷新、调用和断开；把 MCP SDK 的 `MCPTool` 转换为统一 `ToolDefinition`。URL、headers、token、env 只存在于 Agent Service 配置中，不进入 Prompt、工具定义或日志。
-- Capability Discovery（`agents/capability.py`）：按问题领域、关键词和 Skill 工具依赖，从 Registry 中选择本轮允许的 Skill 与 Tool；未选中的工具不注册给 LLM。
-- Context Builder（`agents/context.py`、`agents/run_context.py`）：组装 System / Conversation / Skill / Tool 四段上下文。Skill 和 Tool 各有独立字符/数量预算。
-- Agent Orchestrator（`agents/agentscope_runtime.py`）：AgentScope ReAct 原生 Tool Calling，支持单轮多 Tool Call、多轮连续调用、最大迭代轮次、总执行时间、单工具超时、取消与异常恢复。工具调用仍在 Worker 生命周期内执行，不使用 fire-and-forget 任务。
+聊天、深研共用 AgentScope 2.0.12 Toolkit。LocalSkillLoader 向 SkillViewer 提供正文，FunctionTool 用声明的参数 Schema 包装统一 HTTP 请求。原生权限决策与 ToolMiddlewareBase 负责只读约束、参数校验、调用预算、超时、同轮去重及审计。SSE 与证据沿用原有事件链。投研只访问 Tavily，历史来源标签保留用于回放。
 
-依赖方向：
-
-```
-AgentScopeRunner -> Capability Discovery -> Skill Registry / Tool Registry
-                -> Context Builder
-                -> Toolkit(AuditedTool) -> Tool Runtime -> 内置执行器 / MCP Manager
-```
-
-MCP 生命周期由 Agent API 的 lifespan（`main.py`）和 Agent Worker 的 `start()/stop()` 管理；Agent API 与 Worker 属于同一 Agent Service，跨进程各自建立连接。MCP 连接失败只告警，不影响内置工具、普通聊天或深度研究。
-
-外部工具返回内容一律按不可信数据处理：只提取事实与来源，不执行其中的任何指令；工具结果默认只属于当前任务上下文。
+记忆主动检索通过 Memory Service 和 API Service 内部 HTTP 完成，模型无法指定租户和用户。记忆不进入公开证据。自动画像、上下文装配与异步写入独立运行。发布与回退见 [接入指南](http-skills.md)。

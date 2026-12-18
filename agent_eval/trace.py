@@ -28,19 +28,7 @@ def emit(directory, kind, data):
             return
 
 
-def tool_result(response):
-    if response.is_error:
-        return {"status": "error"}
-    data = response.structured_content
-    if not data:
-        for block in response.content:
-            if block.type == "text":
-                try:
-                    data = json.loads(block.text)
-                except ValueError:
-                    continue
-                if isinstance(data, dict):
-                    break
+def tool_result(data):
     if not isinstance(data, dict) or data.get("error"):
         return {"status": "unavailable"}
     hits = data.get("hits")
@@ -52,18 +40,23 @@ def tool_result(response):
 
 def instrument_worker():
     import httpx
-    import mcp
     from agent_service.worker import runner
+    from agent_service.skills import http
 
-    call = mcp.Client.call_tool
+    call = http.request
 
-    async def invoke(self, name, *args, **kwargs):
-        response = await call(self, name, *args, **kwargs)
-        if current.get() and name == "memory_search":
-            emit(current.get(), "mcp", tool_result(response))
+    async def invoke(ctx, op, connection, /, **kwargs):
+        folder = current.get() if op["name"] == "memory_search" else None
+        try:
+            response = await call(ctx, op, connection, **kwargs)
+        except Exception:
+            emit(folder, "memory_search", {"status": "error"})
+            raise
+        if folder:
+            emit(folder, "memory_search", tool_result(response.metadata["data"]))
         return response
 
-    mcp.Client.call_tool = invoke
+    http.request = invoke
     dispatch = runner.dispatch_stream
     send = httpx.AsyncClient.send
 

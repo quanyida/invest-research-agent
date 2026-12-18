@@ -1,5 +1,5 @@
 # 三服务部署：API Service / Agent API / Agent Worker + PostgreSQL + Redis
-# 能力注册中心使用外部 Nacos 3.3.1（Skill + MCP），本文件不启动 Nacos。
+# 能力注册中心使用外部 Nacos 3.3.1（HTTP Skill ZIP），本文件不启动 Nacos。
 #
 # 准备：
 #   Copy-Item deploy/env/api.env.example  deploy/env/api.env
