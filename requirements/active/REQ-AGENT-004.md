@@ -1,6 +1,6 @@
 # 统一引用与逐轮来源展示
 
-REQ-AGENT-004 · DEVELOPING · v1 · P0
+REQ-AGENT-004 · DEV_DONE · v1 · P0
 
 ## 背景与目标
 
