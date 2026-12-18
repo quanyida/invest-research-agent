@@ -480,7 +480,7 @@
       }
     }
     if (!step) step = appendRunProgressStep(progress, tool);
-    const ok = data && data.status === "ok";
+    const ok = data && (data.status === "ok" || data.status === "success");
     step.status = ok ? "ok" : "failed";
     step.row.dataset.state = step.status;
     step.mark.textContent = ok ? "✓" : "!"; // taste-skill-ignore: checkmark marks a completed step
@@ -1438,7 +1438,7 @@
       return;
     }
     if (eventName === "tool_end") {
-      const ok = data.status === "ok";
+      const ok = data.status === "ok" || data.status === "success";
       finishRunProgressStep(current, data);
       setAgentStatus((ok ? "已取回" : "取数失败") + " · " + progressLabelForTool(data.tool) + " · " + formatMs(data.latency_ms));
       return;

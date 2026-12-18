@@ -2,15 +2,17 @@
 name: "web-search"
 description: "公开网页与新闻搜索。用于获取 iFinD 覆盖不到、只存在于公开渠道的信息：政策与监管文件原文、行业与公司最新动态、媒体观点、官网公告、境外资料、非上市公司信息。返回标题、链接、摘要与发布时间，用于事实核验与背景补充；行情、财务、宏观等定量数字仍以结构化数据工具为准。"
 metadata:
-  version: "1.0.1"
+  version: "2.0.0"
   author: "doubao"
-  tags: ["新闻", "政策", "公告", "网页", "公开信息", "最新动态", "舆情"]
-  tools: ["mcp__web-search__*"]
+  tags: ["新闻", "政策", "公告", "网页", "公开信息", "最新动态", "舆情", "Skill+Script"]
+  tools: ["web_search"]
 ---
 
 # 公开网页与新闻搜索（web-search）
 
 一句话：**刚发生的、只有公开渠道才有的、结构化数据没有覆盖的信息走这个工具；行情和财务数字回到 iFinD。**
+
+接入方式：**Skill + Script 直连**。底层搜索脚本（`scripts/search.py`，只依赖 httpx 与标准库）由 manifest 声明为白名单函数，经 Agent 受控执行器包装为工具 `web_search`，不再经过 MCP Server。结果与证据链同构：返回字段与历史 MCP 工具一致，`source_type=web` 进入网页搜索证据渠道。
 
 ---
 

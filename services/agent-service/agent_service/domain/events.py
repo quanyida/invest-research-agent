@@ -21,10 +21,19 @@ def _public_evidence(record: ToolRecord) -> dict[str, Any]:
     return public_evidence_payload(record.evidence or {})
 
 def _state_label(state: Any) -> str:
+    """把 AgentScope 工具状态归一到前端约定的 ok/error/running。
+
+    审计链工具（AuditedTool）的 ``record.status`` 用 ``ok``/``error``，而框架
+    内置工具（如 Skill、ConversationRead）走 ``ToolResultState``，其枚举名
+    ``success``/``error`` 原本被原样下发。前端只认 ``ok``，导致内置工具成功
+    也被显示成"取数失败"。这里统一口径，避免前端为每种状态做特判。
+    """
     try:
-        return ToolResultState(state).name.lower()
+        name = ToolResultState(state).name.lower()
     except Exception:
-        return str(getattr(state, "name", state) or "").lower()
+        name = str(getattr(state, "name", state) or "").lower()
+    # success -> ok，其余保持（error/interrupted/denied/running 语义不变）
+    return "ok" if name == "success" else name
 
 def _source_fields(registry: Any, name: str) -> dict[str, Any]:
     if registry is None:

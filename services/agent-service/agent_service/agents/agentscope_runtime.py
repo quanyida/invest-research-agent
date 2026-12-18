@@ -255,6 +255,8 @@ class AgentScopeRunner:
             for path in (getattr(ctx, "skill_paths", None) or [])
             if str(path).strip()
         ]
+        # Skill+Script 工具与 MCP 工具统一由 create_tools 注入审计链
+        # （manifest 声明 → ToolDefinition → AuditedTool → collector）。
         tools = list(create_tools(ctx))
         # 原文回读留在本地：api_db 只有 api-service 能查
         tools.append(ConversationReadTool(ctx))

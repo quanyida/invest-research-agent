@@ -1,0 +1,22 @@
+{
+  "version": "1.0.0",
+  "tools": [
+    {
+      "name": "local_calc_annual_return",
+      "script": "scripts/calc.py",
+      "function": "annual_return",
+      "description": "按起始净值、结束净值和持有天数计算年化收益率与区间总收益（百分比）。纯本地计算，无需联网。",
+      "read_only": true,
+      "concurrency_safe": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "start_value": {"type": "number", "description": "起始净值，必须大于 0"},
+          "end_value": {"type": "number", "description": "结束净值，必须大于 0"},
+          "days": {"type": "integer", "description": "持有天数，必须大于 0"}
+        },
+        "required": ["start_value", "end_value", "days"]
+      }
+    }
+  ]
+}

@@ -54,7 +54,6 @@ def instrument_worker():
     import httpx
     import mcp
     from agent_service.worker import runner
-    from agent_service.application.dispatchers.chat_fast_path import ChatFastPathRunner
 
     call = mcp.Client.call_tool
 
@@ -90,20 +89,8 @@ def instrument_worker():
             request.headers[HEADER] = folder.name
         return await send(self, request, **kwargs)
 
-    def observe(build):
-        def messages(self, run, chat, *args, **kwargs):
-            result = build(self, run, chat, *args, **kwargs)
-            if current.get():
-                text = self._as_context(chat).memory_context
-                included = any(m["role"] == "system" and text in m["content"] for m in result)
-                emit(current.get(), "injection", dict(source=build.__name__, text=text if included else ""))
-            return result
-        return messages
-
     runner.dispatch_stream = traced
     httpx.AsyncClient.send = forward
-    ChatFastPathRunner._answer_messages = observe(ChatFastPathRunner._answer_messages)
-    ChatFastPathRunner._evidence_messages = observe(ChatFastPathRunner._evidence_messages)
 
 
 def instrument_memory(app, repository):

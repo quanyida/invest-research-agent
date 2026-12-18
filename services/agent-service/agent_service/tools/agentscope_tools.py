@@ -202,7 +202,12 @@ def _outcome_from_payload(result: ToolResult) -> ToolOutcome:
     )
 
 def create_tools(ctx: RunContext) -> list[AuditedTool]:
-    """只暴露本轮选中的 MCP 工具；任何非 MCP 定义都被跳过。"""
+    """暴露本轮选中的 MCP 与 Skill+Script 工具，统一走审计链。
+
+    MCP 工具经 ``_mcp_executor`` 调用；Skill+Script 工具经 ``_script_executor``
+    调用。两者都返回 ToolOutcome，因此都经过 AuditedTool → ToolRuntime →
+    collector，权限、预算、证据链行为一致。其它来源定义跳过。
+    """
 
     registry = getattr(ctx, "tool_registry", None)
     if registry is None:
@@ -213,16 +218,18 @@ def create_tools(ctx: RunContext) -> list[AuditedTool]:
         if definition is None:
             logger.warning("tool_not_found name=%s", name)
             continue
-        if definition.source_type != "mcp":
+        if definition.source_type == "mcp":
+            executor = _mcp_executor(ctx, definition)
+        elif definition.source_type == "script":
+            executor = _script_executor(definition)
+        else:
             logger.warning(
-                "non_mcp_tool_skipped name=%s source=%s",
+                "unsupported_tool_source_skipped name=%s source=%s",
                 name,
                 definition.source_type,
             )
             continue
-        tools.append(
-            AuditedTool(ctx, _mcp_executor(ctx, definition), definition=definition)
-        )
+        tools.append(AuditedTool(ctx, executor, definition=definition))
     return tools
 
 def _mcp_executor(ctx: RunContext, definition: ToolDefinition) -> Executor:
@@ -232,5 +239,16 @@ def _mcp_executor(ctx: RunContext, definition: ToolDefinition) -> Executor:
         return await get_mcp_manager(getattr(ctx, "settings", None)).call(
             definition.name, args
         )
+
+    return run
+
+
+def _script_executor(definition: ToolDefinition) -> Executor:
+    """Skill+Script 工具执行器：按 definition 定位脚本，返回统一 ToolOutcome。"""
+
+    async def run(args: dict[str, Any]) -> ToolOutcome:
+        from agent_service.tools.skill_script_tools import call_skill_script
+
+        return await call_skill_script(definition, args)
 
     return run

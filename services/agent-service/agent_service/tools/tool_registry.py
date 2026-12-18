@@ -138,7 +138,11 @@ class ToolRegistry:
         return self.get(name) is not None
 
 def build_tool_registry(settings: Any = None) -> ToolRegistry:
-    """构建本轮工具目录；工具定义全部来自已连接的 Nacos MCP Server。"""
+    """构建本轮工具目录：已连接的 Nacos MCP 工具 + Skill+Script 工具。
+
+    Skill+Script 工具由已注册 Skill 目录里的 manifest 声明，与 MCP 工具一样
+    进入同一 Registry、走同一审计链。二者都失败时 Agent 仍可启动（无工具）。
+    """
 
     registry = ToolRegistry()
     try:
@@ -147,4 +151,22 @@ def build_tool_registry(settings: Any = None) -> ToolRegistry:
         get_mcp_manager(settings).register_into(registry)
     except Exception:  # noqa: BLE001 - Nacos/MCP 不可用时 Agent 仍可启动
         logger.warning("mcp_registry_unavailable", exc_info=True)
+
+    try:
+        from agent_service.skills.registry import get_skill_registry
+        from agent_service.tools.skill_script_tools import build_skill_script_definitions
+
+        skill_paths = [skill.directory for skill in get_skill_registry().list()]
+        for definition in build_skill_script_definitions(skill_paths):
+            try:
+                registry.register(definition)
+            except Exception as exc:  # noqa: BLE001 - 单个坏定义不拖垮目录
+                logger.warning(
+                    "skill_script_register_failed name=%s type=%s",
+                    definition.name,
+                    type(exc).__name__,
+                )
+    except Exception:  # noqa: BLE001 - Skill 目录不可用时 MCP 工具仍可用
+        logger.warning("skill_script_registry_unavailable", exc_info=True)
+
     return registry
