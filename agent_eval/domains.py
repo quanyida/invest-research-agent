@@ -49,7 +49,13 @@ def evaluators(reviews):
             if weights != WEIGHTS:
                 score = sum(grade["dimensions"][k]*w for k, w in weights.items()) / sum(weights.values())
         return dict(result(score, reason, grade), passed=not grade["gates"])
-    return dict(benchmark=reference, six=six, writes=writes, probe=probe)
+
+    def tool_usage(value, spec):
+        from .tool_usage import score as score_usage
+        return score_usage(value, spec)
+
+    return dict(benchmark=reference, six=six, writes=writes, probe=probe,
+                tool_usage=tool_usage)
 
 
 def writes(value, spec):

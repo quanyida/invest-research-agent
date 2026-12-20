@@ -1,0 +1,58 @@
+{
+  "id": "tool-usage-v1",
+  "version": "1.0",
+  "criteria": [
+    {
+      "id": "necessary_call",
+      "target": "tool_decisions",
+      "evaluator": "tool_usage",
+      "metric": "necessary_call",
+      "required": true
+    },
+    {
+      "id": "unnecessary_call",
+      "target": "tool_decisions",
+      "evaluator": "tool_usage",
+      "metric": "unnecessary_call",
+      "required": true
+    },
+    {
+      "id": "capability_choice",
+      "target": "tool_decisions",
+      "evaluator": "tool_usage",
+      "metric": "capability_choice",
+      "required": true
+    },
+    {
+      "id": "query_relevance",
+      "target": "tool_decisions",
+      "evaluator": "tool_usage",
+      "metric": "query_relevance"
+    },
+    {
+      "id": "evidence_coverage",
+      "target": "tool_decisions",
+      "evaluator": "tool_usage",
+      "metric": "evidence_coverage"
+    },
+    {
+      "id": "supplement_retrieval",
+      "target": "tool_decisions",
+      "evaluator": "tool_usage",
+      "metric": "supplement_retrieval"
+    },
+    {
+      "id": "execution_fact",
+      "target": "tool_decisions",
+      "evaluator": "tool_usage",
+      "metric": "execution_fact",
+      "required": true
+    },
+    {
+      "id": "answer_completeness",
+      "target": "tool_decisions",
+      "evaluator": "tool_usage",
+      "metric": "answer_completeness"
+    }
+  ]
+}

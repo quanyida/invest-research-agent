@@ -26,7 +26,11 @@ def test_guard_and_eval(raw, expected, ids):
 
 def test_public_facts_and_failure_rules():
     for prompt in (SYSTEM_PROMPT, RESEARCH_SYSTEM_PROMPT):
-        assert all(word in prompt for word in ("合作", "政策", "[E3-6][E3-7]", "调用失败", "成功但返回空列表"))
+        # 提示词只保留通用事实/执行语义，不硬编码具体工具、数据源或某一种错误码文案。
+        assert all(word in prompt for word in (
+            "合作", "政策", "[E3-6][E3-7]", "未执行查询", "查询失败",
+            "查询无结果", "结果不足", "查询成功", "不得声称检索失败",
+        ))
         assert "[fact_id]" not in prompt
     assert guard_answer("市盈率是一种估值指标。", []).answer_quality == "normal"
 

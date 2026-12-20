@@ -53,13 +53,34 @@ def memory(row):
     return {"memory": memory}
 
 
+def tool_usage(row):
+    """Project recorded tool decisions for the tool-usage evaluator.
+
+    Only execution facts are exposed; scoring expectations never enter here.
+    """
+    calls = row.get("tool_calls") or []
+    decisions = {
+        "tools": [c.get("tool") for c in calls if isinstance(c, dict)],
+        "queries": [c.get("query_text") for c in calls if isinstance(c, dict)],
+        "statuses": [c.get("status") for c in calls if isinstance(c, dict)],
+        "tool_count": int((row.get("usage") or {}).get("tool_calls", len(calls)) or 0),
+        "llm_count": int((row.get("usage") or {}).get("llm_calls", 0) or 0),
+        "evidence_count": len(row.get("evidence") or []),
+        "answer": row.get("answer"),
+        "wall_ms": row.get("wall_ms"),
+        "total_tokens": int((row.get("usage") or {}).get("total_tokens", 0) or 0),
+    }
+    return {"tool_decisions": decisions}
+
+
 def trace_memory(row):
     from .capture import monitor
     return monitor(row)
 
 
 DEFAULTS = {"agent": Collector(agent), "research": Collector(research),
-            "memory": Collector(memory, trace_memory)}
+            "memory": Collector(memory, trace_memory),
+            "tool_usage": Collector(tool_usage)}
 
 
 def select(item, plugins=None):

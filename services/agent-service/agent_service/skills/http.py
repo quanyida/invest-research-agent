@@ -144,9 +144,11 @@ class Audit(ToolMiddlewareBase):
             code = "INVALID_ARGUMENTS"
         except (httpx.HTTPError, ValueError, KeyError, TypeError):
             code = "HTTP_ERROR"
-        ctx.collector.add_error(tool.name, {}, code, code,
-                                latency_ms=int((time.monotonic()-start)*1000), **self.fields)
-        yield ToolChunk(content=[TextBlock(text=code)], state=ToolResultState.ERROR)
+        # 返回采集器生成的语义化 observation，而不是裸错误码：
+        # 成功/空结果/失败/权限预算受限在文本中被明确区分，模型不得把失败说成“无数据/无结果”。
+        record = ctx.collector.add_error(tool.name, {}, code, code,
+                                         latency_ms=int((time.monotonic()-start)*1000), **self.fields)
+        yield ToolChunk(content=[TextBlock(text=record.observation)], state=ToolResultState.ERROR)
 
 
 def functions(ctx):

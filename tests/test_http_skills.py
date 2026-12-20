@@ -75,16 +75,19 @@ async def test_search_failures_empty_and_budget(client, monkeypatch):
     for args in ({}, {"query": "q", "max_results": 11}, {"query": "q", "user_id": "victim"}):
         assert (await run(tool, **args)).state == ToolResultState.ERROR
     monkeypatch.delenv("TAVILY_API_KEY")
-    assert (await run(tool, query="q")).content[0].text == "TOOL_CREDENTIAL_MISSING"
+    text = (await run(tool, query="q")).content[0].text
+    assert "TOOL_CREDENTIAL_MISSING" in text and "本次调用失败" in text
     client.assert_not_called()
     monkeypatch.setenv("TAVILY_API_KEY", "key")
     client.side_effect = [reply(429, error="secret"), httpx.ReadTimeout("secret"), reply(results=[])]
     for code in ["HTTP_429", "TOOL_TIMEOUT"]:
-        assert (await run(tool, query="q")).content[0].text == code
+        text = (await run(tool, query="q")).content[0].text
+        assert code in text and "本次调用失败" in text
     assert (await run(tool, query="q")).state == ToolResultState.SUCCESS
     assert not ctx.collector.public_evidences()
     ctx.budget.max_tools = ctx.budget.tools_used
-    assert (await run(tool, query="q")).content[0].text == "TOOL_LIMIT"
+    text = (await run(tool, query="q")).content[0].text
+    assert "TOOL_LIMIT" in text and "本次调用失败" in text
     assert "secret" not in str(ctx.collector.records)
 
 
@@ -101,7 +104,8 @@ async def test_cancellation_and_timeout(client):
     with pytest.raises(asyncio.CancelledError):
         await task
     ctx.settings.tool_timeout_seconds = 0.01
-    assert (await run(tool, query="timeout")).content[0].text == "TOOL_TIMEOUT"
+    text = (await run(tool, query="timeout")).content[0].text
+    assert "TOOL_TIMEOUT" in text and "本次调用失败" in text
     assert not ctx.collector.public_evidences()
 
 
@@ -182,6 +186,31 @@ async def test_permission_diagnostics(client, code):
         ctx.allowed_permissions = ()
     tool = next(functions(ctx))
     assert (await tool.check_permissions({}, None)).message == code
-    assert (await run(tool, query="q")).content[0].text == code
+    text = (await run(tool, query="q")).content[0].text
+    assert code in text and "本次调用失败" in text
     assert ctx.collector.errors == [code]
     client.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_failure_observation_distinguishes_failure_from_no_result(client, monkeypatch):
+    """任务三回归：工具失败返回语义化 observation，模型不得把失败误读成“检索无结果/无数据”。"""
+    ctx = context()
+    tool = next(functions(ctx))
+    # 失败：凭证缺失
+    monkeypatch.delenv("TAVILY_API_KEY")
+    failed = await run(tool, query="q")
+    ftxt = failed.content[0].text
+    assert failed.state == ToolResultState.ERROR
+    assert "TOOL_CREDENTIAL_MISSING" in ftxt
+    assert "本次调用失败" in ftxt and "不能声称检索无结果" in ftxt
+    assert ftxt != "TOOL_CREDENTIAL_MISSING"  # 不是裸错误码
+    # 成功但空结果：语义与失败不同，明确说“没有命中”
+    monkeypatch.setenv("TAVILY_API_KEY", "key")
+    client.side_effect = [reply(results=[])]
+    empty = await run(tool, query="q")
+    etxt = empty.content[0].text
+    assert empty.state == ToolResultState.SUCCESS
+    assert "没有命中任何结果" in etxt
+    assert "本次调用失败" not in etxt
+    assert "status=\"empty\"" in etxt
