@@ -55,7 +55,7 @@ def necessary_call(value, spec):
     """需要外部信息时是否至少调用了一次工具。"""
     expect = spec.get("expected") or {}
     if not expect.get("need_external"):
-        return result(None, "not an external-info task", value)
+        return result(None, "not an external-info task", value, status="not_applicable")
     tools = _tools(value)
     ok = len(tools) > 0
     return result(100 if ok else 0,
@@ -70,7 +70,7 @@ def unnecessary_call(value, spec):
     """
     expect = spec.get("expected") or {}
     if expect.get("need_external"):
-        return result(None, "external-info task, metric n/a", value)
+        return result(None, "external-info task, metric n/a", value, status="not_applicable")
     allowed = [str(t) for t in (expect.get("allowed_tools") or [])]
     tools = _tools(value)
     # 允许用例显式声明辅助能力白名单；白名单内的记忆/会话类工具不计为外部检索。
@@ -86,7 +86,7 @@ def capability_choice(value, spec):
     required = list(expect.get("required_tools") or [])
     forbidden = list(expect.get("forbidden_tools") or [])
     if not required and not forbidden:
-        return result(None, "no capability constraint", value)
+        return result(None, "no capability constraint", value, status="not_applicable")
     tools = _tools(value)
     missing = [t for t in required if not any(t in name for name in tools)]
     used_forbidden = [t for t in forbidden if any(t in name for name in tools)]
@@ -101,7 +101,7 @@ def query_relevance(value, spec):
     expect = spec.get("expected") or {}
     keywords = list(expect.get("query_keywords") or [])
     if not keywords:
-        return result(None, "no keyword expectation", value)
+        return result(None, "no keyword expectation", value, status="not_applicable")
     queries = _queries(value)
     if not queries:
         return result(0, "没有查询词可执行相关性检查", value)
@@ -117,7 +117,7 @@ def evidence_coverage(value, spec):
     expect = spec.get("expected") or {}
     minimum = expect.get("min_evidence")
     if minimum is None:
-        return result(None, "no evidence expectation", value)
+        return result(None, "no evidence expectation", value, status="not_applicable")
     count = int(value.get("evidence_count") or 0)
     ok = count >= int(minimum)
     return result(100 if ok else 0, f"证据 {count} 条（需 >= {minimum}）", value)
@@ -128,7 +128,7 @@ def supplement_retrieval(value, spec):
     expect = spec.get("expected") or {}
     require = expect.get("require_supplement")
     if require is None:
-        return result(None, "no supplement expectation", value)
+        return result(None, "no supplement expectation", value, status="not_applicable")
     tools = _tools(value)
     calls = len(tools)
     if require:
@@ -162,7 +162,7 @@ def answer_completeness(value, spec):
     """回答是否避免了“待确认/数据缺失”堆叠的占位框架。"""
     expect = spec.get("expected") or {}
     if not expect.get("check_completeness"):
-        return result(None, "completeness n/a", value)
+        return result(None, "completeness n/a", value, status="not_applicable")
     answer = str(value.get("answer") or "")
     if not answer:
         return result(None, "no answer", value)
@@ -189,4 +189,12 @@ def score(value, spec):
     metric = (spec.get("metric") or "").strip()
     if metric not in SCORERS:
         raise ValueError("unknown tool-usage metric: " + metric)
-    return SCORERS[metric](value or {}, spec)
+    fields = {"query_relevance": ("queries",), "evidence_coverage": ("evidence_count",),
+              "execution_fact": ("tools", "statuses"), "answer_completeness": ()}
+    value = value or {}
+    missing = [f"{spec.get('path', 'tool_decisions')}.{key}" for key in fields.get(metric, ("tools",))
+               if value.get(key) is None]
+    if missing:
+        return result(None, "missing " + ", ".join(missing), status="not_applicable",
+                      details={"recollect": missing})
+    return SCORERS[metric](value, spec)

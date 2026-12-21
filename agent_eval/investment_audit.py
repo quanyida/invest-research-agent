@@ -9,6 +9,7 @@ import sys
 
 from . import assess, model_judge
 from .__main__ import read, save
+from .core.report import RESULT_METADATA
 from .reference import citation_ids
 from .investment import ROOT, invoke
 from .investment_report import summarize
@@ -45,8 +46,10 @@ def notes_for(ids, path=NOTES):
 
 def verify(root):
     final = root / "v24"
-    summary = summarize(root / "full", final)
-    if summary != read(final / "summary.json")[0] or summary["counts"] != {
+    archived, = read(final / "summary.json")
+    legacy = all("degraded" in scene for scene in archived["scenes"].values())
+    summary = summarize(root / "full", final, legacy_quality=legacy)
+    if summary != archived or summary["counts"] != {
             "fail": 52, "unknown": 8, "pass": 40}:
         raise ValueError("unexpected REQ-EVAL-014 baseline")
     selected = {}
@@ -62,6 +65,13 @@ def verify(root):
         cache, = read(folder / "verdicts.json")
         replay = assess(cases, obs, report["profile"], {"judge": model_judge(cache)},
                         rubric=report["rubric"])
+        if "evaluation_statuses" not in report:
+            # REQ-EVAL-014 predates result metadata. Keep every original field in the comparison.
+            for case in replay["cases"]:
+                for step in case["steps"]:
+                    for check in step["checks"]:
+                        for key in RESULT_METADATA:
+                            del check[key]
         if replay["cases"] != report["cases"] or replay["cases"] != read(folder / "score/results.jsonl"):
             raise ValueError("verdict replay mismatch: " + scene)
         for case in replay["cases"]:

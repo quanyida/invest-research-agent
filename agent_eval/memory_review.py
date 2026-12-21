@@ -5,8 +5,9 @@ import re
 from pathlib import Path
 
 from . import assess, result
-from .domains import legacy, probe, writes
-from .memory import matches
+from .core import value_evaluator
+from .extensions import DomainPack
+from .memory import legacy, matches, probe, writes
 from .memory_v3 import CASES
 
 
@@ -151,6 +152,12 @@ def prepare(case, raw, calibrated, changes):
     return native, rows
 
 
+def memory_pack():
+    evaluators = dict(writes=writes, probe=probe, calibrated_writes=calibrated_writes,
+                      calibrated_search=calibrated_search, lifecycle=lifecycle)
+    return DomainPack("memory", {name: value_evaluator(fn) for name, fn in evaluators.items()})
+
+
 def replay(paths, output):
     cases = [json.loads(line) for line in CASES.read_text(encoding="utf8").splitlines()]
     changes = json.loads(CASES.with_name("memory_calibration.json").read_text(encoding="utf-8-sig"))
@@ -176,8 +183,7 @@ def replay(paths, output):
             observations.update(rows)
         name = "memory-process" + ("-v2" if version == 2 else "")
         rubric = json.loads((CASES.parents[1]/"rubrics"/(name+".json")).read_text(encoding="utf-8-sig"))
-        report = assess(native, observations, {}, dict(writes=writes, probe=probe,
-                        calibrated_writes=calibrated_writes, calibrated_search=calibrated_search, lifecycle=lifecycle), rubric=rubric)
+        report = assess(native, observations, {}, registry=memory_pack().registry(), rubric=rubric)
         report["sources"] = sources
         (output/f"v{version}.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf8")
         print(name, report["passed"], report["failed"], report["unknown"], report["coverage"])

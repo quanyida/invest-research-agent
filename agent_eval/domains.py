@@ -1,34 +1,16 @@
 """Application adapters. Original case files and collectors remain usable."""
 
+from functools import partial
+
 from . import result
-from .collectors import observation as observation
+from .collectors import observation, select
+from .core import value_evaluator
+from .extensions import DomainPack
+from .memory import legacy, probe, writes
+from .reference import benchmark, reference
 
 
-def benchmark(case):
-    from .reference import WEIGHTS
-    steps = []
-    if case.get("context"):
-        steps.append(dict(input=dict(question=case["context"])))
-    checks = dict(reference=dict(evaluator="benchmark", path="research", expected=case,
-                                 required=True),
-                  quality=dict(evaluator="six", path="research", required=True,
-                               expected="six dimensions", dimensions=WEIGHTS, threshold=85))
-    question = dict(question=case["question"])
-    if steps:
-        question["requires_context"] = True
-    steps.append(dict(input=question, answer=checks))
-    return dict(id=case["id"], domain="answer", version="benchmark-v1", steps=steps)
-
-
-def reference(row, spec):
-    from .reference import screen
-    if row.get("status") in ("missing", "error", "timeout") or row.get("answer") is None:
-        return result(None, "no answer")
-    flag = screen(spec["expected"], row)
-    return result(100 if flag.startswith("review_") else 0, flag, row["answer"])
-
-
-def evaluators(reviews):
+def _research_evaluators(reviews):
     def six(row, spec):
         from .judge import evaluate
         record = reviews.get(row["id"])
@@ -50,80 +32,54 @@ def evaluators(reviews):
                 score = sum(grade["dimensions"][k]*w for k, w in weights.items()) / sum(weights.values())
         return dict(result(score, reason, grade), passed=not grade["gates"])
 
-    def tool_usage(value, spec):
-        from .tool_usage import score as score_usage
-        return score_usage(value, spec)
+    from .tool_usage import score as tool_usage
 
-    return dict(benchmark=reference, six=six, writes=writes, probe=probe,
-                tool_usage=tool_usage)
+    return dict(benchmark=reference, six=six, tool_usage=tool_usage)
 
 
-def writes(value, spec):
-    from .memory import greedy_match
-    expected = spec["expected"]
-    actual = [v["action"] for v in value]
-    _, missing, extra = greedy_match(expected["writes"], value)
-    ok = not missing and not extra and all(a in actual for a in expected["actions"])
-    return result(100 if ok else 0, "write match" if ok else "write mismatch", value)
+def evaluators(reviews):
+    """Original value-based registry for Python callers."""
+    return _research_evaluators(reviews) | dict(writes=writes, probe=probe)
 
 
-def probe(value, spec):
-    from .memory import content_hits
-    p = spec["expected"]
-    text = "\n".join(value["contents"])
-    present = not p.get("must_have") or content_hits(text, p["must_have"])
-    leaked = content_hits(text, p.get("must_absent") or [])
-    if leaked or (not present and value["complete"]):
-        return result(0, "retrieval mismatch", value)
-    if not value["complete"] and (not present or p.get("must_absent")):
-        return result(None, "truncated retrieval", value)
-    return result(100, "retrieval match", value)
+def _memory_cases(cases, raw, *, process_only):
+    if raw is None:
+        raise ValueError("legacy memory formats require --frozen")
+    records = {row["case_id"]: row for row in raw}
+    if len(records) != len(raw) or records.keys() - {c["case_id"] for c in cases}:
+        raise ValueError("duplicate or unknown frozen case")
+    native, observations = [], []
+    for source in cases:
+        cid = source["case_id"]
+        case, rows = legacy(source, records.get(cid, {}), process_only=process_only)
+        native.append(case)
+        observations.extend(dict(row, case=cid, step=i, input=step["input"])
+                            for i, (step, row) in enumerate(zip(case["steps"], rows, strict=True)))
+    return native, observations
 
 
-def legacy(case, record, *, process_only=False):
-    """Import actual process expectations or preserve historical pending-answer semantics."""
-    gold = case["gold"]
-    if record and record["case_id"] != case["case_id"]:
-        raise ValueError("legacy case mismatch")
-    if record.get("gold", gold) != gold:
-        raise ValueError("legacy gold mismatch")
-    def check(step, key, expected, evaluator, path):
-        if process_only:
-            step["expectations"] = {"process": {key: expected}}
-        else:
-            step["process"] = {key: dict(evaluator=evaluator, expected=expected, path=path)}
+def _project(row, case_id, item, previous, *, collectors):
+    row = dict(row, id=case_id)
+    if previous and isinstance(item, dict) and item.get("requires_context"):
+        row["previous"] = previous
+    return observation(row, item, collectors)
 
-    steps, rows = [], []
-    for i, turn in enumerate(case["turns"]):
-        if turn["role"] != "user":
-            continue
-        target = dict(writes=[w for w in gold["expected_writes"] if w["turn"] == i],
-                      actions=[w["action"] for w in gold["expected_actions"] if w["turn"] == i])
-        step = dict(input=dict(question=turn["content"], turn=i))
-        if any(target.values()) or any(d["turn"] == i for d in gold["expected_drops"]):
-            check(step, "write", target, "writes", "memory.writes")
-        steps.append(step)
-        memory = {}
-        if ("written" in record and any(g["turn"] == i for g in record.get("gate", []))
-                and not any(e["turn"] == i for e in record.get("write_errors", []))):
-            memory["writes"] = [w for w in record["written"] if w["turn"] == i]
-        memory["gate"] = [g for g in record.get("gate", []) if g["turn"] == i]
-        memory["extracted"] = [x for x in record.get("extracted", []) if x["turn"] == i]
-        rows.append(dict(status="legacy", memory=memory))
-    for i, p in enumerate(case["probes"]):
-        step = dict(input=dict(question=p["query"], top_k=p["top_k"]))
-        check(step, "search", p, "probe", "memory.ranking")
-        steps.append(step)
-        old = record.get("probes", [])
-        memory = {}
-        if i < len(old) and old[i]["query"] == p["query"] and "top_contents" in old[i]:
-            items = old[i]["top_contents"]
-            memory["ranking"] = dict(contents=items, complete=len(items) == old[i]["n_hits"]
-                                     and all(len(t) < 60 for t in items))
-        rows.append(dict(status="legacy", memory=memory))
-    if process_only:
-        return dict(id=case["case_id"], domain="memory", version="memory-process-v1",
-                    mode="process_only", steps=steps), rows
-    steps[-1]["answer"] = dict(pending=dict(evaluator="exact", expected=None, required=True))
-    return dict(id=case["case_id"], domain="memory", version="legacy-v1", steps=steps,
-                pending="add final answer probe"), rows
+
+def investment_pack(reviews=None, collectors=None):
+    """Compose the existing research evaluators and the project memory extension."""
+    from .memory_review import memory_pack
+    memory = memory_pack()
+    checks = {k: value_evaluator(v) for k, v in _research_evaluators(reviews or {}).items()}
+    return DomainPack(
+        "investment", evaluators=checks | memory.evaluators,
+        formats={"benchmark": lambda cases, raw: (list(map(benchmark, cases)), raw),
+                 "legacy": partial(_memory_cases, process_only=False),
+                 "memory-process": partial(_memory_cases, process_only=True)},
+        project=partial(_project, collectors=collectors),
+        validate_input=partial(select, plugins=collectors))
+
+
+def review_answers(cases, observations, path):
+    from .judge import review_batch
+    review_batch([observations[c["id"], len(c["steps"])-1].get("research", {"status": "missing"})
+                  for c in cases if c.get("domain") == "answer"], path)

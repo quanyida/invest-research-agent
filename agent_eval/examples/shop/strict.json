@@ -1,0 +1,9 @@
+{
+  "id": "product-copy",
+  "version": "strict",
+  "criteria": [
+    {"id": "name", "evaluator": "contains", "target": "final_answer", "weight": 1, "required": true},
+    {"id": "features", "evaluator": "feature_coverage", "target": "final_answer", "weight": 2, "threshold": 90},
+    {"id": "all_features", "expectation_ref": "features", "evaluator": "contains_all", "target": "final_answer", "required": true}
+  ]
+}

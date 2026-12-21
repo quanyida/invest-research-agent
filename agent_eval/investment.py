@@ -9,6 +9,7 @@ import sys
 import time
 
 from . import model_judge, result
+from .core import InvalidResult
 from .__main__ import collect, digest, read, save, score
 from .reference import screen
 
@@ -48,7 +49,7 @@ def grade(request, review):
                    for q in hard.values())
             or type(review["must"]) is not bool or not isinstance(review["reason"], str)
             or not review["reason"].strip()):
-        raise ValueError("invalid verdict")
+        raise InvalidResult("invalid verdict")
     dims = dict(zip(DIMS, scores))
     expected = request["reference_outputs"]
     row = request["outputs"]
