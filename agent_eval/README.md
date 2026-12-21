@@ -45,6 +45,14 @@ foreach ($arm in "agent","baseline") {
 & $p -m agent_eval score --eval answer --run "$d/live/agent" --rubric agent_eval/rubrics/investment_capability_v1.json --verdicts "$d/scores/agent/verdicts.json" --out "$d/replay/agent"
 ```
 
+复核混合题时，可用 `--audit LIVE NOTES` 将逐题标注绑定到两组最终正文。下例使用原实验本地归档。
+
+```powershell
+& $p -m agent_eval.capability_report docs/Answer-Eval/investment_capability_v1.jsonl --audit .eval_data/REQ-EVAL-021/live docs/Answer-Eval/optimization/calculations-before.jsonl
+```
+
+标注 JSONL 每题一行，含 `id` 和两组 `agent`、`baseline`。各组记录 `answer_sha256`、`quotes`（最终正文中的连续原句）及 `result`（correct、missing、wrong、conflict）。复核人先通读定稿并复算。程序检查覆盖、指纹和引文位置，统计正确交付、同时取到网页材料及与裁判的分歧。漏答的引文只定位相关段落，不能单凭引文判断全文缺失。新采集需要重新标注。该检查不参与评分。
+
 ## 快速运行
 
 每次选择新的输出目录。示例用项目虚拟环境，在线运行需要本地 API、Agent、Worker 与相应依赖。只连接本地开发库。测试会注册临时账号并产生真实调用成本。seeded 还会向本地 Memory V3 主动写入两条测试数据。

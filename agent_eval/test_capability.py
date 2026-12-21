@@ -1,8 +1,10 @@
 from collections import Counter
+from hashlib import sha256
 
 import pytest
 
-from .__main__ import default_pack, read
+from . import capability_report
+from .__main__ import default_pack, read, save
 from .capability import CASES, RUBRIC
 from .capability_report import paired, public_url, verify
 from .capability_review import RULE, grade, retrieval
@@ -96,3 +98,36 @@ def test_export_discards_credentials_and_query():
     assert public_url("https://name:pass@example.org/a") is None
     assert public_url("file:///private") is None
     assert public_url("https://[redacted]/doc") is None
+
+
+def test_calculation_audit_checks_final_answer_only_and_keeps_scores(tmp_path):
+    ids = [c["id"] for c in read(CASES) if c["metadata"]["group"] == "C"]
+    answer = "仅给出了公开数据。"
+    fingerprint = sha256(answer.encode()).hexdigest()
+    rows, notes = [], []
+    for cid in ids:
+        item = dict(answer_sha256=fingerprint, fixed=True, score=95, source="returned")
+        note = dict(answer_sha256=fingerprint, result="missing", quotes=["仅给出了公开数据"])
+        rows.append(dict(id=cid, agent=item, baseline=item))
+        notes.append(dict(id=cid, agent=note, baseline=note))
+    for arm in ("agent", "baseline"):
+        (tmp_path / arm).mkdir()
+        save(tmp_path / arm / "observations.jsonl", *[
+            dict(case=cid, answer=answer, input={"question": "题设得数"}, status="done",
+                 research={"answer": answer, "evidence": ["计算草稿"]}) for cid in ids])
+    audit = capability_report.audit_calculations
+    report = audit(rows, tmp_path, notes)
+    assert report["agent"]["correct"] == report["baseline"]["with_evidence"] == 0
+    assert report["agent"]["judge_only"] == ids
+    assert rows[0]["agent"]["score"] == 95 and rows[0]["agent"]["fixed"] is True
+    with pytest.raises(ValueError, match="incomplete"):
+        audit(rows, tmp_path, notes[1:])
+    with pytest.raises(ValueError, match="duplicate"):
+        audit(rows, tmp_path, notes + notes[:1])
+    for quotes in ([], [" "], ["题设得数"], ["仅给出了公开数据", "计算草稿"]):
+        notes[0]["agent"]["quotes"] = quotes
+        with pytest.raises(ValueError, match="quote"):
+            audit(rows, tmp_path, notes)
+    notes[0]["agent"].update(quotes=["公开数据"], answer_sha256="changed")
+    with pytest.raises(ValueError, match="mismatch"):
+        audit(rows, tmp_path, notes)
