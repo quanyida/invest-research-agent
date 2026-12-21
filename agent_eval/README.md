@@ -22,6 +22,29 @@
 
 组合用例在同一步的 expectations.answer 放回答期望，expectations.process 放过程期望，mode 设为 combined。Rubric 按期望 ID 绑定 target、evaluator、weight、threshold、required，可用 expectation_ref 追加指标。每条声明的期望都需有规则。使用投研 V2 的 quality 时保留原参考对象和版本。工具评分读取 tool_decisions，也可从已记录的 tool_calls 投影。黑盒缺失过程观测显示 N/A，白盒缺轨迹会标出采集失败，已记录的空调用列表按真实零次评价。见 [组合回放测试](test_business.py)。
 
+## 投研专业能力对照（Answer Eval）
+
+[investment_capability_v1](cases/investment_capability_v1.jsonl) 共 48 题。A 只用题设，B 要求联网，C 同时要求计算与核验。两边使用同一份问题，不传参考要求。投研组走本地聊天，普通组使用相同模型、AgentScope 和 Tavily 工具，不加载投研提示词或 Skill。需要仓库服务依赖、配置好的 qwen3.6-flash 与 Tavily、本地 PostgreSQL、API、Agent API 和 Worker。每次选择新的输出目录，在线采集与裁判均产生费用。
+
+```powershell
+$p = ".venv/Scripts/python.exe"
+$d = ".eval_data/capability-01"
+& $p -m agent_eval.capability --out "$d/live"
+foreach ($arm in "agent","baseline") {
+    & $p -m agent_eval.capability_review "$d/live/$arm" "$d/scores/$arm"
+}
+& $p -m agent_eval.capability_report "$d/pairs.jsonl" --export "$d/live" "$d/scores"
+```
+
+采集写标准 cases、observations 和 run 清单。裁判读取冻结记录，按[七维标准](rubrics/investment_capability_v1.json)在每题适用维度内归一化，输出 verdicts.json 和 answer_eval/ 报告。A 意外搜索、研究检索出错或空返回、缺少轨迹不计总分。未搜索时 B 无网页证据，C 的证据分只保留题设部分（最高 50）。工具次数不加减分。只在两侧都有分数时配对。
+
+以下命令分别用于离线复算公开明细和在本地重放单组完整裁判缓存，均不调用模型。对照组使用相应的 baseline 路径。不同采集不能直接用通用 compare。
+
+```powershell
+& $p -m agent_eval.capability_report docs/Answer-Eval/investment_capability_v1.jsonl
+& $p -m agent_eval score --eval answer --run "$d/live/agent" --rubric agent_eval/rubrics/investment_capability_v1.json --verdicts "$d/scores/agent/verdicts.json" --out "$d/replay/agent"
+```
+
 ## 快速运行
 
 每次选择新的输出目录。示例用项目虚拟环境，在线运行需要本地 API、Agent、Worker 与相应依赖。只连接本地开发库。测试会注册临时账号并产生真实调用成本。seeded 还会向本地 Memory V3 主动写入两条测试数据。
