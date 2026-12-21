@@ -1,6 +1,6 @@
 # REQ-EVAL-019 · 通用 Agent 评估框架与领域扩展
 
-- 状态 DEVELOPING · P0 · v1
+- 状态 DEV_DONE · P0 · v1
 - [原始规格](../../agent_eval/agent_eval优化.md) 第四至十二节为功能范围，第十三节为非目标。
 
 ## 背景与现状分析
@@ -34,3 +34,5 @@ A1–A17 对应原始规格第十四节同号场景。按模块测试后运行 `
 ## 变更历史
 
 v1 · 2026-12-21 · 根据用户提供的框架优化文档登记。
+
+2026-12-21 · 开发与自测完成。见[框架接入指南](../../agent_eval/FRAMEWORK.md)与[开发交付报告](../../development/handoffs/REQ-EVAL-019-developer-report.md)。
