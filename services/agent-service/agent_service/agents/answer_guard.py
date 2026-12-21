@@ -25,6 +25,7 @@ def guard_answer(
     verify_numbers: bool = True,
     errors: list[str] | None = None,
     empty_results: int = 0,
+    public_search_failed: bool | None = None,
 ) -> GuardResult:
     """Validate citations and flag gaps without guessing supporting facts."""
     text = (raw_answer or "").strip()
@@ -32,21 +33,28 @@ def guard_answer(
     structured = verify_numbers and bool(facts)
     ids = [{"id": fact.get("fact_id")} for fact in facts] if structured else evidences
     answer, result = verify_raw_answer(text, ids)
-    # A failed or absent lookup cannot substantiate a negative search result.
-    if not evidences and not empty_results and (errors or result.removed_citations):
-        notice = "检索服务调用失败，本次无法核实" if errors else "本次未获得公开证据，无法核实"
-        claims = re.finditer(
-            r"(?:经过|经|通过|已完成|已)?(?:检索|搜索|查询)(?!失败|服务|出错|超时|未完成)"
-            r"[^。！？\n|]{0,40}?(?:未发现|没有发现|未找到|没有找到|未查到|无相关|没有相关)[^。！？\n|]*"
-            r"|(?:未能?检索到|没有检索到|未搜索到)[^。！？\n|]*",
+    issues = []
+    if not evidences and not empty_results:
+        failed = bool(errors) if public_search_failed is None else public_search_failed
+        notice = "检索服务调用失败，本次无法核实" if failed else "本轮未执行公开检索，相关信息未经核实"
+        # Only correct assertions of execution, not instructions, negations or examples.
+        claims = list(re.finditer(
+            r"(?m)(?:^|(?<=[。！？；，：]))[ \t]*(?:[-*] )?"
+            r"(?P<claim>(?:(?:我(?:们)?)?(?:经过|经|已完成|已经|已)(?:联网|公开)?(?:检索|搜索|查阅)"
+            r"|(?:通过)?(?:检索|搜索|查询)[^。！？；\n|]{0,40}?(?:未发现|没有发现|未找到|没有找到|未查到|无相关|没有相关)"
+            r"|(?:未能?|没有)(?:检索|搜索)到)"
+            r"(?!失败|服务|出错|超时|未完成|了?(?:历史|记忆|会话|聊天))[^。！？；\n|]*)",
             mask_code(answer),
-        )
-        for claim in reversed(list(claims)):
-            answer = answer[:claim.start()] + notice + answer[claim.end():]
+        ))
+        for claim in reversed(claims):
+            answer = answer[:claim.start("claim")] + notice + answer[claim.end("claim"):]
+        if claims:
+            issues.append({"code": "unsupported_search_claim", "count": len(claims)})
+            result.issues.append("检索声明与本轮执行记录不符")
+            result.passed = False
     if not answer_is_complete(strip_citations(answer)):
         raise RuntimeError("INCOMPLETE_ANSWER")
 
-    issues = []
     if errors:
         issues.append({"code": "tool_failure", "reasons": errors[:20]})
     if empty_results:

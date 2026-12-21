@@ -17,6 +17,7 @@ from agentscope.types import ReplyFinishedReason
 from agent_service.agents.context_pruning import ContextPruningMiddleware
 from agent_service.agents.context_probe import ContextProbeMiddleware
 from agent_service.agents.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
+from agent_service.agents.turn_delivery import TurnDeliveryMiddleware
 from agent_service.agents.memory_service import MemoryServiceMiddleware
 from agentscope.skill import LocalSkillLoader
 from agent_service.agents.profile_context import UserProfileMiddleware
@@ -374,18 +375,10 @@ class AgentScopeRunner:
             chain = []
             if profile_middleware is not None:
                 chain.append(profile_middleware)
-            chain.extend([context_middleware, time_budget, probe])
-            bulletin_rules = ""
-            if "国家统计局" in run.question and "统计公报" in run.question and profile.key != "research":
-                bulletin_rules = (
-                    "\n指定国家统计局年度公报，必须先用网页搜索。查询保留国家统计局、报告年份、统计公报、"
-                    "发布日期、表号和所问指标，时间不限。不要只搜标题或日期。以官网原文为准，严禁拿其他版次或累计值替代。"
-                    "列出发布日期、原文数据、指定单位及适用边界，每项紧跟本轮证据编号。"
-                    "用户明确要求合计或相差时，允许列出有引用的同口径原数及加减算式，增速差用百分点。"
-                )
+            chain.extend([context_middleware, time_budget, TurnDeliveryMiddleware(ctx), probe])
             agent = Agent(
                 name=profile.agent_name,
-                system_prompt=build_agent_system_prompt(ctx) + bulletin_rules,
+                system_prompt=build_agent_system_prompt(ctx),
                 model=model,
                 toolkit=self._toolkit(ctx),
                 context_config=self._context_config(),
@@ -430,6 +423,7 @@ class AgentScopeRunner:
                 evidences,
                 verify_numbers=not self.settings.raw_passthrough,
                 errors=errors,
+                public_search_failed=any(r.channel == "web" and r.error_code for r in ctx.collector.records),
                 empty_results=sum(bool((r.evidence or {}).get("empty_result")) for r in ctx.collector.records),
             )
             final_answer, final_verify = guard.answer, guard.verify
