@@ -1,6 +1,6 @@
 # REQ-EVAL-021 · 投研专业能力对照实验
 
-v1 · DEVELOPING · P1
+v1 · DEV_DONE · P1
 
 依据《投研Agent评估》，在 [架构](../../docs/architecture.md) 和 [契约](../../docs/service-contracts.md) 范围内验证当前投研聊天相对普通搜索问答的增益。仅扩展 Answer Eval，保留历史题库和 Memory Eval，不改变 Core、生产提示词、工具、Skill、数据库和数据源。
 
@@ -14,3 +14,5 @@ v1 · DEVELOPING · P1
 ## 风险与变更历史
 
 v1 首次登记。真实调用有费用。网页结果可能漂移，同模型裁判可能偏好自身风格，需抽检原文，不能用模拟结果填补缺失。
+
+交付记录见[评估报告](../../docs/Answer-Eval/Investment-Capability-Eval-Report.md)及[开发交接](../../development/handoffs/REQ-EVAL-021-developer-report.md)。
