@@ -11,7 +11,7 @@ from .__main__ import digest, read, save
 from .investment import DIMS, ROOT, RUBRIC
 
 
-def summarize(full, final):
+def summarize(full, final, *, legacy_quality=False):
     cases, observations, checks, scenes = [], [], [], {}
     failures, hard = [], Counter()
     for path in sorted((ROOT / "cases/investment_research_v2").glob("*.jsonl")):
@@ -34,8 +34,12 @@ def summarize(full, final):
         cases.extend(group)
         last = {r["case"]: r for r in rows}
         scenes[scene] = dict(total=len(group), score=report["score"], passed=report["passed"],
-                             unknown=report["unknown"], answer_quality=Counter(
-                                 r.get("answer_quality") or "unknown" for r in last.values()))
+                             unknown=report["unknown"])
+        if legacy_quality:
+            scenes[scene]["degraded"] = sum(r["status"] == "degraded" for r in last.values())
+        else:
+            scenes[scene]["answer_quality"] = Counter(
+                r.get("answer_quality") or "unknown" for r in last.values())
         for case in group:
             check, = case["steps"][-1]["checks"]
             checks.append(check)

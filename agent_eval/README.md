@@ -1,12 +1,14 @@
 # Agent Eval
 
-从仓库根目录用项目 Python 运行。核心在 `agent_eval/__init__.py`，只依赖标准库。参考 [OpenEvals](https://github.com/langchain-ai/openevals) 的组合评分器和轨迹比较思路。统一使用 `python -m agent_eval`，旧版评测脚本已移除。
+从仓库根目录用项目 Python 运行。通用核心在 `agent_eval/core/`，只依赖标准库。参考 [OpenEvals](https://github.com/langchain-ai/openevals) 的组合评分器和轨迹比较思路。统一使用 `python -m agent_eval`，旧版评测脚本已移除。
 
 ## 包边界
 
-整个 agent_eval 目录可以独立复制。离线执行时从它的父目录运行 Python 3.12。核心、规则、记忆匹配、文件和报告只用标准库。六维裁判重放需要 pydantic 2。在线采集另需 httpx、psycopg 3，依赖本地服务与父目录 .env 的 AGENT_DATABASE_URL。在线 --judge 沿用项目 services/agent-service 的模型客户端与配置，独立环境可传 --reviews 回放。Git 缺失或目录未受版本管理时，运行版本信息留空。
+整个 agent_eval 目录可以独立复制。离线执行时从它的父目录运行 Python 3.12。核心、规则、记忆匹配、文件和报告只用标准库。HTTP 采集需 httpx。六维裁判重放需要 pydantic 2。在线采集另需 httpx、psycopg 3，依赖本地服务与父目录 .env 的 AGENT_DATABASE_URL。在线 --judge 沿用项目 services/agent-service 的模型客户端与配置，独立环境可传 --reviews 回放。Git 缺失或目录未受版本管理时，运行版本信息留空。
 
-- __init__.py、__main__.py 提供评分和命令行。domains.py 做格式转换。
+- [框架接入指南](FRAMEWORK.md) 包含架构图、用例与观测格式、黑盒和白盒语义、HTTP 和轨迹采集、电商示例及旧数据兼容方式。
+- core/ 与 rubric.py 提供通用接口、评分和报告。__init__.py 兼容原 Python 调用，__main__.py 负责命令行。
+- adapters.py 对接运行时和数据源，extensions.py 定义领域包，domains.py 组合默认投研包及 Memory 扩展。
 - api.py、live.py 负责真实采集。reference.py、judge.py、memory.py 提供领域规则。
 - cases/ 固定两份 v1 基准快照，后续在包内独立维护。根目录有两个多轮用例和一份替代评分方案。
 - 运行 `python -m pytest agent_eval` 检查评分、采集、裁判与参考规则，需 pytest、httpx、psycopg 3 与 pydantic 2。
@@ -83,7 +85,7 @@ collect 不读取评分标准。score 和 run 使用 --rubric，Python 入口为
 - 内置 exact、contains、absent、regex、number、trajectory 和 judge。数值按相同单位的绝对容差匹配，复杂口径另写插件。轨迹支持 strict、unordered、subset、superset，方向是实际相对期望。path 从观测按点分路径读取。
 - 原生冻结行格式为 `{"id":"demo","rows":[{"input":{"question":"该指标是多少？"},"observation":{"status":"done","answer":"收入42亿元","events":[]}}]}`。省略 events 表示无记录，空数组表示确实未调用。领域扩展可在 observation 下增加字段。Python 的 collect(args, driver) 可传异步生成器，接收一组输入，逐步 yield 含 observation 的字典。
 - Python 调用 assess(cases, observations, profile, plugins)，观测按 (case_id, step_index) 索引。插件映射名到函数 fn(value, spec)，返回 result(百分制得分或 None, 理由, 证据)，可另附 passed=False。model_judge(cache, invoke) 接受自定义裁判函数与可保存的字典，按模型、版本、输出和期望计算键。将字典保存为 JSON 后可通过 --verdicts 离线重放。CLI 不动态执行用例里的代码。
-- 规则默认值依次由用例中的检查定义、Profile.checks、Case.checks、Step.checks 逐字段覆盖。方案需要 version。weight 为正，threshold 默认 85，required 默认 false。检查、步骤、场景逐层对有分项归一。必过失败优先，其次是必过缺失或全部无法评分，再按场景阈值判定。仅执行步骤不计分。覆盖率按可评检查占比，无法判定场景计入通过率分母。
+- 规则默认值依次由用例中的检查定义、Profile.checks、Case.checks、Step.checks 逐字段覆盖。方案需要 version。weight 为正，threshold 默认 85，required 默认 false。检查、步骤、场景逐层对有分项归一。必过失败或显式采集要求未满足时判失败。必过缺失、评分器异常或全部无法评分时无法判定。其他场景按阈值判定。仅执行步骤不计分。覆盖率按可评检查占比，无法判定场景计入通过率分母。
 - run.json 记录版本、来源和快照 SHA-256。cases.jsonl 与 observations.jsonl 不覆盖，重评前校验摘要。results.jsonl 和 report.json 保留有效配置、评分证据和原因，report.md 便于阅读。compare 只接受同次采集。脱敏包含凭据字段、账号标识、邮箱等，无法保证自然语言中所有隐私都被识别。仅使用测试数据，原始产物留在本地。
 
 ## REQ-EVAL-011 · 按步骤选择采集器

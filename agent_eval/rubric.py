@@ -56,6 +56,7 @@ def bind(cases, rubric, profile, evaluators):
     ) or not isinstance(rubric.get("criteria"), list):
         raise ValueError("rubric id, version and criteria required")
     rules = {}
+    additional = {}
     for rule in rubric["criteria"]:
         if not isinstance(rule, dict) or not all(
             isinstance(rule.get(k), str) and rule[k].strip() for k in ("id", "target", "evaluator")
@@ -70,7 +71,17 @@ def bind(cases, rubric, profile, evaluators):
             raise ValueError("invalid criterion scoring: " + rule["id"])
         spec = rule.copy()
         spec["path"] = spec.pop("target")
+        if "expectation_ref" in spec:
+            ref = spec.pop("expectation_ref")
+            if not isinstance(ref, str) or not ref.strip() or ref == rule["id"]:
+                raise ValueError("invalid expectation_ref")
+            additional.setdefault(ref, []).append(rule["id"])
         rules[spec.pop("id")] = spec
+
+    # A second metric can consume an existing expectation without editing a frozen case.
+    declared = {key for c in cases for s in c["steps"] for _, group in groups(s) for key in group}
+    if additional.keys() - declared or any(k in declared for keys in additional.values() for k in keys):
+        raise ValueError("unknown or conflicting expectation_ref")
 
     def resolve(case, step):
         if "expectations" not in step:
@@ -78,7 +89,9 @@ def bind(cases, rubric, profile, evaluators):
         resolved = step.copy()
         del resolved["expectations"]
         for group, checks in groups(step):
-            for key, expected in checks.items():
+            expanded = [(name, value) for key, value in checks.items()
+                        for name in (key, *additional.get(key, []))]
+            for key, expected in expanded:
                 if key not in rules:
                     raise ValueError("missing rubric criterion: " + key)
                 for layer in (profile, case, step):

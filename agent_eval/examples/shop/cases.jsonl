@@ -1,0 +1,2 @@
+{"case_id": "cup-1", "domain": "shop", "version": "1", "name": "商品描述", "observation_mode": "black_box", "request": {"name": "旅行杯", "material": "不锈钢", "ml": 450}, "expected_outcome": {"answer": {"name": "旅行杯", "features": ["不锈钢", "450 mL"]}}}
+{"case_id": "cup-2", "domain": "shop", "version": "1", "name": "商品描述", "observation_mode": "black_box", "request": {"name": "随行杯", "material": "玻璃", "ml": 300, "accessory": "便携提绳"}, "expected_outcome": {"answer": {"name": "随行杯", "features": ["玻璃", "300 mL", "便携提绳"]}}}
