@@ -65,21 +65,51 @@ def _project(row, case_id, item, previous, *, collectors):
     return observation(row, item, collectors)
 
 
-def investment_pack(reviews=None, collectors=None):
-    """Compose the existing research evaluators and the project memory extension."""
-    from .memory_review import memory_pack
-    memory = memory_pack()
-    checks = {k: value_evaluator(v) for k, v in _research_evaluators(reviews or {}).items()}
+def investment_pack(reviews=None, collectors=None, *, suite=None):
+    """Scope project extensions to a business Eval. None preserves mixed legacy runs."""
+    if suite not in (None, "answer", "memory"):
+        raise ValueError("unknown project eval")
+    checks, formats = {}, {}
+    if suite != "memory":
+        checks.update({k: value_evaluator(v) for k, v in _research_evaluators(reviews or {}).items()})
+        formats["benchmark"] = lambda cases, raw: (list(map(benchmark, cases)), raw)
+    if suite != "answer":
+        from .memory_review import memory_pack
+        checks.update(memory_pack().evaluators)
+        formats["legacy"] = partial(_memory_cases, process_only=False)
+        formats["memory-process"] = partial(_memory_cases, process_only=True)
     return DomainPack(
-        "investment", evaluators=checks | memory.evaluators,
-        formats={"benchmark": lambda cases, raw: (list(map(benchmark, cases)), raw),
-                 "legacy": partial(_memory_cases, process_only=False),
-                 "memory-process": partial(_memory_cases, process_only=True)},
+        "investment", evaluators=checks, formats=formats,
         project=partial(_project, collectors=collectors),
         validate_input=partial(select, plugins=collectors))
+
+
+def validate_suite(suite, cases, args):
+    if suite == "memory" and (getattr(args, "judge", False) or getattr(args, "reviews", None)):
+        raise ValueError("--judge and --reviews require Answer Eval")
+    if suite not in ("answer", "memory"):
+        raise ValueError("unknown project eval")
+    for case in cases:
+        domain = case.get("domain")
+        if ((suite == "answer" and domain == "memory") or
+                (suite == "memory" and domain in ("answer", "investment_v2", "tool_usage"))):
+            raise ValueError(f"{case['id']} belongs to {domain}, incompatible with --eval {suite}")
+
+
+def answer_components(report):
+    labels = {}
+    for case in report["cases"]:
+        for step in case["steps"]:
+            for check in step["checks"]:
+                spec = check["config"]
+                if spec["evaluator"] == "tool_usage":
+                    labels["tool_usage"] = "Tool Usage"
+                if spec["evaluator"] == "judge" and str(spec["version"]).startswith("investment-"):
+                    labels[spec["version"]] = "Investment"
+    return labels
 
 
 def review_answers(cases, observations, path):
     from .judge import review_batch
     review_batch([observations[c["id"], len(c["steps"])-1].get("research", {"status": "missing"})
-                  for c in cases if c.get("domain") == "answer"], path)
+                  for c in cases], path)

@@ -6,7 +6,7 @@ from pathlib import Path
 from statistics import mean
 import sys
 
-from . import mean as weighted_mean
+from .core.assessment import summarize_cases
 from .__main__ import digest, read, save
 from .investment import DIMS, ROOT, RUBRIC
 
@@ -18,7 +18,8 @@ def summarize(full, final, *, legacy_quality=False):
         scene = path.stem
         raw = full / scene
         folder = final / scene
-        report, = read(folder / "score/report.json")
+        directory = "answer_eval" if (folder / "answer_eval").is_dir() else "score"
+        report, = read(folder / directory / "report.json")
         origin, = read(raw / "run.json")
         if (origin["source"] != "api" or report["rubric"] != json.loads(RUBRIC.read_text(encoding="utf8"))
                 or read(path) != read(folder / "run/cases.jsonl")):
@@ -56,9 +57,9 @@ def summarize(full, final, *, legacy_quality=False):
     rated = [c for c in checks if c["score"] is not None]
     starts = [datetime.fromisoformat(r["research"]["started_at"]) for r in observations]
     end = max(t + timedelta(milliseconds=r["wall_ms"]) for t, r in zip(starts, observations))
-    counts = Counter(c["status"] for c in cases)
-    return dict(total=len(cases), score=weighted_mean(cases), pass_rate=counts["pass"]/len(cases),
-                counts=counts, coverage=len(rated)/len(cases), scenes=scenes,
+    counts, totals = summarize_cases(cases)
+    return dict(total=len(cases), score=totals["score"], pass_rate=totals["pass_rate"],
+                counts=counts, coverage=totals["coverage"], scenes=scenes,
                 dimensions={k: mean(c["dimensions"][k] for c in rated) if rated else None for k in DIMS},
                 hard_cases=sum(bool(c.get("hard")) for c in checks), hard=hard,
                 statuses=Counter(r["status"] for r in observations),

@@ -60,9 +60,9 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def default_pack(reviews=None, collectors=None):
+def default_pack(reviews=None, collectors=None, *, suite=None):
     from .domains import investment_pack
-    return investment_pack(reviews, collectors)
+    return investment_pack(reviews, collectors, suite=suite)
 
 
 def scoring_config(args):
@@ -73,9 +73,21 @@ def scoring_config(args):
     return profile, rubric
 
 
+def plan_reviews(args, cases, rubric, profile, pack, suite):
+    _, configured = plan(cases, rubric, profile, pack.registry())
+    if not suite:
+        return [c for c in cases if c.get("domain") == "answer"]
+    selected = [c for c in cases if any(spec["evaluator"] == "six"
+                for _, _, spec in configured[c["id"], len(c["steps"])-1])]
+    if getattr(args, "judge", False) and not selected:
+        raise ValueError("--judge requires a final six evaluator")
+    return selected
+
+
 async def collect(args, driver=None, *, collectors=None, pack=None, adapter=None):
     custom_pack = pack is not None
-    pack = pack or default_pack(collectors=collectors)
+    suite = getattr(args, "suite", None)
+    pack = pack or default_pack(collectors=collectors, suite=suite)
     cases = read(args.cases)
     trace, http = getattr(args, "trace", None), getattr(args, "http", None)
     raw = read(args.frozen) if args.frozen else None
@@ -84,9 +96,12 @@ async def collect(args, driver=None, *, collectors=None, pack=None, adapter=None
             raise ValueError("unknown format: " + args.format)
         cases, raw = pack.formats[args.format](cases, raw)
     cases = validate(cases)
+    if suite:
+        from .domains import validate_suite
+        validate_suite(suite, cases, args)
     if getattr(args, "action", None) == "run":
         profile, rubric = scoring_config(args)
-        plan(cases, rubric, profile, pack.registry())
+        plan_reviews(args, cases, rubric, profile, pack, suite)
 
     if raw is not None:
         collector, source = OfflineCollector(raw, project=pack.project), "import"
@@ -127,7 +142,7 @@ async def collect(args, driver=None, *, collectors=None, pack=None, adapter=None
     status = git("status", "--porcelain", "--", "agent_eval") if revision else None
     save(out/"run.json", dict(id=uuid4().hex, schema=1, created=datetime.now(timezone.utc),
          python=platform.python_version(), revision=revision, dirty=None if status is None else bool(status),
-         source=source, pack=pack.name,
+         source=source, pack=pack.name, **({"eval": suite} if suite else {}),
          files={p.name: digest(p) for p in out.glob("*.jsonl")}))
 
 
@@ -138,7 +153,19 @@ def score(args, *, pack=None):
             digest(root/name) != sha for name, sha in run["files"].items()):
         raise ValueError("modified run")
     cases = validate(read(root/"cases.jsonl"))
+    suite = (getattr(args, "suite", None) or run.get("eval")) if pack is None else None
+    if suite:
+        from .domains import validate_suite
+        if run.get("eval", suite) != suite:
+            raise ValueError("incompatible run eval")
+        validate_suite(suite, cases, args)
     rows = [normalize_observation(row) for row in read(root/"observations.jsonl")]
+    if suite == "answer":
+        # Normalized traces and old runs may only have the raw call list.
+        from .collectors import tool_usage
+        for row in rows:
+            if "tool_decisions" not in row and row.get("tool_calls") is not None:
+                row.update(tool_usage(row))
     observations = {(r["case"], r["step"]): r for r in rows}
     expected = {(c["id"], i) for c in cases for i in range(len(c["steps"]))}
     if len(observations) != len(rows) or observations.keys() != expected:
@@ -147,21 +174,26 @@ def score(args, *, pack=None):
     if pack is not None and (args.judge or args.reviews):
         raise ValueError("--judge and --reviews are for the default investment pack")
     path = args.reviews
-    out = args.out
+    out = args.out / (suite + "_eval") if suite else args.out
     if args.judge:
         from .domains import review_answers
-        plan(cases, rubric, profile, default_pack().registry())
+        cases_to_review = plan_reviews(args, cases, rubric, profile, default_pack(suite=suite), suite)
         out.mkdir(parents=True)
         path = out/"reviews.jsonl"
-        review_answers(cases, observations, path)
+        review_answers(cases_to_review, observations, path)
     if pack is None:
-        pack = default_pack(index(read(path), "id") if path else {})
+        pack = default_pack(index(read(path), "id") if path else {}, suite=suite)
     verdicts = json.loads(args.verdicts.read_text(encoding="utf-8-sig")) if args.verdicts else None
     report = assess(cases, observations, profile, registry=pack.registry(verdicts), rubric=rubric)
     if not args.judge:
         out.mkdir(parents=True)
     report.update(run=run, id=uuid4().hex, created=datetime.now(timezone.utc),
                   reviews_sha256=digest(path) if path else None, pending=[c["id"] for c in cases if c.get("pending")])
+    if suite:
+        report["eval"] = suite
+    if suite == "answer":
+        from .domains import answer_components
+        report["components"] = answer_components(report)
     save(out/"results.jsonl", *report["cases"])
     save(out/"report.json", report)
     safe_report = clean(report)
@@ -185,6 +217,9 @@ def main(argv=None, *, pack: DomainPack | None = None, adapter=None):
         if name == "report":
             cmd.add_argument("file", type=Path)
             continue
+        if pack is None:
+            cmd.add_argument("--eval", dest="suite", choices=("memory", "answer"),
+                             help="project Eval, reports go under memory_eval/ or answer_eval/")
         cmd.add_argument("--out", type=Path, required=True)
         if name != "score":
             cmd.add_argument("--cases", type=Path, required=True)
@@ -214,7 +249,9 @@ def main(argv=None, *, pack: DomainPack | None = None, adapter=None):
         asyncio.run(collect(args, pack=pack, adapter=adapter))
         if args.action == "collect":
             return
-        args.run, args.out = args.out, args.out/"score"
+        args.run = args.out
+        if not getattr(args, "suite", None):
+            args.out = args.out/"score"
     return score(args, pack=pack)
 
 

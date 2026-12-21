@@ -13,6 +13,15 @@
 - cases/ 固定两份 v1 基准快照，后续在包内独立维护。根目录有两个多轮用例和一份替代评分方案。
 - 运行 `python -m pytest agent_eval` 检查评分、采集、裁判与参考规则，需 pytest、httpx、psycopg 3 与 pydantic 2。
 
+## 投研业务入口
+
+在 collect、run 或 score 上选择一次 `--eval memory` 或 `--eval answer`。collect 把选择写入 run.json，后续 score 自动继承，旧采集也能在 score 时指定。run 和 score 在 `--out` 下分别按体系生成 `memory_eval/` 或 `answer_eval/`，内含 report.md、report.json 和 results.jsonl。采集文件仍在运行目录根部。省略选择且原采集没有标记时兼容旧路径（run 写 score/，score 直接写 --out）。compare 和 report 读取新旧文件。
+
+- **Memory Eval** 以记忆管理为目标。回答可以是验证记忆使用或泄漏的探针。主测、专项、四层记忆和 V3 专用采集及校准回放均归入此类。
+- **Answer Eval** 以交付质量为目标。内置回答规则、benchmark、six、tool_usage 和投研 V2 的 judge 可共用一份观测和报告。Tool Usage 可单测过程。Investment 用 investment-v2.json 和 --verdicts 复用原判决。证据和任务完成只按用例要求检查，不预设工具名称。
+
+组合用例在同一步的 expectations.answer 放回答期望，expectations.process 放过程期望，mode 设为 combined。Rubric 按期望 ID 绑定 target、evaluator、weight、threshold、required，可用 expectation_ref 追加指标。每条声明的期望都需有规则。使用投研 V2 的 quality 时保留原参考对象和版本。工具评分读取 tool_decisions，也可从已记录的 tool_calls 投影。黑盒缺失过程观测显示 N/A，白盒缺轨迹会标出采集失败，已记录的空调用列表按真实零次评价。见 [组合回放测试](test_business.py)。
+
 ## 快速运行
 
 每次选择新的输出目录。示例用项目虚拟环境，在线运行需要本地 API、Agent、Worker 与相应依赖。只连接本地开发库。测试会注册临时账号并产生真实调用成本。seeded 还会向本地 Memory V3 主动写入两条测试数据。
@@ -20,19 +29,19 @@
 ```powershell
 $p = '.venv/Scripts/python.exe'
 $d = ".eval_data/demo-$([guid]::NewGuid())"
-& $p -m agent_eval run --cases agent_eval/seeded.jsonl --live --out $d
+& $p -m agent_eval run --eval memory --cases agent_eval/seeded.jsonl --live --out $d
 & $p -m agent_eval score --run $d --profile agent_eval/alternative.json --out $d/alt
-& $p -m agent_eval compare $d/score/report.json $d/alt/report.json
-& $p -m agent_eval report $d/alt/report.json
+& $p -m agent_eval compare $d/memory_eval/report.json $d/alt/memory_eval/report.json
+& $p -m agent_eval report $d/alt/memory_eval/report.json
 ```
 
 换成 memory.jsonl 可检查自然对话中的偏好更新。seeded 通过本地 /v3/memories 显式准备数据，/v3/search 为独立探针。注入正文仅由本机 agent_eval.trace worker 在评测请求范围内采集，聊天 SSE memory_context 只返回字符数。未启用本机采集时正文检查不可评估。actor 分隔账号，session 分隔会话。跨账号测试同时更换了租户，不覆盖同租户权限矩阵。
 
 ```powershell
 $a = ".eval_data/bench-$([guid]::NewGuid())"
-& $p -m agent_eval collect --format benchmark --cases agent_eval/cases/answer_benchmark_v1.jsonl --frozen .eval_data/REQ-EVAL-008/round2/regression/frozen.jsonl --out $a
+& $p -m agent_eval collect --eval answer --format benchmark --cases agent_eval/cases/answer_benchmark_v1.jsonl --frozen .eval_data/REQ-EVAL-008/round2/regression/frozen.jsonl --out $a
 & $p -m agent_eval score --run $a --judge --out $a/first
-& $p -m agent_eval score --run $a --reviews $a/first/reviews.jsonl --profile agent_eval/alternative.json --out $a/second
+& $p -m agent_eval score --run $a --reviews $a/first/answer_eval/reviews.jsonl --profile agent_eval/alternative.json --out $a/second
 ```
 
 冻结文件路径仅为本地示例。可将 --frozen 和路径换为 --live 采集新回答。--judge 显式调用现有 answer_eval 模型配置，换模型后用新输出目录。--reviews 按输入摘要复用判决。缺判决时六维检查不可评估。数值、单位及拒答筛查与六维裁判各占一半，均必过，筛查仅表示文字命中，不能证明语义正确。六维内部沿用原权重，可通过 quality.dimensions 整体替换六个权重。
@@ -133,7 +142,7 @@ await collect(args, collectors=plugins)
 ```powershell
 $p = ".venv/Scripts/python.exe"
 & $p -m agent_eval.memory_v3 .eval_data/local45
-& $p -m agent_eval.memory_review .eval_data/local45 --out .eval_data/local45-score
+& $p -m agent_eval.memory_review .eval_data/local45 --out .eval_data/local45-score/memory_eval
 ```
 
 采集入口从固定用例向本机临时 HTTP 服务提供原文，缺少助手轮时补“收到。”以满足抽取任务的完整性要求。实际执行 V3 抽取、写入、查库、混合检索和 L4 组装。未经过聊天生成、在线消息 API、异步队列或 Dreaming，组装文本不代表模型已经采纳。
@@ -169,11 +178,11 @@ foreach ($file in Get-ChildItem agent_eval/cases/investment_research_v2/*.jsonl)
 
 investment 调用现有 answer_eval 客户端生成模型判决，使用方案 investment-v2.4。通用 --judge 是历史六维合同，不能用于本题库。重评会校验原始采集哈希、步骤和输入，重新绑定题库参考，保留新快照及判决。仅计最终回答，不规定工具路径。按事实25、证据20、推理20、完整15、时效10、风险10加权。必须达到85、满足必答项、通过单位容差及指定日期核对且没有硬失败。硬失败分六类，须可定位到回答原文。无实质内容的服务错误模板为零分。正常交付的回答按内容评判，质量诊断单独统计。缺失判决按 unknown 统计，平均分排除 unknown，通过率分母包含全部用例。
 
-离线仅重放已保存的可信判决，不联网、不再调用模型。每个场景的结果在 score 子目录，汇总为 v24/summary.json 和 failures.jsonl。原始采集文件可能包含第三方数据，留在本地。
+离线仅重放已保存的可信判决，不联网、不再调用模型。每个场景的结果在 answer_eval 子目录（兼容历史 score 子目录），汇总为 v24/summary.json 和 failures.jsonl。原始采集文件可能包含第三方数据，留在本地。
 
 ```powershell
 $r = "$d/v24/finance"
-& $p -m agent_eval score --run "$r/run" --rubric agent_eval/rubrics/investment-v2.json --verdicts "$r/verdicts.json" --out "$d/replay-finance"
+& $p -m agent_eval score --eval answer --run "$r/run" --rubric agent_eval/rubrics/investment-v2.json --verdicts "$r/verdicts.json" --out "$d/replay-finance"
 & $p -m agent_eval report "$d/replay-finance/report.json"
 ```
 
