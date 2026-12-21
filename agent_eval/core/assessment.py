@@ -118,14 +118,20 @@ def assess(cases, observations, profile, plugins=None, *, rubric=None, registry=
             status = "pass" if score >= cutoff else "fail"
         reports.append(dict(id=case["id"], domain=case.get("domain", "generic"), version=case["version"],
                             weight=weight(case), threshold=cutoff, steps=steps, score=score, status=status))
-    counts = Counter(c["status"] for c in reports)
-    items = [r for c in reports for s in c["steps"] for r in s["checks"]]
-    rated = sum(r["score"] is not None for r in items)
-    report = dict(profile=profile, cases=reports, score=mean(reports), passed=counts["pass"],
-                  failed=counts["fail"], unknown=counts["unknown"], pass_rate=counts["pass"]/len(cases),
-                  rated=rated, expected=len(items), coverage=rated/len(items),
-                  collection_errors=collection_errors, recollect=recollect,
-                  evaluation_statuses=dict(Counter(r["status"] for r in items)))
+    counts, totals = summarize_cases(reports)
+    report = dict(profile=profile, cases=reports, passed=counts["pass"], failed=counts["fail"],
+                  unknown=counts["unknown"], collection_errors=collection_errors, recollect=recollect,
+                  **totals)
     if rubric is not None:
         report["rubric"] = rubric
     return report
+
+
+def summarize_cases(reports):
+    """Aggregate assessed cases, including cohorts assembled from historical reports."""
+    counts = Counter(c["status"] for c in reports)
+    items = [r for c in reports for s in c["steps"] for r in s["checks"]]
+    rated = sum(r["score"] is not None for r in items)
+    return counts, dict(score=mean(reports), pass_rate=counts["pass"]/len(reports),
+                        rated=rated, expected=len(items), coverage=rated/len(items),
+                        evaluation_statuses=dict(Counter(r.get("status", "unknown") for r in items)))

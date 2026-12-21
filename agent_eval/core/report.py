@@ -29,17 +29,22 @@ def _measurement(check):
 
 
 def markdown(report):
-    lines = [f"# Agent Eval · {report['run']['id']}", "",
+    title = report.get("eval", "agent").title()
+    lines = [f"# {title} Eval · {report['run']['id']}", "",
              f"方案 {label(report)}，加权分 {report['score']}，通过率 {report['pass_rate']:.2%}，"
              f"覆盖率 {report['coverage']:.2%}（{report['rated']}/{report['expected']}）",
              f"通过 {report['passed']}，失败 {report['failed']}，无法判定 {report['unknown']}"]
     lines.extend(diagnostics(report))
+    labels = report.get("components", {})
     for case in report["cases"]:
         lines.extend(["", f"## {case['domain']} / {case['id']} · {case['status']} · {case['score']}"])
         for step in case["steps"]:
             lines.append(f"- Step {step['index']} · {step['status']} · {step['score']}")
             for check in step["checks"]:
-                lines.append(f"  - {check['group']}/{check['id']} · {_measurement(check)} · {check['reason']}")
+                spec = check.get("config", {})
+                component = labels.get(spec.get("evaluator")) or labels.get(spec.get("version"))
+                prefix = f"{component} · " if component else ""
+                lines.append(f"  - {prefix}{check['group']}/{check['id']} · {_measurement(check)} · {check['reason']}")
     return "\n".join(lines)
 
 

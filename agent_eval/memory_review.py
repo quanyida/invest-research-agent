@@ -184,7 +184,7 @@ def replay(paths, output):
         name = "memory-process" + ("-v2" if version == 2 else "")
         rubric = json.loads((CASES.parents[1]/"rubrics"/(name+".json")).read_text(encoding="utf-8-sig"))
         report = assess(native, observations, {}, registry=memory_pack().registry(), rubric=rubric)
-        report["sources"] = sources
+        report.update(sources=sources, eval="memory")
         (output/f"v{version}.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf8")
         print(name, report["passed"], report["failed"], report["unknown"], report["coverage"])
 

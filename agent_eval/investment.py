@@ -202,7 +202,7 @@ def replay(source, out):
     frozen = out / "frozen.jsonl"
     save(frozen, *(dict(id=k, rows=v) for k, v in groups.items()))
     run = out / "run"
-    asyncio.run(collect(argparse.Namespace(format="native", cases=cases, frozen=frozen, out=run)))
+    asyncio.run(collect(argparse.Namespace(suite="answer", format="native", cases=cases, frozen=frozen, out=run)))
     cache = {}
     evaluate = model_judge(cache, invoke)
     for case in read(run / "cases.jsonl"):
@@ -212,7 +212,7 @@ def replay(source, out):
         print(case["id"], v["score"], v["reason"][:45], flush=True)
         save(out / (case["id"] + ".json"), v)
     save(out / "verdicts.json", cache)
-    score(argparse.Namespace(run=run, out=out / "score", rubric=RUBRIC, profile=None,
+    score(argparse.Namespace(run=run, out=out, rubric=RUBRIC, profile=None,
                              judge=False, reviews=None, verdicts=out / "verdicts.json"))
 
 
