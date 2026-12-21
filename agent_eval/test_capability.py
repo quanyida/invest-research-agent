@@ -49,6 +49,9 @@ def test_weighted_score_and_no_tool_bonus():
                   support="full", reason="test only")
     review["scores"]["事实"] = 50
     assert grade(expected, review, "returned")["score"] == 90
+    assert grade(expected, dict(review, fixed=True), "returned")["fixed"] is None
+    with pytest.raises(ValueError, match="invalid fixed assessment"):
+        grade(dict(expected, group="C"), review, "returned")
     assert grade(expected, review, "not_searched")["score"] == 75
     assert review["scores"]["证据"] == 100
     for source in ("empty", "search_error", "missing_trace"):
@@ -92,3 +95,4 @@ def test_export_discards_credentials_and_query():
     assert public_url("https://example.org/doc?key=test#fragment") == "https://example.org/doc"
     assert public_url("https://name:pass@example.org/a") is None
     assert public_url("file:///private") is None
+    assert public_url("https://[redacted]/doc") is None

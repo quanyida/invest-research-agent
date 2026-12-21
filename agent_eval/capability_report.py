@@ -13,7 +13,10 @@ ARMS = ("agent", "baseline")
 
 
 def public_url(url):
-    parts = urlsplit(url or "")
+    try:
+        parts = urlsplit(url or "")
+    except ValueError:
+        return None  # Redacted authorities can contain invalid bracketed hosts.
     if parts.scheme in ("http", "https") and parts.hostname and "@" not in parts.netloc:
         return f"{parts.scheme}://{parts.hostname}{parts.path}"
 

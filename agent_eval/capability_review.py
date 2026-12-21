@@ -46,10 +46,11 @@ def grade(expected, review, source):
         raise ValueError("invalid scores")
     group = expected["group"]
     valid = ("na",) if group == "A" else ("full", "partial", "none")
-    fixed = review["fixed"]
+    # B has no supplied calculation. The case, not the judge, defines applicability.
+    fixed = None if group == "B" else review["fixed"]
     if review["support"] not in valid or not isinstance(review["reason"], str) or not review["reason"].strip():
         raise ValueError("invalid rationale")
-    if (group == "B" and fixed is not None) or (group != "B" and type(fixed) is not bool):
+    if group != "B" and type(fixed) is not bool:
         raise ValueError("invalid fixed assessment")
     dims = dims.copy()
     support = review["support"]
