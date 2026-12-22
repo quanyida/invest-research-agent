@@ -37,6 +37,9 @@ def resource_path(path):
 
 def read(path):
     path = resource_path(path)
+    if path.suffix == ".jsonl" and path.resolve().is_relative_to(Path(__file__).resolve().parent / "answer/cases"):
+        from .answer.cases.loaders import load_native_cases
+        return load_native_cases(path)
     text = path.read_text(encoding="utf-8-sig")
     if path.suffix.lower() == ".json":
         data = json.loads(text)
@@ -109,6 +112,10 @@ async def collect(args, driver=None, *, collectors=None, pack=None, adapter=None
     suite = getattr(args, "suite", None)
     pack = pack or default_pack(collectors=collectors, suite=suite)
     cases = read(args.cases)
+    if not custom_pack and suite != "memory" and any(
+            isinstance(c, dict) and "case_id" in c and "evaluators" in c for c in cases):
+        from .answer.cases.loaders import to_native, validate_cases
+        cases = [to_native(c) for c in validate_cases(cases)]
     trace, http = getattr(args, "trace", None), getattr(args, "http", None)
     raw = read(args.frozen) if args.frozen else None
     if args.format != "native":
