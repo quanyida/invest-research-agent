@@ -24,6 +24,8 @@ def test_judge_sees_followup_context_and_only_cited_material():
     ("1,250 million美元（百万美元）", "review_semantics"),
     (r"4.20\text{ USD/share}", "review_semantics"),
     ("4.20 CAD/share", "missing_value_or_unit"),
+    (r"差额为 $6.20 - 2 = 4.20$ 美元/股", "review_semantics"),
+    (r"差额为 $6.20 - 2 = 4.20$ 港元/股", "missing_value_or_unit"),
     ("**US$4.20/股**", "review_semantics"),
     ("4.20美元/股", "review_semantics"),
     ("4.20港元/股", "missing_value_or_unit"),

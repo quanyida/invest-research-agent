@@ -36,6 +36,7 @@ def screen(case, row):
             return "check_assertion"
         return "review_abstention"
     answer = re.sub(r"\\(?:text|mathrm|mathbf)\{([^{}]*)\}", r"\1", answer)
+    answer = re.sub(r"(?<!\\)(\${1,2})([^$\n]*=[^$\n]*\d)\1", r"\2", answer)
     answer = re.sub(r"(?<=\d)\s*million\s*(?:美元|USD\b)", "百万美元", answer, flags=re.I)
     answer = re.sub(r"(?<=\d)\s*USD\s*/\s*share\b", "美元/股", answer, flags=re.I)
     answer = re.sub(r"US\$\s*([+-]?[\d,]+(?:\.\d+)?)\s*/股", r"\1美元/股", answer)
