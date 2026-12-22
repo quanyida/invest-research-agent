@@ -13,10 +13,30 @@ from uuid import uuid4
 from .adapters import AgentScopeAdapter, HTTPCollector, LiveCollector, OfflineCollector, TraceCollector
 from .core import assess, collect_steps, normalize_observation, plan, validate
 from .core.report import compare, diagnostics, markdown
-from .extensions import DomainPack
+from .core.extensions import DomainPack
+
+
+def resource_path(path):
+    """Resolve old bundled input names without redirecting caller-owned files."""
+    if path.exists():
+        return path
+    root = Path(__file__).resolve().parent
+    try:
+        relative = path.resolve().relative_to(root)
+    except ValueError:
+        return path
+    if relative in (Path("memory.jsonl"), Path("seeded.jsonl"), Path("trace.jsonl")):
+        return root / "memory/cases" / relative
+    if relative.parts and relative.parts[0] in ("cases", "rubrics"):
+        for domain in ("answer", "memory"):
+            candidate = root / domain / relative
+            if candidate.is_file():
+                return candidate
+    return path
 
 
 def read(path):
+    path = resource_path(path)
     text = path.read_text(encoding="utf-8-sig")
     if path.suffix.lower() == ".json":
         data = json.loads(text)
@@ -66,7 +86,7 @@ def default_pack(reviews=None, collectors=None, *, suite=None):
 
 
 def scoring_config(args):
-    rubric = json.loads(args.rubric.read_text(encoding="utf-8-sig")) if getattr(args, "rubric", None) else None
+    rubric = json.loads(resource_path(args.rubric).read_text(encoding="utf-8-sig")) if getattr(args, "rubric", None) else None
     profile = json.loads(args.profile.read_text(encoding="utf-8-sig")) if args.profile else dict(version="default-v1")
     if not profile.get("version"):
         raise ValueError("profile version required")
@@ -162,7 +182,7 @@ def score(args, *, pack=None):
     rows = [normalize_observation(row) for row in read(root/"observations.jsonl")]
     if suite == "answer":
         # Normalized traces and old runs may only have the raw call list.
-        from .collectors import tool_usage
+        from .answer.collectors import tool_usage
         for row in rows:
             if "tool_decisions" not in row and row.get("tool_calls") is not None:
                 row.update(tool_usage(row))
@@ -176,7 +196,7 @@ def score(args, *, pack=None):
     path = args.reviews
     out = args.out / (suite + "_eval") if suite else args.out
     if args.judge:
-        from .domains import review_answers
+        from .answer.domain import review_answers
         cases_to_review = plan_reviews(args, cases, rubric, profile, default_pack(suite=suite), suite)
         out.mkdir(parents=True)
         path = out/"reviews.jsonl"
@@ -192,7 +212,7 @@ def score(args, *, pack=None):
     if suite:
         report["eval"] = suite
     if suite == "answer":
-        from .domains import answer_components
+        from .answer.domain import answer_components
         report["components"] = answer_components(report)
     save(out/"results.jsonl", *report["cases"])
     save(out/"report.json", report)

@@ -1,6 +1,6 @@
 """Minimal product copy example. No external model or project services."""
 from ...core import result
-from ...extensions import DomainPack
+from ...core.extensions import DomainPack
 
 
 async def describe(inputs):

@@ -58,10 +58,10 @@ flowchart TD
 
 | 边界 | 负责的工作 | 入口 |
 |---|---|---|
-| Core | 规范化数据、校验输入与规则、绑定评分器、按层加权、生成报告和对比 | [core](core/)、[rubric.py](rubric.py) |
-| Extensions | 运行被测 Agent、对接 HTTP、导入轨迹或离线观测、注册受信任的代码 | [adapters.py](adapters.py)、[extensions.py](extensions.py) |
-| 投研领域包 | Answer 参考筛查、六维裁判、Tool Usage、Investment V2 数据与裁判、专项报告 | [domains.py](domains.py)、[investment.py](investment.py)、[investment_report.py](investment_report.py) |
-| 记忆扩展 | 旧案例转换、写入和召回规则、V3 校准与生命周期。专用数据库采集仍在项目侧 | [memory.py](memory.py)、[memory_review.py](memory_review.py)、[memory_v3.py](memory_v3.py) |
+| Core | 规范化数据、校验输入与规则、绑定评分器、按层加权、生成报告和对比 | [core](core/)、[rubric.py](core/rubric.py) |
+| Extensions | 运行被测 Agent、对接 HTTP、导入轨迹或离线观测、注册受信任的代码 | [adapters/](adapters/)、[extensions.py](core/extensions.py) |
+| 投研领域包 | Answer 参考筛查、六维裁判、Tool Usage、Investment V2 数据与裁判、专项报告 | [domains.py](domains.py)、[investment.py](answer/investment.py)、[investment_report.py](answer/investment_report.py) |
+| 记忆扩展 | 旧案例转换、写入和召回规则、V3 校准与生命周期。专用数据库采集仍在项目侧 | [memory.py](memory/evaluation.py)、[memory_review.py](memory/review.py)、[memory_v3.py](memory/v3.py) |
 
 `__main__.py` 负责命令行、脱敏、文件和默认领域选择。`core` 不导入项目服务、数据库客户端、投研规则或任何 Agent Runtime。独立包可使用自己的 [入口](examples/shop/__main__.py) 调用 `main(pack=PACK, adapter=describe)`。JSON 只能引用已经注册的名字，不能指定需要加载的 Python 代码。
 
@@ -82,7 +82,7 @@ flowchart TD
 
 | 采集入口 | 数据源及格式 |
 |---|---|
-| `--live` | 默认 `AgentScopeAdapter` 复用 `live.chat` 和 `api.snapshot`。显式选择 memory 仍经 `capture.py`、`trace.py`，按请求隔离。`collectors.py` 中的原 `Collector(project, live)` 是行投影和钩子 |
+| `--live` | 默认 `AgentScopeAdapter` 复用 `live.chat` 和 `api.snapshot`。显式选择 memory 仍经 `memory/capture.py`、`memory/trace.py`，按请求隔离。`collectors.py` 中的原 `Collector(project, live)` 是行投影和钩子 |
 | `--http URL` | 以每步原始输入为 JSON 请求体发起 POST，同一用例共享 HTTP 会话。响应应为单个 Observation 对象。超时或 HTTP 失败记录错误类型。只向可信端点发送测试输入 |
 | `--trace FILE` | 按用例和步骤读取导出的轨迹。`trace` 可为事件列表或含 `tool_calls`、`llm_calls` 等字段的对象，也可直接传 `execution_trace` |
 | `--frozen FILE` | 接受 JSON 数组、单个 JSON 对象或 JSONL。可直接导入 `observations.jsonl`，也保留 `id + rows`、投研原始行和旧记忆格式 |
@@ -142,8 +142,8 @@ report = assess(cases, observations, {"version": "v1"}, registry=registry, rubri
 | 原入口 | 现在的实现与兼容方式 |
 |---|---|
 | `agent_eval.__init__` | 继续导出 `assess`、`rule`、`model_judge`、`validate` 等，内部使用 `core/models.py`、`core/evaluator.py`、`core/assessment.py` |
-| `__main__.collect / score` | 保留旧参数和命令。采集改用 `adapters.py` 和 `collect_steps`。`core/report.py` 负责 Markdown 和按场景、步骤、分组、检查 ID 对比 |
-| `domains.benchmark / reference / legacy / writes / probe` | 实现分别归入 `reference.py` 和 `memory.py`，原导入路径仍可调用。`domains.evaluators(reviews)` 兼容双参数插件 |
+| `__main__.collect / score` | 保留旧参数和命令。采集改用 `adapters/` 和 `collect_steps`。`core/report.py` 负责 Markdown 和按场景、步骤、分组、检查 ID 对比 |
+| `domains.benchmark / reference / legacy / writes / probe` | 实现分别归入 `answer/reference.py` 和 `memory/evaluation.py`，原导入路径仍可调用。`domains.evaluators(reviews)` 兼容双参数插件 |
 | `memory_review.replay` | V1、V2 使用同一个 Memory 领域注册表和 Core，保留独立采集、匹配、校准和生命周期规则 |
 | Investment V2 审计 | 对历史 `degraded` 汇总使用当时的统计口径，只在核对旧结果时排除新加的四个结果元数据字段。全量保留原判决、配置、依据、分数、顺序和指纹检查 |
 
