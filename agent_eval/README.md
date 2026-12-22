@@ -9,6 +9,7 @@
 - [框架接入指南](FRAMEWORK.md) 包含架构图、用例与观测格式、黑盒和白盒语义、HTTP 和轨迹采集、电商示例及旧数据兼容方式。
 - [core](core/) 只依赖标准库，包含模型、评估器、评分和报告。领域扩展接口见 [DomainPack](core/extensions.py)。
 - [answer](answer/) 负责基准、参考筛查、裁判、工具使用、投研能力与专项报告。
+- [Answer 用例目录](answer/cases/) 统一维护题库。[用例编写与加载](answer/cases/README.md) 说明输入、期望、评估器和历史格式的对应关系。
 - [memory](memory/) 负责写入、召回、Trace、V3 采集、校准和复核。各领域的 cases、rubrics 和 tests 就近维护。
 - [adapters](adapters/) 对接 API、实时会话、HTTP 和离线记录。[domains.py](domains.py) 和 [collectors.py](collectors.py) 组合领域扩展和采集插件。
 - 统一入口为 `python -m agent_eval`。collect、run 和 score 支持 `--eval answer` 或 `--eval memory`，省略时保留原有行为。跨领域示例配置为 `alternative.json`。

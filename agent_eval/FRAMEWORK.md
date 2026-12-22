@@ -143,7 +143,7 @@ report = assess(cases, observations, {"version": "v1"}, registry=registry, rubri
 |---|---|
 | `agent_eval.__init__` | 继续导出 `assess`、`rule`、`model_judge`、`validate` 等，内部使用 `core/models.py`、`core/evaluator.py`、`core/assessment.py` |
 | `__main__.collect / score` | 保留旧参数和命令。采集改用 `adapters/` 和 `collect_steps`。`core/report.py` 负责 Markdown 和按场景、步骤、分组、检查 ID 对比 |
-| `domains.benchmark / reference / legacy / writes / probe` | 实现分别归入 `answer/reference.py` 和 `memory/evaluation.py`，原导入路径仍可调用。`domains.evaluators(reviews)` 兼容双参数插件 |
+| `domains.benchmark / reference / legacy / writes / probe` | 题库转换见 [Answer Loader](answer/cases/loaders.py)，参考校验和记忆评估分别见 `answer/reference.py` 和 `memory/evaluation.py`。原导入路径仍可调用。`domains.evaluators(reviews)` 兼容双参数插件 |
 | `memory_review.replay` | V1、V2 使用同一个 Memory 领域注册表和 Core，保留独立采集、匹配、校准和生命周期规则 |
 | Investment V2 审计 | 对历史 `degraded` 汇总使用当时的统计口径，只在核对旧结果时排除新加的四个结果元数据字段。全量保留原判决、配置、依据、分数、顺序和指纹检查 |
 

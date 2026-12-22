@@ -2,8 +2,9 @@ import re
 from decimal import Decimal
 
 from ..core import result
+from .cases.loaders import benchmark
+from .rubrics.answer_benchmark import WEIGHTS
 
-WEIGHTS = dict(事实准确性=25, 证据支撑=25, 推理质量=15, 回答完整性=15, 时效性=10, 证据可追溯性=10)
 REF = re.compile(r"\[(E\d+-\d+)\]")
 
 
@@ -44,21 +45,6 @@ def screen(case, row):
         if min(abs(n - value) for n in numbers) > Decimal(str(target["tolerance"])):
             return "value_mismatch"
     return "review_semantics"
-
-
-def benchmark(case):
-    steps = []
-    if case.get("context"):
-        steps.append(dict(input=dict(question=case["context"])))
-    checks = dict(reference=dict(evaluator="benchmark", path="research", expected=case,
-                                 required=True),
-                  quality=dict(evaluator="six", path="research", required=True,
-                               expected="six dimensions", dimensions=WEIGHTS, threshold=85))
-    question = dict(question=case["question"])
-    if steps:
-        question["requires_context"] = True
-    steps.append(dict(input=question, answer=checks))
-    return dict(id=case["id"], domain="answer", version="benchmark-v1", steps=steps)
 
 
 def reference(row, spec):

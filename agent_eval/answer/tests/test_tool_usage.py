@@ -8,6 +8,7 @@ from ... import assess
 from ...collectors import observation
 from ...domains import evaluators
 from ...core.rubric import bind
+from ..cases.loaders import load_native_cases
 from ..tool_usage import METRICS, score
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,8 +105,7 @@ def test_collector_projects_decisions():
 
 
 def test_end_to_end_score_with_frozen_observations():
-    cases = [json.loads(s) for s in (ROOT / "cases" / "tool_usage_v1.jsonl")
-             .read_text(encoding="utf-8").splitlines() if s.strip()]
+    cases = load_native_cases(ROOT / "cases" / "tool_usage_v1.jsonl")
     rubric = json.loads((ROOT / "rubrics" / "tool-usage-v1.json")
                         .read_text(encoding="utf-8"))
     profile = dict(version="tool-usage-v1")

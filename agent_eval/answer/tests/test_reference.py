@@ -15,7 +15,8 @@ from agent_eval.__main__ import read, index
 from agent_eval.domains import benchmark
 from agent_eval.reference import screen
 
-cases = index(read(Path(__file__).parents[1]/"cases/answer_benchmark_v1.jsonl"), "id")
+cases = index([c["steps"][-1]["answer"]["reference"]["expected"]
+               for c in read(Path(__file__).parents[1]/"cases/answer_benchmark_v1.jsonl")], "id")
 
 
 def test_coverage():
