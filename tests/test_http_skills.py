@@ -69,6 +69,20 @@ async def test_search_evidence_and_deduplication(client):
 
 
 @pytest.mark.asyncio
+async def test_document_search_preserves_table_rows_beyond_the_lead(client):
+    ctx = context()
+    text = "标题 " * 280 + "\n| 年度 | 当季 |\n| 120 | 30 |"
+    client.return_value = reply(results=[
+        dict(title="原表", url="https://example.org/report", content=text),
+        dict(title="新闻", url="https://example.org/news", content="摘要")])
+    result = await run(next(functions(ctx)), query="收入 报告", search_depth="advanced")
+    assert result.state == ToolResultState.SUCCESS
+    assert client.call_args.kwargs["json"]["search_depth"] == "advanced"
+    assert "| 120 | 30 |" in result.content[0].text
+    assert "| 120 | 30 |" in ctx.collector.public_evidences()[0]["raw_excerpt"]
+
+
+@pytest.mark.asyncio
 async def test_search_failures_empty_and_budget(client, monkeypatch):
     ctx = context()
     tool = next(functions(ctx))

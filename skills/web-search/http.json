@@ -15,6 +15,11 @@
             "minLength": 1,
             "maxLength": 500
           },
+          "search_depth": {
+            "type": "string",
+            "enum": ["basic", "advanced"],
+            "description": "查指定文件、表格或精确数值时用 advanced，返回多个相关片段；一般查找用 basic。"
+          },
           "max_results": {
             "type": "integer",
             "minimum": 1,
@@ -38,6 +43,7 @@
       "body": {
         "query": "$args.query",
         "max_results": "$args.max_results",
+        "search_depth": "$args.search_depth",
         "topic": "$args.topic"
       },
       "response": {

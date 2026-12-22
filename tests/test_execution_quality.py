@@ -16,6 +16,26 @@ from agent_service.agents.run_context import build_run_context
 from agent_service.agents.turn_delivery import TurnDeliveryMiddleware
 
 
+@pytest.mark.parametrize("formula,correct", [
+    ("3,250 百万美元 - 1,200 百万美元 = 2,500 百万美元", "2050百万美元"),
+    ("1.1% - (-1.7%) = 1.8个百分点", "2.8个百分点"),
+    ("3.81 亿美元 = 3810 百万美元", "381百万美元"),
+])
+def test_explicit_arithmetic_contradiction_is_visible(formula, correct):
+    result = guard_answer("复算：" + formula + "。", [])
+    assert correct in result.answer and not result.verify.passed
+    assert result.answer_quality == "unverified" and result.repaired
+
+
+@pytest.mark.parametrize("text", [
+    "1.1% - (-1.7%) = 2.8个百分点。",
+    "2 + 3 × 4 = 14元。", "2 + 3 + 4 = 9元。", "10亿元 - 200万元 = 9.98亿元。",
+    "示意代码：~~~\n1元+2元=5元\n~~~", "3亿美元=21亿元。", "1.23亿元约等于120百万元。",
+])
+def test_no_spurious_arithmetic_repairs(text):
+    assert guard_answer(text, []).answer == text
+
+
 @pytest.mark.parametrize("mode", ["chat", "research"])
 def test_execution_contract_separates_supplied_and_external_inputs(mode):
     ctx = SimpleNamespace(profile=get_profile(mode), allowed_tools=["memory_search", "lookup"])

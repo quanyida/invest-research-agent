@@ -41,3 +41,4 @@
 | REQ-EVAL-022 | agent_eval 包结构与领域边界 | EVAL | P1 | DEV_DONE | [规格](active/REQ-EVAL-022.md) |
 | REQ-AGENT-005 | 投研专业能力与执行质量优化 | AGENT | P0 | DEV_DONE | [规格](active/REQ-AGENT-005.md) |
 | REQ-EVAL-023 | Answer Eval 用例格式与加载入口统一 | EVAL | P1 | DEV_DONE | [规格](active/REQ-EVAL-023.md) |
+| REQ-AGENT-006 | 回答取证、财务推导与评测核验 | AGENT | P0 | DEVELOPING | [规格](active/REQ-AGENT-006.md) |
