@@ -2,7 +2,7 @@
 from collections import Counter
 import math
 
-from ..rubric import GROUPS, bind, validate_mode
+from .rubric import GROUPS, bind, validate_mode
 from .evaluator import EvaluatorRegistry, check_fields, percent
 from .models import missing_fields, normalize_case, normalize_observation, visibility
 

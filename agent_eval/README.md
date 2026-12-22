@@ -7,10 +7,12 @@
 整个 agent_eval 目录可以独立复制。离线执行时从它的父目录运行 Python 3.12。核心、规则、记忆匹配、文件和报告只用标准库。HTTP 采集需 httpx。六维裁判重放需要 pydantic 2。在线采集另需 httpx、psycopg 3，依赖本地服务与父目录 .env 的 AGENT_DATABASE_URL。在线 --judge 沿用项目 services/agent-service 的模型客户端与配置，独立环境可传 --reviews 回放。Git 缺失或目录未受版本管理时，运行版本信息留空。
 
 - [框架接入指南](FRAMEWORK.md) 包含架构图、用例与观测格式、黑盒和白盒语义、HTTP 和轨迹采集、电商示例及旧数据兼容方式。
-- core/ 与 rubric.py 提供通用接口、评分和报告。__init__.py 兼容原 Python 调用，__main__.py 负责命令行。
-- adapters.py 对接运行时和数据源，extensions.py 定义领域包，domains.py 组合默认投研包及 Memory 扩展。
-- api.py、live.py 负责真实采集。reference.py、judge.py、memory.py 提供领域规则。
-- cases/ 固定两份 v1 基准快照，后续在包内独立维护。根目录有两个多轮用例和一份替代评分方案。
+- [core](core/) 只依赖标准库，包含模型、评估器、评分和报告。领域扩展接口见 [DomainPack](core/extensions.py)。
+- [answer](answer/) 负责基准、参考筛查、裁判、工具使用、投研能力与专项报告。
+- [memory](memory/) 负责写入、召回、Trace、V3 采集、校准和复核。各领域的 cases、rubrics 和 tests 就近维护。
+- [adapters](adapters/) 对接 API、实时会话、HTTP 和离线记录。[domains.py](domains.py) 和 [collectors.py](collectors.py) 组合领域扩展和采集插件。
+- 统一入口为 `python -m agent_eval`。collect、run 和 score 支持 `--eval answer` 或 `--eval memory`，省略时保留原有行为。跨领域示例配置为 `alternative.json`。
+- [兼容入口](_compat/) 支持旧模块导入和专项命令。CLI 对随包迁移的旧题库和 Rubric 路径提供回退，已有文件优先。直接读取文件请使用新路径。
 - 运行 `python -m pytest agent_eval` 检查评分、采集、裁判与参考规则，需 pytest、httpx、psycopg 3 与 pydantic 2。
 
 ## 投研业务入口
@@ -20,35 +22,35 @@
 - **Memory Eval** 以记忆管理为目标。回答可以是验证记忆使用或泄漏的探针。主测、专项、四层记忆和 V3 专用采集及校准回放均归入此类。
 - **Answer Eval** 以交付质量为目标。内置回答规则、benchmark、six、tool_usage 和投研 V2 的 judge 可共用一份观测和报告。Tool Usage 可单测过程。Investment 用 investment-v2.json 和 --verdicts 复用原判决。证据和任务完成只按用例要求检查，不预设工具名称。
 
-组合用例在同一步的 expectations.answer 放回答期望，expectations.process 放过程期望，mode 设为 combined。Rubric 按期望 ID 绑定 target、evaluator、weight、threshold、required，可用 expectation_ref 追加指标。每条声明的期望都需有规则。使用投研 V2 的 quality 时保留原参考对象和版本。工具评分读取 tool_decisions，也可从已记录的 tool_calls 投影。黑盒缺失过程观测显示 N/A，白盒缺轨迹会标出采集失败，已记录的空调用列表按真实零次评价。见 [组合回放测试](test_business.py)。
+组合用例在同一步的 expectations.answer 放回答期望，expectations.process 放过程期望，mode 设为 combined。Rubric 按期望 ID 绑定 target、evaluator、weight、threshold、required，可用 expectation_ref 追加指标。每条声明的期望都需有规则。使用投研 V2 的 quality 时保留原参考对象和版本。工具评分读取 tool_decisions，也可从已记录的 tool_calls 投影。黑盒缺失过程观测显示 N/A，白盒缺轨迹会标出采集失败，已记录的空调用列表按真实零次评价。见 [组合回放测试](tests/test_business.py)。
 
 ## 投研专业能力对照（Answer Eval）
 
-[investment_capability_v1](cases/investment_capability_v1.jsonl) 共 48 题。A 只用题设，B 要求联网，C 同时要求计算与核验。两边使用同一份问题，不传参考要求。投研组走本地聊天，普通组使用相同模型、AgentScope 和 Tavily 工具，不加载投研提示词或 Skill。需要仓库服务依赖、配置好的 qwen3.6-flash 与 Tavily、本地 PostgreSQL、API、Agent API 和 Worker。每次选择新的输出目录，在线采集与裁判均产生费用。
+[investment_capability_v1](answer/cases/investment_capability_v1.jsonl) 共 48 题。A 只用题设，B 要求联网，C 同时要求计算与核验。两边使用同一份问题，不传参考要求。投研组走本地聊天，普通组使用相同模型、AgentScope 和 Tavily 工具，不加载投研提示词或 Skill。需要仓库服务依赖、配置好的 qwen3.6-flash 与 Tavily、本地 PostgreSQL、API、Agent API 和 Worker。每次选择新的输出目录，在线采集与裁判均产生费用。
 
 ```powershell
 $p = ".venv/Scripts/python.exe"
 $d = ".eval_data/capability-01"
-& $p -m agent_eval.capability --out "$d/live"
+& $p -m agent_eval.answer.capability --out "$d/live"
 foreach ($arm in "agent","baseline") {
-    & $p -m agent_eval.capability_review "$d/live/$arm" "$d/scores/$arm"
+    & $p -m agent_eval.answer.capability_review "$d/live/$arm" "$d/scores/$arm"
 }
-& $p -m agent_eval.capability_report "$d/pairs.jsonl" --export "$d/live" "$d/scores"
+& $p -m agent_eval.answer.capability_report "$d/pairs.jsonl" --export "$d/live" "$d/scores"
 ```
 
-采集写标准 cases、observations 和 run 清单。裁判读取冻结记录，按[七维标准](rubrics/investment_capability_v1.json)在每题适用维度内归一化，输出 verdicts.json 和 answer_eval/ 报告。A 意外搜索、研究检索出错或空返回、缺少轨迹不计总分。未搜索时 B 无网页证据，C 的证据分只保留题设部分（最高 50）。工具次数不加减分。只在两侧都有分数时配对。
+采集写标准 cases、observations 和 run 清单。裁判读取冻结记录，按[七维标准](answer/rubrics/investment_capability_v1.json)在每题适用维度内归一化，输出 verdicts.json 和 answer_eval/ 报告。A 意外搜索、研究检索出错或空返回、缺少轨迹不计总分。未搜索时 B 无网页证据，C 的证据分只保留题设部分（最高 50）。工具次数不加减分。只在两侧都有分数时配对。
 
 以下命令分别用于离线复算公开明细和在本地重放单组完整裁判缓存，均不调用模型。对照组使用相应的 baseline 路径。不同采集不能直接用通用 compare。
 
 ```powershell
-& $p -m agent_eval.capability_report docs/Answer-Eval/investment_capability_v1.jsonl
-& $p -m agent_eval score --eval answer --run "$d/live/agent" --rubric agent_eval/rubrics/investment_capability_v1.json --verdicts "$d/scores/agent/verdicts.json" --out "$d/replay/agent"
+& $p -m agent_eval.answer.capability_report docs/Answer-Eval/investment_capability_v1.jsonl
+& $p -m agent_eval score --eval answer --run "$d/live/agent" --rubric agent_eval/answer/rubrics/investment_capability_v1.json --verdicts "$d/scores/agent/verdicts.json" --out "$d/replay/agent"
 ```
 
 复核混合题时，可用 `--audit LIVE NOTES` 将逐题标注绑定到两组最终正文。下例使用原实验本地归档。
 
 ```powershell
-& $p -m agent_eval.capability_report docs/Answer-Eval/investment_capability_v1.jsonl --audit .eval_data/REQ-EVAL-021/live docs/Answer-Eval/optimization/calculations-before.jsonl
+& $p -m agent_eval.answer.capability_report docs/Answer-Eval/investment_capability_v1.jsonl --audit .eval_data/REQ-EVAL-021/live docs/Answer-Eval/optimization/calculations-before.jsonl
 ```
 
 标注 JSONL 每题一行，含 `id` 和两组 `agent`、`baseline`。各组记录 `answer_sha256`、`quotes`（最终正文中的连续原句）及 `result`（correct、missing、wrong、conflict）。复核人先通读定稿并复算。程序检查覆盖、指纹和引文位置，统计正确交付、同时取到网页材料及与裁判的分歧。漏答的引文只定位相关段落，不能单凭引文判断全文缺失。新采集需要重新标注。该检查不参与评分。
@@ -60,24 +62,24 @@ foreach ($arm in "agent","baseline") {
 ```powershell
 $p = '.venv/Scripts/python.exe'
 $d = ".eval_data/demo-$([guid]::NewGuid())"
-& $p -m agent_eval run --eval memory --cases agent_eval/seeded.jsonl --live --out $d
+& $p -m agent_eval run --eval memory --cases agent_eval/memory/cases/seeded.jsonl --live --out $d
 & $p -m agent_eval score --run $d --profile agent_eval/alternative.json --out $d/alt
 & $p -m agent_eval compare $d/memory_eval/report.json $d/alt/memory_eval/report.json
 & $p -m agent_eval report $d/alt/memory_eval/report.json
 ```
 
-换成 memory.jsonl 可检查自然对话中的偏好更新。seeded 通过本地 /v3/memories 显式准备数据，/v3/search 为独立探针。注入正文仅由本机 agent_eval.trace worker 在评测请求范围内采集，聊天 SSE memory_context 只返回字符数。未启用本机采集时正文检查不可评估。actor 分隔账号，session 分隔会话。跨账号测试同时更换了租户，不覆盖同租户权限矩阵。
+换成 memory.jsonl 可检查自然对话中的偏好更新。seeded 通过本地 /v3/memories 显式准备数据，/v3/search 为独立探针。注入正文仅由本机 agent_eval.memory.trace worker 在评测请求范围内采集，聊天 SSE memory_context 只返回字符数。未启用本机采集时正文检查不可评估。actor 分隔账号，session 分隔会话。跨账号测试同时更换了租户，不覆盖同租户权限矩阵。
 
 ```powershell
 $a = ".eval_data/bench-$([guid]::NewGuid())"
-& $p -m agent_eval collect --eval answer --format benchmark --cases agent_eval/cases/answer_benchmark_v1.jsonl --frozen .eval_data/REQ-EVAL-008/round2/regression/frozen.jsonl --out $a
+& $p -m agent_eval collect --eval answer --format benchmark --cases agent_eval/answer/cases/answer_benchmark_v1.jsonl --frozen .eval_data/REQ-EVAL-008/round2/regression/frozen.jsonl --out $a
 & $p -m agent_eval score --run $a --judge --out $a/first
 & $p -m agent_eval score --run $a --reviews $a/first/answer_eval/reviews.jsonl --profile agent_eval/alternative.json --out $a/second
 ```
 
 冻结文件路径仅为本地示例。可将 --frozen 和路径换为 --live 采集新回答。--judge 显式调用现有 answer_eval 模型配置，换模型后用新输出目录。--reviews 按输入摘要复用判决。缺判决时六维检查不可评估。数值、单位及拒答筛查与六维裁判各占一半，均必过，筛查仅表示文字命中，不能证明语义正确。六维内部沿用原权重，可通过 quality.dimensions 整体替换六个权重。
 
-导入旧记忆数据用 `run --format legacy --cases agent_eval/cases/memory_eval_cases_v1.jsonl --frozen <旧明细.jsonl> --out <新目录>`。旧探针可能截断，只按可见证据判定。pending 列出待补回答探针，旧数据中的模拟助手文本不算真实回答。
+导入旧记忆数据用 `run --format legacy --cases agent_eval/memory/cases/memory_eval_cases_v1.jsonl --frozen <旧明细.jsonl> --out <新目录>`。旧探针可能截断，只按可见证据判定。pending 列出待补回答探针，旧数据中的模拟助手文本不算真实回答。
 
 ## REQ-EVAL-012 · 独立评分标准
 
@@ -105,9 +107,9 @@ $a = ".eval_data/bench-$([guid]::NewGuid())"
 
 ```powershell
 $p = ".venv/Scripts/python.exe"
-& $p -m agent_eval collect --cases agent_eval/cases/memory_trace.jsonl --live --out .eval_data/trace-v2
-& $p -m agent_eval score --run .eval_data/trace-v2 --rubric agent_eval/rubrics/memory-trace.json --out .eval_data/trace-score
-& $p -m agent_eval run --format memory-process --cases agent_eval/cases/memory_eval_cases_v1.jsonl --frozen $historicalRows --rubric agent_eval/rubrics/memory-process.json --out .eval_data/process-01
+& $p -m agent_eval collect --cases agent_eval/memory/cases/memory_trace.jsonl --live --out .eval_data/trace-v2
+& $p -m agent_eval score --run .eval_data/trace-v2 --rubric agent_eval/memory/rubrics/memory-trace.json --out .eval_data/trace-score
+& $p -m agent_eval run --format memory-process --cases agent_eval/memory/cases/memory_eval_cases_v1.jsonl --frozen $historicalRows --rubric agent_eval/memory/rubrics/memory-process.json --out .eval_data/process-01
 ```
 
 第一条命令依赖下文的本地跟踪进程。第三条命令中的 $historicalRows 指向已有的旧记忆采集 JSONL。memory-process 只评估真实过程，回答仍待补时可沿用 legacy。两种口径的覆盖率和通过率不可直接比较。
@@ -135,9 +137,9 @@ collect 不读取评分标准。score 和 run 使用 --rubric，Python 入口为
 从仓库根目录运行。使用本地 API、Agent API 和原有依赖，分别在两个终端用下列入口替代普通 memory-service 和 worker，避免其他 worker 消费同一队列。第三个终端执行评测。三个进程需要共享同一仓库目录。
 
 ```powershell
-.venv/Scripts/python.exe -m agent_eval.trace memory
-.venv/Scripts/python.exe -m agent_eval.trace worker
-.venv/Scripts/python.exe -m agent_eval run --cases agent_eval/trace.jsonl --live --out .eval_data/trace-01
+.venv/Scripts/python.exe -m agent_eval.memory.trace memory
+.venv/Scripts/python.exe -m agent_eval.memory.trace worker
+.venv/Scripts/python.exe -m agent_eval run --cases agent_eval/memory/cases/trace.jsonl --live --out .eval_data/trace-01
 .venv/Scripts/python.exe -m agent_eval score --run .eval_data/trace-01 --out .eval_data/replay-01
 ```
 
@@ -172,19 +174,19 @@ await collect(args, collectors=plugins)
 
 ```powershell
 $p = ".venv/Scripts/python.exe"
-& $p -m agent_eval.memory_v3 .eval_data/local45
-& $p -m agent_eval.memory_review .eval_data/local45 --out .eval_data/local45-score/memory_eval
+& $p -m agent_eval.memory.v3 .eval_data/local45
+& $p -m agent_eval.memory.review .eval_data/local45 --out .eval_data/local45-score/memory_eval
 ```
 
 采集入口从固定用例向本机临时 HTTP 服务提供原文，缺少助手轮时补“收到。”以满足抽取任务的完整性要求。实际执行 V3 抽取、写入、查库、混合检索和 L4 组装。未经过聊天生成、在线消息 API、异步队列或 Dreaming，组装文本不代表模型已经采纳。
 
-离线评分用同一份记录分别执行 v1 和 v2。v1 把 V3 类型和动作映射回旧格式。v2 使用 cases/memory_calibration.json 覆盖指定场景，沿用其余用例的语义要求。每个用户轮独立检查写入，缺失原始记录按未知处理。允许明确列出的附加条目，不允许任意多写。独立标注的助手研究结论不计入用户写入。市场别名、空格和限定的同义表达可归一，检查时间、数值、归属、否定与已落库版本。对重复陈述检查最终无新增副本，未观察到 duplicate 事件时不推断底层去重动作。
+离线评分用同一份记录分别执行 v1 和 v2。v1 把 V3 类型和动作映射回旧格式。v2 使用 memory/cases/memory_calibration.json 覆盖指定场景，沿用其余用例的语义要求。每个用户轮独立检查写入，缺失原始记录按未知处理。允许明确列出的附加条目，不允许任意多写。独立标注的助手研究结论不计入用户写入。市场别名、空格和限定的同义表达可归一，检查时间、数值、归属、否定与已落库版本。对重复陈述检查最终无新增副本，未观察到 duplicate 事件时不推断底层去重动作。
 
 定向复测可在采集目录后追加案例 ID。评分命令支持多个采集目录，后者按完整案例替换前者，报告 sources 记录每例来源。全量与合并结果应独立报告。
 
 ## REQ-EVAL-014 · 投研 Answer Benchmark V2
 
-十个独立场景位于 cases/investment_research_v2。每行包含用户输入、环境、停止预算和末轮 quality 期望。多轮先用新账号提问，再以同一会话追问。第一轮作为上下文，不参与计分。每轮超时 210 秒，执行次数取 steps 长度。参考快照、推导及容差不传入聊天接口。截止时间是问题要求，在线检索本身并未回滚到历史时点。
+十个独立场景位于 answer/cases/investment_research_v2。每行包含用户输入、环境、停止预算和末轮 quality 期望。多轮先用新账号提问，再以同一会话追问。第一轮作为上下文，不参与计分。每轮超时 210 秒，执行次数取 steps 长度。参考快照、推导及容差不传入聊天接口。截止时间是问题要求，在线检索本身并未回滚到历史时点。
 
 本机按 .env 启动开发服务及 Worker。以下给出本次隔离入口的复现方式，常规 8000 入口健康时可省略另起 API 并把采集行替换为 python -m agent_eval collect --live --cases $file.FullName --out "$d/full/$name"。真实采集与裁判均会产生费用。按场景串行即可，首次实测各场景并发、场景内串行。
 
@@ -196,14 +198,14 @@ $p = ".venv/Scripts/python.exe"
 ```powershell
 $p = '.venv/Scripts/python.exe'
 $d = ".eval_data/bench-v2-$([guid]::NewGuid())"
-foreach ($file in Get-ChildItem agent_eval/cases/investment_research_v2/*.jsonl) {
+foreach ($file in Get-ChildItem agent_eval/answer/cases/investment_research_v2/*.jsonl) {
     $name = $file.BaseName
     & $p -c "from agent_eval import api; from agent_eval.__main__ import main; api.API=api.API.replace(':8000/',':18000/'); main()" collect --live --cases $file.FullName --out "$d/full/$name"
     if ($LASTEXITCODE) { throw $name }
-    & $p -m agent_eval.investment "$d/full/$name" "$d/v24/$name"
+    & $p -m agent_eval.answer.investment "$d/full/$name" "$d/v24/$name"
     if ($LASTEXITCODE) { throw $name }
 }
-& $p -m agent_eval.investment_report "$d/full" "$d/v24"
+& $p -m agent_eval.answer.investment_report "$d/full" "$d/v24"
 & $p -m pytest agent_eval -q -p no:cacheprovider --basetemp=".eval_data/t$([guid]::NewGuid().ToString('N').Substring(0,8))"
 ```
 
@@ -213,18 +215,18 @@ investment 调用现有 answer_eval 客户端生成模型判决，使用方案 i
 
 ```powershell
 $r = "$d/v24/finance"
-& $p -m agent_eval score --eval answer --run "$r/run" --rubric agent_eval/rubrics/investment-v2.json --verdicts "$r/verdicts.json" --out "$d/replay-finance"
+& $p -m agent_eval score --eval answer --run "$r/run" --rubric agent_eval/answer/rubrics/investment-v2.json --verdicts "$r/verdicts.json" --out "$d/replay-finance"
 & $p -m agent_eval report "$d/replay-finance/report.json"
 ```
 
 ## REQ-EVAL-015 · V2 原始失败归因
 
-本命令面向 014 的固定归档。先用原判决回放 100 题，核对原始采集、评分文件、成绩和 60 个未通过 ID，再合并 cases/investment_v2_audit.tsv 中逐题复核的主次因。人工编写的归因只适用于此归档。429、末轮工具调用次数、超期引用为独立信号，不能直接确定根因。
+本命令面向 014 的固定归档。先用原判决回放 100 题，核对原始采集、评分文件、成绩和 60 个未通过 ID，再合并 answer/cases/investment_v2_audit.tsv 中逐题复核的主次因。人工编写的归因只适用于此归档。429、末轮工具调用次数、超期引用为独立信号，不能直接确定根因。
 
 ```powershell
 $p = '.venv/Scripts/python.exe'
 $d = ".eval_data/REQ-EVAL-015/$([guid]::NewGuid())"
-& $p -m agent_eval.investment_audit .eval_data/REQ-EVAL-014 $d
+& $p -m agent_eval.answer.investment_audit .eval_data/REQ-EVAL-014 $d
 ```
 
 输出 audit.md、audit.jsonl、summary.json。另选新目录并追加 --diagnose 可对原 8 条 unknown 调用 answer_eval 模型，会产生费用。独立版本 diagnostic-015 核对多行引用，保留全部行号和每个标签的一条有效原文，排除仅含题设数值的编造指控。每题单独保存判决和校验错误。模型仍可能把错期或错字段误标为编造，诊断结果不回填原报告。
