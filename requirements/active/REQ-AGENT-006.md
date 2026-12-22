@@ -1,6 +1,6 @@
 # 回答取证、财务推导与评测核验
 
-REQ-AGENT-006，P0，DEVELOPING，v1。依据《投研 Agent Answer Eval 暴露的回答质量问题优化》，基线为 main 的 a332779。
+REQ-AGENT-006，P0，DEV_DONE，v1。依据《投研 Agent Answer Eval 暴露的回答质量问题优化》，基线为 main 的 a332779。[开发交付报告](../../development/handoffs/REQ-AGENT-006-developer-report.md)
 
 ## 目标与范围
 
