@@ -1,6 +1,7 @@
 # Answer Eval 用例格式与加载入口统一
 
-- REQ-ID 为 REQ-EVAL-023，状态为 DEVELOPING，版本 v1，优先级 P1。
+- REQ-ID 为 REQ-EVAL-023，状态为 DEV_DONE，版本 v1，优先级 P1。
+- [开发交付报告](../../development/handoffs/REQ-EVAL-023-developer-report.md)
 - 依赖 REQ-EVAL-019、020、021、022。依据《投研Agent answer eval统一输入格式》。
 
 ## 背景与目标
