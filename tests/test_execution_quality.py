@@ -126,6 +126,35 @@ def test_guard_keeps_calculations_and_does_not_rewrite_private_recall():
         assert guard_answer(text, []).answer == text
 
 
+def test_correction_stops_before_the_next_clause_and_preserves_private_recall():
+    raw = "经检索，未找到公告，题设两项合计 12 元。"
+    result = guard_answer(raw, [])
+    assert "未执行公开检索" in result.answer and "未找到" not in result.answer
+    assert "题设两项合计 12 元" in result.answer
+    private = "没有检索到历史消息，无法复述你的原话。"
+    assert guard_answer(private, []).answer == private
+
+
+def test_raw_web_currency_values_are_not_verified_by_a_citation():
+    raw = "| 收入 | **$1,204.56** [E1-1] |\n| 成本 | **€800** [E1-1] |"
+    result = guard_answer(raw, [{"id": "E1-1", "raw_text": "公告"}])
+    assert result.answer == raw
+    assert result.answer_quality == "unverified"
+    assert result.verify.number_count == 2
+    prose = "公式 $2 + 3 = 5$，代码示例 `$100` [E1-1]。"
+    assert guard_answer(prose, [{"id": "E1-1"}]).verify.number_count == 0
+
+
+def test_trailing_source_list_is_not_a_truncated_answer():
+    evidence = [{"id": "E1-1"}, {"id": "E1-2"}]
+    raw = "公司已经披露了结果。\n- 口径：[E1-1]\n- 适用范围：[E1-1][E1-2]"
+    assert guard_answer(raw, evidence).answer == raw
+    for incomplete in ["[E1-1]", "结论：[E1-1]", "公司已披露。\n来源：[E1-9]",
+                       "数据[E1-1]，", "数据[E1-1]。\n待补："]:
+        with pytest.raises(RuntimeError, match="INCOMPLETE_ANSWER"):
+            guard_answer(incomplete, evidence)
+
+
 def test_private_failure_is_not_a_failed_public_search():
     result = guard_answer("经检索，未找到公告。", [], errors=["HTTP_500"], public_search_failed=False)
     assert "未执行公开检索" in result.answer and "检索服务调用失败" not in result.answer
@@ -155,6 +184,24 @@ def test_delivery_uses_only_registered_permitted_functions_and_respects_finaliza
     assert "reports" not in delivery._hint(tools, None)
 
 
+@pytest.mark.parametrize("evidence", [{"id": "E1-1"}, {"empty_result": True}])
+def test_receiving_a_snippet_is_not_the_same_as_covering_the_request(evidence):
+    budget = Budget(timeout_seconds=180, max_tools=2)
+    records = [SimpleNamespace(channel="web", evidence=evidence)]
+    ctx = SimpleNamespace(operations={"lookup": {"name": "lookup", "service": "tavily"}},
+                          allowed_tools=["lookup"], allowed_permissions=("read",),
+                          collector=SimpleNamespace(records=records), budget=budget)
+    delivery = TurnDeliveryMiddleware(ctx)
+    tools = [{"function": {"name": "lookup"}}]
+    budget.take_tool()
+    hint = delivery._hint(tools, None)
+    assert "补查" in hint and "lookup" in hint
+    assert "原数" in hint and "完整" in hint
+    assert "补查" not in delivery._hint(tools, SimpleNamespace(mode="none"))
+    budget.take_tool()
+    assert "补查" not in delivery._hint(tools, None)
+
+
 def test_discovered_research_guidance_covers_primary_sources_and_comparable_intervals():
     runner = AgentScopeRunner()
     ctx = build_run_context(SimpleNamespace(run_type="chat"), runner.settings)
@@ -166,3 +213,5 @@ def test_discovered_research_guidance_covers_primary_sources_and_comparable_inte
         assert "财年" in prompt and "起点" in prompt and "累计" in prompt
         assert "舍入" in prompt and "算式" in prompt
         assert "逐季展开" in prompt and "重叠" in prompt
+        assert "百分比" in prompt and "反算" in prompt
+        assert "原表单位" in prompt and "同口径" in prompt

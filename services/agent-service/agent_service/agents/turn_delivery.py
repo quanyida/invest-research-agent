@@ -14,29 +14,34 @@ class TurnDeliveryMiddleware(MiddlewareBase):
     def _hint(self, tools, tool_choice):
         ctx = self.ctx
         budget = ctx.budget
+        available = []
+        if ("read" in ctx.allowed_permissions and getattr(tool_choice, "mode", None) != "none"
+                and budget.remaining() > max(CAUTION_SECONDS, budget.convergence_seconds or 0)
+                and (budget.max_tools is None or budget.tools_used < budget.max_tools)):
+            for tool in tools:
+                name = tool["function"]["name"]
+                if (name in ctx.operations and name in ctx.allowed_tools
+                        and source_fields(ctx.operations[name])["source_kind"] == "web"):
+                    available.append(name)
         public = [r for r in ctx.collector.records if r.channel == "web"]
         if any(r.evidence and not r.evidence.get("empty_result") for r in public):
-            state = "收到的是网页摘录。逐项对照原文，转载时间不等于文件日期。缺少关键原数或口径须说明，不能以转述冒充已读原文。"
+            state = "收到的是摘录。逐项核对用户指定的文件、期间和科目。转载时间不等于文件日期，不能以转述冒充原文。"
         elif public:
             state = "已尝试查询但没有可引用的材料，按工具实际状态区分失败与未命中。"
         else:
             state = "本轮尚未查询公开资料，没有可引用的公开证据。"
-            names = [t["function"]["name"] for t in tools]
-            available = [
-                name for name in names if name in ctx.operations and name in ctx.allowed_tools
-                and source_fields(ctx.operations[name])["source_kind"] == "web"
-            ]
-            if (available and "read" in ctx.allowed_permissions
-                    and getattr(tool_choice, "mode", None) != "none"
-                    and budget.remaining() > max(CAUTION_SECONDS, budget.convergence_seconds or 0)
-                    and (budget.max_tools is None or budget.tools_used < budget.max_tools)):
+        if available:
+            names = "、".join(available)
+            if not public:
                 return (
-                    state + "若用户要求查证、标出处或需要外部事实，立即直接调用函数 "
-                    + "、".join(available) + "，优先用发布方原文标题和原语言检索。取证前不要写答案。"
-                    "仅依题设、禁止联网、纯概念或私人回忆无需公开检索。"
+                    state + f"若任一子问要求核验或依赖外部事实，下一步只调用 {names}，先不写正文。"
+                    "用原文语言、报告截止日和具体指标检索，已知官网时优先用 site: 限定发布方域名。"
+                    "禁止联网、只需题设、纯概念或私人回忆不查公开资料。"
                 )
+            state += f"若关键原数或口径缺失，用 {names} 换检索词针对缺项补查，优先发布方。材料充分即停。"
         return state + (
-            "定稿完整回答原问题。题设和实证分开，先按题设独立列算式和结果，再给核验依据。题设不挂网页引用。"
+            "定稿简洁完整。题设独立列算式和结果，不代入真实数据、不挂网页引用。算完才下结论，反算增减幅。"
+            "实证只写摘录明示的原数及同口径推导，保留原表单位，紧跟对应引用。缺项说明原因，不推测填数。"
             "涉及财季，从新财年首月顺排列出各季月份；相减先列出所覆盖的全部季度，检查尚有几个未知项。"
         )
 

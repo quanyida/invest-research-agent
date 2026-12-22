@@ -38,12 +38,14 @@ def guard_answer(
         failed = bool(errors) if public_search_failed is None else public_search_failed
         notice = "检索服务调用失败，本次无法核实" if failed else "本轮未执行公开检索，相关信息未经核实"
         # Only correct assertions of execution, not instructions, negations or examples.
+        negative = r"(?:未发现|没有发现|未找到|没有找到|未查到|无相关|没有相关)"
         claims = list(re.finditer(
             r"(?m)(?:^|(?<=[。！？；，：]))[ \t]*(?:[-*] )?"
             r"(?P<claim>(?:(?:我(?:们)?)?(?:经过|经|已完成|已经|已)(?:联网|公开)?(?:检索|搜索|查阅)"
-            r"|(?:通过)?(?:检索|搜索|查询)[^。！？；\n|]{0,40}?(?:未发现|没有发现|未找到|没有找到|未查到|无相关|没有相关)"
+            rf"|(?:通过)?(?:检索|搜索|查询)[^。！？；\n|]{{0,40}}?{negative}"
             r"|(?:未能?|没有)(?:检索|搜索)到)"
-            r"(?!失败|服务|出错|超时|未完成|了?(?:历史|记忆|会话|聊天))[^。！？；\n|]*)",
+            r"(?!失败|服务|出错|超时|未完成|了?(?:历史|记忆|会话|聊天))[^，,。！？；\n|]*"
+            rf"(?:[，,][ \t]*{negative}[^，,。！？；\n|]*)?)",
             mask_code(answer),
         ))
         for claim in reversed(claims):
@@ -52,7 +54,11 @@ def guard_answer(
             issues.append({"code": "unsupported_search_claim", "count": len(claims)})
             result.issues.append("检索声明与本轮执行记录不符")
             result.passed = False
-    if not answer_is_complete(strip_citations(answer)):
+    body = strip_citations(answer).strip()
+    # Removing valid references can leave the label of a source list dangling.
+    if "\n" in body and body.endswith("：") and re.search(r"：\s*(?:\[E\d+-\d+\]\s*)+$", answer):
+        body = body[:-1]
+    if not answer_is_complete(body):
         raise RuntimeError("INCOMPLETE_ANSWER")
 
     if errors:
@@ -77,7 +83,9 @@ def guard_answer(
                 answer += "\n\n提示：部分数值与所引数据不一致，请核对原始口径后再使用。"
     elif evidences:
         # Web snippets cannot establish the unit, reporting period or derivation.
-        result.number_count = len(re.findall(r"\d+(?:\.\d+)?\s*(?:[%％]|[亿万美港]?元|倍|股|个百分点|bp)", answer))
+        result.number_count = len(re.findall(
+            r"[€£$¥￥][+-]?\d+(?:,\d{3})*(?:\.\d+)?(?!\d|[,.]\d|\s*[-+/=\\$])"
+            r"|\d+(?:\.\d+)?\s*(?:[%％]|[亿万美港]?元|倍|股|个百分点|bp)", mask_code(answer)))
         if result.number_count:
             issues.append({"code": "unverified_number", "count": result.number_count})
 
