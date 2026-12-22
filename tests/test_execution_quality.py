@@ -172,6 +172,10 @@ def test_delivery_uses_only_registered_permitted_functions_and_respects_finaliza
     delivery = TurnDeliveryMiddleware(ctx)
     hint = delivery._hint(tools, None)
     assert "reports" in hint and "missing" not in hint and "private" not in hint
+    assert "按科目" in hint
+    budget.tools_used = 1
+    assert "按科目" not in delivery._hint(tools, None)
+    budget.tools_used = 0
     assert "reports" not in delivery._hint(tools, SimpleNamespace(mode="none"))
     assert "reports" not in delivery._hint([], None)
     ctx.allowed_permissions = ()
@@ -187,7 +191,7 @@ def test_delivery_uses_only_registered_permitted_functions_and_respects_finaliza
 @pytest.mark.parametrize("evidence", [{"id": "E1-1"}, {"empty_result": True}])
 def test_receiving_a_snippet_is_not_the_same_as_covering_the_request(evidence):
     budget = Budget(timeout_seconds=180, max_tools=2)
-    records = [SimpleNamespace(channel="web", evidence=evidence)]
+    records = [SimpleNamespace(channel="web", args_hash="q", evidence=evidence)]
     ctx = SimpleNamespace(operations={"lookup": {"name": "lookup", "service": "tavily"}},
                           allowed_tools=["lookup"], allowed_permissions=("read",),
                           collector=SimpleNamespace(records=records), budget=budget)
@@ -200,6 +204,24 @@ def test_receiving_a_snippet_is_not_the_same_as_covering_the_request(evidence):
     assert "补查" not in delivery._hint(tools, SimpleNamespace(mode="none"))
     budget.take_tool()
     assert "补查" not in delivery._hint(tools, None)
+
+
+def test_source_check_counts_distinct_successful_queries_not_pages_or_retries():
+    budget = Budget(timeout_seconds=180, max_tools=8)
+    records = [SimpleNamespace(channel="web", args_hash=key, evidence=ev) for key, ev in [
+        ("a", {"id": "E1-1"}), ("a", {"id": "E1-2"}), ("b", None), ("c", {"empty_result": True}),
+    ]]
+    ctx = SimpleNamespace(operations={"search": {"name": "search", "service": "tavily"}},
+                          allowed_tools=["search"], allowed_permissions=("read",),
+                          collector=SimpleNamespace(records=records), budget=budget)
+    delivery = TurnDeliveryMiddleware(ctx)
+    tools = [{"function": {"name": "search"}}]
+    hint = delivery._hint(tools, None)
+    assert "单次查询" in hint and "表头" in hint
+    records.append(SimpleNamespace(channel="web", args_hash="d", evidence={"id": "E1-4"}))
+    assert "单次查询" not in delivery._hint(tools, None)
+    records.pop()
+    assert "单次查询" not in delivery._hint(tools, SimpleNamespace(mode="none"))
 
 
 def test_discovered_research_guidance_covers_primary_sources_and_comparable_intervals():

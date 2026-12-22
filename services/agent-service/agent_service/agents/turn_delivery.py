@@ -24,8 +24,9 @@ class TurnDeliveryMiddleware(MiddlewareBase):
                         and source_fields(ctx.operations[name])["source_kind"] == "web"):
                     available.append(name)
         public = [r for r in ctx.collector.records if r.channel == "web"]
-        if any(r.evidence and not r.evidence.get("empty_result") for r in public):
-            state = "收到的是摘录。逐项核对用户指定的文件、期间和科目。转载时间不等于文件日期，不能以转述冒充原文。"
+        queries = {r.args_hash for r in public if r.evidence and not r.evidence.get("empty_result")}
+        if queries:
+            state = "收到的是摘录。核对表头和行名，分清当季与全年、各年对应列、文件版本及生效日。转载时间不等于文件日期。"
         elif public:
             state = "已尝试查询但没有可引用的材料，按工具实际状态区分失败与未命中。"
         else:
@@ -33,15 +34,19 @@ class TurnDeliveryMiddleware(MiddlewareBase):
         if available:
             names = "、".join(available)
             if not public:
-                return (
-                    state + f"若任一子问要求核验或依赖外部事实，下一步只调用 {names}，先不写正文。"
-                    "用原文语言、报告截止日和具体指标检索，已知官网时优先用 site: 限定发布方域名。"
+                state += f"若任一子问要求核验或依赖外部事实，下一步只调用 {names}，先不写正文。"
+                if budget.max_tools is None or budget.max_tools - budget.tools_used >= 2:
+                    state += "多项财务指标按科目并行检索，同份报表也分开查，避免把不同科目挤进一条查询。"
+                return state + (
+                    "优先发布方，用原文语言、期间和具体指标，不预填猜测的数值或域名。"
                     "禁止联网、只需题设、纯概念或私人回忆不查公开资料。"
                 )
-            state += f"若关键原数或口径缺失，用 {names} 换检索词针对缺项补查，优先发布方。材料充分即停。"
+            if len(queries) == 1:
+                state += "现有摘录均来自单次查询。只返回标题、相关科目或异期数字时不能定稿。"
+            state += f"若缺关键原数或口径，用 {names} 单独补查缺项，换检索词或去掉站点限制。材料充分即停。"
         return state + (
             "定稿简洁完整。题设独立列算式和结果，不代入真实数据、不挂网页引用。算完才下结论，反算增减幅。"
-            "实证只写摘录明示的原数及同口径推导，保留原表单位，紧跟对应引用。缺项说明原因，不推测填数。"
+            "实证先逐项摘录带原数的短句或表格行、单位和编号，再作同口径推导。没有原文支持的数字不得写成事实，说明缺口。"
             "涉及财季，从新财年首月顺排列出各季月份；相减先列出所覆盖的全部季度，检查尚有几个未知项。"
         )
 
