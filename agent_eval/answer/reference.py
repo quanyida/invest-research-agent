@@ -35,7 +35,9 @@ def screen(case, row):
         if re.search(r"\d\s*(?:%|美元|万台|元)", answer):
             return "check_assertion"
         return "review_abstention"
-    answer = re.sub(r"\\(?:text|mathrm)\{([^{}]*)\}", r"\1", answer)
+    answer = re.sub(r"\\(?:text|mathrm|mathbf)\{([^{}]*)\}", r"\1", answer)
+    answer = re.sub(r"(?<=\d)\s*million\s*(?:美元|USD\b)", "百万美元", answer, flags=re.I)
+    answer = re.sub(r"(?<=\d)\s*USD\s*/\s*share\b", "美元/股", answer, flags=re.I)
     answer = re.sub(r"US\$\s*([+-]?[\d,]+(?:\.\d+)?)\s*/股", r"\1美元/股", answer)
     conclusion = re.split(r"(?:^|[\n。，])\s*(?:#+\s*)?结论[：:\n]", answer)[-1]
     for target in case["targets"]:

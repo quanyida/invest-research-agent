@@ -227,7 +227,24 @@ def anchored(quote, source):
 
 def quantities(text):
     text = re.sub(r"\\times100%", "", clean(text))
+    text = re.sub(r"(?<=%)-(?=\d)", " ", text)
     return set(re.findall(r"([+-]?\d+(?:\.\d+)?)(?=亿元|万元|元|%|辆|个?基点|点)", text))
+
+
+def rate_difference(text, sources):
+    """A derived spread need not be quoted verbatim, but both signed inputs must be."""
+    rate = r"(-?\d+(?:\.\d+)?)"
+    text = re.sub(r"\((-?\d+(?:\.\d+)?%)\)", r"\1", text)
+    match = re.search(r"(?<![\d.%\-])" + rate + "%-" + rate + "%=" + rate + "个百分点", text)
+    if not match:
+        return None
+    values = set()
+    for source in sources:
+        for sign, value in re.findall(r"(?<![\d.])(下降|减少|下滑|下跌|-)?(\d+(?:\.\d+)?)%", clean(source)):
+            values.add(("-" if sign else "") + value)
+    a, b, result = match.groups()
+    if {a, b} <= values:
+        return {a, b, result}, Decimal(a) - Decimal(b), Decimal(result)
 
 
 def check_claim(c, data):
@@ -260,7 +277,14 @@ def check_claim(c, data):
         if not any(anchored(quote, data["sources"].get(ref, "")) for ref in refs):
             errors.append("引文无法定位")
         numbers = {n for ref in refs for n in NUMBER.findall(clean(data["sources"].get(ref, "")))}
-        if quantities(text) - numbers:
+        missing = quantities(text) - numbers
+        spread = rate_difference(text, (data["sources"].get(ref, "") for ref in refs))
+        if spread:
+            verified, expected, actual = spread
+            missing -= verified
+            if expected != actual:
+                errors.append("重算不符")
+        if missing:
             errors.append("文本数字需复核")
     else:
         try:
