@@ -38,3 +38,4 @@
 | REQ-EVAL-019 | 通用 Agent 评估框架与领域扩展 | EVAL | P0 | DEV_DONE | [规格](active/REQ-EVAL-019.md) |
 | REQ-EVAL-020 | 统一 Memory 与 Answer 评估入口 | EVAL | P1 | DEV_DONE | [规格](active/REQ-EVAL-020.md) |
 | REQ-EVAL-021 | 投研专业能力对照实验 | EVAL | P1 | DEV_DONE | [规格](active/REQ-EVAL-021.md) |
+| REQ-AGENT-005 | 投研专业能力与执行质量优化 | AGENT | P0 | DEV_DONE | [规格](active/REQ-AGENT-005.md) |

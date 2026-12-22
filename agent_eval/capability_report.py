@@ -91,10 +91,43 @@ def paired(rows, metric=None):
                 wins=sum(x > y for x, y in pairs), ties=sum(x == y for x, y in pairs))
 
 
+def audit_calculations(rows, live, notes):
+    """Validate review anchors in delivered C answers. Never rescore the judge."""
+    pairs, reviews = index(rows, "id"), index(notes, "id")
+    ids = [c["id"] for c in read(CASES) if c["metadata"]["group"] == "C"]
+    if reviews.keys() != set(ids):
+        raise ValueError("incomplete calculation reviews")
+    report = {}
+    for arm in ARMS:
+        answers = index(read(live / arm / "observations.jsonl"), "case")
+        stats = dict(correct=0, with_evidence=0, judge_only=[], review_only=[])
+        for cid in ids:
+            row, item, note = answers[cid], pairs[cid][arm], reviews[cid][arm]
+            answer = row["answer"]
+            fingerprint = sha256(answer.encode()).hexdigest()
+            if (row["status"] != "done" or answer != row["research"]["answer"]
+                    or fingerprint != item["answer_sha256"] or fingerprint != note["answer_sha256"]):
+                raise ValueError(f"answer mismatch: {cid} {arm}")
+            quotes = note["quotes"]
+            if not isinstance(quotes, list) or not quotes or any(
+                    not isinstance(q, str) or not q.strip() or q not in answer for q in quotes):
+                raise ValueError(f"invalid final quote: {cid} {arm}")
+            if note["result"] not in {"correct", "missing", "wrong", "conflict"}:
+                raise ValueError(f"invalid review: {cid} {arm}")
+            correct = note["result"] == "correct"
+            stats["correct"] += correct
+            stats["with_evidence"] += correct and item["source"] == "returned"
+            if item["fixed"] is not None and item["fixed"] != correct:
+                stats["review_only" if correct else "judge_only"].append(cid)
+        report[arm] = stats
+    return report
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ledger", type=Path)
     parser.add_argument("--export", nargs=2, type=Path, metavar=("LIVE", "SCORES"))
+    parser.add_argument("--audit", nargs=2, type=Path, metavar=("LIVE", "NOTES"))
     args = parser.parse_args()
     if args.export:
         export(*args.export, args.ledger)
@@ -105,3 +138,5 @@ if __name__ == "__main__":
         print(group, paired([r for r in rows if r["id"].startswith("IC-" + group)]))
     for metric in RULE["dimensions"]:
         print(metric, paired(rows, metric))
+    if args.audit:
+        print("题设交付复核", audit_calculations(rows, args.audit[0], read(args.audit[1])))
