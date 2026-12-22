@@ -57,6 +57,8 @@ async def stream_chat(client, row, body, drain, *, capture_memory=False):
                 row[event] = json.loads(line[5:])
             if line.startswith("data:") and event in ("meta", "run_detached", "done", "error"):
                 data = json.loads(line[5:])
+                if event == "done" and isinstance(data.get("answer"), str):
+                    row["delivered_answer"] = data["answer"]
                 if data.get("message_id"):
                     for key in ("message_id", "request_id", "conversation_id"):
                         if data.get(key):

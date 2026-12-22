@@ -35,10 +35,18 @@ def screen(case, row):
         if re.search(r"\d\s*(?:%|美元|万台|元)", answer):
             return "check_assertion"
         return "review_abstention"
+    answer = re.sub(r"\\(?:text|mathrm|mathbf)\{([^{}]*)\}", r"\1", answer)
+    answer = re.sub(r"(?<!\\)(\${1,2})([^$\n]*=[^$\n]*\d)\1", r"\2", answer)
+    answer = re.sub(r"(?<=\d)\s*million\s*(?:美元|USD\b)", "百万美元", answer, flags=re.I)
+    answer = re.sub(r"(?<=\d)\s*USD\s*/\s*share\b", "美元/股", answer, flags=re.I)
+    answer = re.sub(r"US\$\s*([+-]?[\d,]+(?:\.\d+)?)\s*/股", r"\1美元/股", answer)
+    conclusion = re.split(r"(?:^|[\n。，])\s*(?:#+\s*)?结论[：:\n]", answer)[-1]
     for target in case["targets"]:
         pattern = (r"(?<![\d.,+-])([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*"
                    + re.escape(target["unit"]) + r"(?!/)")
-        numbers = [Decimal(n.replace(",", "")) for n in re.findall(pattern, answer)]
+        matches = list(re.finditer(pattern, conclusion)) or list(re.finditer(pattern, answer))
+        numbers = [Decimal(m[1].replace(",", "")) for m in matches
+                   if not re.search(r"(?:不是|并非|而非)\s*$", m.string[:m.start()])]
         if not numbers:
             return "missing_value_or_unit"
         value = Decimal(str(target["value"]))

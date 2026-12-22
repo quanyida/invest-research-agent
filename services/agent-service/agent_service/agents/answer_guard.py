@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 from agent_service.agents.answer_format import answer_is_complete
@@ -16,6 +17,40 @@ class GuardResult:
     answer_quality: str
     quality_issues: list[dict[str, Any]]
     repaired: bool
+
+
+def _arithmetic_warnings(answer: str) -> list[str]:
+    """Recompute standalone equalities only. Never guess units or rewrite source values."""
+    number = r"([+-]?\d{1,16}(?:\.\d{1,8})?)"
+    money = r"(百万|十亿|亿|万|千|)(美元|港元|元)"
+    unit = r"((?:百万|十亿|亿|万|千)?(?:美元|港元|元)|%|个百分点)"
+    scales = {"": 1, "千": 1000, "万": 10000, "百万": 10**6, "亿": 10**8, "十亿": 10**9}
+    warnings = []
+    body = re.sub(r"~~~.*?~~~", "", answer, flags=re.S)
+    for part in re.split(r"[\n：:。；]", mask_code(body)):
+        if "=" not in part:
+            continue
+        expr = re.sub(r"(?<=\d),(?=\d{3}(?!\d))|\s+|\*\*", "", part)
+        expr = expr.replace("−", "-").replace("％", "%").replace(r"\%", "%")
+        expr = re.sub(r"\((-?\d+(?:\.\d+)?%)\)", r"\1", expr)
+        addition = re.fullmatch(number + unit + r"([+-])" + number + unit + "=" + number + unit, expr)
+        conversion = re.fullmatch(number + money + "=" + number + money, expr)
+        if addition:
+            a, u, op, b, v, actual, target = addition.groups()
+            if u != v or not (u == target or (u == "%" and target == "个百分点")):
+                continue
+            expected = Decimal(a) + (Decimal(b) if op == "+" else -Decimal(b))
+        elif conversion:
+            a, u, currency, actual, v, other = conversion.groups()
+            if currency != other or u == v:
+                continue
+            expected = Decimal(a) * scales[u] / scales[v]
+            target = v + currency
+        else:
+            continue
+        if expected != Decimal(actual):
+            warnings.append(f"按式中原数复算，{expr.split('=')[0]} 应为 {expected.normalize():f}{target}。")
+    return warnings
 
 
 def guard_answer(
@@ -89,6 +124,12 @@ def guard_answer(
         if result.number_count:
             issues.append({"code": "unverified_number", "count": result.number_count})
 
+    warnings = _arithmetic_warnings(answer)
+    if warnings:
+        answer += "\n\n复算提示：" + "".join(warnings)
+        issues.append({"code": "arithmetic_conflict", "count": len(warnings)})
+        result.issues.append("算式与结果不一致")
+        result.passed = False
     quality = "normal"
     if gap and not evidences:
         quality = "insufficient_evidence"

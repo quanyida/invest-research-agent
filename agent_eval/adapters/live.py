@@ -66,6 +66,8 @@ async def chat(inputs, *, collectors=None):
                         await api.stream_chat(client, row, body, True, capture_memory=True)
                         while not api.snapshot(conn, row):
                             await asyncio.sleep(.5)
+                        if "delivered_answer" in row:
+                            row["answer"] = row.pop("delivered_answer")
                         row["wall_ms"] = round(1000 * (time.monotonic() - start))
                     conversations[key] = str(row["conversation_id"])
                     if row["status"] == "done" and row.get("answer"):

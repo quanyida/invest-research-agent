@@ -128,7 +128,7 @@ def _web_source_items(
                 "url": url[:1000],
                 "site": (str(row.get("source") or "")[:120].strip() or _host(url)),
                 "published_at": str(row.get("published_at") or row.get("published_date") or "").strip()[:64],
-                "snippet": " ".join(str(row.get("snippet") or row.get("content") or "").split())[:600],
+                "snippet": str(row.get("snippet") or row.get("content") or "").strip()[:1500],
             }
         )
     return items, total, total == 0
