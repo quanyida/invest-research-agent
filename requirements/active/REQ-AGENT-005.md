@@ -1,9 +1,11 @@
 # 需求规格：投研专业能力与执行质量优化
 
 - **REQ-ID**：REQ-AGENT-005
-- **状态**：DEVELOPING
+- **状态**：DEV_DONE
 - **版本**：v1
 - **优先级**：P0
+
+开发验证见[技术报告](../../docs/Answer-Eval/Investment-Agent-Optimization-Report.md)和[开发交接](../../development/handoffs/REQ-AGENT-005-developer-report.md)。独立验收待完成。
 
 ## 需求背景与目标
 
