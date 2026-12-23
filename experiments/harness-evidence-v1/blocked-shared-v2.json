@@ -1,0 +1,39 @@
+{
+  "agent": {
+    "answered": 26,
+    "groups": {
+      "A": 16,
+      "B": 10
+    },
+    "calc_ok": 9,
+    "no_public_evidence": [
+      "IC-B09",
+      "IC-B07",
+      "IC-B08",
+      "IC-B11"
+    ],
+    "non_done": []
+  },
+  "baseline": {
+    "answered": 27,
+    "groups": {
+      "A": 16,
+      "B": 11
+    },
+    "calc_ok": 9,
+    "no_public_evidence": [
+      "IC-B09",
+      "IC-B12",
+      "IC-B07",
+      "IC-B10",
+      "IC-B08"
+    ],
+    "non_done": []
+  },
+  "provider": {
+    "treatment_http_432": 40
+  },
+  "phase": "stopped_on_external_limit",
+  "rubric_scored": false,
+  "revision": "ead684caa908bb5ac515e2fd078ccc95b96fd7e5"
+}

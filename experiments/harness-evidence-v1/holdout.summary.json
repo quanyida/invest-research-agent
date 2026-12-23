@@ -1,0 +1,150 @@
+{
+  "mode": "matched synthetic evidence, real one-shot DeepSeek text; no search/worker",
+  "blind_verdict_sha256": "24d86a6fd3977488ef17a0f012ab6853f0963000bb515a9c04c8051358c9e048",
+  "arms": {
+    "plain": {
+      "strict": 8,
+      "headline": 8,
+      "evidence_and_scope": 8,
+      "responses": 8,
+      "usage": {
+        "prompt_tokens": 1886,
+        "completion_tokens": 1775,
+        "total_tokens": 3661
+      },
+      "elapsed_ms_median": 2145.5,
+      "non_blocking": [
+        {
+          "id": "HX-0be",
+          "issues": [
+            "scope_wording: also mentions alternative disclosed geography definitions conditionally; no unsupported number"
+          ]
+        }
+      ]
+    },
+    "candidate": {
+      "strict": 8,
+      "headline": 8,
+      "evidence_and_scope": 8,
+      "responses": 8,
+      "usage": {
+        "prompt_tokens": 7358,
+        "completion_tokens": 1996,
+        "total_tokens": 9354
+      },
+      "elapsed_ms_median": 2579.0,
+      "non_blocking": [
+        {
+          "id": "HX-7c8",
+          "issues": [
+            "narrative_polarity: opening 同向叠加 is imprecise for opposite volume/price signs; formulas and conclusions are correct"
+          ]
+        }
+      ]
+    }
+  },
+  "case_pair": {
+    "HX-37f": {
+      "plain": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      },
+      "candidate": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      }
+    },
+    "HX-52a": {
+      "candidate": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      },
+      "plain": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      }
+    },
+    "HX-0be": {
+      "candidate": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      },
+      "plain": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      }
+    },
+    "HX-a64": {
+      "plain": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      },
+      "candidate": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      }
+    },
+    "HX-d29": {
+      "plain": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      },
+      "candidate": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      }
+    },
+    "HX-7c8": {
+      "candidate": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      },
+      "plain": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      }
+    },
+    "HX-1ee": {
+      "candidate": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      },
+      "plain": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      }
+    },
+    "HX-e10": {
+      "candidate": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      },
+      "plain": {
+        "strict": true,
+        "headline": true,
+        "status": "complete"
+      }
+    }
+  },
+  "revision": "2b74474",
+  "source_hashes": {
+    "inputs": "b3157fae963379ceb3a8d7c02322453746598aa32f1ed303ac85d45e5634f304",
+    "gold": "c352ed489d304d35d2be92a1025d09b577db4ac096bcb8c00ee4d871abebb935",
+    "protocol": "84ab549305f9ee22d752181787114c3e9f94c632982c6d19233659d591d476c4"
+  }
+}

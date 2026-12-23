@@ -1,0 +1,47 @@
+{
+  "revision": "2b74474d3c511a72a3cb537147998e6967a0fd1f",
+  "locked": {
+    "LLM_MODEL": "deepseek/deepseek-v4.1-flash-1214",
+    "LLM_TEMPERATURE": "0.2",
+    "LLM_MAX_TOKENS": "8192",
+    "LLM_ENABLE_THINKING": "false",
+    "CHAT_TIMEOUT_SECONDS": "180",
+    "MAX_STEPS": "3",
+    "CHAT_MAX_TOOLS": "8",
+    "TOOL_MAX_CALLS_PER_TURN": "0",
+    "TOOL_MAX_CALLS_PER_RUN": "0"
+  },
+  "experiment_run": "c5c06f98818d43878b879cb260c2f9a4",
+  "collection_kind": "real_live",
+  "tool_comparison": "standard_product_vs_tavily_only",
+  "external_operations": {
+    "agent": {
+      "web_search": "tavily"
+    },
+    "baseline": {
+      "web_search": "tavily"
+    }
+  },
+  "tools_observation": "data-tool-exposure.jsonl",
+  "provider_host": "router.shengsuanyun.com",
+  "context_window": 278528,
+  "compression_threshold": 0.9,
+  "model_timeouts": {
+    "per_call": "45",
+    "judge": 90
+  },
+  "memory": "treatment live, baseline plain",
+  "web_service": "native Tavily",
+  "question_count": 48,
+  "prior_source_outage": null,
+  "gold_sha256": "93da05beddee8b919d2571bce7f49cee6009a08f1549117a40357292f30605f6",
+  "rubric_sha256": "f1c28a3abb3e3183523c42ead3c1f5519819eee3b92a43ad57ac78dca7e81d98",
+  "shards": 3,
+  "difference_from_history": "real Memory Service enabled on treatment; current main; no causal estimate",
+  "tools_observation_sha256": "84a899f7fa6062a840bc8c91c71f4b368630b1fb118ee532d80c3b730a07012d",
+  "live_collection_complete": true,
+  "live_observation_sha256": {
+    "agent": "964c598df5a743cf00850342589ff5e1e409b8f8e87ae2ed26a3135806e4c8a1",
+    "baseline": "159fbd6a83dc9bd4f50c5d66bd13d473917fa01413ab72a071a5764d8784e741"
+  }
+}

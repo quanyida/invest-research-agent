@@ -274,7 +274,18 @@ def main():
         api.API=api_url+"/api/v1/"
         api.local_agent_db=lambda: psycopg.connect(dsn(os.environ["AGENT_DATABASE_URL"]),autocommit=True,
             options="-c default_transaction_read_only=on -c timezone=Asia/Shanghai -c statement_timeout=5000")
-        asyncio.run(collect_shards(arg.out,shards,shared_calc=arg.shared_calculator))
+        from quota_guard import SearchQuotaExhausted, guard_collection
+        try:
+            asyncio.run(guard_collection(
+                collect_shards(arg.out,shards,shared_calc=arg.shared_calculator),
+                arg.out/"worker.log",
+            ))
+        except SearchQuotaExhausted:
+            manifest_path = arg.out/"protocol.json"
+            aborted = json.loads(manifest_path.read_text("utf8"))
+            aborted.update(live_collection_complete=False, interruption="tavily_plan_http_432")
+            manifest_path.write_text(json.dumps(aborted, ensure_ascii=False, indent=2)+"\n","utf8")
+            raise
     merge(arg.out,arg.shards,ids,revision,None)
     exposure = arg.out/"data-tool-exposure.jsonl"
     observed = [json.loads(line) for line in exposure.read_text("utf8").splitlines()]
