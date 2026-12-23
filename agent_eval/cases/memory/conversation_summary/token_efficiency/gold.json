@@ -1,0 +1,3 @@
+{
+  "required_metrics": ["hint", "raw", "final_on", "final_off"]
+}

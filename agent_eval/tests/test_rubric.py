@@ -118,7 +118,7 @@ def test_collect_once_two_rubrics(tmp_path):
 def test_all_historical_cases_have_real_process_targets():
     root = Path(__file__).parents[1]
     cases = [legacy(c, {}, process_only=True)[0]
-             for c in read(root/"memory/cases/memory_eval_cases_v1.jsonl")]
+             for c in read(root/"cases/memory/long_term/main/memory_eval_cases_v1.jsonl")]
     rubric = json.loads((root/"memory/rubrics/memory-process.json").read_text())
     report = assess(cases, {}, {}, evaluators({}), rubric=rubric)
     assert len(cases) == report["unknown"] == 45
@@ -129,8 +129,8 @@ def test_all_historical_cases_have_real_process_targets():
 
 def test_trace_migration_preserves_check_results():
     root = Path(__file__).parents[1]
-    old, = read(root/"memory/cases/trace.jsonl")
-    new, = read(root/"memory/cases/memory_trace.jsonl")
+    old, = read(root/"cases/memory/long_term/trace/trace.jsonl")
+    new, = read(root/"cases/memory/long_term/trace/memory_trace.jsonl")
     rules = json.loads((root/"memory/rubrics/memory-trace.json").read_text())
     assert [s["input"] for s in new["steps"]] == [s["input"] for s in old["steps"]]
     assert "evaluator" not in json.dumps(new)

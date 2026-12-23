@@ -25,8 +25,11 @@ def resource_path(path):
         relative = path.resolve().relative_to(root)
     except ValueError:
         return path
-    if relative in (Path("memory.jsonl"), Path("seeded.jsonl"), Path("trace.jsonl")):
-        return root / "memory/cases" / relative
+    if relative.parent.as_posix() in {".", "cases", "memory/cases"}:
+        from .memory.paths import legacy_case_path
+        candidate = legacy_case_path(relative.name)
+        if candidate is not None:
+            return candidate
     if relative.parts and relative.parts[0] in ("cases", "rubrics"):
         for domain in ("answer", "memory"):
             candidate = root / domain / relative

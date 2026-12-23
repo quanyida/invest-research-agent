@@ -9,7 +9,9 @@ from threading import Thread
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-CASES = Path(__file__).parent / "cases/memory_eval_cases_v1.jsonl"
+from .paths import LONG_TERM, ROOT
+
+CASES = LONG_TERM / "main/memory_eval_cases_v1.jsonl"
 
 
 def local_only(url):
@@ -31,7 +33,7 @@ class Transcript(BaseHTTPRequestHandler):
 
 
 async def collect(out, selected):
-    sys.path.insert(0, str(CASES.parents[3] / "services/memory-service"))
+    sys.path.insert(0, str(ROOT / "services/memory-service"))
     from memsvc.config import load_settings
     from memsvc.embedding import SiliconFlowEmbedder
     from memsvc.store import MemoryStore

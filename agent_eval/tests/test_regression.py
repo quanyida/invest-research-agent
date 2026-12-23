@@ -40,7 +40,7 @@ def test_original_tool_usage_sets(tmp_path, suite, count, score, failures):
 
 @pytest.mark.parametrize("mode,pending", [("legacy", 45), ("memory-process", 0)])
 def test_memory_legacy_offline_conversion(tmp_path, mode, pending):
-    cases = ROOT/"memory/cases/memory_eval_cases_v1.jsonl"
+    cases = ROOT/"cases/memory/long_term/main/memory_eval_cases_v1.jsonl"
     frozen = tmp_path/"empty.jsonl"
     frozen.touch()
     args = ["run", "--format", mode, "--cases", str(cases), "--frozen", str(frozen),
