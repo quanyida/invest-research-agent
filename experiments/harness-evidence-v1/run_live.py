@@ -30,7 +30,7 @@ ROOT=Path(__file__).resolve().parents[2]
 sys.path[:0]=[str(ROOT),str(ROOT/"services/agent-service")]
 from agent_eval.adapters import api
 from agent_eval.answer.capability import CASES, RUBRIC, baseline
-from agent_eval.__main__ import collect
+from agent_eval.__main__ import collect, read
 from agent_service.core.config import get_settings
 from agent_eval.memory.summary_pg import disposable_db
 
@@ -107,19 +107,30 @@ def source_shards(out,n,*,resume=False):
         shards.append(p)
     return ids,shards
 
-async def paired(out,cases):
+async def paired(out,cases,*,baseline_driver=baseline):
     if get_settings().llm_model != LOCKED["LLM_MODEL"]:
         raise ValueError("worker and plain baseline must use the exact selected DeepSeek route")
     async with asyncio.TaskGroup() as jobs:
-        for arm, driver in (("agent",None),("baseline",baseline)):
+        for arm, driver in (("agent",None),("baseline",baseline_driver)):
             args=argparse.Namespace(suite="answer",format="native",cases=cases,frozen=None,out=out/arm)
             jobs.create_task(collect(args,driver=driver))
 
-async def collect_shards(out,shards):
+async def collect_shards(out,shards,*,shared_calc=False):
+    driver=baseline
+    if shared_calc:
+        from shared_baseline import baseline_with_calculator
+        by_q = {c["steps"][0]["input"]["question"]: c["id"] for c in read(CASES)}
+        if len(by_q) != 48:
+            raise RuntimeError("shared baseline requires unique question identity")
+        async def driver(inputs):
+            item, = inputs
+            async for row in baseline_with_calculator(inputs, by_q[item["question"]],
+                                                       out/"baseline-tool-exposure.jsonl"):
+                yield row
     async with asyncio.TaskGroup() as group:
         for i,casefile in enumerate(shards):
             async def run(i,casefile):
-                await paired(out/f"shard-{i+1}",cases=casefile)
+                await paired(out/f"shard-{i+1}",cases=casefile,baseline_driver=driver)
                 print("SHARD_COMPLETE",i+1,flush=True)
             group.create_task(run(i,casefile))
 
@@ -190,6 +201,7 @@ def main():
     parser.add_argument("--pg-bin",required=True,type=Path)
     parser.add_argument("--shards",type=int,choices=(1,2,3),default=3)
 
+    parser.add_argument("--shared-calculator",action="store_true",help="expose the identical production local calculator to both arms; SEC stays off")
     parser.add_argument("--confirm-live",action="store_true",help="acknowledge real provider usage")
     arg=parser.parse_args()
     if not arg.confirm_live: parser.error("live provider usage requires --confirm-live")
@@ -211,7 +223,7 @@ def main():
     if dirty:
         raise RuntimeError("benchmark requires clean tracked product source")
     (arg.out/"protocol.json").write_text(json.dumps({"revision":revision,"locked":LOCKED,
-        "experiment_run":uuid4().hex,"collection_kind":"real_live","tool_comparison":"standard_product_vs_tavily_only","external_operations":{"agent":{"web_search":"tavily"},"baseline":{"web_search":"tavily"}},"tools_observation":"data-tool-exposure.jsonl","provider_host":url.hostname,"context_window":int(rootenv.get("LLM_CONTEXT_SIZE","131072")),
+        "experiment_run":uuid4().hex,"collection_kind":"real_live","tool_comparison":"standard_product_vs_tavily_only","shared_calc":arg.shared_calculator,"external_operations":{"agent":{"web_search":"tavily"},"baseline":{"web_search":"tavily"}},"tools_observation":"data-tool-exposure.jsonl","provider_host":url.hostname,"context_window":int(rootenv.get("LLM_CONTEXT_SIZE","131072")),
         "compression_threshold":float(rootenv.get("CONTEXT_COMPRESSION_THRESHOLD","0.90")),"model_timeouts":{"per_call":rootenv.get("LLM_TIMEOUT_SECONDS","60"),"judge":90},
         "memory":"treatment live, baseline plain","web_service":"native Tavily","question_count":48,
         "prior_source_outage":"Tavily 432; rerun B/C only with replaced Tavily credential; preserve A" if False else None,
@@ -242,6 +254,9 @@ def main():
                 "MEMSVC_API_SERVICE_URL":api_url,"MEMSVC_API_INTERNAL_TOKEN":os.environ["AGENT_INTERNAL_TOKEN"],
                 "MEMSVC_DATABASE_URL":memory_dsn,"MEMSVC_DREAM_ENABLED":"0","CONVERSATION_SUMMARY_ENABLED":"1",
                 "SKILL_CONTEXT_ENABLED":"1","RUN_WORKER_ENABLED":"0",
+                "CAP_SHARED_CALC":"1" if arg.shared_calculator else "0",
+                "FINANCE_CALCULATOR_ENABLED":"1" if arg.shared_calculator else "0",
+                "SEC_EDGAR_USER_AGENT":"",
                 "DATABASE_URL":os.environ["AGENT_DATABASE_URL"],
         }
         os.environ.update(local)
@@ -259,7 +274,7 @@ def main():
         api.API=api_url+"/api/v1/"
         api.local_agent_db=lambda: psycopg.connect(dsn(os.environ["AGENT_DATABASE_URL"]),autocommit=True,
             options="-c default_transaction_read_only=on -c timezone=Asia/Shanghai -c statement_timeout=5000")
-        asyncio.run(collect_shards(arg.out,shards))
+        asyncio.run(collect_shards(arg.out,shards,shared_calc=arg.shared_calculator))
     merge(arg.out,arg.shards,ids,revision,None)
     exposure = arg.out/"data-tool-exposure.jsonl"
     observed = [json.loads(line) for line in exposure.read_text("utf8").splitlines()]
@@ -269,6 +284,21 @@ def main():
     p = arg.out/"protocol.json"
     protocol = json.loads(p.read_text("utf8"))
     protocol["tools_observation_sha256"] = sha(exposure)
+    if arg.shared_calculator:
+        from tool_policy import CALC
+        path = arg.out/"baseline-tool-exposure.jsonl"
+        baseline_rows = [json.loads(line) for line in path.read_text("utf8").splitlines()]
+        if len(baseline_rows) != 48 or {r["case_id"] for r in baseline_rows} != set(ids):
+            raise RuntimeError("shared calculator baseline exposure did not cover every question")
+        entries = [*observed,*baseline_rows]
+        if any(r["external_operations"] != {"web_search":"tavily"}
+               or r["native_calculator"] is not True or CALC not in r["function_names"] for r in entries):
+            raise RuntimeError("shared operation exposure differs")
+        serialized = {json.dumps(r["shared_operation_sha256"],sort_keys=True) for r in entries}
+        if len(serialized) != 1 or set(json.loads(next(iter(serialized)))) != {"web_search",CALC}:
+            raise RuntimeError("tool definition hashes differ across arms")
+        protocol["shared_operation_sha256"] = json.loads(next(iter(serialized)))
+        protocol["baseline_tools_observation_sha256"] = sha(path)
     protocol["live_collection_complete"] = True
     protocol["live_observation_sha256"] = {a: sha(arg.out/"live"/a/"observations.jsonl")
                                            for a in ("agent","baseline")}

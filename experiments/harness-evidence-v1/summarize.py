@@ -188,7 +188,8 @@ def main():
         # Only explicit public non-credential fields; do not copy an env dump.
         collection_protocol = {k: raw[k] for k in ("revision", "provider_host",
             "model_timeouts", "memory", "web_service", "question_count", "gold_sha256", "rubric_sha256",
-            "shards", "difference_from_history") if k in raw}
+            "shards", "difference_from_history", "shared_calc", "shared_operation_sha256",
+            "baseline_tools_observation_sha256", "tools_observation_sha256") if k in raw}
         collection_protocol["locked"] = {k: v for k, v in raw.get("locked", {}).items()
             if k in {"LLM_MODEL", "LLM_TEMPERATURE", "LLM_MAX_TOKENS", "LLM_ENABLE_THINKING",
                      "CHAT_TIMEOUT_SECONDS", "MAX_STEPS", "CHAT_MAX_TOOLS",

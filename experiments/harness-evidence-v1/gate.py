@@ -54,6 +54,10 @@ def gate(records):
                 or m.get("external_operations") != {"agent": {"web_search":"tavily"},
                                                      "baseline": {"web_search":"tavily"}}):
             raise ValueError(f"invalid or non-live comparison protocol: {protocol}")
+        if m.get("shared_calc") is True and (
+                not m.get("baseline_tools_observation_sha256") or set(m.get("shared_operation_sha256", {}))
+                != {"web_search", "calculate_financial_metrics"}):
+            raise ValueError(f"missing matched calculator exposure proof: {protocol}")
         missing, deltas = score_pairs(ledger)
         metric = mean(deltas) if deltas else None
         ci = interval(deltas)
@@ -63,7 +67,7 @@ def gate(records):
                            pass_gate=ci is not None and metric >= 1.0 and ci[0] > 0.0))
     fingerprints = ("revision", "gold_sha256", "rubric_sha256", "locked", "provider_host",
                     "model_timeouts", "context_window", "compression_threshold", "shards",
-                    "tool_comparison", "web_service", "memory")
+                    "tool_comparison", "web_service", "memory", "shared_calc", "shared_operation_sha256")
     same_protocol = len(manifests) >= 2 and all(all(m.get(k) == manifests[0].get(k)
                                                      for k in fingerprints) for m in manifests[1:])
     independent = (len(checks) >= 2 and all(r["run_id"] for r in checks)

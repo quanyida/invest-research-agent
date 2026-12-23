@@ -58,3 +58,23 @@ def test_gate_rejects_unstable_point_lift(tmp_path):
     assert out.returncode==2
     stats=json.loads(out.stdout)["runs"][1]
     assert stats["delta"]>=1 and stats["ci95"][0]<=0
+
+
+
+def test_shared_calculator_requires_matched_evidence_and_no_mixed_gate(tmp_path):
+    first = run_fixture(tmp_path, "r1")
+    second = run_fixture(tmp_path, "r2")
+    second_protocol = Path(second[-1])
+    s = json.loads(second_protocol.read_text("utf8"))
+    s["shared_calc"] = True
+    second_protocol.write_text(json.dumps(s), encoding="utf8")
+    assert "missing matched calculator" in cli(*first,*second).stderr
+    s.update(baseline_tools_observation_sha256="b", shared_operation_sha256={
+        "web_search":"c","calculate_financial_metrics":"d"})
+    second_protocol.write_text(json.dumps(s), encoding="utf8")
+    mixed = cli(*first,*second)
+    assert mixed.returncode == 2 and not json.loads(mixed.stdout)["same_protocol"]
+    first_protocol = Path(first[-1])
+    t = dict(s, experiment_run="r1", live_observation_sha256={"agent":"r1","baseline":"r1"})
+    first_protocol.write_text(json.dumps(t), encoding="utf8")
+    assert cli(*first,*second).returncode == 0
