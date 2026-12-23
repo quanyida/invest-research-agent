@@ -26,12 +26,17 @@ def benchmark_toolkit(self, ctx):
     search = original.get("web_search")
     if not isinstance(search, dict) or search.get("service") != "tavily":
         raise RuntimeError("benchmark web_search must be the native Tavily operation")
-    ctx.operations = {"web_search": search}
-    ctx.allowed_tools = ["web_search"]
+    internal = {name: op for name, op in original.items() if op.get("service") == "conversation_history"}
+    ctx.operations = {"web_search": search, **internal}
+    ctx.allowed_tools = list(ctx.operations)
+    blocked_skills = {"sec-filings", "finance-calculator"}
+    ctx.allowed_skills = [name for name in ctx.allowed_skills if name not in blocked_skills]
+    ctx.skill_paths = [path for path in ctx.skill_paths if Path(path).name not in blocked_skills]
     with LOCK, TOOLS.open("a", encoding="utf8") as f:
         f.write(json.dumps({"run_id": str(getattr(ctx.run, "id", None) or getattr(ctx.run, "run_id", "")),
                             "external_operations": {"web_search": "tavily"},
-                            "filtered_external_operations": sorted(set(original) - {"web_search"}),
+                            "filtered_external_operations": sorted(set(original) - set(ctx.operations)),
+                            "internal_history_operations": sorted(internal),
                             "skills_enabled": sorted(ctx.allowed_skills)}, ensure_ascii=False)+"\n")
     return BUILD_TOOLKIT(self, ctx)
 
