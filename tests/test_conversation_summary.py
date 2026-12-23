@@ -70,14 +70,18 @@ def test_bad_source_role_and_invented_id_rejected(monkeypatch):
             request=httpx.Request("POST","http://stub"),
             json={"choices":[{"finish_reason":"stop","message":{"content":json.dumps(result)}}]}))
 
-    respond(a,"user_statement")
+    respond("A001","user_statement")
     with pytest.raises(ValueError, match="provenance"):
         summary.generate(base,"segment",rows,{a,u})
     respond(str(uuid.uuid4()),"assistant_analysis")
     with pytest.raises(ValueError, match="provenance"):
         summary.generate(base,"segment",rows,{a,u})
-    respond(a,"assistant_analysis")
-    assert summary.generate(base,"segment",rows,{a,u})["items"][0]["text"] == "摘要"
+    respond(a,"assistant_analysis")  # A real UUID cannot bypass the short-ref protocol.
+    with pytest.raises(summary.InvalidSummary, match="provenance"):
+        summary.generate(base,"segment",rows,{a,u})
+    respond("A001","assistant_analysis")
+    item = summary.generate(base,"segment",rows,{a,u})["items"][0]
+    assert item["text"] == "摘要" and item["source_message_ids"] == [a]
 
 
 def test_incomplete_history_never_injects_and_l4_stays_separate(monkeypatch):
@@ -176,6 +180,7 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
     model_calls = []
     batch = []
     fail_next = [False]
+    bad_group = [None]
 
     class HistorySpy:
         def fetch_rows(self, **kw):
@@ -194,9 +199,13 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
         if data["kind"] == "segment":
             records = data["records"]
             assert len(records)==10
+            assert records[0]["user_message_id"] == "U001" and records[0]["message_id"] == "A001"
             model_calls.append(("segment",records[0]["turn"]))
             r=records[0]
             group=(r["turn"]-1)//10
+            if group == bad_group[0]:
+                return httpx.Response(200, request=httpx.Request("POST", url), json={"choices":[
+                    {"finish_reason":"stop","message":{"content":'{"items":[{}]}'}}]})
             items=[
                 dict(category="decisions",kind="user_statement",text=f"{600100+group} 2025Q3 验收决策 D{group}",
                      source_message_ids=[r["user_message_id"]]),
@@ -204,12 +213,7 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
                      source_message_ids=[r["message_id"]]),
             ]
         else:
-            source=data["records"]
-            assert list(range(1,len(source)+1))==[x["segment"] for x in source]
-            model_calls.append(("overview",len(source)))
-            first=source[0]["summary"]["items"][0].copy()
-            first.update(category="topics",text=f"验收总览 V{len(source)}：跟踪组合 2025Q3")
-            items=[first]
+            pytest.fail("L2 must compact accepted L1 items without regenerating them")
         return httpx.Response(200,request=httpx.Request("POST",url),json={"choices":[
             {"finish_reason":"stop","message":{"content":encode({"items":items})}}]})
 
@@ -270,12 +274,12 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
     assert str(claims[0]["target_request_id"]) == current[-1]["request_id"]
     assert service.refresh(cfg,claims[0]) == "done"
     service.finish(claims[0],"done")
-    assert model_calls == [("segment",1),("overview",1)]
+    assert model_calls == [("segment",1)]
     # Repeated event does not generate duplicate models or summary rows.
     terminal(current[-1])
     due()
     assert service.work_one(cfg)
-    assert len(model_calls)==2
+    assert len(model_calls)==1
     for group in range(1,10):
         rows=[r for i in range(10) for r in fixture(group,i)]
         add(rows)
@@ -285,11 +289,10 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
         if group == 1:
             fail_next[0] = True
             assert service.work_one(cfg)
-            assert model_calls[-1] == ("overview", 1)
+            assert model_calls[-1] == ("segment", 1)
             due()
         assert service.work_one(cfg)
-    assert model_calls[::2] == [("segment",1+10*i) for i in range(10)]
-    assert model_calls[1::2] == [("overview",1+i) for i in range(10)]
+    assert model_calls == [("segment",1+10*i) for i in range(10)]
     export = client.fetch_rows(**scope,page_size=17)
     assert export.complete and export.pages==12 and len(export.rows)==200
     turns=summary.complete_turns(export.rows)
@@ -325,7 +328,7 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
             async def __call__(self, messages, **kw):
                 raw=str(messages)
                 assert q in raw
-                assert "验收总览 V10" in raw
+                assert "【会话总览】" in raw
                 assert "Q98" in raw and "Q97" not in raw
                 code=q.split()[0]
                 group=int(code)-600100
@@ -355,7 +358,7 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
     assert "【相关分段" not in off and "【原始对话摘录】" not in off
     mutated=[r for r in export.rows if r["message_id"]!=batch[1]["message_id"]]
     stale=service.load_hint(cfg,run,mutated,turns[-3:],"600100 2025Q3 验收事实")
-    assert "F0" not in stale and "验收总览" not in stale
+    assert "F0" not in stale and "【会话总览】" not in stale
     terminal({**batch[-1], "request_id": str(uuid.uuid4())})
     due()
     before = len(model_calls)
@@ -363,6 +366,68 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
     assert len(model_calls) == before  # Same message id but API still has the previous attempt.
     with agent_session_scope() as db:
         db.execute(text("delete from conversation_summary_jobs where conversation_id=:c"), {"c":c})
+    # A bad payload at boundary 110 must not replay at 120 or block it.
+    bad_group[0] = 10
+    for group in (10, 11):
+        rows = [r for idx in range(10) for r in fixture(group, idx)]
+        add(rows)
+        terminal(rows[-1])
+        due()
+        assert service.work_one(cfg)
+    assert model_calls.count(("segment", 101)) == 2
+    assert model_calls.count(("segment", 111)) == 1
+    with agent_tenant_scope(t,u) as db:
+        assert db.execute(text("select count(*) from conversation_summary_invalid")).scalar() == 1
+        assert db.execute(text("select max(version) from conversation_summary_overviews")).scalar() == 10
+    with agent_tenant_scope(t,uuid.uuid4()) as db:
+        assert db.execute(text("select count(*) from conversation_summary_invalid")).scalar() == 0
     print("REQ007 100 turns: fact hits 10/10; decisions 10/10; scripted answers 10/10; unrelated segments 0/10")
     print(f"REQ007 source bytes={sum(len(r['content'].encode()) for r in export.rows)}; "
           f"hint bytes mean={sum(sizes)//len(sizes)}, max={max(sizes)}")
+
+
+@pytest.mark.parametrize(("query", "indexed", "hit"), [
+    ("CATL", "宁德时代 300750.SZ 暂缓开仓", True),
+    ("BYD", "比亚迪 002594 交付量", True),
+    ("00700.HK 2025Q2", "0700.HK 2025Q2 海外游戏收入", True),
+    ("00701.HK 2025Q2", "0700.HK 2025Q2 海外游戏收入", False),
+    ("00700.HK 2024Q2", "0700.HK 2025Q2 海外游戏收入", False),
+    ("300750.SH 2025Q3", "300750.SZ 2025Q3", False),
+])
+def test_security_aliases_remain_exact(query, indexed, hit):
+    assert bool(summary.relevance(query, set(summary.search_terms(indexed)))) is hit
+
+
+def test_quote_target_and_numeric_fallback_are_evidence_bound():
+    parts = summary.partition(summary.complete_turns(
+        [row for i in range(10) for row in fixture(0, i)]))
+    quote = parts[0].turns[4]
+    quote["question"] = "原话是：宁可少一张表，也别补一个没出处的数。"
+    item = {"text": "600100 2025Q3 资本开支 82 亿元，归母净利未确认",
+            "source_message_ids": [quote["user_message_id"]],
+            "kind": "user_statement", "category": "facts"}
+    selected = [{"segment_index": 1, "summary_json": {"items": [item]}}]
+    assert summary.needs_raw("600100 2025Q3 归母净利是多少亿元？", selected)
+    item["text"] = "600100 2025Q3 归母净利 151.8 亿元"
+    assert not summary.needs_raw("600100 2025Q3 归母净利是多少亿元？", selected)
+    assert summary.needs_raw("600100 2025Q2 归母净利是多少亿元？", selected)
+    assert summary.needs_raw("600101 2025Q3 归母净利是多少亿元？", selected)
+    query = "600100 研究里，我那句关于没出处的数的原话是什么？请逐字"
+    assert summary.needs_raw(query, selected)
+    assert summary.raw_ids(query, selected, parts)[0] == quote["user_message_id"]
+
+
+def test_overview_rebuild_preserves_verified_reversal_and_pending():
+    def row(index, txt, category):
+        return {"segment_index": index, "summary_json": {"items": [
+            {"kind": "user_statement", "text": txt, "category": category,
+             "source_message_ids": [str(uuid.uuid4())]}]}}
+    old = row(1, "宁德时代暂时偏乐观", "decisions")
+    reversal = row(2, "宁德时代撤回增持，暂缓开仓：资本开支增加但现金转化没跟上", "decisions")
+    pending = row(3, "腾讯营销效率拆分表仍待查", "unresolved")
+    next_rows = [row(i, f"第 {i} 段更新估值说明", "progress") for i in range(4, 20)]
+    for count in range(len(next_rows)+1):
+        view = summary.overview_from_segments([old, reversal, pending] + next_rows[:count])
+        assert old["summary_json"]["items"][0] not in view["items"]
+        assert reversal["summary_json"]["items"][0] in view["items"]
+        assert pending["summary_json"]["items"][0] in view["items"]
