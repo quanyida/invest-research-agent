@@ -30,7 +30,7 @@ from agent_service.agents.context_sources import (
     fetch_memory_context,
     fetch_profile_text,
 )
-from agent_service.agents.conversation_summary import SEGMENT_TURNS, complete_turns
+from agent_service.agents.conversation_summary import complete_turns
 from agent_service.agents.history_window import (
     split_history,
     turns_from_history,
@@ -57,7 +57,6 @@ class ChatContext:
     history_complete: bool = False
     history_pages: int = 0
     window: int = 0
-    summary_hint: str = ""
 
     @property
     def has_extras(self) -> bool:
@@ -218,19 +217,12 @@ class ChatContextBuilder:
         )
         memories: list[str] = []
         _early, recent = split_history(turns, size)
-        summary_hint = ""
         raw = info.get("source_rows") or []
         if raw and info["history_complete"] and info["history_source"] == "api":
             # Canonical export provides identity even for a regenerated assistant.
             # Do not use adjacency pairing when explicit source rows are available.
             valid = complete_turns(raw)
             recent = valid[-size:]
-            if len(valid) >= SEGMENT_TURNS and getattr(self.settings, "conversation_summary_enabled", False):
-                try:
-                    from agent_service.agents.summary_service import load_hint
-                    summary_hint = await asyncio.to_thread(load_hint, self.settings, run, raw, recent, question)
-                except Exception as exc:
-                    logger.warning("conversation summary load failed (%s)", type(exc).__name__)
         memory_context = ""
         if with_memory:
             if getattr(self.settings, "memory_service_url", "") and recent:
@@ -247,7 +239,6 @@ class ChatContextBuilder:
             history_complete=bool(info.get("history_complete", False)),
             history_pages=int(info.get("history_pages", 0) or 0),
             window=size,
-            summary_hint=summary_hint,
         )
 
 

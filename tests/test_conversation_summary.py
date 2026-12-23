@@ -85,71 +85,16 @@ def test_bad_source_role_and_invented_id_rejected(monkeypatch):
 
 
 def test_incomplete_history_never_injects_and_l4_stays_separate(monkeypatch):
-    from agent_service.agents import summary_service as service
     rows = [r for i in range(10) for r in fixture(0,i)]
     loader = lambda *args, **kw: HistoryTurnsResult(summary.complete_turns(rows), False, 2, rows)
     cfg = SimpleNamespace(history_turns=3, conversation_summary_enabled=True)
     builder = ChatContextBuilder(cfg, history_loader=loader)
-    monkeypatch.setattr(service,"load_hint",lambda *args: pytest.fail("incomplete"))
     async def memory(self, run, *args):
         return "LONG_TERM_V3"
     monkeypatch.setattr(ChatContextBuilder, "_memory_context", memory)
     result = asyncio.run(builder.build(SimpleNamespace(**new_scope(),request_id=uuid.uuid4(),question="x")))
     assert [t["turn"] for t in result.recent_turns] == [8,9,10]
-    assert result.summary_hint == "" and result.memory_context == "LONG_TERM_V3"
-
-
-def test_only_same_source_l4_duplicates_are_removed():
-    req, other, mid = [str(uuid.uuid4()) for _ in range(3)]
-    overview = {"summary_json": {"items": [
-        {"kind":"user_statement","category":"preferences","text":"只看已披露财报。","source_message_ids":[mid]},
-    ]}}
-    hint = summary.context_hint(overview, [], [], set(), requests={mid:req})
-    memory = (f"[USER_PROFILE]\n- 只看已披露财报 (source_request={req})\n\n"
-              f"[RELEVANT_MEMORIES]\n- [preference|general|0.9|user] 只看已披露财报 (source_request={other})\n"
-              f"- [preference|general|0.9|user] 先比较现金流 (source_request={req})\n\n"
-              "[KNOWLEDGE_INDEX]\n- 行业研究")
-    merged = summary.dedupe_long_term(memory,hint)
-    assert "[USER_PROFILE]" not in merged
-    assert other in merged and "先比较现金流" in merged and "[KNOWLEDGE_INDEX]" in merged
-
-
-def test_native_70_percent_compaction_still_uses_real_agentscope():
-    from agentscope.agent import Agent
-    from agentscope.message import UserMsg, AssistantMsg
-    from agent_service.agents.agentscope_runtime import AgentScopeRunner
-
-    class Stub:
-        model = "stub-pinned"
-        stream = False
-        context_size = 1000
-        formatter = SimpleNamespace(supported_input_media_types=set())
-
-        def __init__(self):
-            self.count = 699
-            self.calls = 0
-
-        async def count_tokens(self, messages, tools=None):
-            return self.count
-
-        async def generate_structured_output(self, messages, structured_model):
-            self.calls += 1
-            assert "historical" in str(messages)
-            return SimpleNamespace(finished_reason=None, usage=None,
-                content={k: "NATIVE_COMPACTION" for k in structured_model["properties"]})
-
-    async def replay():
-        model = Stub()
-        cfg = AgentScopeRunner()._context_config()
-        assert cfg.trigger_ratio == .7
-        agent = Agent(name="compaction_probe", model=model, system_prompt="test", context_config=cfg)
-        await agent.observe([UserMsg("user", "historical"), AssistantMsg("assistant", "answer")])
-        await agent.compress_context()
-        assert model.calls == 0 and not agent.state.summary
-        model.count = 710
-        await agent.compress_context()
-        assert model.calls == 1 and "NATIVE_COMPACTION" in str(agent.state.summary)
-    asyncio.run(replay())
+    assert not hasattr(result, "summary_hint") and result.memory_context == "LONG_TERM_V3"
 
 
 @pytest.mark.skipif(os.environ.get("REQ007_TEST_POSTGRES") != "1",
@@ -162,8 +107,8 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
     from sqlalchemy import text
 
     from agent_service.agents import summary_service as service
-    from agent_service.agents.agentscope_runtime import AgentScopeRunner
     from agent_service.clients.history_client import HistoryClient
+    from agent_service.agents import history_tools
     from agent_service.infrastructure.database.session import agent_session_scope, agent_tenant_scope
     from api_service.api.routes.internal_history import router
     from api_service.infrastructure.database.session import api_tenant_scope
@@ -176,7 +121,6 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
     api.include_router(router)
     http = TestClient(api,base_url="http://local-api")
     client = HistoryClient("http://local-api",cfg.agent_internal_token,client=http)
-    api_calls = []
     model_calls = []
     batch = []
     fail_next = [False]
@@ -186,10 +130,10 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
         def fetch_rows(self, **kw):
             return client.fetch_rows(**kw,page_size=17)
 
-        def fetch_messages_by_ids(self, **kw):
-            api_calls.extend(kw["ids"])
-            return client.fetch_messages_by_ids(**kw)
+        def search_messages(self, **kw):
+            return client.search_messages(**kw)
     monkeypatch.setattr(service,"_client_for",lambda *args: HistorySpy())
+    monkeypatch.setattr(history_tools,"_client_for",lambda *args: HistorySpy())
 
     def fake_model(url, *, json, **kw):
         if fail_next[0]:
@@ -213,7 +157,7 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
                      source_message_ids=[r["message_id"]]),
             ]
         else:
-            pytest.fail("L2 must compact accepted L1 items without regenerating them")
+            pytest.fail("only L1 model jobs are allowed")
         return httpx.Response(200,request=httpx.Request("POST",url),json={"choices":[
             {"finish_reason":"stop","message":{"content":encode({"items":items})}}]})
 
@@ -304,61 +248,32 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
     assert client.fetch_messages_by_ids(t,u,uuid.uuid4(),[batch[0]["message_id"]])==[]
     with agent_tenant_scope(t,u) as db:
         assert db.execute(text("select count(*) from conversation_summary_segments")).scalar()==10
-        assert db.execute(text("select max(version) from conversation_summary_overviews")).scalar()==10
+        assert db.execute(text("select to_regclass('conversation_summary_overviews')")).scalar() is None
+        assert db.execute(text("select to_regclass('conversation_summary_overviews_legacy')")).scalar() is not None
 
     def load_real(*args, **kwargs):
         return HistoryTurnsResult(turns, True, export.pages, export.rows)
 
-    async def build(q):
-        from agentscope.agent import Agent
-        from agentscope.message import UserMsg, TextBlock, Msg
-        from agentscope.model import ChatResponse
+    run = SimpleNamespace(**scope, request_id=uuid.uuid4(), question="新问题")
+    ctx = asyncio.run(ChatContextBuilder(cfg, history_loader=load_real).build(
+        run,with_profile=False,with_memory=False))
+    assert [r["turn"] for r in ctx.recent_turns] == [98,99,100]
+    assert not hasattr(ctx,"summary_hint")
 
-        run = SimpleNamespace(**scope,request_id=uuid.uuid4(),question=q)
-        chat = await ChatContextBuilder(cfg, history_loader=load_real).build(run,with_profile=False,with_memory=False)
-        assert [r["turn"] for r in chat.recent_turns]==[98,99,100]
-
-        class ReadInput:
-            model="fixture-agent"
-            context_size=100000
-            stream=False
-            formatter=SimpleNamespace(supported_input_media_types=set())
-            async def count_tokens(self, messages, tools=None):
-                return 1
-            async def __call__(self, messages, **kw):
-                raw=str(messages)
-                assert q in raw
-                assert "【会话总览】" in raw
-                assert "Q98" in raw and "Q97" not in raw
-                code=q.split()[0]
-                group=int(code)-600100
-                fact=f"F{group} 净利润 {51+group} 亿元"
-                decision=f"D{group}"
-                assert fact in raw and decision in raw
-                return ChatResponse(content=[TextBlock(text=fact)],is_last=True)
-
-        agent=Agent(name="summary-fixture",system_prompt="test",model=ReadInput(),
-                    context_config=AgentScopeRunner()._context_config())
-        await AgentScopeRunner._observe_history(agent, chat.scope_messages(), chat.summary_hint)
-        ans=[x.get_text_content() async for x in agent.reply_stream(UserMsg("user",q),yield_final_msg=True)
-             if isinstance(x,Msg)]
-        return chat, ans
-
-    sizes=[]
     for group in range(10):
-        chat, ans=asyncio.run(build(f"{600100+group} 2025Q3 验收事实和验收决策"))
-        assert any(f"F{group} 净利润 {51+group} 亿元" in a for a in ans)
-        assert chat.summary_hint.count("【相关分段")==1
-        sizes.append(len(chat.summary_hint.encode()))
-        assert sizes[-1]<summary.HINT_BUDGET
-    run=SimpleNamespace(**scope)
-    hint=service.load_hint(cfg,run,export.rows,turns[-3:],"600100 2025Q3 的原文")
-    assert "【原始对话摘录】" in hint and "RAW-" in hint and api_calls
-    off=service.load_hint(cfg,run,export.rows,turns[-3:],"999999 2023Q1 医药出口")
-    assert "【相关分段" not in off and "【原始对话摘录】" not in off
+        response=history_tools.search_segments(cfg,run,query=f"{600100+group} 2025Q3 验收事实和验收决策")
+        hit,=response["items"]
+        assert hit["segment_index"]==group+1
+        assert any(f"F{group} 净利润 {51+group} 亿元" in i["text"] for i in hit["items"])
+        assert any(f"D{group}" in i["text"] for i in hit["items"])
+    assert history_tools.search_segments(cfg,run,query="999999 2023Q1 医药出口")["status"]=="not_found"
+    raw=history_tools.search_originals(cfg,run,message_ids=[batch[0]["message_id"]])
+    assert raw["items"][0]["id"]==batch[0]["message_id"]
     mutated=[r for r in export.rows if r["message_id"]!=batch[1]["message_id"]]
-    stale=service.load_hint(cfg,run,mutated,turns[-3:],"600100 2025Q3 验收事实")
-    assert "F0" not in stale and "【会话总览】" not in stale
+    with monkeypatch.context() as patch:
+        patch.setattr(history_tools,"_client_for",lambda *args: SimpleNamespace(
+            fetch_rows=lambda **kwargs:SimpleNamespace(rows=mutated,complete=True)))
+        assert history_tools.search_segments(cfg,run,query="600100 2025Q3 验收事实")["status"]=="not_found"
     terminal({**batch[-1], "request_id": str(uuid.uuid4())})
     due()
     before = len(model_calls)
@@ -378,14 +293,9 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
     assert model_calls.count(("segment", 111)) == 1
     with agent_tenant_scope(t,u) as db:
         assert db.execute(text("select count(*) from conversation_summary_invalid")).scalar() == 1
-        assert db.execute(text("select max(version) from conversation_summary_overviews")).scalar() == 10
+        assert db.execute(text("select count(*) from conversation_summary_segments")).scalar() == 11
     with agent_tenant_scope(t,uuid.uuid4()) as db:
         assert db.execute(text("select count(*) from conversation_summary_invalid")).scalar() == 0
-    print("REQ007 100 turns: fact hits 10/10; decisions 10/10; scripted answers 10/10; unrelated segments 0/10")
-    print(f"REQ007 source bytes={sum(len(r['content'].encode()) for r in export.rows)}; "
-          f"hint bytes mean={sum(sizes)//len(sizes)}, max={max(sizes)}")
-
-
 @pytest.mark.parametrize(("query", "indexed", "hit"), [
     ("CATL", "宁德时代 300750.SZ 暂缓开仓", True),
     ("BYD", "比亚迪 002594 交付量", True),
@@ -398,36 +308,10 @@ def test_security_aliases_remain_exact(query, indexed, hit):
     assert bool(summary.relevance(query, set(summary.search_terms(indexed)))) is hit
 
 
-def test_quote_target_and_numeric_fallback_are_evidence_bound():
-    parts = summary.partition(summary.complete_turns(
-        [row for i in range(10) for row in fixture(0, i)]))
-    quote = parts[0].turns[4]
-    quote["question"] = "原话是：宁可少一张表，也别补一个没出处的数。"
-    item = {"text": "600100 2025Q3 资本开支 82 亿元，归母净利未确认",
-            "source_message_ids": [quote["user_message_id"]],
-            "kind": "user_statement", "category": "facts"}
-    selected = [{"segment_index": 1, "summary_json": {"items": [item]}}]
-    assert summary.needs_raw("600100 2025Q3 归母净利是多少亿元？", selected)
-    item["text"] = "600100 2025Q3 归母净利 151.8 亿元"
-    assert not summary.needs_raw("600100 2025Q3 归母净利是多少亿元？", selected)
-    assert summary.needs_raw("600100 2025Q2 归母净利是多少亿元？", selected)
-    assert summary.needs_raw("600101 2025Q3 归母净利是多少亿元？", selected)
-    query = "600100 研究里，我那句关于没出处的数的原话是什么？请逐字"
-    assert summary.needs_raw(query, selected)
-    assert summary.raw_ids(query, selected, parts)[0] == quote["user_message_id"]
-
-
-def test_overview_rebuild_preserves_verified_reversal_and_pending():
-    def row(index, txt, category):
-        return {"segment_index": index, "summary_json": {"items": [
-            {"kind": "user_statement", "text": txt, "category": category,
-             "source_message_ids": [str(uuid.uuid4())]}]}}
-    old = row(1, "宁德时代暂时偏乐观", "decisions")
-    reversal = row(2, "宁德时代撤回增持，暂缓开仓：资本开支增加但现金转化没跟上", "decisions")
-    pending = row(3, "腾讯营销效率拆分表仍待查", "unresolved")
-    next_rows = [row(i, f"第 {i} 段更新估值说明", "progress") for i in range(4, 20)]
-    for count in range(len(next_rows)+1):
-        view = summary.overview_from_segments([old, reversal, pending] + next_rows[:count])
-        assert old["summary_json"]["items"][0] not in view["items"]
-        assert reversal["summary_json"]["items"][0] in view["items"]
-        assert pending["summary_json"]["items"][0] in view["items"]
+def test_numeric_summary_evidence_respects_identity_and_period():
+    item = "600100 2025Q3 资本开支 82 亿元，归母净利未确认"
+    assert not summary._exact_evidence("600100 2025Q3 归母净利是多少亿元？",item)
+    item = "600100 2025Q3 归母净利 151.8 亿元"
+    assert summary._exact_evidence("600100 2025Q3 归母净利是多少亿元？",item)
+    assert not summary._exact_evidence("600100 2025Q2 归母净利是多少亿元？",item)
+    assert not summary._exact_evidence("600101 2025Q3 归母净利是多少亿元？",item)

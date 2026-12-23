@@ -26,6 +26,10 @@ DEFAULT_TIMEOUT_SECONDS = 10.0
 class HistoryFetchError(RuntimeError):
     """历史导出接口返回非 2xx 或无法解析。"""
 
+    def __init__(self,message: str, *, status: int | None = None):
+        super().__init__(message)
+        self.status = status
+
 @dataclass(frozen=True)
 class HistoryFetchResult:
     """Paginated history plus an explicit completeness flag.
@@ -113,7 +117,7 @@ class HistoryClient:
         )
         if response.status_code != 200:
             raise HistoryFetchError(
-                f"history export failed: {response.status_code} {response.text[:200]}"
+                f"history export failed: {response.status_code} {response.text[:200]}", status=response.status_code
             )
         return HistoryPage.model_validate(response.json())
 
@@ -197,6 +201,60 @@ class HistoryClient:
         finally:
             if self._client is None:
                 http.close()
+
+    def search_messages(
+        self, tenant_id: uuid.UUID, user_id: uuid.UUID, conversation_id: uuid.UUID,
+        *, message_ids: list[str] | None = None, query: str | None = None,
+        limit: int = 10, exclude_request_id: uuid.UUID | None = None,
+        after_message_id: uuid.UUID | None = None,
+    ) -> dict[str, Any]:
+        """Return structured outcomes without exposing upstream exceptions to the LLM."""
+        def empty(status):
+            return {"status": status, "count": 0, "items": [], "truncated": False,
+                    "truncation_reasons": [], "has_more": False, "next_after_message_id": None}
+
+        http = self._client or httpx.Client(base_url=self.base_url, timeout=min(self.timeout, 3.0))
+        try:
+            response = http.post(
+                f"/internal/v1/conversations/{conversation_id}/messages/search",
+                headers={
+                    "X-Internal-Token": self.token,
+                    "X-Tenant-Id": str(tenant_id),
+                    "X-User-Id": str(user_id),
+                },
+                json={
+                    "message_ids": [str(i) for i in (message_ids or [])],
+                    "query": query,
+                    "limit": limit,
+                    **({"exclude_request_id": str(exclude_request_id)} if exclude_request_id else {}),
+                    **({"after_message_id": str(after_message_id)} if after_message_id else {}),
+                },
+            )
+            if response.status_code in (400, 422):
+                return empty("invalid_argument")
+            if response.status_code in (401, 403, 404):
+                return empty("forbidden")
+            if response.status_code != 200:
+                return empty("service_unavailable")
+            data = response.json()
+            if (not isinstance(data, dict) or data.get("status") not in {"ok", "truncated", "not_found"}
+                    or not isinstance(data.get("items"), list) or len(data["items"]) > limit
+                    or not all(isinstance(row, dict) and isinstance(row.get("id"), str)
+                               and isinstance(row.get("content"), str)
+                               and row.get("role") in ("user", "assistant") for row in data["items"])):
+                return empty("service_unavailable")
+            if message_ids:
+                requested = {str(uuid.UUID(str(i))) for i in message_ids}
+                # Fail closed if the response does not correspond to this exact lookup.
+                if any(row["id"] not in requested for row in data["items"]):
+                    return empty("service_unavailable")
+            return data
+        except (httpx.HTTPError, ValueError, TypeError):
+            return empty("service_unavailable")
+        finally:
+            if self._client is None:
+                http.close()
+
 
 
 def _client_for(settings: Settings | None) -> HistoryClient:

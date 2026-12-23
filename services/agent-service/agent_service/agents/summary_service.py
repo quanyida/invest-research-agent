@@ -31,16 +31,12 @@ def _tenant(scope: dict):
     return agent_tenant_scope(scope["tenant_id"], scope["user_id"])
 
 
-def _overview_key(parts: list[schema.Segment]) -> str:
-    return schema.digest([(p.index, p.fingerprint) for p in parts])
-
-
 def _segments(db: Any, scope: dict, parts: list[schema.Segment],
               terms: list[str] | None = None) -> list[dict]:
     if not parts:
         return []
     sql = f"""select segment_index, version, source_digest, start_turn, end_turn,
-        summary_json, search_terms, token_count from conversation_summary_segments
+        summary_json, search_terms, token_count, source_message_ids from conversation_summary_segments
         where {_SCOPE} and source_digest = any(cast(:digests as text[]))"""
     params = {**scope, "digests": [p.fingerprint for p in parts]}
     if terms is not None:
@@ -51,51 +47,6 @@ def _segments(db: Any, scope: dict, parts: list[schema.Segment],
     current = {p.index: p.fingerprint for p in parts}
     return [dict(r) for r in db.execute(text(sql), params).mappings()
             if current.get(r["segment_index"]) == r["source_digest"]]
-
-
-def _overview(db: Any, scope: dict, parts: list[schema.Segment]) -> dict | None:
-    if not parts:
-        return None
-    r = db.execute(text(f"""select version, summary_json, token_count from conversation_summary_overviews
-        where {_SCOPE} and source_digest = :digest"""),
-        {**scope, "digest": _overview_key(parts)}).mappings().first()
-    return dict(r) if r else None
-
-
-def load_hint(settings: Any, run: Any, source_rows: list[dict], recent: list[dict],
-              query: str) -> str:
-    turns = schema.complete_turns(source_rows)
-    parts = schema.partition(turns)
-    if not parts:
-        return ""
-    scope = scope_of(run)
-    dates = {t[k]: t["created_at"][:10] for t in turns for k in ("user_message_id", "message_id")}
-    requests = {t[k]: t["request_id"] for t in turns for k in ("user_message_id", "message_id")}
-    recent_ids = {str(t.get(k) or "") for t in recent for k in ("user_message_id", "message_id")}
-    with _tenant(scope) as db:
-        overview = _overview(db, scope, parts)
-        candidates = _segments(db, scope, parts, schema.search_terms(query))
-    selected = schema.rank_segments(query, [
-        row for row in candidates if any(
-            not set(item["source_message_ids"]) & recent_ids for item in row["summary_json"]["items"])
-    ])
-    # Explicitly recent questions already grounded in the recent window
-    # should not pay for another copy of the same evidence.
-    if query.startswith(("刚刚", "最近一轮")):
-        words = schema.features(query)[2]
-        if any(len(words & schema.features(t["question"] + " " + t["answer"])[2]) >= 3 for t in recent):
-            selected = []
-    originals = []
-    if schema.needs_raw(query, selected):
-        try:
-            ids = [i for i in schema.raw_ids(query, selected, parts) if i not in recent_ids]
-            fetched = _client_for(settings).fetch_messages_by_ids(**scope, ids=ids)
-            matched = {str(row["id"]): row for row in fetched}
-            originals = [matched[mid] for mid in ids if mid in matched]
-        except Exception as exc:
-            logger.warning("summary original retrieval failed (%s)", type(exc).__name__)
-    source_turns = {t[k]: t["turn"] for t in turns for k in ("user_message_id", "message_id")}
-    return schema.context_hint(overview, selected, originals, recent_ids, dates, requests, query, source_turns)
 
 
 def claim() -> dict | None:
@@ -159,23 +110,6 @@ def _save_segment(scope: dict, job: dict, part: schema.Segment, summary: dict) -
             on conflict (tenant_id,user_id,conversation_id,segment_index,source_digest) do nothing"""), params)
 
 
-def _save_overview(scope: dict, job: dict, parts: list[schema.Segment],
-                   records: list[dict], summary: dict) -> None:
-    body = schema.encode(summary)
-    payload = {
-        **scope, "digest": _overview_key(parts), "body": body, "tokens": len(body.encode()),
-        "versions": schema.encode([[r["segment_index"], r["version"], r["source_digest"]] for r in records]),
-    }
-    with _tenant(scope) as db:
-        if not _owned(db, scope, job):
-            raise NotReady("summary lease expired")
-        db.execute(text(f"""insert into conversation_summary_overviews
-            ({_KEYS}, version, source_digest, source_segment_versions, summary_json, token_count)
-            select {_VALUES}, coalesce(max(version),0)+1, :digest, cast(:versions as jsonb), cast(:body as jsonb), :tokens
-            from conversation_summary_overviews where {_SCOPE}
-            on conflict (tenant_id,user_id,conversation_id,source_digest) do nothing"""), payload)
-
-
 def _invalid_digests(db: Any, scope: dict, model: str) -> set[str]:
     return set(db.execute(text(f"""select source_digest from conversation_summary_invalid
         where {_SCOPE} and model = :model"""), {**scope, "model": model}).scalars())
@@ -209,8 +143,7 @@ def refresh(settings: Any, job: dict) -> str:
     with _tenant(scope) as db:
         invalid = _invalid_digests(db, scope, model)
         found = {r["segment_index"] for r in _segments(db, scope, parts)}
-        overview = _overview(db, scope, parts)
-    if overview and len(found) == len(parts):
+    if len(found) == len(parts):
         return "done"
     missing = [p for p in parts if p.index not in found and p.fingerprint not in invalid]
     for part in missing[:MAX_SEGMENTS_PER_JOB]:
@@ -231,14 +164,10 @@ def refresh(settings: Any, job: dict) -> str:
     with _tenant(scope) as db:
         records = sorted(_segments(db, scope, parts), key=lambda r: r["segment_index"])
     if len(records) != len(parts):
-        # A skipped segment must not block later valid L1 rows, nor make a
-        # partial overview appear to cover the complete history.
+        # Provenance failures do not block later valid segments.
         if len(records) + sum(p.fingerprint in invalid for p in parts) == len(parts):
             return "done"
         raise NotReady("some summaries are still missing")
-    if not overview:
-        summary = schema.overview_from_segments(records)
-        _save_overview(scope, job, parts, records, summary)
     return "done"
 
 

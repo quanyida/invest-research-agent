@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from math import ceil
 import os
 import time
 from typing import Any, AsyncIterator
@@ -9,11 +10,12 @@ from typing import Any, AsyncIterator
 from agentscope.agent import Agent, ContextConfig, ReActConfig
 from agentscope.credential import OpenAICredential
 from agentscope.event import ReplyEndEvent
-from agentscope.message import AssistantMsg, HintBlock, Msg, UserMsg
+from agentscope.message import AssistantMsg, Msg, UserMsg
 from agentscope.model import OpenAIChatModel
 from agentscope.tool import Toolkit
 from agentscope.types import ReplyFinishedReason
 
+from agent_service.agents.context_budget import BudgetedChatModel, tool_result_budget
 from agent_service.agents.context_pruning import ContextPruningMiddleware
 from agent_service.agents.context_probe import ContextProbeMiddleware
 from agent_service.agents.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
@@ -30,7 +32,7 @@ from agent_service.domain.events import EventBridge
 from agent_service.infrastructure.events.persist import persist_turn
 from agent_service.agents.run_context import build_run_context, plan_payload
 from agent_service.agents.verify import VerifyResult, strip_citations
-from agent_service.core.config import get_settings
+from agent_service.core.config import DEFAULT_CONTEXT_COMPRESSION_THRESHOLD, get_settings
 from agent_service.skills.http import functions
 
 logger = logging.getLogger(__name__)
@@ -86,14 +88,20 @@ class AgentScopeRunner:
     def __init__(self) -> None:
         self.settings = get_settings()
 
+    def _context_window(self) -> int:
+        return getattr(self.settings, "effective_llm_context_size", self.settings.llm_context_size)
+
+    def _compression_threshold(self) -> float:
+        return getattr(self.settings, "context_compression_threshold", DEFAULT_CONTEXT_COMPRESSION_THRESHOLD)
+
     def _model(self) -> OpenAIChatModel:
-        return OpenAIChatModel(
+        return BudgetedChatModel(
             credential=OpenAICredential(
                 api_key=self.settings.llm_api_key,
                 base_url=self.settings.llm_base_url,
             ),
             model=self.settings.llm_model,
-            context_size=self.settings.llm_context_size,
+            context_size=self._context_window(),
             parameters=OpenAIChatModel.Parameters(
                 temperature=self.settings.llm_temperature,
                 max_tokens=self.settings.llm_max_tokens,
@@ -119,8 +127,11 @@ class AgentScopeRunner:
 
     def _context_config(self) -> ContextConfig:
         return ContextConfig(
-            tool_result_limit=max(6000, self.settings.tool_result_limit),
-            trigger_ratio=0.7,
+            tool_result_limit=tool_result_budget(
+                self.settings.tool_result_limit, self._context_window(),
+                self._compression_threshold(), self.settings.llm_max_tokens,
+            ),
+            trigger_ratio=self._compression_threshold(),
             compression_fallback_to_truncation=False,
         )
 
@@ -164,7 +175,7 @@ class AgentScopeRunner:
         run: Any,
         ctx: Any = None,
     ) -> tuple[list[Any], dict[str, Any]]:
-        """从 API 取原文，按需拼接 Agent DB 的历史摘要；不恢复框架状态。"""
+        """从 API 取最近的原始对话；不隐式搜索历史或恢复完整框架快照。"""
 
         chat = await ChatContextBuilder(
             self.settings, history_loader=load_history_turns
@@ -179,24 +190,11 @@ class AgentScopeRunner:
             "history_source": chat.history_source,
             "history_complete": chat.history_complete,
             "history_pages": chat.history_pages,
-            "summary_hint": chat.summary_hint,
         }
         messages = chat.scope_messages()
         if not messages and getattr(run, "history", None):
             messages = self._history_messages(run.history)
         return messages, info
-
-    @staticmethod
-    async def _observe_history(agent: Agent, recent_messages: list[Any], summary_hint: str) -> None:
-        # One advisory assistant message, before the original recent turns. Do not
-        # restore a previous AgentState or set its native compression summary.
-        observed = recent_messages
-        if summary_hint:
-            observed = [AssistantMsg(
-                name="conversation_history", content=[HintBlock(hint=summary_hint)],
-            ), *recent_messages]
-        if observed:
-            await agent.observe(observed)
 
     async def _persist(
         self,
@@ -278,7 +276,6 @@ class AgentScopeRunner:
                 "history_source": chat.history_source,
                 "history_complete": chat.history_complete,
                 "history_pages": chat.history_pages,
-                "summary_hint": getattr(chat, "summary_hint", ""),
                 "recent_turns": [int(item.get("turn") or 0) for item in chat.recent_turns],
             }
 
@@ -295,9 +292,9 @@ class AgentScopeRunner:
             "history_turns": history_info.get("recent_turns", []),
             "stream_mode": self.settings.answer_stream_mode,
             "context": {
-                "size": self.settings.llm_context_size,
-                "trigger_ratio": 0.7,
-                "trigger_tokens": int(self.settings.llm_context_size * 0.7),
+                "size": self._context_window(),
+                "trigger_ratio": self._compression_threshold(),
+                "trigger_tokens": ceil(self._context_window() * self._compression_threshold()),
             },
         }
         if emit_header:
@@ -359,7 +356,6 @@ class AgentScopeRunner:
                 memory_base_url=memory_service_url,
                 profile_enabled=profile_enabled,
                 recent_questions=tuple(recent_questions[-3:]),
-                conversation_history_hint=history_info.get("summary_hint", ""),
                 task_type_provider=lambda: "research" if profile.key == "research" else (
                     getattr(ctx.run, "task_type", None) or getattr(ctx.run, "mode", None)
                 ),
@@ -395,7 +391,8 @@ class AgentScopeRunner:
                 react_config=self._react_config(ctx),
                 middlewares=chain,
             )
-            await self._observe_history(agent, recent_messages, history_info.get("summary_hint", ""))
+            if recent_messages:
+                await agent.observe(recent_messages)
 
             async with asyncio.timeout(ctx.budget.timeout_seconds):
                 final_msg = None
