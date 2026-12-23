@@ -63,7 +63,7 @@ foreach ($arm in "agent","baseline") {
 ```powershell
 $p = '.venv/Scripts/python.exe'
 $d = ".eval_data/demo-$([guid]::NewGuid())"
-& $p -m agent_eval run --eval memory --cases agent_eval/memory/cases/seeded.jsonl --live --out $d
+& $p -m agent_eval run --eval memory --cases agent_eval/cases/memory/long_term/main/seeded.jsonl --live --out $d
 & $p -m agent_eval score --run $d --profile agent_eval/alternative.json --out $d/alt
 & $p -m agent_eval compare $d/memory_eval/report.json $d/alt/memory_eval/report.json
 & $p -m agent_eval report $d/alt/memory_eval/report.json
@@ -80,7 +80,7 @@ $a = ".eval_data/bench-$([guid]::NewGuid())"
 
 冻结文件路径仅为本地示例。可将 --frozen 和路径换为 --live 采集新回答。--judge 显式调用现有 answer_eval 模型配置，换模型后用新输出目录。--reviews 按输入摘要复用判决。缺判决时六维检查不可评估。数值、单位及拒答筛查与六维裁判各占一半，均必过，筛查仅表示文字命中，不能证明语义正确。六维内部沿用原权重，可通过 quality.dimensions 整体替换六个权重。
 
-导入旧记忆数据用 `run --format legacy --cases agent_eval/memory/cases/memory_eval_cases_v1.jsonl --frozen <旧明细.jsonl> --out <新目录>`。旧探针可能截断，只按可见证据判定。pending 列出待补回答探针，旧数据中的模拟助手文本不算真实回答。
+导入旧记忆数据用 `run --format legacy --cases agent_eval/cases/memory/long_term/main/memory_eval_cases_v1.jsonl --frozen <旧明细.jsonl> --out <新目录>`。旧探针可能截断，只按可见证据判定。pending 列出待补回答探针，旧数据中的模拟助手文本不算真实回答。
 
 ## REQ-EVAL-012 · 独立评分标准
 
@@ -108,9 +108,9 @@ $a = ".eval_data/bench-$([guid]::NewGuid())"
 
 ```powershell
 $p = ".venv/Scripts/python.exe"
-& $p -m agent_eval collect --cases agent_eval/memory/cases/memory_trace.jsonl --live --out .eval_data/trace-v2
+& $p -m agent_eval collect --cases agent_eval/cases/memory/long_term/trace/memory_trace.jsonl --live --out .eval_data/trace-v2
 & $p -m agent_eval score --run .eval_data/trace-v2 --rubric agent_eval/memory/rubrics/memory-trace.json --out .eval_data/trace-score
-& $p -m agent_eval run --format memory-process --cases agent_eval/memory/cases/memory_eval_cases_v1.jsonl --frozen $historicalRows --rubric agent_eval/memory/rubrics/memory-process.json --out .eval_data/process-01
+& $p -m agent_eval run --format memory-process --cases agent_eval/cases/memory/long_term/main/memory_eval_cases_v1.jsonl --frozen $historicalRows --rubric agent_eval/memory/rubrics/memory-process.json --out .eval_data/process-01
 ```
 
 第一条命令依赖下文的本地跟踪进程。第三条命令中的 $historicalRows 指向已有的旧记忆采集 JSONL。memory-process 只评估真实过程，回答仍待补时可沿用 legacy。两种口径的覆盖率和通过率不可直接比较。
@@ -140,7 +140,7 @@ collect 不读取评分标准。score 和 run 使用 --rubric，Python 入口为
 ```powershell
 .venv/Scripts/python.exe -m agent_eval.memory.trace memory
 .venv/Scripts/python.exe -m agent_eval.memory.trace worker
-.venv/Scripts/python.exe -m agent_eval run --cases agent_eval/memory/cases/trace.jsonl --live --out .eval_data/trace-01
+.venv/Scripts/python.exe -m agent_eval run --cases agent_eval/cases/memory/long_term/trace/trace.jsonl --live --out .eval_data/trace-01
 .venv/Scripts/python.exe -m agent_eval score --run .eval_data/trace-01 --out .eval_data/replay-01
 ```
 
@@ -169,6 +169,37 @@ plugins = {"duration": Collector(lambda row: {"seconds": row["wall_ms"] / 1000})
 await collect(args, collectors=plugins)
 ```
 
+## REQ-AGENT-007 v1.3 · Memory Eval 两个独立子集
+
+```text
+agent_eval/
+├── cases/memory/
+│   ├── long_term/{main,special,trace}/
+│   └── conversation_summary/
+│       ├── segment_quality/    ├── overview_quality/
+│       ├── overview_rebuild/   ├── retrieval/
+│       └── raw_recall/         └── token_efficiency/
+└── memory/                    # 既有 Collector/评估器及两个子集入口
+```
+
+在已安装项目依赖的 Python 环境、仓库根目录执行。摘要执行需本机 PostgreSQL 的 `initdb` 和 `pg_ctl`；如果已加入 PATH 可省略 `--pg-bin`。每次输出目录必须是新的。
+
+```powershell
+$pg = "C:/Program Files/PostgreSQL/16/bin"
+# 一起运行：长期记忆独立报告 + 摘要 Mock 快速回归
+python -m agent_eval.memory --suite all --pg-bin $pg --out .eval_data/memory-all
+# 只跑长期记忆；有既有 V3 采集目录时带上 --long-term-replay <目录>
+python -m agent_eval.memory --suite long-term --out .eval_data/memory-long-term
+# 只跑摘要真实模型（会产生成本）
+python -m agent_eval.memory --suite conversation-summary --mode live --env-file .env --pg-bin $pg --out .eval_data/memory-summary-live
+```
+
+- 长期记忆 S1–S8 的 45 例 / 49 探针和原始评分未改，主测、Trace 和 T01–T09 原始规范分别归档，旧路径仍可读。`--long-term-replay` 使用原评分器对指定 V3 录制打分（v1/v2），不重新调模型。未指定录制时只生成清单及历史专项证据，不假报重新跑了 T01–T09；新录制沿用下节 V3 采集。历史专项没有统一可执行脚本。没有恢复 LongMemEval-S 或 S01。
+- 摘要复用 PR #17 的合成 100 轮和 26 题，输入、来源和期望单独存放。用临时 PostgreSQL 双库、产品 Worker、内部 API 的 FastAPI TestClient、ChatContextBuilder 和新建 AgentScope 对象；不访问已有开发/生产数据库，性能数字不是上线 RTT。
+- 默认 `--mode mock` 回放冻结的模型 wire 响应并注入一次错误短 ID；不发真实回答请求、不计算真实回答正确率。Mock 使用 tiktoken cl100k_base（首次可能需准备词表）。
+- Live 最终上下文取服务商 usage；L1/L2/Hint/注入原文按同一单消息封装发 1 输出 token 的请求，再减空消息基线。可能额外为数十次短请求，组件计量不相加为最终上下文。缺失计为未知，绝不用字节数代替。
+- `long-term/report.{json,md}` 和 `conversation-summary/report.{json,md}` 分开。摘要另有 `cases.jsonl`（逐项证据、评分和失败原因）及 `collection.json`（原始观测）。`--summary-replay <collection.json>` 只评分，不触发模型或 DB；`--strict` 让摘要存在失败项时返回 1。损坏样本对照检验评分器能识别历史退化，不混入真实模型统计。
+
 ## REQ-EVAL-013 本地 Memory V3 实测
 
 在仓库根目录运行。开发库需已初始化，使用 memory-service 的 .env，限定 127.0.0.1 的 55434 端口和 memory 库。模型与向量服务会产生真实调用。每批独立租户，按案例分用户、按日期分会话，数据库保留测试数据。输出目录须为新目录。
@@ -181,7 +212,7 @@ $p = ".venv/Scripts/python.exe"
 
 采集入口从固定用例向本机临时 HTTP 服务提供原文，缺少助手轮时补“收到。”以满足抽取任务的完整性要求。实际执行 V3 抽取、写入、查库、混合检索和 L4 组装。未经过聊天生成、在线消息 API、异步队列或 Dreaming，组装文本不代表模型已经采纳。
 
-离线评分用同一份记录分别执行 v1 和 v2。v1 把 V3 类型和动作映射回旧格式。v2 使用 memory/cases/memory_calibration.json 覆盖指定场景，沿用其余用例的语义要求。每个用户轮独立检查写入，缺失原始记录按未知处理。允许明确列出的附加条目，不允许任意多写。独立标注的助手研究结论不计入用户写入。市场别名、空格和限定的同义表达可归一，检查时间、数值、归属、否定与已落库版本。对重复陈述检查最终无新增副本，未观察到 duplicate 事件时不推断底层去重动作。
+离线评分用同一份记录分别执行 v1 和 v2。v1 把 V3 类型和动作映射回旧格式。v2 使用 cases/memory/long_term/main/memory_calibration.json 覆盖指定场景，沿用其余用例的语义要求。每个用户轮独立检查写入，缺失原始记录按未知处理。允许明确列出的附加条目，不允许任意多写。独立标注的助手研究结论不计入用户写入。市场别名、空格和限定的同义表达可归一，检查时间、数值、归属、否定与已落库版本。对重复陈述检查最终无新增副本，未观察到 duplicate 事件时不推断底层去重动作。
 
 定向复测可在采集目录后追加案例 ID。评分命令支持多个采集目录，后者按完整案例替换前者，报告 sources 记录每例来源。全量与合并结果应独立报告。
 
