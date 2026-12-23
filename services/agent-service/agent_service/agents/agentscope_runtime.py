@@ -9,7 +9,7 @@ from typing import Any, AsyncIterator
 from agentscope.agent import Agent, ContextConfig, ReActConfig
 from agentscope.credential import OpenAICredential
 from agentscope.event import ReplyEndEvent
-from agentscope.message import AssistantMsg, Msg, UserMsg
+from agentscope.message import AssistantMsg, HintBlock, Msg, UserMsg
 from agentscope.model import OpenAIChatModel
 from agentscope.tool import Toolkit
 from agentscope.types import ReplyFinishedReason
@@ -164,12 +164,7 @@ class AgentScopeRunner:
         run: Any,
         ctx: Any = None,
     ) -> tuple[list[Any], dict[str, Any]]:
-        """从 Agent DB 读会话历史，只保留最近 N 轮作为上下文。
-
-        取数与快路共用 ``ChatContextBuilder``；这里只把结果转成
-        AgentScope 消息并整理成 meta 需要的字段。早期轮次不再生成业务摘要，
-        超出上下文窗口时交给框架的 CompactionMiddleware 做默认压缩。
-        """
+        """从 API 取原文，按需拼接 Agent DB 的历史摘要；不恢复框架状态。"""
 
         chat = await ChatContextBuilder(
             self.settings, history_loader=load_history_turns
@@ -184,11 +179,24 @@ class AgentScopeRunner:
             "history_source": chat.history_source,
             "history_complete": chat.history_complete,
             "history_pages": chat.history_pages,
+            "summary_hint": chat.summary_hint,
         }
         messages = chat.scope_messages()
         if not messages and getattr(run, "history", None):
             messages = self._history_messages(run.history)
         return messages, info
+
+    @staticmethod
+    async def _observe_history(agent: Agent, recent_messages: list[Any], summary_hint: str) -> None:
+        # One advisory assistant message, before the original recent turns. Do not
+        # restore a previous AgentState or set its native compression summary.
+        observed = recent_messages
+        if summary_hint:
+            observed = [AssistantMsg(
+                name="conversation_history", content=[HintBlock(hint=summary_hint)],
+            ), *recent_messages]
+        if observed:
+            await agent.observe(observed)
 
     async def _persist(
         self,
@@ -270,6 +278,7 @@ class AgentScopeRunner:
                 "history_source": chat.history_source,
                 "history_complete": chat.history_complete,
                 "history_pages": chat.history_pages,
+                "summary_hint": getattr(chat, "summary_hint", ""),
                 "recent_turns": [int(item.get("turn") or 0) for item in chat.recent_turns],
             }
 
@@ -350,6 +359,7 @@ class AgentScopeRunner:
                 memory_base_url=memory_service_url,
                 profile_enabled=profile_enabled,
                 recent_questions=tuple(recent_questions[-3:]),
+                conversation_history_hint=history_info.get("summary_hint", ""),
                 task_type_provider=lambda: "research" if profile.key == "research" else (
                     getattr(ctx.run, "task_type", None) or getattr(ctx.run, "mode", None)
                 ),
@@ -385,8 +395,7 @@ class AgentScopeRunner:
                 react_config=self._react_config(ctx),
                 middlewares=chain,
             )
-            if recent_messages:
-                await agent.observe(recent_messages)
+            await self._observe_history(agent, recent_messages, history_info.get("summary_hint", ""))
 
             async with asyncio.timeout(ctx.budget.timeout_seconds):
                 final_msg = None

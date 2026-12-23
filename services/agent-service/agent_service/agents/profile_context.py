@@ -33,6 +33,7 @@ from agentscope.event import (
 from agentscope.message import AssistantMsg, HintBlock, Msg
 from agentscope.middleware import MiddlewareBase
 
+from agent_service.agents.conversation_summary import dedupe_long_term
 from agent_service.agents.context_sources import fetch_memory_context, fetch_profile_text
 
 logger = logging.getLogger(__name__)
@@ -73,6 +74,7 @@ class UserProfileMiddleware(MiddlewareBase):
         memory_budget: int | None = None,
         recent_questions: tuple[str, ...] = (),
         task_type_provider: Callable[[], str | None] | None = None,
+        conversation_history_hint: str = "",
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._internal_token = internal_token
@@ -89,6 +91,7 @@ class UserProfileMiddleware(MiddlewareBase):
         self._memory_budget = memory_budget
         self._recent_questions = recent_questions
         self._task_type_provider = task_type_provider
+        self._conversation_history_hint = conversation_history_hint
         self._client: httpx.AsyncClient | None = None
         # user_id -> (expire_at, 画像文本)；记忆段每轮现取，不进缓存
         self._cache: dict[tuple[str, str], tuple[float, str]] = {}
@@ -166,6 +169,7 @@ class UserProfileMiddleware(MiddlewareBase):
                 budget=self._memory_budget,
                 recent_questions=self._recent_questions,
             )
+        memory_text = dedupe_long_term(memory_text, self._conversation_history_hint)
         self._last_memory_text = memory_text
         if rendered and memory_text:
             text = f"{rendered}\n\n{memory_text}"

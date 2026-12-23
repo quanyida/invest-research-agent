@@ -293,10 +293,12 @@ API_REQUIRED = {
 API_FORBIDDEN = {
     'chat_runs', 'session_events', 'run_results',
     'evidence', 'tool_calls', 'llm_calls',
+    'conversation_summary_segments', 'conversation_summary_overviews', 'conversation_summary_jobs',
 }
 AGENT_REQUIRED = {
     'chat_runs', 'session_events', 'run_results',
     'evidence', 'tool_calls', 'llm_calls',
+    'conversation_summary_segments', 'conversation_summary_overviews', 'conversation_summary_jobs',
 }
 AGENT_FORBIDDEN = {
     'tenants', 'users', 'sessions', 'conversations', 'messages', 'feedback',
@@ -405,6 +407,7 @@ def _verify_agent(conn) -> list[str]:
 
     for table in (
         'session_events', 'evidence', 'run_results',
+        'conversation_summary_segments', 'conversation_summary_overviews',
     ):
         if table not in names:
             continue

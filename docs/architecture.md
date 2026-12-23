@@ -30,8 +30,8 @@ Agent API 与 Agent Worker 属于同一个 Agent Service，分进程部署、共
 不 import `agent_service`，不查 `chat_runs` / `session_events`，不触碰 `run_results` / `evidence`。
 
 **Agent → API：只按需取历史。** `agent_service.clients.history_client` 通过 API 的
-`GET /internal/v1/conversations/{id}/history` 导出历史消息，每轮组装上下文时调用，只取最近 `HISTORY_TURNS` 轮；
-Agent 侧不再持久化任何会话状态。
+`GET /internal/v1/conversations/{id}/history` 导出权威原文并核对摘要版本，只注入最近 `HISTORY_TURNS` 轮原文。
+派生摘要存在 Agent DB；需要摘录时使用带会话约束的 `POST /internal/v1/messages/by-ids`，仍不访问 API DB。
 
 **无共享表。** 两个 ORM Base 之间没有外键；Agent 审计表只保留 `tenant_id/user_id/message_id` 冗余列。
 仓库内不存在混合 Base，也不存在 `app/` 共享包。
@@ -126,8 +126,16 @@ SSE 追尾路径：
 
 ## 七、会话上下文与长期记忆
 
-会话上下文是无状态的：每轮从 API 导出最近 `HISTORY_TURNS`（默认 3）轮消息装回 Agent，更早的轮次直接丢弃；
-超出模型窗口时由 AgentScope 自身的 Compaction 处理。Agent DB 与记忆库都不保存会话原文。
+### Run 内压缩与跨 Run 会话摘要
+
+Run 内仍由 AgentScope 2.0.12 按上下文的 70% 阈值压缩。每个 Run 仍创建新 Agent，不加载旧的 AgentState、工具状态或旧配置。
+
+跨 Run 使用独立的会话 L0/L1/L2：
+
+- **L0 原文**：API DB；按 user-message 链接或原 request 配对，不保存原文副本。
+- **L1 分段**：Agent DB；每十个完整轮次独立生成，记录范围、来源 IDs 和版本。
+- **L2 总览**：Agent DB；从所有有效分段重建。新 Run 验证来源版本，仅注入有匹配的总览和少量相关历史，必要时按 ID 回 API 查原文。
+- 见 [REQ-AGENT-007](../requirements/active/REQ-AGENT-007.md)。下方四层为独立的跨会话长期记忆，不是会话 L0/L1/L2。
 
 长期记忆由独立的 `services/memory-service` 承担，按 Anthropic《The components of agent memory》做成四层：
 

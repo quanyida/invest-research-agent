@@ -130,6 +130,12 @@ class RunWorker:
             self._tasks.append(
                 asyncio.create_task(self._loop("research"), name=f"worker-research-{i}")
             )
+        if getattr(self.settings, "conversation_summary_enabled", False) and getattr(self.settings, "llm_api_key", ""):
+            from agent_service.agents.summary_service import summary_loop
+
+            self._tasks.append(asyncio.create_task(
+                summary_loop(self.settings, self._stopping), name="worker-conversation-summary",
+            ))
         logger.info(
             "run worker started: %s (chat=%s research=%s)",
             self.worker_id,
