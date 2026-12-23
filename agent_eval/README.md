@@ -297,3 +297,26 @@ $d = ".eval_data/REQ-EVAL-015/$([guid]::NewGuid())"
 ```
 
 输出 audit.md、audit.jsonl、summary.json。另选新目录并追加 --diagnose 可对原 8 条 unknown 调用 answer_eval 模型，会产生费用。独立版本 diagnostic-015 核对多行引用，保留全部行号和每个标签的一条有效原文，排除仅含题设数值的编造指控。每题单独保存判决和校验错误。模型仍可能把错期或错字段误标为编造，诊断结果不回填原报告。
+
+
+## Conversation History v2: tool-selection regression
+
+Fresh --suite conversation-summary runs use the 100-turn fixture, real L1
+jobs, a disposable PostgreSQL cluster, the internal API route via TestClient,
+and AgentScope's real Toolkit. --mode live --env-file PATH uses only the
+configured LLM fields; --mode mock scripts tool calls and cannot measure
+model tool initiative or answer accuracy. Neither mode in this suite includes
+the separate long-term Memory Service; use Seeded/Trace for that boundary.
+
+Use --out with a new path for every run. collection.json records tool
+trajectories; cases.jsonl reports expected, actual, result, and measured token
+usage. Evidence presence in a tool response is an observable precondition,
+not proof that the model used the evidence. Tool limits and a duplicate-query
+check are separate from answer grading.
+
+Frozen v1 captures remain replayable with --summary-replay PATH using the
+original Gold and scorer. Fresh v2 marks obsolete L2 and mandatory-injection
+Token checks as N/A, rather than passes. Former L2 factual assertions are
+additionally evaluated against L1 without overwriting their old scores. The
+new token observation measures v2 input/output usage; it is not comparable
+to v1's injected versus uninjected context measurements.

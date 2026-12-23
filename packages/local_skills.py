@@ -70,6 +70,8 @@ def connections(settings):
         "memory": {"url": getattr(settings, "memory_service_url", ""),
                    "allow": ["POST /v3/search", "POST /v3/knowledge/search",
                              "POST /v3/knowledge/page", "POST /v3/session/overview"]},
+        # These selectors are resolved locally, never sent over HTTP.
+        "conversation_history": {"allow": ["POST /native/segments", "POST /native/messages"]},
         "api": {"url": getattr(settings, "api_service_url", ""),
                 "allow": ["POST /internal/v1/messages/search", "POST /internal/v1/messages/by-ids"]},
     }
@@ -91,6 +93,13 @@ def local_skills():
                     or doc.get("name") != path.name or not doc.get("version") or not doc.get("description")):
                 raise ValueError("invalid metadata")
             ops = parse_operations(json.loads(config.read_text("utf-8-sig")))
+            builtin = {(op["name"], op["path"]) for op in ops.values()
+                       if op["service"] == "conversation_history"}
+            if builtin and (path.name != "conversation-history" or builtin != {
+                ("search_conversation_history", "/native/segments"),
+                ("search_conversation_messages", "/native/messages"),
+            }):
+                raise ValueError("invalid native history binding")
             if seen.intersection(ops):
                 raise ValueError("duplicate operation")
         except Exception as exc:

@@ -69,8 +69,14 @@ def legacy_report(out, recordings):
 def summary_report(out,collected):
     from .summary_score import score,summarize
     out.mkdir()
-    rows = score(collected)
-    report = summarize(rows,collected)
+    v2=collected.get("protocol")=="conversation-history-v2"
+    if v2:
+        from .history_score import score_v2,summarize_v2
+        rows=score_v2(collected)
+        report=summarize_v2(rows,collected)
+    else:
+        rows=score(collected)
+        report=summarize(rows,collected)
     report.update(eval="conversation_summary",metadata=collected["metadata"],
                   fixture_hashes={p.relative_to(SUMMARY).as_posix():sha256(p.read_bytes()).hexdigest()
                     for p in sorted(SUMMARY.rglob("*.jsonl"))},
@@ -87,9 +93,13 @@ def summary_report(out,collected):
            "", "| 类别 | 通过 | 失败 | 未知 |","|---|---:|---:|---:|"]
     for group,c in report["groups"].items():
         lines.append(f"| {group} | {c.get('pass',0)} | {c.get('fail',0)} | {c.get('unknown',0)} |")
-    lines += ["", "## 最终回答（与检索独立）", str(report["accuracy"]), "", "## 总览每次重建"]
-    for version,counts in report["versions"].items():
-        lines.append(f"- 第 {version} 轮：{dict(counts)}")
+    if v2:
+        lines += ["", "## V2 Agent Tool Selection", str(report["answer_accuracy"]),
+                  "L2 cohorts are retired (N/A, not passes). See per-case tool traces in cases.jsonl."]
+    else:
+        lines += ["", "## Final A/B Answers", str(report["accuracy"]), "", "## Overview Rebuild"]
+        for version,counts in report["versions"].items():
+            lines.append(f"- Turn {version}: {dict(counts)}")
     lines += ["","## 失败与未知项",""]
     for row in rows:
         if row["status"]!="pass":

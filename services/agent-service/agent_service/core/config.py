@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from functools import lru_cache
+from urllib.parse import urlsplit
 
 from packages.env import (
     ROOT,
@@ -15,6 +16,21 @@ from packages.env import (
     load_dotenv,
     sanitize_no_proxy,
 )
+
+DEFAULT_CONTEXT_BUDGET = 131072
+DEFAULT_CONTEXT_COMPRESSION_THRESHOLD = 0.9
+# Verified gateway metadata, not the theoretical capability of other routes.
+_VERIFIED_CONTEXT_CAPS = {
+    ("router.shengsuanyun.com", "deepseek/deepseek-v4.1-flash-1214"): 1_000_000,
+}
+
+
+def compression_threshold() -> float:
+    value = env_float("CONTEXT_COMPRESSION_THRESHOLD", DEFAULT_CONTEXT_COMPRESSION_THRESHOLD)
+    if not 0.25 <= value <= DEFAULT_CONTEXT_COMPRESSION_THRESHOLD:
+        raise ValueError("CONTEXT_COMPRESSION_THRESHOLD must be between 0.25 and 0.9")
+    return value
+
 
 DEFAULT_AGENT_DATABASE_URL = (
     "postgresql+psycopg://invest_agent:ira_dev_9f3c@127.0.0.1:55432/invest_agent"
@@ -82,6 +98,15 @@ class Settings:
     llm_enable_thinking: bool | None = None
     conversation_summary_enabled: bool = True
 
+    context_compression_threshold: float = DEFAULT_CONTEXT_COMPRESSION_THRESHOLD
+    llm_model_context_limit: int = 0
+
+    @property
+    def effective_llm_context_size(self) -> int:
+        known = _VERIFIED_CONTEXT_CAPS.get((urlsplit(self.llm_base_url).hostname, self.llm_model))
+        bounds = [n for n in (known, self.llm_model_context_limit) if n and n > 0]
+        return min(self.llm_context_size, *bounds) if bounds else self.llm_context_size
+
     @property
     def is_dev(self) -> bool:
         return self.app_env.lower() in {"dev", "local", "test"}
@@ -102,7 +127,9 @@ def get_settings() -> Settings:
         llm_temperature=env_float("LLM_TEMPERATURE", 0.2),
         llm_max_tokens=env_int("LLM_MAX_TOKENS", 2048),
         llm_timeout_seconds=env_float("LLM_TIMEOUT_SECONDS", 60.0),
-        llm_context_size=max(4096, env_int("LLM_CONTEXT_SIZE", 1000000)),
+        llm_context_size=max(4096, env_int("LLM_CONTEXT_SIZE", DEFAULT_CONTEXT_BUDGET)),
+        context_compression_threshold=compression_threshold(),
+        llm_model_context_limit=max(0, env_int("LLM_MODEL_CONTEXT_LIMIT", 0)),
         # 三态：不填按厂商默认；填 false 表示显式关闭思考（Qwen3 等混合推理模型）。
         llm_enable_thinking=env_optional_bool("LLM_ENABLE_THINKING"),
         llm_fallback_base_url=os.getenv("LLM_FALLBACK_BASE_URL", "").rstrip("/"),

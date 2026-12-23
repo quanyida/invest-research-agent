@@ -154,6 +154,10 @@ class Audit(ToolMiddlewareBase):
 def functions(ctx):
     services = connections(ctx.settings)
     for name, op in ctx.operations.items():
+        if op["service"] == "conversation_history":
+            from agent_service.agents.history_tools import function
+            yield function(ctx, op)
+            continue
         connection = services.get(op["service"], {})
         try:
             url = urlsplit(connection.get("url") or "")

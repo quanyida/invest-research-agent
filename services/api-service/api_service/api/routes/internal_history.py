@@ -12,8 +12,9 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from api_service.core.config import get_settings
 from api_service.infrastructure.database.session import api_tenant_scope as tenant_scope
@@ -360,4 +361,123 @@ def conversation_stats(conversation_id: uuid.UUID, request: Request) -> dict[str
         "message_count": int(row["message_count"] or 0),
         "first_message_at": row["first_message_at"].isoformat() if row["first_message_at"] else None,
         "last_message_at": row["last_message_at"].isoformat() if row["last_message_at"] else None,
+    }
+
+MAX_CONVERSATION_MESSAGE_RESULTS = 20
+MAX_CONVERSATION_MESSAGE_CHARS = 1200
+
+
+class ConversationMessagesSearchIn(BaseModel):
+    """Read one completed page scoped to the owner of the named conversation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    message_ids: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_IDS)
+    query: str | None = Field(default=None, max_length=300)
+    limit: int = Field(default=10, ge=1, le=MAX_CONVERSATION_MESSAGE_RESULTS, strict=True)
+    exclude_request_id: uuid.UUID | None = None
+    after_message_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def check_selector(self):
+        if self.query is not None:
+            self.query = self.query.strip()
+            if not self.query or chr(0) in self.query:
+                raise ValueError("query must be a nonempty literal keyword")
+        if bool(self.message_ids) == bool(self.query):
+            raise ValueError("provide exactly one of message_ids or query")
+        return self
+
+
+def _search_error(status: int, code: str) -> HTTPException:
+    return HTTPException(status_code=status, detail={"code": code})
+
+
+@router.post("/conversations/{conversation_id}/messages/search")
+def scoped_messages_search(
+    conversation_id: uuid.UUID, payload: ConversationMessagesSearchIn, request: Request,
+) -> dict[str, Any]:
+    """Search original evidence without allowing model-chosen tenant or owner scope."""
+    tenant_id, user_id = _scope(request)
+    params = {
+        "tenant_id": tenant_id,
+        "user_id": user_id,
+        "conversation_id": conversation_id,
+        "limit": payload.limit + 1,
+        "width": MAX_CONVERSATION_MESSAGE_CHARS,
+    }
+    owner = ("tenant_id = :tenant_id and user_id = :user_id")
+    where = (
+        owner + " and conversation_id = :conversation_id"
+        " and role in ('user', 'assistant') and status = 'done'"
+    )
+    offset = "1"
+    if payload.message_ids:
+        where += " and id = any(cast(:message_ids as uuid[]))"
+        params["message_ids"] = list(dict.fromkeys(str(i) for i in payload.message_ids))
+    else:
+        # strpos is literal, so SQL wildcard characters in a user keyword are not operators.
+        where += " and strpos(lower(content), lower(:query)) > 0"
+        offset = "greatest(1, strpos(lower(content), lower(:query)) - :width / 4)"
+        params["query"] = payload.query
+    if payload.exclude_request_id:
+        where += " and request_id <> :exclude_request_id"
+        params["exclude_request_id"] = payload.exclude_request_id
+    try:
+        with tenant_scope(tenant_id, user_id) as db:
+            owned = db.execute(
+                text("select id from conversations where id = :conversation_id and " + owner), params
+            ).mappings().first()
+            if owned is None:
+                # An unknown conversation and someone else's conversation are indistinguishable.
+                raise _search_error(403, "forbidden")
+            if payload.after_message_id:
+                cursor = db.execute(
+                    text("select id, created_at from messages where " + where + " and id = :after_message_id"),
+                    {**params, "after_message_id": payload.after_message_id},
+                ).mappings().first()
+                if cursor is None:
+                    raise _search_error(400, "invalid_argument")
+                where += " and (created_at, id) < (:cursor_at, :cursor_id)"
+                params.update(cursor_at=cursor["created_at"], cursor_id=cursor["id"])
+            rows = db.execute(
+                text(
+                    "select id, role, request_id, meta, created_at,"
+                    " char_length(content) as content_length, " + offset + " as excerpt_start,"
+                    " substring(content from " + offset + " for :width) as content"
+                    " from messages where " + where + " order by created_at desc, id desc limit :limit"
+                ),
+                params,
+            ).mappings().all()
+    except SQLAlchemyError:
+        raise _search_error(503, "service_unavailable") from None
+
+    items = []
+    for row in rows[:payload.limit]:
+        content = row["content"] or ""
+        start = row["excerpt_start"] - 1
+        mid = str(row["id"])
+        items.append({
+            "id": mid,
+            "message_id": mid,
+            "role": row["role"],
+            "content": content,
+            "content_offset": start,
+            "content_truncated": bool(start or len(content) < row["content_length"]),
+            "created_at": row["created_at"].isoformat(),
+            "turn": _turn_of(row["meta"]),
+            "request_id": str(row["request_id"]),
+        })
+    has_more = len(rows) > payload.limit
+    reasons = (["limit"] if has_more else []) + (
+        ["content_limit"] if any(x["content_truncated"] for x in items) else []
+    )
+    return {
+        "status": "not_found" if not items else "truncated" if reasons else "ok",
+        "count": len(items),
+        "items": items,
+        "truncated": bool(reasons),
+        "truncation_reasons": reasons,
+        "has_more": has_more,
+        "next_after_message_id": items[-1]["id"] if has_more else None,
     }

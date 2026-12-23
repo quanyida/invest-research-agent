@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "operations": [
+    {
+      "name": "search_conversation_history",
+      "description": "仅当问题依赖当前会话以前的讨论时，按主题、股票代码/别名或报告期搜索 L1；返回轮次及原始消息 ID。",
+      "service": "conversation_history",
+      "path": "/native/segments",
+      "method": "POST",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "stock_codes": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            }
+          },
+          "period": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "default": 4
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "body": {
+        "query": "$args.query",
+        "stock_codes": "$args.stock_codes",
+        "period": "$args.period",
+        "limit": "$args.limit"
+      },
+      "response": {
+        "status": "$response.status",
+        "items": "$response.items"
+      }
+    },
+    {
+      "name": "search_conversation_messages",
+      "description": "在当前会话按来源消息 UUID 或关键词回读 L0；用于原话、准确数值或归属。须提供 message_ids 或 query。",
+      "service": "conversation_history",
+      "path": "/native/messages",
+      "method": "POST",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "message_ids": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36
+            }
+          },
+          "query": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16,
+            "default": 8
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "body": {
+        "message_ids": "$args.message_ids",
+        "query": "$args.query",
+        "limit": "$args.limit"
+      },
+      "response": {
+        "status": "$response.status",
+        "items": "$response.items"
+      }
+    }
+  ]
+}
