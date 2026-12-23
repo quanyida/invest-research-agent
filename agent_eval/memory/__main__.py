@@ -21,14 +21,16 @@ def write(path,value):
 
 def legacy_report(out, recordings):
     from .review import replay
+    from .cases import load_cases, probes
     manifest = read(LONG_TERM/"manifest.json")
     for name,row in manifest.items():
-        path = LONG_TERM/row["path"]
+        path = LONG_TERM/name
         if sha256(path.read_bytes().replace(b"\r\n",b"\n")).hexdigest() != row["sha256"]:
             raise ValueError("frozen long-term dataset changed: "+name)
-    main = [json.loads(x) for x in (LONG_TERM/manifest["memory_eval_cases_v1.jsonl"]["path"])
-            .read_text("utf-8").splitlines() if x.strip()]
-    assert len(main)==45 and sum(len(c["probes"]) for c in main)==49
+    main = load_cases(LONG_TERM/"main/cases.jsonl")
+    probe_count = sum(len(probes(c)) for c in main)
+    if (len(main), probe_count) != (45, 49):
+        raise ValueError("unexpected coverage in Main")
     # The nine historical specialties never had a unified executable suite in
     # main. Keep their definitions and archived evidence, not invented results.
     archive = ROOT/"记忆服务测试结果/fixes-retest-2026-12-14-01"
@@ -42,9 +44,10 @@ def legacy_report(out, recordings):
     # Do not include raw historical user/tenant details in this new report.
     specialties = {k:{"source":"historical_only","archived_verdict":v.get("verdict",v.get("status")),
                      "rerun":False} for k,v in sorted(specialty.items())}
-    result = {"eval":"long_term_memory","main":{"cases":len(main),"probes":49,
-              "frozen_sha256":manifest["memory_eval_cases_v1.jsonl"]["sha256"]},
-              "trace":{"legacy":manifest["trace.jsonl"]["rows"],"memory":manifest["memory_trace.jsonl"]["rows"]},
+    result = {"eval":"long_term_memory","main":{"cases":len(main),"probes":probe_count,
+              "frozen_sha256":manifest["main/cases.jsonl"]["sha256"]},
+              "trace":{"cases":manifest["trace/cases.jsonl"]["rows"]},
+              "smoke":{"natural":manifest["special/memory.jsonl"]["rows"],"seeded":manifest["special/seeded.jsonl"]["rows"]},
               "special":specialties,
               "archived_sources":[archive.relative_to(ROOT).as_posix(),current.relative_to(ROOT).as_posix()],
               "source":"frozen_v3_replay" if recordings else "inventory_and_archived_specialty"}

@@ -4,6 +4,7 @@ import json
 import pytest
 
 from ..paths import LONG_TERM
+from ..cases import probes
 from ..summary_collect import load
 from ..summary_score import fact, metrics, raw_hit
 from ...__main__ import read, resource_path
@@ -27,10 +28,10 @@ def test_fixed_fixtures_preserve_boundary_questions_and_separate_gold():
 def test_legacy_45_cases_and_49_probes_no_change(path):
     old=Path(path)
     result=read(old)
-    assert len(result)==45 and sum(len(x["probes"]) for x in result)==49
+    assert len(result)==45 and sum(len(probes(x)) for x in result)==49
     manifest=json.loads((LONG_TERM/"manifest.json").read_text("utf-8"))
     by=resource_path(old).read_bytes().replace(b"\r\n",b"\n")
-    assert sha256(by).hexdigest()==manifest[old.name]["sha256"]
+    assert sha256(by).hexdigest()==manifest["main/cases.jsonl"]["sha256"]
 
 
 def test_retrieval_collection_is_not_answer_scoring():

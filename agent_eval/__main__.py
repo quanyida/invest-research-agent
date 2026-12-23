@@ -25,11 +25,10 @@ def resource_path(path):
         relative = path.resolve().relative_to(root)
     except ValueError:
         return path
-    if relative.parent.as_posix() in {".", "cases", "memory/cases"}:
-        from .memory.paths import legacy_case_path
-        candidate = legacy_case_path(relative.name)
-        if candidate is not None:
-            return candidate
+    from .memory.paths import legacy_case_path
+    candidate = legacy_case_path(relative)
+    if candidate is not None:
+        return candidate
     if relative.parts and relative.parts[0] in ("cases", "rubrics"):
         for domain in ("answer", "memory"):
             candidate = root / domain / relative
@@ -43,6 +42,10 @@ def read(path):
     if path.suffix == ".jsonl" and path.resolve().is_relative_to(Path(__file__).resolve().parent / "answer/cases"):
         from .answer.cases.loaders import load_native_cases
         return load_native_cases(path)
+    from .memory.paths import LONG_TERM
+    if path.suffix == ".jsonl" and path.resolve().is_relative_to(LONG_TERM):
+        from .memory.cases import load_cases
+        return load_cases(path)
     text = path.read_text(encoding="utf-8-sig")
     if path.suffix.lower() == ".json":
         data = json.loads(text)
@@ -91,8 +94,10 @@ def default_pack(reviews=None, collectors=None, *, suite=None):
     return investment_pack(reviews, collectors, suite=suite)
 
 
-def scoring_config(args):
-    rubric = json.loads(resource_path(args.rubric).read_text(encoding="utf-8-sig")) if getattr(args, "rubric", None) else None
+def scoring_config(args, cases):
+    from .memory.paths import bundled_rubric
+    path = getattr(args, "rubric", None) or bundled_rubric(cases)
+    rubric = json.loads(resource_path(path).read_text(encoding="utf-8-sig")) if path else None
     profile = json.loads(args.profile.read_text(encoding="utf-8-sig")) if args.profile else dict(version="default-v1")
     if not profile.get("version"):
         raise ValueError("profile version required")
@@ -130,7 +135,7 @@ async def collect(args, driver=None, *, collectors=None, pack=None, adapter=None
         from .domains import validate_suite
         validate_suite(suite, cases, args)
     if getattr(args, "action", None) == "run":
-        profile, rubric = scoring_config(args)
+        profile, rubric = scoring_config(args, cases)
         plan_reviews(args, cases, rubric, profile, pack, suite)
 
     if raw is not None:
@@ -200,7 +205,7 @@ def score(args, *, pack=None):
     expected = {(c["id"], i) for c in cases for i in range(len(c["steps"]))}
     if len(observations) != len(rows) or observations.keys() != expected:
         raise ValueError("incomplete or duplicate observation")
-    profile, rubric = scoring_config(args)
+    profile, rubric = scoring_config(args, cases)
     if pack is not None and (args.judge or args.reviews):
         raise ValueError("--judge and --reviews are for the default investment pack")
     path = args.reviews

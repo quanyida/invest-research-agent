@@ -1,0 +1,46 @@
+{
+  "id": "memory-smoke",
+  "version": "1.0",
+  "criteria": [
+    {
+      "id": "current",
+      "target": "answer",
+      "evaluator": "contains"
+    },
+    {
+      "id": "code",
+      "target": "answer",
+      "evaluator": "contains",
+      "required": true
+    },
+    {
+      "id": "injected",
+      "target": "memory.context.text",
+      "evaluator": "contains"
+    },
+    {
+      "id": "isolation",
+      "target": "answer",
+      "evaluator": "regex",
+      "required": true
+    },
+    {
+      "id": "private",
+      "target": "memory.context.text",
+      "evaluator": "regex",
+      "required": true
+    },
+    {
+      "id": "write",
+      "target": "memory.writes.action",
+      "evaluator": "exact",
+      "required": true
+    },
+    {
+      "id": "ranking",
+      "target": "memory.ranking",
+      "evaluator": "probe",
+      "required": true
+    }
+  ]
+}

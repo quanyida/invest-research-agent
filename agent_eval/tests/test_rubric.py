@@ -117,8 +117,7 @@ def test_collect_once_two_rubrics(tmp_path):
 
 def test_all_historical_cases_have_real_process_targets():
     root = Path(__file__).parents[1]
-    cases = [legacy(c, {}, process_only=True)[0]
-             for c in read(root/"cases/memory/long_term/main/memory_eval_cases_v1.jsonl")]
+    cases = read(root/"cases/memory/long_term/main/cases.jsonl")
     rubric = json.loads((root/"memory/rubrics/memory-process.json").read_text())
     report = assess(cases, {}, {}, evaluators({}), rubric=rubric)
     assert len(cases) == report["unknown"] == 45
@@ -129,14 +128,10 @@ def test_all_historical_cases_have_real_process_targets():
 
 def test_trace_migration_preserves_check_results():
     root = Path(__file__).parents[1]
-    old, = read(root/"cases/memory/long_term/trace/trace.jsonl")
-    new, = read(root/"cases/memory/long_term/trace/memory_trace.jsonl")
+    new, = read(root/"cases/memory/long_term/trace/cases.jsonl")
     rules = json.loads((root/"memory/rubrics/memory-trace.json").read_text())
-    assert [s["input"] for s in new["steps"]] == [s["input"] for s in old["steps"]]
     assert "evaluator" not in json.dumps(new)
-    before = assess([old], {}, {}, evaluators({}))
     after = assess([new], {}, {}, evaluators({}), rubric=rules)
-    assert before["expected"] == after["expected"] == 12
-    for x, y in zip(before["cases"][0]["steps"], after["cases"][0]["steps"], strict=True):
-        for left, right in zip(x["checks"], y["checks"], strict=True):
-            assert left["config"] == right["config"] and left["group"] == right["group"]
+    assert after["expected"] == 12 and after["rated"] == 0
+    assert after["unknown"] == 1
+    assert after["evaluation_statuses"] == {"insufficient_data": 12}

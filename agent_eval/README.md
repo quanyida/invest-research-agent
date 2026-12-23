@@ -63,13 +63,13 @@ foreach ($arm in "agent","baseline") {
 ```powershell
 $p = '.venv/Scripts/python.exe'
 $d = ".eval_data/demo-$([guid]::NewGuid())"
-& $p -m agent_eval run --eval memory --cases agent_eval/cases/memory/long_term/main/seeded.jsonl --live --out $d
+& $p -m agent_eval run --eval memory --cases agent_eval/cases/memory/long_term/special/seeded.jsonl --live --out $d
 & $p -m agent_eval score --run $d --profile agent_eval/alternative.json --out $d/alt
 & $p -m agent_eval compare $d/memory_eval/report.json $d/alt/memory_eval/report.json
 & $p -m agent_eval report $d/alt/memory_eval/report.json
 ```
 
-换成 memory.jsonl 可检查自然对话中的偏好更新。seeded 通过本地 /v3/memories 显式准备数据，/v3/search 为独立探针。注入正文仅由本机 agent_eval.memory.trace worker 在评测请求范围内采集，聊天 SSE memory_context 只返回字符数。未启用本机采集时正文检查不可评估。actor 分隔账号，session 分隔会话。跨账号测试同时更换了租户，不覆盖同租户权限矩阵。
+换成同目录的 memory.jsonl 可检查自然对话中的偏好更新。seeded 通过本地 /v3/memories 显式准备数据，/v3/search 为独立探针。注入正文仅由本机 agent_eval.memory.trace worker 在评测请求范围内采集，聊天 SSE memory_context 只返回字符数。未启用本机采集时正文检查不可评估。actor 分隔账号，session 分隔会话。跨账号测试同时更换了租户，不覆盖同租户权限矩阵。
 
 ```powershell
 $a = ".eval_data/bench-$([guid]::NewGuid())"
@@ -80,7 +80,27 @@ $a = ".eval_data/bench-$([guid]::NewGuid())"
 
 冻结文件路径仅为本地示例。可将 --frozen 和路径换为 --live 采集新回答。--judge 显式调用现有 answer_eval 模型配置，换模型后用新输出目录。--reviews 按输入摘要复用判决。缺判决时六维检查不可评估。数值、单位及拒答筛查与六维裁判各占一半，均必过，筛查仅表示文字命中，不能证明语义正确。六维内部沿用原权重，可通过 quality.dimensions 整体替换六个权重。
 
-导入旧记忆数据用 `run --format legacy --cases agent_eval/cases/memory/long_term/main/memory_eval_cases_v1.jsonl --frozen <旧明细.jsonl> --out <新目录>`。旧探针可能截断，只按可见证据判定。pending 列出待补回答探针，旧数据中的模拟助手文本不算真实回答。
+导入旧记忆数据用 `run --format legacy --cases agent_eval/cases/memory/long_term/main/cases.jsonl --frozen <旧明细.jsonl> --out <新目录>`。旧探针可能截断，只按可见证据判定。pending 列出待补回答探针，旧数据中的模拟助手文本不算真实回答。
+
+## 长期 Memory Eval 用例格式
+
+长期 Memory 的 Main、可执行专项 smoke、Trace 都使用 core 的 TestCase/Step。
+JSONL 一行一例，外层为 id、version、domain、mode、metadata、rubric_ref、steps，
+步骤只提交 input 给采集器，期望放在 expectations.answer / expectations.process。
+评分规则留在 memory/rubrics，不写进用例。内置 Memory 用例按 rubric_ref
+自动选标准；需要实验重评时显式传 --rubric。
+
+| 数据集 | 文件（相对于 agent_eval/cases/memory/long_term） | 运行方式 |
+|---|---|---|
+| Main | main/cases.jsonl，main/memory_calibration.json | V3 批量采集；review 用同一冻结观测分别评原版和校准版 |
+| Special | special/seeded.jsonl，special/memory.jsonl，special/scenarios.md | Seeded 检查显式写入，Memory 检查自然对话。T01–T09 只有历史规范和证据，不计作可执行用例 |
+| Trace | trace/cases.jsonl | 打开 Memory/Worker trace 采集钩子，通过通用 CLI 运行或重放 |
+
+Main 的历史对话原文、时间和角色保存在 metadata.transcript。写入和检索探针留在
+process.write / process.search。旧版丢弃原因和 scoring 标签仍可回放核查，不额外增加原来没有的评分项。
+历史 JSONL 观测只通过 --format memory-process / legacy 导入；不要新建旧式用例。
+历史 case 路径可用于定位新文件，不能拿新用例覆盖已有冻结运行目录。
+汇总报告不把三类结果混成一个通过率；会话摘要评测和 Answer Eval 不变。
 
 ## REQ-EVAL-012 · 独立评分标准
 
@@ -108,12 +128,12 @@ $a = ".eval_data/bench-$([guid]::NewGuid())"
 
 ```powershell
 $p = ".venv/Scripts/python.exe"
-& $p -m agent_eval collect --cases agent_eval/cases/memory/long_term/trace/memory_trace.jsonl --live --out .eval_data/trace-v2
+& $p -m agent_eval collect --cases agent_eval/cases/memory/long_term/trace/cases.jsonl --live --out .eval_data/trace-v2
 & $p -m agent_eval score --run .eval_data/trace-v2 --rubric agent_eval/memory/rubrics/memory-trace.json --out .eval_data/trace-score
-& $p -m agent_eval run --format memory-process --cases agent_eval/cases/memory/long_term/main/memory_eval_cases_v1.jsonl --frozen $historicalRows --rubric agent_eval/memory/rubrics/memory-process.json --out .eval_data/process-01
+& $p -m agent_eval run --format memory-process --cases agent_eval/cases/memory/long_term/main/cases.jsonl --frozen $historicalRows --rubric agent_eval/memory/rubrics/memory-process.json --out .eval_data/process-01
 ```
 
-第一条命令依赖下文的本地跟踪进程。第三条命令中的 $historicalRows 指向已有的旧记忆采集 JSONL。memory-process 只评估真实过程，回答仍待补时可沿用 legacy。两种口径的覆盖率和通过率不可直接比较。
+第一条命令依赖下文的本地跟踪进程。第三条命令中的 $historicalRows 指向已有的旧记忆采集 JSONL，搭配当前标准格式的 Main 用例使用。memory-process 只评估真实过程，回答仍待补时可沿用 legacy。两种口径的覆盖率和通过率不可直接比较。
 
 collect 不读取评分标准。score 和 run 使用 --rubric，Python 入口为 `assess(cases, observations, profile, plugins, rubric=rule)`。报告保存完整 Rubric 和每项最终配置。更换标准后对同一 run 重新 score，输出到新目录，用 compare 对比两份 report.json。
 
@@ -140,7 +160,7 @@ collect 不读取评分标准。score 和 run 使用 --rubric，Python 入口为
 ```powershell
 .venv/Scripts/python.exe -m agent_eval.memory.trace memory
 .venv/Scripts/python.exe -m agent_eval.memory.trace worker
-.venv/Scripts/python.exe -m agent_eval run --cases agent_eval/cases/memory/long_term/trace/trace.jsonl --live --out .eval_data/trace-01
+.venv/Scripts/python.exe -m agent_eval run --cases agent_eval/cases/memory/long_term/trace/cases.jsonl --live --out .eval_data/trace-01
 .venv/Scripts/python.exe -m agent_eval score --run .eval_data/trace-01 --out .eval_data/replay-01
 ```
 
