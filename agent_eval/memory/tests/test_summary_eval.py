@@ -1,23 +1,68 @@
 from hashlib import sha256
 import json
+import shutil
+from collections import Counter
 
 import pytest
 
-from ..paths import LONG_TERM
+from ..paths import LONG_TERM, SUMMARY
 from ..cases import probes
-from ..summary_collect import load
+from ..summary_cases import GROUPS, legacy_turn, load_suite
+from ..summary_score import answer_checks
 from ..summary_score import fact, metrics, raw_hit
 from ...__main__ import read, resource_path
 from pathlib import Path
 
 
-def test_fixed_fixtures_preserve_boundary_questions_and_separate_gold():
-    assert len(load("dialogue.json"))==100
-    questions=load("questions.json")
-    assert len(questions)==26
-    assert all(set(row)=={"id","category","question"} for row in questions)
-    assert set(load("retrieval/gold.json"))=={q["id"] for q in questions}
-    assert len(load("segment_quality/gold.json"))==10
+def semantic_hash(value):
+    return sha256(json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
+
+
+def test_migrated_fixtures_keep_every_turn_question_and_gold():
+    suite = load_suite()
+    # Hashes of original semantic objects, not of whitespace or JSON/JSONL bytes.
+    assert semantic_hash([legacy_turn(t) for t in suite.dialogue]) == (
+        "0948d7fc21d27800ff133b71f7effc45ca5c31bf0b54026bdb263e67f878adfa")
+    steps = [q["steps"][0] for q in suite.questions.values()]
+    assert semantic_hash([s["input"] for s in steps]) == (
+        "1dd8d8b2689341371781b40444a5032982ae1aa9b2b2ef134586057c3bff46a0")
+    assert semantic_hash({s["input"]["id"]:s["expectations"]["answer"]["summary_answer"] for s in steps}) == (
+        "1c096e7ff2c194b144e894b1a217050e1e8d4ec03a2465f82231df81ce4f831c")
+    checks = list(suite.ordered_checks())
+    assert [len(suite.cohorts[g]) for g in GROUPS] == [38,8,36,26,18,36]
+    assert len(checks) == len({c["id"] for c in checks}) == 162
+    assert semantic_hash({c["id"]:c["steps"][0]["expectations"]["process"]["summary"] for c in checks}) == (
+        "cc236d662104458787ea26adec127bc64f16913712169f150a369e3cdd5e94ce")
+
+
+@pytest.mark.parametrize(("file","transform","failure"), [
+    ("dialogue.jsonl",lambda c:c.pop("run_id"),r"dialogue.jsonl:1: invalid dialogue"),
+    ("cases.jsonl",lambda c:c.update(version="unknown"),r"cases.jsonl:1: unsupported case version"),
+    ("retrieval/cases.jsonl",lambda c:c["steps"][0]["input"].update(question_case_id="question-Q99"),
+     "missing or duplicate question link"),
+    ("raw_recall/cases.jsonl",lambda c:c["steps"][0]["expectations"]["process"]["summary"].update(message_ids=["bad"]),
+     "unknown source ID"),
+])
+def test_fixture_validation_fails_with_location(tmp_path,file,transform,failure):
+    root = tmp_path/"fixture"
+    shutil.copytree(SUMMARY,root)
+    p = root/file
+    lines = p.read_text("utf8").splitlines()
+    row = json.loads(lines[0])
+    transform(row)
+    lines[0] = json.dumps(row,ensure_ascii=False)
+    p.write_text("\n".join(lines),"utf8")
+    with pytest.raises(ValueError,match=failure):
+        load_suite(root)
+
+
+def test_question_rubric_preserves_missing_answers_and_explicit_failures():
+    suite = load_suite()
+    questions = {q["steps"][0]["input"]["id"]:{"on":{"answer":None},"off":{"answer":""}}
+                 for q in suite.questions.values()}
+    answers = answer_checks(suite,{"questions":questions})
+    assert Counter(answers["on"].values()) == {None:26}
+    assert answers["off"]["question-Q01"] is False
 
 
 @pytest.mark.parametrize("path",[

@@ -1,0 +1,13 @@
+{
+  "id": "summary-process",
+  "version": "1.0",
+  "criteria": [
+    {
+      "id": "summary",
+      "target": "memory",
+      "evaluator": "summary",
+      "threshold": 100,
+      "required": true
+    }
+  ]
+}

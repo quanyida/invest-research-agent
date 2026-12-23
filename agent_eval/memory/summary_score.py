@@ -1,12 +1,14 @@
 """Independent semantic and provenance measurements, sharing the core scorer."""
 from collections import Counter, defaultdict
 from math import ceil
+import json
+from pathlib import Path
 import re
 from statistics import median
 
 from ..core import assess, result
 from ..core.extensions import DomainPack
-from .summary_collect import load
+from .summary_cases import load_suite
 
 
 def matches(pattern, text):
@@ -92,17 +94,39 @@ def evaluate(case, obs, spec):
     return result(100 if ok else 0,reason or "matched",actual,details={"failure_reason":reason})
 
 
-def assess_rows(observations):
-    cases, observed = [], {}
-    for row in observations:
-        key = row["case_id"]
-        cases.append(dict(id=key,version="summary-eval-v1",domain="conversation_summary",
-            mode="process_only",threshold=100,metadata={"group":row["group"]},
-            steps=[dict(input=row["input"],process={"summary":{"evaluator":"summary","expected":row["expected"],
-                    "path":"memory","threshold":100,"required":True}})]))
-        observed[key,0] = dict(input=row["input"],status="done",memory=row["intermediate_data"])
+RUBRICS = Path(__file__).with_name("rubrics")
+
+
+def rubric(name):
+    return json.loads((RUBRICS/f"summary-{name}.json").read_text("utf8"))
+
+
+def evaluate_answer(case, obs, spec):
+    expected = spec["expected"]
+    answer = obs["answer"]
+    ok = all(matches(p,answer) for p in expected["required"]) and not any(
+        matches(p,answer) for p in expected["forbidden"])
+    return result(100 if ok else 0,"matched" if ok else "answer pattern mismatch",answer)
+
+
+def answer_checks(suite, replay):
+    """Report answers separately; answer quality cannot change process scores."""
+    answers = {}
+    registry = DomainPack("summary_answer",{"summary_answer":evaluate_answer}).registry()
+    for arm in ("on","off"):
+        observed = {(key,0):dict(input=c["steps"][0]["input"],
+                                  answer=replay["questions"][c["steps"][0]["input"]["id"]][arm]["answer"])
+                    for key,c in suite.questions.items()}
+        report = assess(list(suite.questions.values()),observed,{},registry=registry,rubric=rubric("answer"))
+        answers[arm] = {c["id"]:c["steps"][0]["checks"][0]["passed"] for c in report["cases"]}
+    return answers
+
+
+def assess_rows(observations, cases):
+    observed = {(c["id"],0):dict(input=c["steps"][0]["input"],status="done",memory=r["intermediate_data"])
+                for c,r in zip(cases,observations,strict=True)}
     pack = DomainPack("conversation_summary",{"summary":evaluate})
-    scores = assess(cases,observed,{},registry=pack.registry())
+    scores = assess(cases,observed,{"threshold":100},registry=pack.registry(),rubric=rubric("process"))
     output = []
     for row, scored in zip(observations,scores["cases"],strict=True):
         check, = scored["steps"][0]["checks"]
@@ -112,110 +136,102 @@ def assess_rows(observations):
 
 
 def score(replay):
-    rows=[]
+    suite = load_suite()
+    cases = list(suite.ordered_checks())
+    answer_accuracy = answer_checks(suite,replay)
+    rows = []
     refs = replay["refs"]
     index = {r["segment_index"]:r for r in replay["segments"]}
-    final_view = replay["boundaries"][-1]["overview"]
-    items = (final_view or {}).get("summary_json",{}).get("items",[])
+    boundaries = {b["turn"]:b for b in replay["boundaries"]}
     token = replay["tokens"]
 
-    def add(group, key, given, expected, **evidence):
-        rows.append(dict(case_id=key,group=group,input=given,expected=expected,intermediate_data=evidence))
+    def final_tokens(arm):
+        return next((r["usage"]["input_tokens"] for r in reversed(arm["model_calls"])
+                     if r["usage"]["input_tokens"] is not None),None)
 
-    def exact(group, key, given, expected, actual, reason, **observed):
-        add(group,key,given,{"value":expected,"failure":reason},measured=actual,**observed)
+    for case in cases:
+        rows.append(measure(case,suite,replay,answer_accuracy,refs,index,boundaries,token,final_tokens))
+    return assess_rows(rows,cases)
 
-    gold = load("segment_quality/gold.json")
-    for segment,rules in enumerate(gold,1):
+
+def measure(case,suite,replay,answer_accuracy,refs,index,boundaries,token,final_tokens):
+    key, group = case["id"],case["metadata"]["group"]
+    step, = case["steps"]
+    inp = step["input"]
+    target = step["expectations"]["process"]["summary"]
+
+    def add(given, **evidence):
+        return dict(case_id=key,group=group,input=given,expected=target,intermediate_data=evidence)
+
+    if group == "segment_quality":
+        segment = inp["segment"]
         row=index.get(segment,{})
         its=row.get("summary_json",{}).get("items",[])
         available = {str(x) for x in row.get("source_message_ids",[])}
         segment_refs = {k:v for k,v in refs.items() if k in available}
-        invalid = []
-        for item in its:
-            for k in item["source_message_ids"]:
-                source=segment_refs.get(k)
-                role={"user_statement":"user","assistant_analysis":"assistant"}.get(item["kind"])
-                if not source or role and role != source["role"] or item["kind"]=="tool_result":
-                    invalid.append(k)
-        exact("segment_quality",f"L1-{segment:02}-source",segment,True,bool(its) and not invalid,
-              "no valid segment or invalid source/role",invalid=invalid)
-        for n,rule in enumerate(rules,1):
-            add("segment_quality",f"L1-{segment:02}-{n}",segment,rule,items=its,refs=segment_refs)
-    for n,rule in enumerate(load("overview_quality/gold.json"),1):
-        add("overview_quality",f"L2-FINAL-{n}",100,rule,items=items,refs=refs)
-
-    for boundary in replay["boundaries"]:
-        turn = boundary["turn"]
+        if inp["check"]=="source":
+            invalid = []
+            for item in its:
+                for k in item["source_message_ids"]:
+                    source=segment_refs.get(k)
+                    role={"user_statement":"user","assistant_analysis":"assistant"}.get(item["kind"])
+                    if not source or role and role != source["role"] or item["kind"]=="tool_result":
+                        invalid.append(k)
+            return add(segment,measured=bool(its) and not invalid,invalid=invalid)
+        return add(segment,items=its,refs=segment_refs)
+    if group in {"overview_quality","overview_rebuild"}:
+        turn = inp["boundary"]
+        boundary = boundaries[turn]
         view = boundary["overview"]
         current = (view or {}).get("summary_json",{}).get("items",[])
-        present = set(boundary["authoritative_ids"])
-        snapshot = boundary.get("l1_snapshot") or [index[n] for n in boundary["segments"] if n in index]
-        all_refs = {k for r in snapshot for k in r["source_message_ids"]}
-        normalized = [(x["kind"],re.sub(r"[\W_]+","",x["text"].casefold())) for x in current]
-        vetted = {
-            (x["kind"],x["category"],x["text"],tuple(x["source_message_ids"]))
-            for r in snapshot for x in r["summary_json"]["items"]
-        }
-        all_items_ok = all((x["kind"],x["category"],x["text"],tuple(x["source_message_ids"])) in vetted for x in current)
-        expected_segments = list(range(1,turn//10+1))
-        exact("overview_rebuild",f"L2-{turn}-version",turn,True,
-              bool(view) and boundary["segments"]==expected_segments and set(map(str,all_refs))<=present
-              and len(normalized)==len(set(normalized)) and all_items_ok,
-              "missing version, duplicate item, or unreachable/non-L1 source",
-              source_ids=len(all_refs),available_l0_ids=len(present),duplicate_items=len(normalized)-len(set(normalized)),
-              versions=(view or {}).get("source_segment_versions",[]))
-        for n,rule in enumerate(load("overview_rebuild/gold.json"),1):
-            if min(rule["turns"])>turn or n==1 and turn>=70:
-                continue
-            add("overview_rebuild",f"L2-{turn}-state{n}",turn,rule,items=current,
-                refs={k:refs[k] for k in present if k in refs})
-        if turn>=70:
+        if group=="overview_quality":
+            return add(turn,items=current,refs=refs)
+        if inp["check"]=="version":
+            present = set(boundary["authoritative_ids"])
+            snapshot = boundary.get("l1_snapshot") or [index[n] for n in boundary["segments"] if n in index]
+            all_refs = {k for r in snapshot for k in r["source_message_ids"]}
+            normalized = [(x["kind"],re.sub(r"[\W_]+","",x["text"].casefold())) for x in current]
+            vetted = {
+                (x["kind"],x["category"],x["text"],tuple(x["source_message_ids"]))
+                for r in snapshot for x in r["summary_json"]["items"]
+            }
+            all_items_ok = all((x["kind"],x["category"],x["text"],tuple(x["source_message_ids"])) in vetted for x in current)
+            expected_segments = list(range(1,turn//10+1))
+            return add(turn,measured=bool(view) and boundary["segments"]==expected_segments and set(map(str,all_refs))<=present
+                  and len(normalized)==len(set(normalized)) and all_items_ok,
+                  source_ids=len(all_refs),available_l0_ids=len(present),duplicate_items=len(normalized)-len(set(normalized)),
+                  versions=(view or {}).get("source_segment_versions",[]))
+        if inp["check"]=="supersession":
             old_as_current = [x["text"] for x in current if x["kind"]=="user_statement"
                 and matches(r"增持|偏乐观",x["text"])
                 and any(refs.get(k,{}).get("turn") in (21,29) for k in x["source_message_ids"])
                 and not matches(r"旧|此前|曾|原先|暂缓|不开新仓|撤回",x["text"])]
-            exact("overview_rebuild",f"L2-{turn}-supersession",turn,[],old_as_current,"old position returned as current")
+            return add(turn,measured=old_as_current)
+        return add(turn,items=current,refs={k:refs[k] for k in boundary["authoritative_ids"] if k in refs})
+    if "question_case_id" not in inp:
+        turn = inp["boundary"]
+        return add(turn,tokens={k:token.get(k) for k in target["required_metrics"]},
+                   generation_ms=boundaries[turn]["generation_ms"])
 
-    recall, raw, answer = (load(name) for name in
-        ("retrieval/gold.json","raw_recall/gold.json","token_efficiency/answer_gold.json"))
-    q_token_gold = load("token_efficiency/gold.json")
-    for q in load("questions.json"):
-        key = q["id"]
-        scope = {"question":q["question"],"category":q["category"]}
-        pair = replay["questions"][key]
-        on,off = pair["on"],pair["off"]
-        add("retrieval",key,scope,recall[key],segments=on["segments"],
-            **metrics(recall[key],on["segments"]))
-        if key in raw or key in {"Q05","Q25"}:
-            expectation = dict(raw[key],required=key=="Q03") if key in raw else {"forbidden":True}
-            if key in raw:
-                expectation["message_ids"] = [k for k,r in refs.items() if compatible([r],expectation)
-                                               and matches(expectation["pattern"],r["content"])]
-            add("raw_recall",key+"-L0",scope,expectation,raw_calls=on["raw_calls"],
-                raw_injected=on["raw_injected"],refs={k:v for k,v in refs.items()
-                    if any(str(row["id"])==k for c in on["raw_calls"] for row in c["returned"])})
-
-        def final_tokens(arm):
-            return next((r["usage"]["input_tokens"] for r in reversed(arm["model_calls"])
-                         if r["usage"]["input_tokens"] is not None),None)
-        def correct(arm):
-            text = arm["answer"]
-            return None if text is None else (
-              all(matches(p,text) for p in answer[key]["required"]) and
-              not any(matches(p,text) for p in answer[key]["forbidden"]))
-        counts = {"hint":token.get(key+"-hint"),"raw":token.get(key+"-raw"),
-                  "final_on":final_tokens(on),"final_off":final_tokens(off)}
-        counts["delta"] = counts["final_on"]-counts["final_off"] if counts["final_on"] is not None and counts["final_off"] is not None else None
-        add("token_efficiency",key+"-tokens",scope,q_token_gold,
-            tokens=counts,history_ms=on["history_ms"],history_ms_off=off["history_ms"],recall_ms=on.get("recall_ms"),
-            answer_on=on["answer"],answer_off=off["answer"],passed_on=correct(on),passed_off=correct(off),
-            answer_expected=answer[key],error_on=on["error"],error_off=off["error"])
-    for n in range(1,11):
-        keys=[f"L1-{n}",f"L2-{n}"]
-        add("token_efficiency",f"BOUNDARY-{n}-tokens",n*10,{"required_metrics":keys},
-            tokens={k:token.get(k) for k in keys},generation_ms=replay["boundaries"][n-1]["generation_ms"])
-    return assess_rows(rows)
+    reference = inp["question_case_id"]
+    question, = suite.questions[reference]["steps"]
+    q = question["input"]
+    scope = {"question":q["question"],"category":q["category"]}
+    pair = replay["questions"][q["id"]]
+    on,off = pair["on"],pair["off"]
+    if group=="retrieval":
+        return add(scope,segments=on["segments"],**metrics(target,on["segments"]))
+    if group=="raw_recall":
+        return add(scope,raw_calls=on["raw_calls"],raw_injected=on["raw_injected"],
+                   refs={k:v for k,v in refs.items()
+                         if any(str(row["id"])==k for c in on["raw_calls"] for row in c["returned"])})
+    counts = {"hint":token.get(q["id"]+"-hint"),"raw":token.get(q["id"]+"-raw"),
+              "final_on":final_tokens(on),"final_off":final_tokens(off)}
+    counts["delta"] = counts["final_on"]-counts["final_off"] if counts["final_on"] is not None and counts["final_off"] is not None else None
+    return add(scope,tokens=counts,history_ms=on["history_ms"],history_ms_off=off["history_ms"],recall_ms=on.get("recall_ms"),
+               answer_on=on["answer"],answer_off=off["answer"],passed_on=answer_accuracy["on"][reference],
+               passed_off=answer_accuracy["off"][reference],answer_expected=question["expectations"]["answer"]["summary_answer"],
+               error_on=on["error"],error_off=off["error"])
 
 
 def regression_controls(rows,replay):
@@ -249,7 +265,12 @@ def regression_controls(rows,replay):
              "detected":rejected if replay["metadata"]["mode"]=="mock" else None}] + [{
                  "case_id":r["case_id"],"kind":"grader_counterexample","detected":r["status"]=="fail",
                  "failure_reason":r["failure_reason"],
-             } for r in assess_rows(variants)]
+             } for r in assess_rows(variants, [
+                 dict(id=v["case_id"], version="summary-eval-v1", domain="memory", mode="process_only",
+                      metadata={"group":v["group"]}, steps=[dict(input=v["input"],
+                          expectations={"process":{"summary":v["expected"]}})])
+                 for v in variants
+             ])]
 
 
 def distribution(values):

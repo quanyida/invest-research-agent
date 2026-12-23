@@ -1,0 +1,13 @@
+{
+  "id": "summary-answer",
+  "version": "1.0",
+  "criteria": [
+    {
+      "id": "summary_answer",
+      "target": "answer",
+      "evaluator": "summary_answer",
+      "threshold": 100,
+      "required": true
+    }
+  ]
+}

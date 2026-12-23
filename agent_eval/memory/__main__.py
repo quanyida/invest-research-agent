@@ -73,7 +73,7 @@ def summary_report(out,collected):
     report = summarize(rows,collected)
     report.update(eval="conversation_summary",metadata=collected["metadata"],
                   fixture_hashes={p.relative_to(SUMMARY).as_posix():sha256(p.read_bytes()).hexdigest()
-                    for p in sorted(SUMMARY.rglob("*.json")) if p.name!="mock_responses.json"},
+                    for p in sorted(SUMMARY.rglob("*.jsonl"))},
                   total_cases=len(rows))
     write(out/"report.json",report)
     write(out/"collection.json",collected)

@@ -5,7 +5,8 @@ from ..core import validate
 from ..core.models import Step, TestCase
 
 
-def load_cases(path):
+def read_jsonl(path, check):
+    """Read objects and retain filename/line information for validation errors."""
     with path.open(encoding="utf-8-sig") as stream:
         rows = []
         for number, line in enumerate(stream, 1):
@@ -13,11 +14,25 @@ def load_cases(path):
                 continue
             try:
                 row = json.loads(line)
-                check_case(row)
+                check(row)
             except ValueError as exc:
                 raise ValueError(f"{path}:{number}: {exc}") from exc
             rows.append(row)
-    return validate(rows)
+    return rows
+
+
+def load_cases(path, *, version=None):
+    seen = set()
+
+    def check(row):
+        check_case(row)
+        if version is not None and row["version"] != version:
+            raise ValueError(f"unsupported case version: {row['version']!r}; expected {version!r}")
+        if row["id"] in seen:
+            raise ValueError(f"duplicate case: {row['id']}")
+        seen.add(row["id"])
+
+    return validate(read_jsonl(path, check))
 
 
 def check_case(case):

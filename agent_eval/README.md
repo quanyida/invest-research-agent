@@ -102,6 +102,21 @@ process.write / process.search。旧版丢弃原因和 scoring 标签仍可回�
 历史 case 路径可用于定位新文件，不能拿新用例覆盖已有冻结运行目录。
 汇总报告不把三类结果混成一个通过率；会话摘要评测和 Answer Eval 不变。
 
+## Conversation Summary Eval · 标准 JSONL
+
+在 agent_eval/cases/memory/conversation_summary 下：
+
+- dialogue.jsonl 是数据夹具，不是用例。每行一轮，含两条有角色和稳定 ID 的消息、时间、
+  request_id 和 run_id。产品采集仍使用原来的 100 轮历史和原始 ID。
+- 根 cases.jsonl 是 26 条 answer_only 问题定义；各题自带原有回答匹配标准。
+- 六个子目录各有 cases.jsonl，分别保存分段、总览、重建、召回、原文回溯、Token 的过程检查。
+  过程用例通过 question_case_id、segment 或 boundary 定位已知素材，不复制问题正文。
+  162 项过程检查与 26 道问题的 A/B 回答准确率独立呈现。
+- 所有用例走同一个 Memory JSONL Loader；答题标准和过程标准分别绑定 summary-answer 和
+  summary-process Rubric。mock_responses.json 仍是按边界索引的模型响应夹具，不是用例。
+- JSON 仍用于评分报告、配置和收集产物；--summary-replay 支持用新版 Case 重评旧 collection.json。
+  不需要导入已经删除的旧 Gold 格式。
+
 ## REQ-EVAL-012 · 独立评分标准
 
 新用例在 Step 的 expectations 下按 answer、process 声明期望值。每个键对应 Rubric 的一个 criterion id。只有实际声明的期望参与计分。一个 Case 至少包含一个期望，允许有仅准备上下文的步骤。
