@@ -27,6 +27,7 @@ from agent_service.agents.chat_context import ChatContextBuilder
 from agent_service.clients.history_client import load_history_turns
 from agent_service.agents.answer_guard import guard_answer, verify_payload
 from agent_service.agents.context import build_agent_system_prompt, unsupported_answer
+from agent_service.agents.finance_shadow import finance_shadow
 from agent_service.agents.profiles import profile_of
 from agent_service.domain.events import EventBridge
 from agent_service.infrastructure.events.persist import persist_turn
@@ -439,6 +440,8 @@ class AgentScopeRunner:
         usage = {**ctx.budget.snapshot(), **bridge.usage()}
         verdict = verify_payload(final_verify, final_answer, evidences)
         verdict.update(answer_quality=quality, quality_issues=issues, repaired=repaired)
+        # Shadow metric only: never rewrite output or influence the answer grade.
+        verdict["finance_shadow"] = finance_shadow(final_answer)
 
         meta.update(
             {
