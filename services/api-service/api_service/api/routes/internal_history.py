@@ -37,6 +37,7 @@ class MessagesByIdsIn(BaseModel):
 
     message_ids: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_IDS)
     request_ids: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_IDS)
+    conversation_id: uuid.UUID | None = None
     limit: int = Field(default=40, ge=1, le=MAX_LIMIT)
 
 def _unauthorized() -> HTTPException:
@@ -66,6 +67,13 @@ def _turn_of(meta: Any) -> int | None:
         return int(value) if value is not None else None
     except (TypeError, ValueError):
         return None
+
+def _user_message_id(meta: Any) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(meta.get("user_message_id"))) if isinstance(meta, dict) else None
+    except ValueError:
+        return None
+
 
 def _cursor_key(
     db: Any,
@@ -153,6 +161,7 @@ def conversation_history(
             turn=_turn_of(row["meta"]),
             created_at=row["created_at"],
             request_id=row.get("request_id"),
+            user_message_id=_user_message_id(row["meta"]),
         )
         for row in page_rows
     ]
@@ -185,13 +194,18 @@ def messages_by_ids(payload: MessagesByIdsIn, request: Request) -> dict[str, Any
         clauses.append("request_id = any(cast(:request_ids as uuid[]))")
         params["request_ids"] = [str(item) for item in payload.request_ids]
 
+    conversation_filter = ""
+    if payload.conversation_id is not None:
+        conversation_filter = " and conversation_id = :conversation_id"
+        params["conversation_id"] = payload.conversation_id
+
     with tenant_scope(tenant_id, user_id) as db:
         rows = db.execute(
             text(
                 "select id, role, content, status, meta, created_at, request_id"
                 "  from messages"
-                " where (" + " or ".join(clauses) + ")"
-                "   and role in ('user', 'assistant')"
+                " where (" + " or ".join(clauses) + ")" + conversation_filter
+                + "   and role in ('user', 'assistant')"
                 "   and status = 'done'"
                 " order by created_at, " + ROLE_RANK_SQL + ", id"
                 " limit :limit"

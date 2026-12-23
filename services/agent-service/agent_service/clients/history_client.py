@@ -50,6 +50,7 @@ class HistoryTurnsResult:
     turns: list[dict[str, Any]] = field(default_factory=list)
     complete: bool = False
     pages: int = 0
+    source_rows: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def truncated(self) -> bool:
@@ -60,6 +61,7 @@ def _row(item: Any) -> dict[str, Any]:
     turn = getattr(item, "turn", None)
     return {
         "message_id": str(getattr(item, "message_id", "") or ""),
+        **({"user_message_id": str(item.user_message_id)} if getattr(item, "user_message_id", None) else {}),
         "role": item.role,
         "content": item.content,
         "status": item.status,
@@ -172,6 +174,31 @@ class HistoryClient:
             if self._client is None:
                 http.close()
 
+    def fetch_messages_by_ids(
+        self, tenant_id: uuid.UUID, user_id: uuid.UUID, conversation_id: uuid.UUID,
+        ids: list[str],
+    ) -> list[dict[str, Any]]:
+        if not ids:
+            return []
+        http = self._client or httpx.Client(base_url=self.base_url, timeout=min(self.timeout, 3.0))
+        try:
+            response = http.post(
+                "/internal/v1/messages/by-ids",
+                headers={
+                    "X-Internal-Token": self.token,
+                    "X-Tenant-Id": str(tenant_id),
+                    "X-User-Id": str(user_id),
+                },
+                json={"conversation_id": str(conversation_id), "message_ids": ids, "limit": len(ids)},
+            )
+            response.raise_for_status()
+            requested = set(ids)
+            return [row for row in response.json()["items"] if row.get("id") in requested]
+        finally:
+            if self._client is None:
+                http.close()
+
+
 def _client_for(settings: Settings | None) -> HistoryClient:
     resolved = settings or get_settings()
     return HistoryClient(
@@ -227,4 +254,5 @@ def load_history_turns(
         turns=group_history(fetched.rows, max_turns=max_turns),
         complete=fetched.complete,
         pages=fetched.pages,
+        source_rows=fetched.rows,
     )
