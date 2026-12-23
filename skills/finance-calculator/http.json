@@ -1,0 +1,494 @@
+{
+  "version": 1,
+  "operations": [
+    {
+      "name": "calculate_financial_metrics",
+      "description": "Deterministically compute a ratio, percent change, volume-price change, target volume, or two-period net with explicit units. This tool cannot fetch or verify input data.",
+      "service": "finance_calculator",
+      "path": "/native/calculate",
+      "method": "POST",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "calculation": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "operation": {
+                    "const": "ratio",
+                    "type": "string"
+                  },
+                  "numerator": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "value": {
+                        "maxLength": 34,
+                        "pattern": "^-?[0-9]{1,20}(\\.[0-9]{1,12})?$",
+                        "type": "string"
+                      },
+                      "unit": {
+                        "enum": [
+                          "number",
+                          "CNY",
+                          "CNY_10K",
+                          "CNY_100M",
+                          "USD",
+                          "USD_M",
+                          "USD_B",
+                          "HKD",
+                          "HKD_M",
+                          "shares",
+                          "shares_10K",
+                          "shares_M",
+                          "units",
+                          "units_10K",
+                          "units_M"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "unit"
+                    ],
+                    "type": "object"
+                  },
+                  "denominator": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "value": {
+                        "maxLength": 34,
+                        "pattern": "^-?[0-9]{1,20}(\\.[0-9]{1,12})?$",
+                        "type": "string"
+                      },
+                      "unit": {
+                        "enum": [
+                          "number",
+                          "CNY",
+                          "CNY_10K",
+                          "CNY_100M",
+                          "USD",
+                          "USD_M",
+                          "USD_B",
+                          "HKD",
+                          "HKD_M",
+                          "shares",
+                          "shares_10K",
+                          "shares_M",
+                          "units",
+                          "units_10K",
+                          "units_M"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "unit"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "operation",
+                  "numerator",
+                  "denominator"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "operation": {
+                    "const": "percent_change",
+                    "type": "string"
+                  },
+                  "prior": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "value": {
+                        "maxLength": 34,
+                        "pattern": "^-?[0-9]{1,20}(\\.[0-9]{1,12})?$",
+                        "type": "string"
+                      },
+                      "unit": {
+                        "enum": [
+                          "number",
+                          "CNY",
+                          "CNY_10K",
+                          "CNY_100M",
+                          "USD",
+                          "USD_M",
+                          "USD_B",
+                          "HKD",
+                          "HKD_M",
+                          "shares",
+                          "shares_10K",
+                          "shares_M",
+                          "units",
+                          "units_10K",
+                          "units_M"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "unit"
+                    ],
+                    "type": "object"
+                  },
+                  "current": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "value": {
+                        "maxLength": 34,
+                        "pattern": "^-?[0-9]{1,20}(\\.[0-9]{1,12})?$",
+                        "type": "string"
+                      },
+                      "unit": {
+                        "enum": [
+                          "number",
+                          "CNY",
+                          "CNY_10K",
+                          "CNY_100M",
+                          "USD",
+                          "USD_M",
+                          "USD_B",
+                          "HKD",
+                          "HKD_M",
+                          "shares",
+                          "shares_10K",
+                          "shares_M",
+                          "units",
+                          "units_10K",
+                          "units_M"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "unit"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "operation",
+                  "prior",
+                  "current"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "operation": {
+                    "const": "volume_price_change",
+                    "type": "string"
+                  },
+                  "volume_change": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "value": {
+                        "maxLength": 34,
+                        "pattern": "^-?[0-9]{1,20}(\\.[0-9]{1,12})?$",
+                        "type": "string"
+                      },
+                      "unit": {
+                        "enum": [
+                          "percent",
+                          "fraction"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "unit"
+                    ],
+                    "type": "object"
+                  },
+                  "price_change": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "value": {
+                        "maxLength": 34,
+                        "pattern": "^-?[0-9]{1,20}(\\.[0-9]{1,12})?$",
+                        "type": "string"
+                      },
+                      "unit": {
+                        "enum": [
+                          "percent",
+                          "fraction"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "unit"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "operation",
+                  "volume_change",
+                  "price_change"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "operation": {
+                    "const": "solve_volume",
+                    "type": "string"
+                  },
+                  "target_revenue_change": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "value": {
+                        "maxLength": 34,
+                        "pattern": "^-?[0-9]{1,20}(\\.[0-9]{1,12})?$",
+                        "type": "string"
+                      },
+                      "unit": {
+                        "enum": [
+                          "percent",
+                          "fraction"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "unit"
+                    ],
+                    "type": "object"
+                  },
+                  "price_change": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "value": {
+                        "maxLength": 34,
+                        "pattern": "^-?[0-9]{1,20}(\\.[0-9]{1,12})?$",
+                        "type": "string"
+                      },
+                      "unit": {
+                        "enum": [
+                          "percent",
+                          "fraction"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "unit"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "operation",
+                  "target_revenue_change",
+                  "price_change"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "operation": {
+                    "const": "two_period_net",
+                    "type": "string"
+                  },
+                  "prior": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "inflow": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "value": {
+                            "maxLength": 34,
+                            "pattern": "^-?[0-9]{1,20}(\\.[0-9]{1,12})?$",
+                            "type": "string"
+                          },
+                          "unit": {
+                            "enum": [
+                              "number",
+                              "CNY",
+                              "CNY_10K",
+                              "CNY_100M",
+                              "USD",
+                              "USD_M",
+                              "USD_B",
+                              "HKD",
+                              "HKD_M",
+                              "shares",
+                              "shares_10K",
+                              "shares_M",
+                              "units",
+                              "units_10K",
+                              "units_M"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "value",
+                          "unit"
+                        ],
+                        "type": "object"
+                      },
+                      "outflow": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "value": {
+                            "maxLength": 34,
+                            "pattern": "^-?[0-9]{1,20}(\\.[0-9]{1,12})?$",
+                            "type": "string"
+                          },
+                          "unit": {
+                            "enum": [
+                              "number",
+                              "CNY",
+                              "CNY_10K",
+                              "CNY_100M",
+                              "USD",
+                              "USD_M",
+                              "USD_B",
+                              "HKD",
+                              "HKD_M",
+                              "shares",
+                              "shares_10K",
+                              "shares_M",
+                              "units",
+                              "units_10K",
+                              "units_M"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "value",
+                          "unit"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "inflow",
+                      "outflow"
+                    ],
+                    "type": "object"
+                  },
+                  "current": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "inflow": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "value": {
+                            "maxLength": 34,
+                            "pattern": "^-?[0-9]{1,20}(\\.[0-9]{1,12})?$",
+                            "type": "string"
+                          },
+                          "unit": {
+                            "enum": [
+                              "number",
+                              "CNY",
+                              "CNY_10K",
+                              "CNY_100M",
+                              "USD",
+                              "USD_M",
+                              "USD_B",
+                              "HKD",
+                              "HKD_M",
+                              "shares",
+                              "shares_10K",
+                              "shares_M",
+                              "units",
+                              "units_10K",
+                              "units_M"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "value",
+                          "unit"
+                        ],
+                        "type": "object"
+                      },
+                      "outflow": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "value": {
+                            "maxLength": 34,
+                            "pattern": "^-?[0-9]{1,20}(\\.[0-9]{1,12})?$",
+                            "type": "string"
+                          },
+                          "unit": {
+                            "enum": [
+                              "number",
+                              "CNY",
+                              "CNY_10K",
+                              "CNY_100M",
+                              "USD",
+                              "USD_M",
+                              "USD_B",
+                              "HKD",
+                              "HKD_M",
+                              "shares",
+                              "shares_10K",
+                              "shares_M",
+                              "units",
+                              "units_10K",
+                              "units_M"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "value",
+                          "unit"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "inflow",
+                      "outflow"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "operation",
+                  "prior",
+                  "current"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "calculation"
+        ],
+        "additionalProperties": false
+      },
+      "body": {
+        "calculation": "$args.calculation"
+      },
+      "response": {
+        "result": "$response.result"
+      }
+    }
+  ]
+}

@@ -15,7 +15,8 @@ from jsonschema import Draft202012Validator, ValidationError
 from agent_service.agents.budget import BudgetExceeded
 from agent_service.agents.evidence_collector import ToolOutcome, args_hash
 
-from packages.local_skills import IDENTITY, connections, parse_operations
+from packages.local_skills import IDENTITY, connections, native_enabled, parse_operations
+from agent_service.skills import sec_edgar
 
 
 class MissingCredential(Exception):
@@ -31,6 +32,9 @@ def source_fields(op):
 
 async def request(ctx, op, connection, /, **args):
     service = op["service"]
+    if service == "sec_edgar":
+        data = await sec_edgar.read(**args)
+        return ToolChunk(content=[], metadata={"data": data}, state=ToolResultState.SUCCESS)
     headers = {}
     body = {}
     for key, value in op["body"].items():
@@ -78,6 +82,7 @@ async def request(ctx, op, connection, /, **args):
 class Audit(ToolMiddlewareBase):
     def __init__(self, ctx, op):
         self.ctx = ctx
+        self.op_service = op["service"]
         self.private = op["service"] in {"memory", "api"}
         self.fields = source_fields(op)
         self.fields["channel"] = "memory" if self.private else "web"
@@ -112,7 +117,13 @@ class Audit(ToolMiddlewareBase):
                                       "knowledge_pages", "discussed_stocks", "turn_count")
             ):
                 ctx.memory_hits += 1
-            outcome = ToolOutcome("ok", None, None, int((time.monotonic()-start)*1000),
+            evidence = None
+            if self.op_service == "sec_edgar" and not cached and data.get("results"):
+                filing = data["results"][0]
+                evidence = {"source_title": filing["title"], "source_url": filing["url"],
+                            "source_publisher": filing["source"], "source_published_at": filing["published_at"],
+                            "period_end": data["filing"]["report_period"]}
+            outcome = ToolOutcome("ok", evidence, None, int((time.monotonic()-start)*1000),
                                   cached, "" if self.private else args.get("query", ""), [],
                                   None if self.private or cached else raw)
             record = ctx.collector.add_outcome(tool.name, {} if self.private else args, outcome, **self.fields)
@@ -123,6 +134,8 @@ class Audit(ToolMiddlewareBase):
             elif record.status == "ok":
                 self.cache[key] = (data, record.observation)
             text = raw if self.private else record.observation
+            if self.op_service == "sec_edgar" and not data.get("results"):
+                text = record.observation + "\nSEC retrieval only; no disclosure inference. " + raw
             yield ToolChunk(content=[TextBlock(text=text[:getattr(ctx.settings, "tool_result_limit", 32000)])],
                             state=ToolResultState.SUCCESS if record.status == "ok" else ToolResultState.ERROR)
             return
@@ -136,6 +149,8 @@ class Audit(ToolMiddlewareBase):
             code = "TOOL_TIMEOUT"
         except httpx.HTTPStatusError as exc:
             code = f"HTTP_{exc.response.status_code}"
+        except sec_edgar.FilingReadError as exc:
+            code = "SEC_" + exc.code.upper()
         except MissingCredential:
             code = "TOOL_CREDENTIAL_MISSING"
         except PermissionError:
@@ -158,13 +173,21 @@ def functions(ctx):
             from agent_service.agents.history_tools import function
             yield function(ctx, op)
             continue
+        if op["service"] == "finance_calculator":
+            if native_enabled("finance_calculator"):
+                from agent_service.agents.finance_calculator import function
+                yield function(ctx, op)
+            continue
+        if op["service"] == "sec_edgar" and not native_enabled("sec_edgar"):
+            continue
         connection = services.get(op["service"], {})
         try:
             url = urlsplit(connection.get("url") or "")
         except ValueError:
             continue
-        if (not url.hostname or url.scheme not in {"http", "https"} or url.username or url.query
-                or url.fragment or f"{op['method']} {op['path']}" not in connection.get("allow", [])):
+        if (f"{op['method']} {op['path']}" not in connection.get("allow", [])
+                or (op["service"] != "sec_edgar" and
+                    (not url.hostname or url.scheme not in {"http", "https"} or url.username or url.query or url.fragment))):
             continue
         permitted = name in ctx.allowed_tools and "read" in ctx.allowed_permissions
         yield FunctionTool(
