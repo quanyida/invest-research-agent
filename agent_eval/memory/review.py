@@ -1,5 +1,6 @@
 """Replay one local V3 collection under both frozen and calibrated expectations."""
 import argparse
+from copy import deepcopy
 import json
 import re
 from pathlib import Path
@@ -7,7 +8,8 @@ from pathlib import Path
 from ..core import assess, result
 from ..core import value_evaluator
 from ..core.extensions import DomainPack
-from .evaluation import legacy, matches, probe, writes
+from .evaluation import matches, probe, writes
+from .cases import load_cases, source_gold, transcript
 from .v3 import CASES
 
 
@@ -109,12 +111,14 @@ def lifecycle(raw, spec):
 
 
 def prepare(case, raw, calibrated, changes):
-    native, _ = legacy(case, {}, process_only=True)
+    native = deepcopy(case)
+    original = transcript(case)
     turns = {t["turn"]: t for t in raw["turns"]}
-    if len(turns) != len(raw["turns"]) or raw.get("case_id", case["case_id"]) != case["case_id"]:
+    if len(turns) != len(raw["turns"]) or raw.get("case_id", case["id"]) != case["id"]:
         raise ValueError("invalid recording")
     probes = iter(raw["probes"])
     patch = changes.get(native["id"], {})
+    expected_writes = source_gold(case)["expected_writes"]
     rows = {}
     for i, step in enumerate(native["steps"]):
         inp = step["input"]
@@ -122,11 +126,11 @@ def prepare(case, raw, calibrated, changes):
         if "turn" in inp:
             turn = inp["turn"]
             if turn in turns and "events" in turns[turn]:
-                if turns[turn].get("original", case["turns"][turn]) != case["turns"][turn]:
+                if turns[turn].get("original", original[turn]) != original[turn]:
                     raise ValueError("turn mismatch")
                 memory["writes"] = [project(e) for e in turns[turn]["events"]]
             if calibrated:
-                rules = patch.get("writes", case["gold"]["expected_writes"])
+                rules = patch.get("writes", expected_writes)
                 target = [w for w in rules if w["turn"] == turn]
                 words = patch.get("required_content", {}).get(str(turn), [])
                 step["expectations"] = {"process": {"write": dict(writes=target, required_content=words)}}
@@ -143,10 +147,10 @@ def prepare(case, raw, calibrated, changes):
                 exp["context"] = exp["search"]
         rows[native["id"], i] = dict(input=inp, status="recorded", memory=memory)
     if calibrated:
-        native["version"] = "memory-process-v2"
+        native.update(version="memory-process-v2", rubric_ref="memory-process@2.0")
         final = native["steps"][-1]
         final["expectations"]["process"]["state"] = "persisted versions"
-        if "states" in raw and all("events" in turns.get(t["turn"], {}) for t in case["turns"] if t["role"] == "user"):
+        if "states" in raw and all("events" in turns.get(t["turn"], {}) for t in original if t["role"] == "user"):
             rows[native["id"], len(native["steps"])-1]["memory"]["lifecycle"] = dict(
                 turns=raw["turns"], states=raw["states"])
     return native, rows
@@ -159,11 +163,11 @@ def memory_pack():
 
 
 def replay(paths, output):
-    cases = [json.loads(line) for line in CASES.read_text(encoding="utf8").splitlines()]
+    cases = load_cases(CASES)
     changes = json.loads(CASES.with_name("memory_calibration.json").read_text(encoding="utf-8-sig"))
     records = {}
     sources = {}
-    ids = {c["case_id"] for c in cases}
+    ids = {c["id"] for c in cases}
     if changes.keys() - ids:
         raise ValueError("unknown calibration case")
     for path in paths:
@@ -177,7 +181,7 @@ def replay(paths, output):
     for version in (1, 2):
         native, observations = [], {}
         for case in cases:
-            raw = records.get(case["case_id"], {"turns": [], "probes": []})
+            raw = records.get(case["id"], {"turns": [], "probes": []})
             item, rows = prepare(case, raw, version == 2, changes)
             native.append(item)
             observations.update(rows)

@@ -19,10 +19,11 @@ import uuid
 import httpx
 
 from .paths import ROOT, SUMMARY
+from .summary_cases import legacy_turn, load_suite
 
 
-def load(name):
-    return json.loads((SUMMARY / name).read_text(encoding="utf-8"))
+def load_mock():
+    return json.loads((SUMMARY / "mock_responses.json").read_text(encoding="utf-8"))
 
 
 def ms(start):
@@ -139,9 +140,9 @@ def _collect(mode):
     cfg = replace(get_settings(), conversation_summary_enabled=True)
     if mode == "live" and (not cfg.llm_api_key or not cfg.llm_model):
         raise RuntimeError("missing configured LLM credentials or model")
-    dialogue, questions = load("dialogue.json"), load("questions.json")
-    if [row["i"] for row in dialogue] != list(range(1, 101)):
-        raise ValueError("malformed 100-turn fixture")
+    suite = load_suite()
+    dialogue = [legacy_turn(row) for row in suite.dialogue]
+    questions = [c["steps"][0]["input"] for c in suite.questions.values()]
     namespace = uuid.uuid4()
     scope = {key:uuid.uuid5(namespace,key) for key in ("tenant_id","user_id","conversation_id")}
     tenant, user, conv = scope.values()
@@ -152,7 +153,7 @@ def _collect(mode):
     calls, boundaries = [], []
     boundary = 0
     default_post = httpx.post
-    mock = load("mock_responses.json") if mode == "mock" else {}
+    mock = load_mock() if mode == "mock" else {}
     meter = TokenMeter(cfg, mode)
 
     def post(url, **kw):

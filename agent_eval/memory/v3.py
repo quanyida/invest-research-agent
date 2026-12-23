@@ -10,8 +10,9 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from .paths import LONG_TERM, ROOT
+from .cases import load_cases, probes, transcript
 
-CASES = LONG_TERM / "main/memory_eval_cases_v1.jsonl"
+CASES = LONG_TERM / "main/cases.jsonl"
 
 
 def local_only(url):
@@ -49,9 +50,9 @@ async def collect(out, selected):
 
     s = load_settings()
     local_only(s.database_url)
-    cases = [json.loads(line) for line in CASES.read_text(encoding="utf8").splitlines()]
+    cases = load_cases(CASES)
     if selected:
-        cases = [c for c in cases if c["case_id"] in selected]
+        cases = [c for c in cases if c["id"] in selected]
         if len(cases) != len(set(selected)):
             raise ValueError("unknown case")
     out.mkdir(parents=True, exist_ok=False)
@@ -66,17 +67,18 @@ async def collect(out, selected):
     tenant = "eval013-" + uuid4().hex
 
     async def run(case):
-        key = case["case_id"]
-        scope = dict(user_id=case["user_id"], tenant_id=tenant)
+        key = case["id"]
+        turns = transcript(case)
+        scope = dict(user_id=case["metadata"]["fixture_actor"], tenant_id=tenant)
         repo = Recorder(store)
         record = dict(case_id=key, **scope, turns=[], probes=[], model=s.llm_model, embedding=s.embedding_model)
         sessions = {}
-        for i, turn in enumerate(case["turns"]):
+        for i, turn in enumerate(turns):
             if turn["role"] != "user":
                 continue
             cid = sessions.setdefault(turn["at"][:10], str(uuid4()))
             rid = str(uuid4())
-            reply = next(iter(case["turns"][i+1:i+2]), {})
+            reply = next(iter(turns[i+1:i+2]), {})
             if reply.get("role") != "assistant":
                 reply = dict(role="assistant", content="收到。")
             server.rows[rid] = [dict(t, created_at=turn["at"]) for t in (turn, reply)]
@@ -94,7 +96,7 @@ async def collect(out, selected):
                 await cur.execute("SELECT id::text,status FROM memory_items_v3 WHERE tenant_id=%s AND user_id=%s",
                                   (tenant, scope["user_id"]))
                 record["states"] = dict(await cur.fetchall())
-        for p in case["probes"]:
+        for p in probes(case):
             args = dict(**scope, query=p["query"], embedding=await embed.embed_one(p["query"]))
             hits = await repo.hybrid_search(**args, top_k=p["top_k"])
             context = await repo.assemble_context(**args)

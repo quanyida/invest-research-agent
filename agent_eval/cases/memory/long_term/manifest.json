@@ -1,32 +1,22 @@
 {
-  "memory_eval_cases_v1.jsonl": {
-    "path": "main/memory_eval_cases_v1.jsonl",
-    "sha256": "19d5aba42dd71fb9cd430413ca2f67d883a6abed68bd4f9de3a698967977492b",
+  "main/cases.jsonl": {
+    "sha256": "e0f594b6c7077bd1b966d2ba5df773606a3b9324a9c967db80a8af8f6550e77b",
     "rows": 45
   },
-  "memory_calibration.json": {
-    "path": "main/memory_calibration.json",
+  "main/memory_calibration.json": {
     "sha256": "e40388de12b67a0d91db8ea10b96f6f647e9cdfb98e33fc538df1b93fd2e7d40",
     "rows": null
   },
-  "memory.jsonl": {
-    "path": "main/memory.jsonl",
-    "sha256": "0c839caacb0536735b55e9a54051cd3bccebfb530b7e872dea080eed9c48c015",
+  "special/memory.jsonl": {
+    "sha256": "3402086b33a7b06225c39e290e03b33e5bb1213ea4d09877f35cedf739c8be6d",
     "rows": 1
   },
-  "seeded.jsonl": {
-    "path": "main/seeded.jsonl",
-    "sha256": "cc9ef04183696a52d3a76d0dc613783bc14c7b548575667d96e52151ef446c11",
+  "special/seeded.jsonl": {
+    "sha256": "41dea2ff2fd6d37a8d0fa001667ad6e31e63310cf79cb37fb9dc0e3d77206c7d",
     "rows": 1
   },
-  "memory_trace.jsonl": {
-    "path": "trace/memory_trace.jsonl",
-    "sha256": "e6934cc12c5b3fbfa80c0a5e913b0e10883afc40fd1f48e69ec71bad274de8f3",
-    "rows": 1
-  },
-  "trace.jsonl": {
-    "path": "trace/trace.jsonl",
-    "sha256": "d2dd846dbeb36df5f88e4c26795e08686b88a2e5b1c154affd0461e98c4948f4",
+  "trace/cases.jsonl": {
+    "sha256": "e8352ba88fa1bb0896773570d2de3dad4138782918217935ed369d987d1de87c",
     "rows": 1
   }
 }
