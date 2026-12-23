@@ -1,0 +1,31 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1214",
+  "provider_host": "router.shengsuanyun.com",
+  "locked": {
+    "LLM_TEMPERATURE": "0.2",
+    "LLM_CONTEXT_SIZE": "278528",
+    "CONTEXT_COMPRESSION_THRESHOLD": "0.90",
+    "LLM_MAX_TOKENS": "8192"
+  },
+  "matched_l1": 10,
+  "cases_per_arm": 42,
+  "main_questions": 26,
+  "focus_extra_repeats": 3,
+  "fixture_sha256": {
+    "dialogue.jsonl": "9a43a3f8ec8142008355284c7edfa1f1fdb290795526a962779d8509998fcc87",
+    "cases.jsonl": "5edcee329fa040036b194b30b5f2f5b0290a621981ba53040869f4b8c52959f6"
+  },
+  "l1_source": "archived_real_same_model",
+  "l1_original_collection_sha256": "60ae3d28d56db6f69998fe0fffee656a45f1162049581fd4df7eac52e51aa5c1",
+  "l1_sha256": "960bf1c9751d084f07576ab71f165a3f7b72b54829a33c32bb7fe7399eaa4ac9",
+  "arms": [
+    {
+      "arm": "off",
+      "thinking": false
+    },
+    {
+      "arm": "on",
+      "thinking": true
+    }
+  ]
+}

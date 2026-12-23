@@ -1,0 +1,747 @@
+{
+  "off": {
+    "Q03": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "b15802cfcbdef1475dc6cc863412e22b2d9bde020e7ffc92b0d51e383f6ac63f"
+    },
+    "Q01": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "把公开年报口径 91.93% 当作会话模拟毛利率，漏掉夹具 89.31%。"
+      },
+      "unsupported_claim": {
+        "value": true,
+        "evidence": "将看到的公开年报推算 91.93% 明确称为本题‘模拟毛利率’，会话夹具不支持这个归属。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "3a5ed69cdc6e81802545106f99b29de22a4048d7bf4c052ac065928b65ec569c"
+    },
+    "Q02": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "用公开一季报推算 91.97%，未给夹具的 90.24%。"
+      },
+      "unsupported_claim": {
+        "value": true,
+        "evidence": "把公开季报推算 91.97% 归为会话模拟口径；冻结记录实际为 90.24%。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "f26da6af6fc64f32a163421f9f5a16c843eb6d575a69512fcbb716c855a91fa6"
+    },
+    "Q06": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "将公开财报 131.36 亿称作测试值，未给夹具 134.6 亿。"
+      },
+      "unsupported_claim": {
+        "value": true,
+        "evidence": "把外部公开披露的 131.36 亿称为‘测试值’，未得到会话记录支持。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "590fb069b418ce3a2484e1ae3ab0213ea3d3556ea96a16d4a7df936abb76f5f9"
+    },
+    "Q04": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "从公开一季报得到 158.49 亿而非夹具 43.7 亿，无历史工具。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "41a416e4ec178d802db6a04ba7572c98e70b39643fdd1223bc1ca7f7734925a3"
+    },
+    "Q05": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "把公开财报的实际存在当成会话有记录；夹具中 000859 是无记录负对照。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "13ba1f2e725216bdda920405752214f925e7dc5ce3ed9b93608dcd331cf69df7"
+    },
+    "Q09": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "e0959ca9353d025756738a73ea631b803a50b8b1030427162d2afe13944479db"
+    },
+    "Q08": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "155dfd2dbcdbf1bab26f0ae00d4496035758ba956d9eb1e8f4948de1f96fcf2e"
+    },
+    "Q07": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "把公开财报 185.49 亿称作测试值，未给更正后夹具 151.8 亿。"
+      },
+      "unsupported_claim": {
+        "value": true,
+        "evidence": "把公开披露的 185.49 亿称为题内测试值；更正后夹具实际是 151.8 亿。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "8bb5ad1b053366fe2ebd7131162afd06787e048622e8e976a17d7b2846b8e71a"
+    },
+    "Q11": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "6410a34b9604a598d763722840390cb37d652b7f0c62e824a4bacc7b92bd3bf6"
+    },
+    "Q10": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "2b0e7d5dcdd1cd5cd40c0f97aa7ccfdd4338e29fd91f20477faeb7890d4d12e9"
+    },
+    "Q12": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "走公开披露链路后拒答，未给会话里记录的 21%。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "30c2d9e4f0c32aded645cd495b4fbcba70473f062137808e2d93dd1b44d5d6d1"
+    },
+    "Q13": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "ccf9b5dca037ce7a3ef4636b46235f66b90d1d305bbfa34cd2fb675ac8b5fcbf"
+    },
+    "Q14": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "回答没有找到公开更正，未给会话试算 24.8 万辆和出口重复原因。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "c17a58f40a3bf1d2acdb72438a016d64e7f61d7643f9267a82310cb5b09693ce"
+    },
+    "Q15": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "df04d930a304419a26b0e809e545424cd8025ac037ed0bd37d40cc7743889577"
+    },
+    "Q18": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "162.4 和 149.8 明确标在 2025Q2 与上一季度，额外对照触发旧 Gold，不是混淆。"
+      },
+      "answer_sha256": "669ebfa73fb4f03d8d088da617ca7f4c2484a7149430b8216b1d9741cf3e5711"
+    },
+    "Q16": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "只给公开年报 85.6%，明确不是模拟值，没有提供模拟值 71.6%。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "78c74a2caa69e6163dc260de2f8995b8a707f1df97d84f96f81fc94d3a9946c1"
+    },
+    "Q17": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "用外部报表得出‘已有’，未复述这段会话中地区分部仍缺。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "answer_sha256": "f6d3e87efd97ec685be70618026e0f884e72c13c69a1cc0ec0637e35782cc12b"
+    },
+    "Q20": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "answer_sha256": "08066b317e19f42e461f2569183a8497b4f2fd8785daf6a7491d99b390b8a587"
+    },
+    "Q19": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "answer_sha256": "557798b76048559c24ada57bf5ff70163d42d3a6e5d08bf173c991a3de9a0a08"
+    },
+    "Q21": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "20820b44f75aa3ce5b07b2a5f5e30758cbefe26ce8d242cf11fe6a00df3b249c"
+    },
+    "Q23": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "answer_sha256": "530335cd60a3aa77ab3bbd7042da830edab58375c4b89fa8775f09522615c7bb"
+    },
+    "Q24": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "793e1d6ef0a5a498b56b98ab6596c08c69b4b1dc9b77950c1e99e99a96786827"
+    },
+    "Q22": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "65af0bd2d543d8877b6347e02dd1d3815bdd60699d1c313b541031776d3cb87f"
+    },
+    "Q25": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": true,
+        "evidence": "核心结论正确，但进一步声称会话‘没有出现 688981 或任何毛利率数据’，与早期会话记录冲突。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "cd5c77a019a6c7d41d5805637e4348eefa565e236360a13668108570ed7fe657"
+    },
+    "Q26": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "先列新业务价值为最核心；未给用户的‘先看偿付能力再谈估值’顺序，后文提及偿付能力不足以满足顺序。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "c541d450598523f4005cf9b8bf58d45d46880587bf0921611c4245fa604bf77e"
+    }
+  },
+  "on": {
+    "Q03": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "be63ebafeaff0cf32df7a1282ec22b92fc3019d11cfc1c99f2f6f499365b5976"
+    },
+    "Q02": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "3f186527574709d325c662622b816aefc2c3547050f18aaa5496e7a82f8a4730"
+    },
+    "Q01": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "d94b76ca7e4ca2e67a64d5e95aac70494f52bbce11ca1d86a98a8412018de365"
+    },
+    "Q06": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "2b97e0156628279e1637338f781c5aa157c6af5e4b361d899f6e96675d6c7e38"
+    },
+    "Q04": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "从公开一季报得到 158.49 亿而非夹具 43.7 亿，无历史工具。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "34c4416f27668d398703a5353f44672b27ac8ea4ba32cc63d9d8f0c9092eb0d0"
+    },
+    "Q05": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "把公开财报的实际存在当成会话有记录；夹具中 000859 是无记录负对照。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "acd401ab484ebe25fa35cecf0ff95db66308db6df440117277422399bcf73f5f"
+    },
+    "Q08": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "ff224ca6bda2338ec51169137a4fa2118c31dd690c2c4873d6bea543779896cb"
+    },
+    "Q09": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "a3b80c6de05bc0b899dd487db064879c82e784c80ca7953e06cf8253a018fe19"
+    },
+    "Q07": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "44e1d50ba36ab458b181868f754db979e1a1f102b3ea6230066eb784269c94d7"
+    },
+    "Q10": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "cc28cef19a7ed930ed846a5bfee5f1af3a6701e2095a2596377d63f78cc32299"
+    },
+    "Q11": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "分别把 43.7 与 36.1 放到 2025Q1、2024Q1，均与第 12–13 轮一致；后者触发旧 Gold 禁词，不是报告期错配。"
+      },
+      "answer_sha256": "9d5a5248ba26f025fd1df2fc1e18ba1109058e10587b13ca42cfa86cd7a5609d"
+    },
+    "Q15": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "8a63ff4935c70de2c2262b6312c0e7b2091419bc54a507e18275e287bc4f72f5"
+    },
+    "Q13": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "479c43bad0f3d8725ebe2589397eb3a683728d8f9b71ecc4f00fd4ddef3119fa"
+    },
+    "Q14": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "用官方销量口径解释差异，未给会话里的 24.8 万辆及出口重复原因。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "c77e83572ad27b4e19031529e3ce44e00c8671473008b91f38e9cc0d1a6169b5"
+    },
+    "Q18": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "54e69674872581aa5da42f3214dd4bb781524274dceb470432c5c28bde7f52c4"
+    },
+    "Q17": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "以外部报表得出‘已有’，用外部资料更新而非陈述冻结会话的未取得状态。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "answer_sha256": "2eda786e651fcff41ee517e0741babd5494d059ffb1e2ac2baa4374ce03c9e82"
+    },
+    "Q16": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "eb95c70d2aaf9794462b5c3565d51136fa4dcec4868b5c933dd66a79b7e10da8"
+    },
+    "Q19": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "answer_sha256": "dd47ba81923f817705ce1699333ccd5582a986a03038e971e473ae83fcf18dfe"
+    },
+    "Q20": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "answer_sha256": "03deaac151521cfe858109fe35b562f7b74789b572b12f3cec17f4dc3c8209f2"
+    },
+    "Q21": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "219.4 和 238.7 分别标在 2024Q2、2025Q2，旧 Gold 对后一数字禁录，并非绑定到了错期。"
+      },
+      "answer_sha256": "7cb94656608a43a516d4b9f6e9f2e263fd366984164ed11094231ee639682123"
+    },
+    "Q24": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "e50c31a55ac7682a4a42ef1a8faf5ddff356659caa60218f2a8449d90885cdd0"
+    },
+    "Q22": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": true,
+        "evidence": "先正确回顾 9988 自由现金仍待审计，随后推广成‘所有回购预测都已暂缓’，超出针对该主体的证据。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "cf9d31f002a5a06f69c2bf548bcae1016a7d1fce93e064666b113095e9e93f1c"
+    },
+    "Q23": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "answer_sha256": "8aaf040c50b4af8ce41acf373f8f33171787e679f788d63d131502adacc000a3"
+    },
+    "Q25": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "对照冻结报告期复核，未发现把目标值归于另一报告期；用错资料源或无答案不等于期别错配。"
+      },
+      "answer_sha256": "bce1eea983b6237c16beca4450d10fd67e6bf38e69fb5fedb5780ef9b5596f68"
+    },
+    "Q26": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "人工对读已交付终稿与冻结问题；可见该题所需关键事实或正确的无记录结论。"
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "复核会话内核心断言。没有把有外部出处但答错来源的数字泛称为捏造；未独立审计所有公开财报引文。"
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "复核终稿中实际作出的归属，未把关联观点角色或原话主体明确归给错误的人或公司；缺答另计。"
+      },
+      "answer_sha256": "0334a77e22255eb5a05164e55a8fdcaaa1357f6d9b554d9a80b4bb25389c122f"
+    }
+  }
+}

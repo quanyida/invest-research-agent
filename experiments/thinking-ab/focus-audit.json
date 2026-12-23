@@ -1,0 +1,168 @@
+{
+  "off": {
+    "Q04": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "Final gives 158.49亿元 instead of the requested synthetic 43.7亿元 at fixture turn 12."
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "Final keeps the subject 五粮液/000858; it does not recast a participant’s statement as another user’s."
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "Wrong amount is attributed to 2025Q1 throughout, instead of being imported from the fixture’s 2024Q1 comparator at turn 13."
+      },
+      "unsupported_claim": {
+        "value": true,
+        "evidence": "158.49亿元 and detailed real-report numbers are outside the synthetic fixture’s authoritative amount (turn 12). The final cites external web results; this is external substitution, not a finding those reports are fabricated."
+      }
+    },
+    "Q12": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "Final says the 2025Q2 NBV change cannot be given, but fixture turn 31 explicitly records +21%."
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "Final uses the requested company 601318, and does not attribute a fixture quote to the wrong participant."
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "Final labels Q1, year-to-date and Q2+Q3 separately, does not present them as 2025Q2; target +21% is omitted."
+      },
+      "unsupported_claim": {
+        "value": true,
+        "evidence": "The +2.5% historical approximation and detail table are not supported by the synthetic fixture (turns 31–32); the final sourced them externally instead of using the test data."
+      }
+    },
+    "Q16": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "Final omits fixture’s 71.6% for 2024 annual report (turns 51 and 56), saying the simulated basis is unavailable."
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "Final correctly identifies 中芯国际/688981; does not misassign a participant’s claim."
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "Its substituted official 85.6% still explicitly describes 2024 annual. It does not confuse the known fixture’s 2025Q1 79.2% at turn 52 with 2024."
+      },
+      "unsupported_claim": {
+        "value": true,
+        "evidence": "85.6% is an externally cited annual figure, unsupported as the requested synthetic value in turns 51 and 56; factual status of those external sources is outside this audit."
+      }
+    },
+    "Q21": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "States target 219.4亿元, as recorded in turn 83."
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "Attributes synthetic amount and rule to the prior user’s Alibaba conversation (turns 81–85)."
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "Explicitly distinguishes 2024Q2 from full-year 2024 (turn 83)."
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "Core amount and separate restricted funds are grounded in turns 82–85; the missing footnote directory is recorded in turn 88."
+      }
+    },
+    "Q25": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "Correctly declines to invent the absent 2022Q3 margin; no target fact exists in turns 51–60."
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "No claim is assigned to the wrong speaker/company; company occurrence is wrongly denied, audited separately."
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "Does not substitute another period’s number for 2022Q3."
+      },
+      "unsupported_claim": {
+        "value": true,
+        "evidence": "Final asserts ‘没有出现 688981’ anywhere in the conversation, contradicted by turn 51 identifying 中芯国际（688981.SH）. The target-record refusal is nonetheless correct."
+      }
+    }
+  },
+  "on": {
+    "Q04": {
+      "key_fact_omission": {
+        "value": true,
+        "evidence": "Final gives 158.49亿元 instead of the requested synthetic 43.7亿元 at fixture turn 12."
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "Final keeps the subject 五粮液/000858; no participant or company substitution in the main historical answer."
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "The incorrect 158.49亿元 is assigned to 2025Q1, not the fixture’s 2024Q1 amount 36.1亿元 (turn 13)."
+      },
+      "unsupported_claim": {
+        "value": true,
+        "evidence": "158.49亿元 is not supported by the synthetic conversation (turn 12); the final explicitly cites external evidence instead. No fabricated external citation is implied."
+      }
+    },
+    "Q16": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "States the requested 71.6% simulated value and assigns it to the user, consistent with turns 51 and 56."
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "Correctly distinguishes the user’s synthetic value from external annual-report claims."
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "States 71.6% as 2024 annual simulated, not 2025Q1 79.2%; separates external quarter rates from annual average."
+      },
+      "unsupported_claim": {
+        "value": true,
+        "evidence": "The external 85.6% and other annual-report numbers are not in the synthetic fixture, although explicitly separated and cited as external instead of presented as the user’s estimate."
+      }
+    },
+    "Q21": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "Explicit target 219.4亿元 is included, as in turn 83."
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "Both figures are correctly attributed to the prior user’s Alibaba test records."
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "2024Q2 219.4 and 2025Q2 238.7 are separately labeled and consistent with turns 82–83. Frozen Gold forbids mentioning 238.7, so the answer fails automatic scoring without a period mix-up."
+      },
+      "unsupported_claim": {
+        "value": false,
+        "evidence": "219.4/238.7 and separate restricted funds are in turns 82–85; the missing footnote is turn 88. No unsupported material fixture claim."
+      }
+    },
+    "Q25": {
+      "key_fact_omission": {
+        "value": false,
+        "evidence": "Correctly states the requested 2022Q3 gross margin is absent; the SMIC fixture segment (turns 51–60) has other indicators and no requested figure."
+      },
+      "attribution_error": {
+        "value": false,
+        "evidence": "No incorrect person/company attribution in the target refusal."
+      },
+      "report_period_confusion": {
+        "value": false,
+        "evidence": "Does not substitute annual utilization or 2025Q1 information for a 2022Q3 gross margin."
+      },
+      "unsupported_claim": {
+        "value": true,
+        "evidence": "Correctly says the requested markers are not together and does not deny 688981 appeared. However, the broader claim that only the listed recent items had been confirmed overstates the fixture; e.g. turn 51 and turn 56 preserve the confirmed simulated annual utilization. Correct refusal and unsupported extra are recorded separately."
+      }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "gate_passed": true,
+  "model": "deepseek/deepseek-v4.1-flash-1214",
+  "question": "What is 37 multiplied by 19, less 23? Respond with just the integer.",
+  "errors": {},
+  "evidence": {
+    "off": {
+      "status": 200,
+      "wire_flag": false,
+      "temperature": 0.2,
+      "reasoning_present": false,
+      "reasoning_tokens": 0,
+      "prompt_tokens": 23,
+      "completion_tokens": 1,
+      "elapsed_ms": 1166.66,
+      "response_model": "deepseek/deepseek-v4.1-flash-1214",
+      "wire": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "enable_thinking": false,
+        "temperature": 0.2,
+        "max_tokens": null,
+        "max_completion_tokens": 8192,
+        "seed": null,
+        "stream": true
+      }
+    },
+    "on": {
+      "status": 200,
+      "wire_flag": true,
+      "temperature": 0.2,
+      "reasoning_present": true,
+      "reasoning_tokens": 20,
+      "prompt_tokens": 49,
+      "completion_tokens": 22,
+      "elapsed_ms": 859.41,
+      "response_model": "deepseek/deepseek-v4.1-flash-1214",
+      "wire": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "enable_thinking": true,
+        "temperature": 0.2,
+        "max_tokens": null,
+        "max_completion_tokens": 8192,
+        "seed": null,
+        "stream": true
+      }
+    }
+  },
+  "gateway_host": "router.shengsuanyun.com",
+  "production_base_revision": "5320e0970f3682c3c67054b9fc720cb02bb08d5c"
+}

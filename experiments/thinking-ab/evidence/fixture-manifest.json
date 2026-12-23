@@ -1,0 +1,14 @@
+{
+  "agent_eval/cases/memory/conversation_summary/cases.jsonl": "40b9da9a0f4694f3be9a8b1539420a82565d4e56f5fca4876150226bab401b4e",
+  "agent_eval/cases/memory/conversation_summary/dialogue.jsonl": "cfc8115b3597c5082ce39382852d4c8a70f64d33454ac6c06811ba9656771b03",
+  "agent_eval/cases/memory/conversation_summary/overview_quality/cases.jsonl": "fd4d78c4c34659e0986ba3e078ca8c7479f48d5c8fec5b6f8e8ea70caf38c703",
+  "agent_eval/cases/memory/conversation_summary/overview_rebuild/cases.jsonl": "77716bd510a34fe48fe332c3f4bb99df30f882ac49263f17dc23f0ef1d3bceaa",
+  "agent_eval/cases/memory/conversation_summary/raw_recall/cases.jsonl": "7bf565682be8cc17adeae590f81c4bc77dbef0963d46ccd9425abd4a268b5724",
+  "agent_eval/cases/memory/conversation_summary/retrieval/cases.jsonl": "a61f881ce78c71053701454b12dc2caad5e827684a2289ba2b563cda036f0cc3",
+  "agent_eval/cases/memory/conversation_summary/segment_quality/cases.jsonl": "bd906902b98eb6f88203246443a4266f94e087e42919378125d1f5b3ad0508da",
+  "agent_eval/cases/memory/conversation_summary/token_efficiency/cases.jsonl": "e171fda3de95bb6da0f0caaa480837e85182ba26d2c2f222243b4b2b859ce03f",
+  "skills/conversation-history/SKILL.md": "fdbfb4308852f10b1354611c5ca41c466676b14c3619ac32a6c93c50e511ed04",
+  "skills/conversation-history/http.json": "cfdd4ba3056591a5a29820cd1f710637b04b13006433fff35f19509be5f0b4c4",
+  "agent_eval/memory/history_score.py": "b6cc50d9fc715cf5ae24f288f34c6a33c7d327d46a7ee8fa18baa11b614d7373",
+  "agent_eval/memory/summary_score.py": "157f7ff9e0d989282951740f1daaa7a3f6d67cf254e4ba9d4057936fba0e9ba6"
+}
