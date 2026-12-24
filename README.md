@@ -335,6 +335,8 @@ python services/memory-service/scripts/local_stub.py 8765   # 内存版，写日
 双库 bootstrap、13 项账号/表隔离验证、历史数据迁移幂等校验，以及 Chat / Research
 端到端与 SSE `Last-Event-ID` 回放冒烟。
 
+投研评测见 [Agent Eval](agent_eval/README.md) 和 [外部 Benchmark 选型](docs/Answer-Eval/external-benchmarks.md)。
+
 ## 目录结构
 
 | 目录 | 内容 |

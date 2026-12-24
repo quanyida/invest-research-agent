@@ -2,6 +2,8 @@
 
 从仓库根目录用项目 Python 运行。通用核心在 `agent_eval/core/`，只依赖标准库。参考 [OpenEvals](https://github.com/langchain-ai/openevals) 的组合评分器和轨迹比较思路。统一使用 `python -m agent_eval`，旧版评测脚本已移除。
 
+外部题库与对照实验见 [投研 Agent 外部 Benchmark 选型](../docs/Answer-Eval/external-benchmarks.md)。
+
 ## 包边界
 
 整个 agent_eval 目录可以独立复制。离线执行时从它的父目录运行 Python 3.12。核心、规则、记忆匹配、文件和报告只用标准库。HTTP 采集需 httpx。六维裁判重放需要 pydantic 2。在线采集另需 httpx、psycopg 3，依赖本地服务与父目录 .env 的 AGENT_DATABASE_URL。在线 --judge 沿用项目 services/agent-service 的模型客户端与配置，独立环境可传 --reviews 回放。Git 缺失或目录未受版本管理时，运行版本信息留空。
