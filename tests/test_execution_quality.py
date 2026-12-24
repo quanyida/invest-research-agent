@@ -40,9 +40,9 @@ def test_no_spurious_arithmetic_repairs(text):
 def test_execution_contract_separates_supplied_and_external_inputs(mode):
     ctx = SimpleNamespace(profile=get_profile(mode), allowed_tools=["memory_search", "lookup"])
     prompt = build_agent_system_prompt(ctx)
-    assert "禁止联网" in prompt and "仅凭题设" in prompt
+    assert "禁止联网" in prompt and ("只靠题设" if mode == "chat" else "仅凭题设") in prompt
     assert "任一子问" in prompt and "先调用" in prompt
-    assert "工具前" in prompt and "完整回答" in prompt
+    assert ("工具调用前" if mode == "chat" else "工具前") in prompt and "完整回答" in prompt
     assert "原文没给的同比、环比、差值和换算不做" not in prompt
     assert "算式" in prompt and "单位" in prompt and "报告期" in prompt
     assert "web_search" not in prompt and "Tavily" not in prompt
@@ -51,6 +51,7 @@ def test_execution_contract_separates_supplied_and_external_inputs(mode):
 def test_tool_draft_is_not_a_delivered_answer(monkeypatch):
     """Drive the real ReAct loop with deterministic model and HTTP boundaries."""
     prompts = []
+    tool_names = []
 
     class Model:
         model = "probe"
@@ -63,6 +64,7 @@ def test_tool_draft_is_not_a_delivered_answer(monkeypatch):
 
         async def __call__(self, messages, **kwargs):
             prompts.append([msg.model_copy(deep=True) for msg in messages])
+            tool_names.append({tool['function']['name'] for tool in kwargs['tools']})
             if len(prompts) == 1:
                 blocks = [
                     TextBlock(text="未交付的草稿，算得 8。"),
@@ -97,6 +99,11 @@ def test_tool_draft_is_not_a_delivered_answer(monkeypatch):
 
     events = asyncio.run(collect())
     assert len(prompts) == 2
+    first_system = next(msg.get_text_content() for msg in prompts[0] if msg.role == "system")
+    assert first_system.startswith(build_agent_system_prompt(ctx))
+    assert "【本轮剩余时间】" in first_system
+    assert "【取数与证据】" not in first_system
+    assert "web_search" not in first_system and "web_search" in tool_names[0]
     assert events[-1][1]["answer"] == "题设结果为 8。核验见资料[E1-1]。"
     assert not any("未交付的草稿" in m.get_text_content() for m in prompts[1])
     assert any(m.get_text_content() == run.question for m in prompts[1])
@@ -244,20 +251,15 @@ def test_source_check_counts_distinct_successful_queries_not_pages_or_retries():
     assert "单次查询" not in delivery._hint(tools, SimpleNamespace(mode="none"))
 
 
-def test_discovered_research_guidance_covers_primary_sources_and_comparable_intervals():
-    runner = AgentScopeRunner()
-    ctx = build_run_context(SimpleNamespace(run_type="chat"), runner.settings)
-    from agent_service.agents.tool_guidance import ToolGuidanceMiddleware
-
-    agent = SimpleNamespace(toolkit=runner._toolkit(ctx),
-                            state=SimpleNamespace(tool_context=SimpleNamespace(activated_groups=[])))
-    instructions = asyncio.run(ToolGuidanceMiddleware(ctx).on_system_prompt(agent, "BASE"))
-    assert "web_search" in instructions and "原文" in instructions
-    assert "转载" in instructions and "发布日期" in instructions
-    for mode in ("chat", "research"):
-        prompt = build_agent_system_prompt(SimpleNamespace(profile=get_profile(mode)))
-        assert "财年" in prompt and "起点" in prompt and "累计" in prompt
-        assert "舍入" in prompt and "算式" in prompt
-        assert "逐季展开" in prompt and "重叠" in prompt
-        assert "百分比" in prompt and "反算" in prompt
-        assert "原表单位" in prompt and "同口径" in prompt
+@pytest.mark.parametrize("mode", ["chat", "research"])
+def test_prompt_covers_primary_sources_and_comparable_intervals(mode):
+    prompt = build_agent_system_prompt(SimpleNamespace(profile=get_profile(mode)))
+    assert "财年" in prompt and "累计" in prompt
+    assert "舍入" in prompt and "算式" in prompt
+    assert "百分比" in prompt and "反算" in prompt
+    assert "原表单位" in prompt and "同口径" in prompt
+    if mode == "chat":
+        assert "优先原始披露" in prompt and "发布日期" in prompt
+        assert "上一季累计值" in prompt and "旧值为零或负数" in prompt
+    else:
+        assert "起点" in prompt and "逐季展开" in prompt and "重叠" in prompt

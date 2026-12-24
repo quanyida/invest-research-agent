@@ -18,7 +18,6 @@ from agentscope.types import ReplyFinishedReason
 from agent_service.agents.context_budget import BudgetedChatModel, tool_result_budget
 from agent_service.agents.context_pruning import ContextPruningMiddleware
 from agent_service.agents.context_probe import ContextProbeMiddleware
-from agent_service.agents.tool_guidance import ToolGuidanceMiddleware
 from agent_service.agents.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
 from agent_service.agents.turn_delivery import TurnDeliveryMiddleware
 from agent_service.agents.memory_service import MemoryServiceMiddleware
@@ -382,7 +381,7 @@ class AgentScopeRunner:
             chain = []
             if profile_middleware is not None:
                 chain.append(profile_middleware)
-            chain.extend([context_middleware, time_budget, TurnDeliveryMiddleware(ctx), probe, ToolGuidanceMiddleware(ctx)])
+            chain.extend([context_middleware, time_budget, TurnDeliveryMiddleware(ctx), probe])
             agent = Agent(
                 name=profile.agent_name,
                 system_prompt=build_agent_system_prompt(ctx),
