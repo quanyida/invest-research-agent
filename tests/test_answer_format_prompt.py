@@ -1,3 +1,4 @@
+from pathlib import Path
 from types import SimpleNamespace
 
 from agent_service.agents.context import SYSTEM_PROMPT, build_agent_system_prompt
@@ -13,7 +14,7 @@ EVIDENCES = [{"facts": FACTS}]
 def test_prompt_has_no_four_section_template():
     for label in ("结论：", "依据：", "关键数据：", "待确认："):
         assert label not in SYSTEM_PROMPT
-    assert "未取到" in SYSTEM_PROMPT
+    assert "外部数据没取到时" in SYSTEM_PROMPT
 
 def test_agent_prompt_is_compact_and_turn_free():
     ctx = SimpleNamespace(
@@ -34,8 +35,13 @@ def test_agent_prompt_is_compact_and_turn_free():
     assert "ifind.stock_financials" not in prompt
     assert "取财务指标" not in prompt
     assert "【工具】" not in prompt
-    # 记忆规则占约 100 字，上限放到 1200：再多就说明有内容该挪进工具描述
-    assert len(prompt) < 1200
+    assert prompt == SYSTEM_PROMPT
+
+
+def test_documented_chat_system_matches_runtime():
+    path = Path(__file__).resolve().parents[1] / "投研Agent System提示词.md"
+    document = path.read_text(encoding="utf-8")
+    assert document.split("\n````markdown\n", 1)[1].split("\n````", 1)[0] == SYSTEM_PROMPT
 
 def test_prompt_does_not_impose_answer_skeleton():
     for head in ("核心逻辑：", "业务与财务：", "驱动与催化：", "可比与估值：", "跟踪指标："):
@@ -73,7 +79,8 @@ def test_both_agents_ask_for_markdown():
         prompt = build_agent_system_prompt(ctx)
 
         assert "Markdown" in prompt
-        assert "`## `" in prompt and "`- `" in prompt
+        assert "`## `" in prompt
+        assert ("`- `" if run_type == "research" else "要点") in prompt
         assert "表格" in prompt
         for label in ("结论：", "依据：", "关键数据：", "待确认："):
             assert label not in prompt

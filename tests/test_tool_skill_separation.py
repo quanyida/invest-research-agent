@@ -9,7 +9,6 @@ from agentscope.model import OpenAIChatModel
 
 from agent_service.agents.agentscope_runtime import AgentScopeRunner
 from agent_service.agents.run_context import build_run_context
-from agent_service.agents.tool_guidance import ToolGuidanceMiddleware
 from packages import local_skills
 
 
@@ -23,7 +22,7 @@ def runtime(enabled, permissions=("read",)):
     return Agent(
         name="test", system_prompt="BASE",
         model=OpenAIChatModel(credential=OpenAICredential(api_key="test"), model="test"),
-        toolkit=toolkit, middlewares=[ToolGuidanceMiddleware(ctx)],
+        toolkit=toolkit,
     )
 
 
@@ -57,8 +56,9 @@ async def test_first_model_request_keeps_tools_with_skill_off_and_reveals_body_o
     result = await viewer.call("validation-workflow", on_agent.state)
     assert "逐项把结论与来源对应" in result.content[0].text
     assert names(await on_agent._prepare_model_input()) == names(on)
-    assert off_system.endswith(on_system.split("【取数与证据】", 1)[-1])
-    assert all(name in on_system.split("【取数与证据】", 1)[1] for name in required)
+    assert off_system == "BASE"
+    assert "【取数与证据】" not in on_system
+    assert all(name not in on_system for name in required)
 
 
 @pytest.mark.asyncio
@@ -77,10 +77,7 @@ async def test_no_workflows_omits_skill_viewer_but_keeps_fixed_tools(monkeypatch
     assert "<agent-skills>" not in system and "Skill" not in names
     assert {"search_conversation_history", "search_conversation_messages", "memory_search",
             "get_financial_facts", "web_search"} <= names
-    rules = system.split("【取数与证据】", 1)[1]
-    assert all(name in rules for name in names & {
-        "search_conversation_history", "memory_search", "get_financial_facts", "web_search",
-    })
+    assert system == "BASE"
 
 
 @pytest.mark.asyncio

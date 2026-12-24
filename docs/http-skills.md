@@ -3,7 +3,7 @@
 固定工具的运行时声明在根目录的 `tool_configs/<name>/http.json`，不依赖任何 `SKILL.md`。
 参照 [web-search](../tool_configs/web-search) 或 [AKShare](../tool_configs/akshare-financial-facts)。
 目录名使用小写字母、数字和短横线。AgentScope 以 FunctionTool 执行，权限由现有白名单和 Run 身份控制。
-取数选择规则由 `ToolGuidanceMiddleware` 加到 system，按实际工具 schema 和权限筛选。
+固定工具的名称、描述和入参仅由 Toolkit 放在请求的 `tools` 字段，不再在 System 末尾注入工具指引。
 
 仓库默认不附带工作流 Skill。需要时由部署方放置自定义工作流： `skills/<name>/SKILL.md`，front matter 至少包含 name 和 description。
 初次请求只发送简介；模型需要时通过 AgentScope 的 Skill 工具读取正文。
