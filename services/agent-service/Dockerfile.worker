@@ -9,6 +9,7 @@ WORKDIR /app
 COPY agentscope /app/agentscope
 COPY packages /app/packages
 COPY skills /app/skills
+COPY tool_configs /app/tool_configs
 COPY services/agent-service /app/services/agent-service
 
 RUN pip install --no-cache-dir /app/agentscope \

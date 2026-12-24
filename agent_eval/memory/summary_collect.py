@@ -277,7 +277,7 @@ def _collect(mode):
                     # Do not permit any external research tool with synthetic input.
                     names={"search_conversation_history","search_conversation_messages"}
                     ctx.allowed_tools=[n for n in ctx.allowed_tools if n in names]
-                    ctx.skill_paths=[path for path in ctx.skill_paths if "conversation-history" in str(path)]
+                    ctx.skill_paths=[]  # Focused history-tool evaluation; no workflow Skill.
                     ctx.operations={name:op for name,op in ctx.operations.items() if name in names}
                     chat = await ChatContextBuilder(cfg,history_loader=loader).build(
                         run,window=runner._history_window(),with_profile=False,with_memory=False)

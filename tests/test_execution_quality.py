@@ -247,7 +247,11 @@ def test_source_check_counts_distinct_successful_queries_not_pages_or_retries():
 def test_discovered_research_guidance_covers_primary_sources_and_comparable_intervals():
     runner = AgentScopeRunner()
     ctx = build_run_context(SimpleNamespace(run_type="chat"), runner.settings)
-    instructions = asyncio.run(runner._toolkit(ctx).get_skill_instructions())
+    from agent_service.agents.tool_guidance import ToolGuidanceMiddleware
+
+    agent = SimpleNamespace(toolkit=runner._toolkit(ctx),
+                            state=SimpleNamespace(tool_context=SimpleNamespace(activated_groups=[])))
+    instructions = asyncio.run(ToolGuidanceMiddleware(ctx).on_system_prompt(agent, "BASE"))
     assert "web_search" in instructions and "原文" in instructions
     assert "转载" in instructions and "发布日期" in instructions
     for mode in ("chat", "research"):

@@ -11,13 +11,13 @@ from agent_service.agents.capability import discover_capabilities
 from agent_service.agents.evidence_collector import EvidenceCollector
 
 
-def test_history_skill_discovery_binds_private_tools():
-    cfg = SimpleNamespace(skill_context_enabled=True)
+def test_history_registry_binds_private_tools_without_workflow_skills():
+    cfg = SimpleNamespace(skill_context_enabled=False)
     caps = discover_capabilities(cfg)
     ctx = SimpleNamespace(settings=cfg, operations=caps.operations, allowed_tools=caps.tools,
                           allowed_permissions=("read",), skill_paths=caps.skill_paths)
     toolkit = AgentScopeRunner()._toolkit(ctx)
-    assert "conversation-history" in caps.skills
+    assert caps.skills == []
     native = {op["name"]:op for op in caps.operations.values() if op["service"]=="conversation_history"}
     assert set(native)=={"search_conversation_history","search_conversation_messages"}
     for op in native.values():

@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def context(user="alice"):
     ops = {}
     for skill in ["web-search", "memory-recall"]:
-        ops.update(parse_operations(json.loads((ROOT / "skills" / skill / "http.json").read_bytes())))
+        ops.update(parse_operations(json.loads((ROOT / "tool_configs" / skill / "http.json").read_bytes())))
     return SimpleNamespace(
         operations=ops, allowed_tools=list(ops), allowed_permissions=("read",), memory_hits=0,
         settings=SimpleNamespace(memory_service_url="http://memory", api_service_url="http://api",

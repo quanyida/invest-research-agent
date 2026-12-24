@@ -32,7 +32,7 @@ def _web_search_context(monkeypatch):
         allowed_tools=["web_search"], allowed_permissions=("read",),
         settings=SimpleNamespace(), budget=Budget(timeout_seconds=60),
         collector=EvidenceCollector(turn=1),
-        operations=parse_operations(json.loads((ROOT / "skills/web-search/http.json").read_text("utf8"))),
+        operations=parse_operations(json.loads((ROOT / "tool_configs/web-search/http.json").read_text("utf8"))),
     )
     return ctx, next(functions(ctx))
 
