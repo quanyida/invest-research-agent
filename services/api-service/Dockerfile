@@ -8,7 +8,6 @@ WORKDIR /app
 
 COPY services/api-service /app/services/api-service
 COPY packages /app/packages
-COPY skills /app/skills
 COPY tool_configs /app/tool_configs
 COPY static /app/static
 

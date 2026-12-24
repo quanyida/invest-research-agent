@@ -7,7 +7,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY packages /app/packages
-COPY skills /app/skills
 COPY tool_configs /app/tool_configs
 COPY services/agent-service /app/services/agent-service
 
