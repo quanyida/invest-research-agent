@@ -45,3 +45,4 @@
 | REQ-AGENT-007 | 跨 Run 会话分段摘要与历史召回 | AGENT | P0 | DEV_DONE | [规格](active/REQ-AGENT-007.md) |
 | REQ-AGENT-008 | 固定工具与工作流 Skill 解耦 | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-008.md) |
 | REQ-AGENT-009 | 移除内置示例 Skill | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-009.md) |
+| REQ-AGENT-010 | 记录实际 System 提示词 | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-010.md) |
