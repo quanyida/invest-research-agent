@@ -5,10 +5,10 @@
 目录名使用小写字母、数字和短横线。AgentScope 以 FunctionTool 执行，权限由现有白名单和 Run 身份控制。
 取数选择规则由 `ToolGuidanceMiddleware` 加到 system，按实际工具 schema 和权限筛选。
 
-工作流放 `skills/<name>/SKILL.md`，front matter 至少包含 name 和 description。
+仓库默认不附带工作流 Skill。需要时由部署方放置自定义工作流： `skills/<name>/SKILL.md`，front matter 至少包含 name 和 description。
 初次请求只发送简介；模型需要时通过 AgentScope 的 Skill 工具读取正文。
 `SKILL_CONTEXT_ENABLED=false` 仅关闭工作流说明，不关闭固定工具。
-放到工作流目录里的 `http.json` 不会被执行或注册。
+目录不存在或为空时，不向模型发送工作流目录或 Skill 读取工具。容器部署需要时，将已审核的目录以只读卷挂载到 Worker 的 `/app/skills`；源码部署可直接使用项目下的 `skills/`。放到工作流目录里的 `http.json` 不会被执行或注册。
 
 ## 声明 HTTP 工具
 
