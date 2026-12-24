@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from agentscope.agent import Agent
+from agentscope.agent import Agent, ReActConfig
 from agentscope.event import ReplyEndEvent
 from agentscope.message import Msg, TextBlock, ToolCallBlock, UserMsg
 from agentscope.model import ChatResponse
@@ -14,6 +14,7 @@ from agent_service.agents.budget import Budget, BudgetExceeded
 from agent_service.agents.context import build_agent_system_prompt
 from agent_service.agents.evidence_collector import EvidenceCollector
 from agent_service.agents.agentscope_runtime import AgentScopeRunner
+from agent_service.agents.run_context import build_run_context
 
 from agent_service.skills.http import functions, parse_operations
 from packages.env import ROOT
@@ -75,6 +76,27 @@ def test_react_config_uses_profile_steps():
     assert AgentScopeRunner._react_config(runner, chat_ctx).max_iters == 3
     assert AgentScopeRunner._react_config(runner, research_ctx).max_iters == 10
 
+def test_default_chat_uses_framework_ceiling_and_keeps_run_budgets(monkeypatch):
+    from agent_service.core import config
+
+    monkeypatch.setattr(config, "load_dotenv", lambda *a, **kw: None)
+    for name in ("MAX_STEPS", "RESEARCH_MAX_STEPS", "CHAT_MAX_TOOLS", "CHAT_TIMEOUT_SECONDS",
+                 "TOOL_MAX_CALLS_PER_TURN", "TOOL_MAX_CALLS_PER_RUN"):
+        monkeypatch.delenv(name, raising=False)
+    config.get_settings.cache_clear()
+    try:
+        settings = config.get_settings()
+        chat_ctx = build_run_context(SimpleNamespace(run_type="chat"), settings, with_capabilities=False)
+        research_ctx = build_run_context(SimpleNamespace(run_type="research"), settings, with_capabilities=False)
+        runner = AgentScopeRunner()
+        assert runner._react_config(chat_ctx).max_iters == ReActConfig().max_iters == 50
+        assert chat_ctx.budget.max_tools == 8
+        assert chat_ctx.budget.timeout_seconds == 180
+        assert runner._react_config(research_ctx).max_iters == 10
+    finally:
+        config.get_settings.cache_clear()
+
+
 def test_system_prompt_has_no_single_turn_tool_quota():
     for raw_mode in (False, True):
         ctx = SimpleNamespace(
@@ -106,7 +128,8 @@ class _AlwaysToolCallModel:
     context_size = 1_000_000
     formatter = SimpleNamespace(supported_input_media_types=set())
 
-    def __init__(self) -> None:
+    def __init__(self, required_tools=None) -> None:
+        self.required_tools = required_tools
         self.calls = 0
         self.tool_call_requests = 0
         self.forced_finalization_calls = 0
@@ -122,6 +145,8 @@ class _AlwaysToolCallModel:
                 content=[TextBlock(text="达到迭代上限后的收尾答案")],
                 is_last=True,
             )
+        if self.tool_call_requests == self.required_tools:
+            return ChatResponse(content=[TextBlock(text="第五次取证后的最终答案")], is_last=True)
         self.tool_call_requests += 1
         return ChatResponse(
             content=[
@@ -177,6 +202,33 @@ def test_react_loop_terminates_at_max_iters(monkeypatch):
     assert str(reason) == "exceed_max_iters"
     assert final is not None
     assert final.get_text_content() == "达到迭代上限后的收尾答案"
+
+
+def test_default_chat_completes_after_five_tool_rounds(monkeypatch):
+    ctx, tool = _web_search_context(monkeypatch)
+    ctx.budget.max_tools = 8
+    model = _AlwaysToolCallModel(required_tools=5)
+    runner = AgentScopeRunner()
+    runner.settings = SimpleNamespace()
+    run = SimpleNamespace(run_type="chat")
+    config = runner._react_config(SimpleNamespace(profile=None, run=run))
+    agent = Agent(
+        name="chat_longer_probe", system_prompt="test", model=model,
+        toolkit=Toolkit(tools=[tool]), react_config=config,
+    )
+
+    async def collect():
+        return [item async for item in agent.reply_stream(
+            UserMsg(name="user", content="test"), yield_final_msg=True,
+        )]
+
+    events = asyncio.run(collect())
+    assert model.calls == 6
+    assert model.forced_finalization_calls == 0
+    assert ctx.budget.tools_used == 5
+    final = next(item for item in events if isinstance(item, Msg))
+    assert final.get_text_content() == "第五次取证后的最终答案"
+    assert next(item.finished_reason for item in events if isinstance(item, ReplyEndEvent)) == ReplyFinishedReason.COMPLETED
 
 
 class _TwoRoundModel:

@@ -136,9 +136,9 @@ class AgentScopeRunner:
         )
 
     def _react_config(self, ctx: Any) -> ReActConfig:
-        # AgentScope 的 ReActConfig.max_iters 默认是 50；不显式传入会让普通
-        # 提问也跑满几十次模型调用（每次都带完整工具目录，单次 5s 量级）。
-        # 聊天和深度研究是两个 Agent，步数各由自己的 profile 决定。
+        # Chat defaults to the AgentScope safety ceiling, not a three-step cutoff.
+        # Tool quota, convergence guidance and the hard run timeout still apply.
+        # Research retains its own explicit iteration budget.
         profile = profile_of(ctx)
         max_iters = profile.steps(self.settings)
         return ReActConfig(
