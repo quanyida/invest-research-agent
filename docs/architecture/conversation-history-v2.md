@@ -34,7 +34,7 @@ AgentScope 在每个 Run 原生计数和压缩，不等于跨 Run L1。
 
 ## Skill 和工具接口
 
-[完整 conversation-history Skill](../../skills/conversation-history/SKILL.md)走现有本地目录发现、元数据校验、
+[会话历史工具说明](../../tool_configs/conversation-history/README.md)走现有本地目录发现、元数据校验、
 原生 LocalSkillLoader、只读 Toolkit 和 Budget。两个 native selector 只在内置 Skill 中解析，
 不允许通过 Skill HTTP 配置将其重定向到任意服务。模型没有 tenant_id、user_id、conversation_id 参数。
 

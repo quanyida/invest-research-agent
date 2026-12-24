@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from packages import local_skills
+from packages import local_skills, local_tools
 from packages.env import ROOT
 from agent_service.agents.capability import discover_capabilities
 
@@ -19,19 +19,20 @@ def test_local_catalog(monkeypatch):
     selected = discover_capabilities(SimpleNamespace())
     assert set(selected.tools) >= {"web_search", "memory_search", "knowledge_search", "memory_page",
                                    "session_overview", "conversation_search", "conversation_read"}
-    assert not discover_capabilities(SimpleNamespace(skill_context_enabled=False)).tools
+    disabled = discover_capabilities(SimpleNamespace(skill_context_enabled=False))
+    assert disabled.tools == selected.tools
+    assert disabled.skills == [] and disabled.skill_paths == []
+    assert all(row["kind"] == "tool" for row in rows)
 
 
 def test_invalid_duplicate_and_removed_skills(tmp_path, monkeypatch):
-    monkeypatch.setattr(local_skills, "SKILLS", tmp_path)
-    src = ROOT / "skills/web-search"
+    monkeypatch.setattr(local_tools, "TOOLS", tmp_path)
+    src = ROOT / "tool_configs/web-search"
     for name in ("first", "second"):
-        path = shutil.copytree(src, tmp_path / name)
-        md = path / "SKILL.md"
-        md.write_text(md.read_text("utf8").replace("name: web-search", "name: " + name), "utf8")
-    assert discover_capabilities(None).skills == ["first"]
+        shutil.copytree(src, tmp_path / name)
+    assert [path.name for path, _ in local_tools.local_tools()] == ["first"]
     (tmp_path / "first/http.json").write_text("bad", "utf8")
-    assert discover_capabilities(None).skills == ["second"]
+    assert [path.name for path, _ in local_tools.local_tools()] == ["second"]
     (tmp_path / "second/http.json").unlink()
     assert not discover_capabilities(None).tools
 
@@ -44,12 +45,15 @@ async def test_local_worker_invoke(tmp_path, monkeypatch):
     from agent_service.agents.run_context import build_run_context
     from agent_service.skills.http import functions
 
-    monkeypatch.setattr(local_skills, "SKILLS", tmp_path)
-    demo = tmp_path / "demo"
-    demo.mkdir()
-    config = json.loads((ROOT / "skills/web-search/http.json").read_bytes())
+    monkeypatch.setattr(local_tools, "TOOLS", tmp_path / "tools")
+    monkeypatch.setattr(local_skills, "SKILLS", tmp_path / "skills")
+    demo = tmp_path / "tools" / "demo"
+    demo.mkdir(parents=True)
+    workflow = tmp_path / "skills" / "demo"
+    workflow.mkdir(parents=True)
+    config = json.loads((ROOT / "tool_configs/web-search/http.json").read_bytes())
     config["operations"][0].update(name="demo_lookup", service="demo")
-    (demo / "SKILL.md").write_text("""---
+    (workflow / "SKILL.md").write_text("""---
 name: demo
 version: "1"
 description: demo lookup
@@ -70,19 +74,20 @@ Read me""", "utf8")
     assert mock.call_args.args == ("POST", "https://demo.test/search")
 
 
-@pytest.mark.parametrize("invalid", ["oversized", "metadata", "unauthorized", "symlink"])
+@pytest.mark.parametrize("invalid", ["oversized", "schema", "unauthorized", "symlink"])
 def test_reject_invalid_files(tmp_path, monkeypatch, invalid):
-    monkeypatch.setattr(local_skills, "SKILLS", tmp_path)
-    skill = shutil.copytree(ROOT / "skills/web-search", tmp_path / "web-search")
-    md = skill / "SKILL.md"
-    config = skill / "http.json"
+    monkeypatch.setattr(local_tools, "TOOLS", tmp_path)
+    tool = shutil.copytree(ROOT / "tool_configs/web-search", tmp_path / "web-search")
+    config = tool / "http.json"
     if invalid == "oversized":
-        md.write_bytes(md.read_bytes() + b" " * (2 * 1024 * 1024))
-    elif invalid == "metadata":
-        md.write_text(md.read_text("utf8").replace("name: web-search", "name: other"), "utf8")
+        config.write_bytes(config.read_bytes() + b" " * (2 * 1024 * 1024))
+    elif invalid == "schema":
+        obj = json.loads(config.read_text("utf8"))
+        obj["operations"][0]["parameters"]["properties"]["user_id"] = {"type": "string"}
+        config.write_text(json.dumps(obj), "utf8")
     elif invalid == "unauthorized":
         config.write_text(config.read_text("utf8").replace("/search", "/private"), "utf8")
     else:
-        original = type(md).is_symlink
-        monkeypatch.setattr(type(md), "is_symlink", lambda path: path == md or original(path))
+        original = type(config).is_symlink
+        monkeypatch.setattr(type(config), "is_symlink", lambda path: path == config or original(path))
     assert not discover_capabilities(None).tools

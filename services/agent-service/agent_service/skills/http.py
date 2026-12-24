@@ -15,7 +15,7 @@ from jsonschema import Draft202012Validator, ValidationError
 from agent_service.agents.budget import BudgetExceeded
 from agent_service.agents.evidence_collector import ToolOutcome, args_hash
 
-from packages.local_skills import IDENTITY, connections, parse_operations
+from packages.local_tools import IDENTITY, connections, parse_operations
 
 
 class MissingCredential(Exception):
@@ -172,7 +172,7 @@ def functions(ctx):
             input_schema=op["parameters"], is_read_only=True,
             permission=PermissionDecision(
                 behavior=PermissionBehavior.ALLOW if permitted else PermissionBehavior.DENY,
-                message="trusted read-only Skill" if permitted else (
+                message="trusted read-only tool" if permitted else (
                     "TOOL_NOT_ALLOWED" if name not in ctx.allowed_tools else "TOOL_PERMISSION_DENIED"
                 ),
             ),

@@ -1,19 +1,16 @@
-# HTTP Skill 发布与回退
+# 固定工具与工作流 Skill
 
-REQ-AGENT-002。API 和 Worker 从仓库根目录的 skills/ 读取工具。AgentScope 2.0.12 用 LocalSkillLoader 读取说明，用 FunctionTool 和 ToolMiddlewareBase 执行只读操作。无须为新增能力编写 Python。
+固定工具的运行时声明在根目录的 `tool_configs/<name>/http.json`，不依赖任何 `SKILL.md`。
+参照 [web-search](../tool_configs/web-search) 或 [AKShare](../tool_configs/akshare-financial-facts)。
+目录名使用小写字母、数字和短横线。AgentScope 以 FunctionTool 执行，权限由现有白名单和 Run 身份控制。
+取数选择规则由 `ToolGuidanceMiddleware` 加到 system，按实际工具 schema 和权限筛选。
 
-## 1. 编写两份 UTF-8 文件
+工作流放 `skills/<name>/SKILL.md`，front matter 至少包含 name 和 description。
+初次请求只发送简介；模型需要时通过 AgentScope 的 Skill 工具读取正文。
+`SKILL_CONTEXT_ENABLED=false` 仅关闭工作流说明，不关闭固定工具。
+放到工作流目录里的 `http.json` 不会被执行或注册。
 
-参照 [web-search](../skills/web-search) 或 [memory-recall](../skills/memory-recall)。目录名使用小写字母、数字和短横线。SKILL.md 的 front matter 必须包括同名 name、带引号的版本和 description。正文写清使用条件、证据核验、空结果和错误处理。
-
-```markdown
----
-name: demo
-version: "1.0.0"
-description: 查询示例公开目录
----
-调用 demo_lookup。仅引用实际返回的条目，空结果说明未查到。
-```
+## 声明 HTTP 工具
 
 http.json 支持多个操作，名称全局唯一。只允许 GET 查询参数或 POST JSON，路径必须在部署方只读清单内。禁止动态 URL、自定义请求头和脚本。
 
@@ -48,6 +45,12 @@ SKILL_SERVICES_JSON={"demo":{"url":"https://example.org","allow":["GET /lookup"]
 
 ## 3. 部署与回退
 
-将审核过的两份文件放在 skills/<name>/，仅允许部署方修改。每个文件上限 2 MiB，禁止符号链接。按目录名排序加载，重名操作会导致后加载的包被跳过。查看 Worker 日志中的 Skipping local skill 和本轮 plan.allowed。
+将审核过的声明放在 tool_configs/<name>/http.json，仅允许部署方修改。每个文件上限 2 MiB，禁止符号链接。按目录名排序加载，重名操作会导致后加载的包被跳过。查看 Worker 日志中的 Skipping local tool 和本轮 plan.allowed。
 
 API 与 Worker 使用同一版目录。自定义服务需在两端配置相同的服务名称和路径白名单，令牌值只交给 Worker。源码部署下一轮重新发现文件，修改环境变量后重启。容器部署重新构建并更新镜像。回退时恢复上一版目录或镜像，无需数据库迁移。
+
+## 升级
+
+旧自定义 HTTP 声明如在 `skills/<name>/http.json`，请将其迁移到 `tool_configs/<name>/http.json`。
+原有 `SKILL_SERVICES_JSON` 接口、连接白名单和密钥变量仍可用；不需要数据库迁移。
+AKShare 是可选工具，未配置只读 sidecar 时不对模型暴露。

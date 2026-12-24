@@ -8,6 +8,7 @@ WORKDIR /app
 
 COPY packages /app/packages
 COPY skills /app/skills
+COPY tool_configs /app/tool_configs
 COPY services/agent-service /app/services/agent-service
 
 RUN pip install --no-cache-dir -e /app/services/agent-service
