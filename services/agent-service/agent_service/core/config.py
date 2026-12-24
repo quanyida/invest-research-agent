@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from urllib.parse import urlsplit
 
+from agent_service.agents.profiles import DEFAULT_CHAT_MAX_STEPS
 from packages.env import (
     ROOT,
     database_url,
@@ -137,9 +138,8 @@ def get_settings() -> Settings:
         llm_fallback_model=os.getenv("LLM_FALLBACK_MODEL", ""),
         redis_url=os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0"),
         redis_prefix=os.getenv("REDIS_PREFIX", "ira"),
-        max_steps=env_int("MAX_STEPS", 6),
-        # 普通聊天和深度研究共用同一个 Agent，但预算必须分开：
-        # 聊天要快（3 次迭代内成文），研究要够深（默认 10 次迭代）。
+        max_steps=env_int("MAX_STEPS", DEFAULT_CHAT_MAX_STEPS),
+        # 共用执行引擎，分别控制聊天和深度研究的迭代、超时和工具预算。
         research_max_steps=max(1, env_int("RESEARCH_MAX_STEPS", 10)),
         # 工具面：聊天只给少量高相关工具，研究允许更宽。
         chat_max_tools=max(1, env_int("CHAT_MAX_TOOLS", 8)),

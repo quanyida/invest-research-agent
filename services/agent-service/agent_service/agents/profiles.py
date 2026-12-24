@@ -49,10 +49,13 @@ class AgentProfile:
         )
 
 
+DEFAULT_CHAT_MAX_STEPS = 50  # AgentScope 默认值，保留异常循环兜底。
+
+
 CHAT_PROFILE = AgentProfile(
     key="chat",
     agent_name="invest_chat_agent",
-    default_steps=3,
+    default_steps=DEFAULT_CHAT_MAX_STEPS,
     default_max_tools=8,
     default_timeout_seconds=180.0,
     default_convergence_seconds=60.0,
