@@ -33,7 +33,7 @@ from agent_service.infrastructure.events.persist import persist_turn
 from agent_service.agents.run_context import build_run_context, plan_payload
 from agent_service.agents.verify import VerifyResult, strip_citations
 from agent_service.core.config import DEFAULT_CONTEXT_COMPRESSION_THRESHOLD, get_settings
-from agent_service.skills import aktools, file_workspace, filing_pdf
+from agent_service.skills import aktools, file_workspace
 from agent_service.skills.http import functions
 
 logger = logging.getLogger(__name__)
@@ -117,6 +117,9 @@ class AgentScopeRunner:
             ),
             client_kwargs={"timeout": self.settings.llm_timeout_seconds},
         )
+
+    async def _external_tools(self, ctx: Any):
+        return [*await aktools.functions(ctx), *file_workspace.functions(ctx)]
 
     def _toolkit(self, ctx: Any, external_tools=()) -> Toolkit:
         skill_paths = [
@@ -384,7 +387,7 @@ class AgentScopeRunner:
             if profile_middleware is not None:
                 chain.append(profile_middleware)
             chain.extend([context_middleware, time_budget, TurnDeliveryMiddleware(ctx), probe])
-            external_tools = [*await aktools.functions(ctx), *filing_pdf.functions(ctx), *file_workspace.functions(ctx)]
+            external_tools = await self._external_tools(ctx)
             ctx.allowed_tools.extend(tool.name for tool in external_tools)
             agent = Agent(
                 name=profile.agent_name,

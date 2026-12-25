@@ -249,3 +249,16 @@ async def test_tool_sequence_for_other_file_sources(tmp_path, monkeypatch, fmt, 
     found = await call("read_file", file_id=doc["file_id"], location=hits[0]["location"])
     assert "42" in found["excerpt"] and location.items() <= found["location"].items()
     assert found["evidence_id"].startswith("E1-")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_runtime_does_not_advertise_retired_filing_tool(tmp_path, monkeypatch, enabled):
+    monkeypatch.delenv("AKTOOLS_MCP_URL", raising=False)
+    ctx = context(tmp_path if enabled else "")
+    ctx.operations.clear()
+    runtime = AgentScopeRunner()
+    tools = await runtime._external_tools(ctx)
+    names = {t["function"]["name"] for t in await runtime._toolkit(ctx, tools).get_tool_schemas()}
+    assert names == ({"download_file", "grep", "read_file", "list_files"} if enabled else set())
+    assert "read_filing_pdf" not in names
