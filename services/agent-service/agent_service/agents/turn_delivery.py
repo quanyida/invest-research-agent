@@ -5,6 +5,7 @@ from agentscope.middleware import MiddlewareBase
 
 from agent_service.agents.time_budget import CAUTION_SECONDS
 from agent_service.skills.aktools import TOOL_NAMES
+from agent_service.skills.filing_pdf import TOOL_NAME as FILING_PDF_TOOL
 from agent_service.skills.http import source_fields
 
 
@@ -21,7 +22,7 @@ class TurnDeliveryMiddleware(MiddlewareBase):
                 and (budget.max_tools is None or budget.tools_used < budget.max_tools)):
             for tool in tools:
                 name = tool["function"]["name"]
-                if name in ctx.allowed_tools and (name in TOOL_NAMES or (
+                if name in ctx.allowed_tools and (name in TOOL_NAMES or name == FILING_PDF_TOOL or (
                     name in ctx.operations and source_fields(ctx.operations[name])["source_kind"] == "web"
                 )):
                     available.append(name)
