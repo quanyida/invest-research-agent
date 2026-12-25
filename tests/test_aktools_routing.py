@@ -16,6 +16,7 @@ from agent_service.skills.aktools import TOOL_NAMES
 @pytest.mark.parametrize("enabled", [False, True])
 async def test_web_search_flag_controls_model_tools(monkeypatch, enabled):
     monkeypatch.setenv("WEB_SEARCH_ENABLED", "1" if enabled else "0")
+    monkeypatch.setenv("MEMORY_SERVICE_URL", "http://127.0.0.1:8765")
     get_settings.cache_clear()
     try:
         settings = get_settings()
