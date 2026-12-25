@@ -8,6 +8,21 @@ from agent_service.skills.aktools import TOOL_NAMES
 from agent_service.skills.http import source_fields
 
 
+AKTOOLS_ROUTING = (
+    "公开事实按子问选接口，先核对标的、指标、报告期和口径。"
+    "仅需标准指标或结构化报表数据时优先用 AKTools，不先搜网页。已知接口先用 "
+    "mcp__aktools__describe_interface 核对必填参数，再用 mcp__aktools__get_data 取数；"
+    "只在不认识合适接口时才用 mcp__aktools__search_interfaces，关键词写数据类型，不写公司名或代码。"
+    "例如利润表可先查看 stock_financial_report_sina，财务指标看 stock_financial_analysis_indicator，"
+    "主营分行业看 stock_zygc_em。中文表名和股票代码格式以接口说明为准，按所需年份、口径核对返回行；"
+    "默认第一页未覆盖目标历史期时才翻页，不要把最新值代替历史值。"
+    "指定某份年报的原文、页码、表行、经营模式或项目进展时，先用 "
+    "stock_zh_a_disclosure_report_cninfo 定位公告及版本。公告标题和 PDF 链接不是正文，"
+    "不能据此断言原文内容；没有正文工具或结果时，明确未核实。"
+    "用户禁止联网或题设已足够时不查。失败时不要用同参反复调用；证据足够就停止。"
+)
+
+
 class TurnDeliveryMiddleware(MiddlewareBase):
     def __init__(self, ctx):
         self.ctx = ctx
@@ -33,6 +48,11 @@ class TurnDeliveryMiddleware(MiddlewareBase):
             state = "已尝试查询但没有可引用的材料，按工具实际状态区分失败与未命中。"
         else:
             state = "本轮尚未查询公开资料，没有可引用的公开证据。"
+        if TOOL_NAMES.issubset(available):
+            extra = ""
+            if "web_search" in available:
+                extra = "若用户允许且结构化结果没有覆盖所需口径，或需要核对公告正文，可用 web_search 补找原文。"
+            return state + AKTOOLS_ROUTING + extra
         if available:
             names = "、".join(available)
             if not public:
