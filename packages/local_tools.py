@@ -7,7 +7,7 @@ import re
 import frontmatter
 from jsonschema import Draft202012Validator
 
-from packages.env import ROOT
+from packages.env import ROOT, env_bool
 
 TOOLS = ROOT / "tool_configs"
 logger = logging.getLogger(__name__)
@@ -96,6 +96,12 @@ def local_tools():
                 ("search_conversation_messages", "/native/messages"),
             }):
                 raise ValueError("invalid native history binding")
+            # A saved key must not put a retired quota-limited tool back into
+            # the model's toolkit or the public tool catalog.
+            if not env_bool("WEB_SEARCH_ENABLED", False):
+                ops = {name: op for name, op in ops.items() if op["service"] != "tavily"}
+            if not ops:
+                continue
             if seen.intersection(ops):
                 raise ValueError("duplicate operation")
         except Exception as exc:

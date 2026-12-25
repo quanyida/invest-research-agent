@@ -12,6 +12,7 @@ from agent_service.agents.capability import discover_capabilities
 def test_local_catalog(monkeypatch):
     from api_service.api.routes import catalog
 
+    monkeypatch.setenv("WEB_SEARCH_ENABLED", "1")
     monkeypatch.setattr(catalog, "require_principal", lambda request: None)
     rows = catalog.list_tools(None)["items"]
     assert {r["name"] for r in rows} >= {"memory-recall", "web-search"}
@@ -25,7 +26,25 @@ def test_local_catalog(monkeypatch):
     assert all(row["kind"] == "tool" for row in rows)
 
 
+@pytest.mark.asyncio
+async def test_tavily_not_registered_by_default_even_with_a_saved_key(monkeypatch):
+    from api_service.api.routes import catalog
+    from agent_service.agents.agentscope_runtime import AgentScopeRunner
+    from agent_service.agents.run_context import build_run_context
+
+    monkeypatch.delenv("WEB_SEARCH_ENABLED", raising=False)
+    monkeypatch.setenv("TAVILY_API_KEY", "fixture-key-not-sent")
+    monkeypatch.setattr(catalog, "require_principal", lambda request: None)
+    ctx = build_run_context(SimpleNamespace(question="lookup"), SimpleNamespace())
+    assert "web_search" not in ctx.allowed_tools
+    assert "memory_search" in ctx.allowed_tools
+    assert "web-search" not in {r["name"] for r in catalog.list_tools(None)["items"]}
+    toolkit = AgentScopeRunner()._toolkit(ctx)
+    assert "web_search" not in {s["function"]["name"] for s in await toolkit.get_tool_schemas()}
+
+
 def test_invalid_duplicate_and_removed_skills(tmp_path, monkeypatch):
+    monkeypatch.setenv("WEB_SEARCH_ENABLED", "1")
     monkeypatch.setattr(local_tools, "TOOLS", tmp_path)
     src = ROOT / "tool_configs/web-search"
     for name in ("first", "second"):

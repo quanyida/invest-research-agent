@@ -81,6 +81,7 @@ def test_tool_draft_is_not_a_delivered_answer(monkeypatch):
     async def persist(*args, **kwargs):
         return True
 
+    monkeypatch.setenv("WEB_SEARCH_ENABLED", "true")
     monkeypatch.setenv("TAVILY_API_KEY", "test")
     monkeypatch.setenv("MEMORY_SERVICE_URL", "")
     monkeypatch.setattr(httpx.AsyncClient, "request", search)

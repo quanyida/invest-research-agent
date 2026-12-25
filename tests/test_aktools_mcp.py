@@ -70,7 +70,8 @@ async def test_default_and_permissions_do_not_contact_mcp(monkeypatch, set_serve
 
 
 @pytest.mark.asyncio
-async def test_model_receives_official_schema_without_skill_or_custom_tool(set_server):
+async def test_model_receives_official_schema_without_skill_or_custom_tool(set_server, monkeypatch):
+    monkeypatch.setenv('WEB_SEARCH_ENABLED', 'false')
     ctx = ctx_for()
     tools = await aktools.functions(ctx)
     ctx.allowed_tools.extend(tool.name for tool in tools)
@@ -84,7 +85,7 @@ async def test_model_receives_official_schema_without_skill_or_custom_tool(set_s
     assert set(specs).intersection(aktools.TOOL_NAMES) == aktools.TOOL_NAMES
     assert specs["mcp__aktools__get_data"]["parameters"] == Native.input_schema
     assert not {"get_financial_facts", "mcp__aktools__save_data"}.intersection(specs)
-    assert "web_search" in specs
+    assert "web_search" not in specs
     assert wire["messages"][0].get_text_content() == "BASE"
     assert "mcp__aktools__search_interfaces" in TurnDeliveryMiddleware(ctx)._hint(wire["tools"], None)
 

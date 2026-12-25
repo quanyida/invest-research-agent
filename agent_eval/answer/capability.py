@@ -27,7 +27,10 @@ async def baseline(inputs):
     item, = inputs
     runner = AgentScopeRunner()
     ctx = build_run_context(SimpleNamespace(run_type="chat"), runner.settings)
-    search = ctx.operations["web_search"]
+    search = ctx.operations.get("web_search")
+    if search is None:
+        raise ValueError("The original paired benchmark requires explicitly enabled Tavily; "
+                         "it cannot be run with the normal no-Tavily configuration.")
     if search["service"] != "tavily":
         raise ValueError("expected Tavily web_search")
     ctx.operations = {"web_search": search}

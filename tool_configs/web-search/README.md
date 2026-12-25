@@ -40,3 +40,5 @@ description: 通过 web_search 函数核实公开事实。适用于财报公告�
 - **新闻事件 / 合作关系核实**：按主体 + 日期 + 事件类型检索，找至少一方原始声明；核实是否存在合作，而非仅凭二手转述。
 
 以上是 Skill 层的研究方法指引，由 Agent 在获得本能力说明后自主运用，不是固定执行脚本。
+
+Normal runtime and the public tool catalog do not expose Tavily. Retained for historical benchmark reproduction only; explicitly set `WEB_SEARCH_ENABLED=true` in an isolated environment with quota to enable it.
