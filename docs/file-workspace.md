@@ -1,0 +1,16 @@
+# File Workspace（REQ-AGENT-019）
+
+## 启用与部署
+
+默认关闭。设置 FILE_WORKSPACE_ROOT 为服务专用的私有目录，Windows 如 C:/invest-private/file-workspace。多机 Worker 需要挂载同一个支持文件锁和原子重命名的共享卷，不能各用本地盘。单机 Compose 提供命名卷 /var/lib/ira/file-workspace。工作区不作为静态目录，不写入 PostgreSQL。
+
+FILE_WORKSPACE_TTL_SECONDS 默认 86400。会话内读写会拒绝过期 ID，访问时清理过期引用和无引用文件；闲置会话通过 scripts/cleanup_file_workspace.py 定期清理。限制每会话 32 个有效文件和 128 MiB 原始文件，部署仍应配置总体磁盘配额。
+
+## 调用与缓存
+
+1. AKTools 返回公告链接；download_file 可把巨潮详情链接转换为官方 PDF 地址，也接收其他工具返回的公开 HTTPS 文件地址。
+2. 下载校验 HTTPS、每跳 DNS / 公网地址、TLS、MIME 和文件结构，限制体积和解析输出。SHA-256 去重仅在同一会话内。同 URL 内容更新会获得新文件 ID 和版本。download_file 会重新检查内容；跨 Run 用 list_files 恢复 file_id 后直接 grep/read 不会重新下载。
+3. grep 输出分页短片段和定位；read_file 按页、幻灯片、段落、行、Sheet 或单元格范围读取有界文本。无 Shell，文档内容不当作指令。HTML、旧 Office 格式和宏文件不支持。
+4. 证据保存原链接、版本、哈希和位置。公开引用去掉 URL query，避免外泄签名参数；带签名下载地址不应作为公开披露出处。
+5. read_filing_pdf 保留名、白名单、引用格式和 MinerU 开关；共用 PDFium 文本及版面读取。如果同会话已经通过 download_file 载入官方 PDF，读取工具复用原始字节，否则沿用原专用路径，不为指定页强制构建通用索引。
+6. 通用 PDF 默认走文本层。仅显式配置 MinerU basic 才尝试纯扫描件 OCR（最多 24 页）；未配置不会伪装解析成功。电子表格仅读取已有缓存值，不运行公式。大规模开放前应对文件解析进程另设资源限额，并提供出网限制。

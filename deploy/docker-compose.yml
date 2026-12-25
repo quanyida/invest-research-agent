@@ -88,6 +88,8 @@ services:
       context: ..
       dockerfile: services/agent-service/Dockerfile.worker
     container_name: ira-agent-worker
+    volumes:
+      - file-workspace:/var/lib/ira/file-workspace
     # 必须大于 WORKER_SHUTDOWN_GRACE_SECONDS（默认 20s），否则在途任务收尾前会被 SIGKILL。
     stop_grace_period: 30s
     env_file:
@@ -106,3 +108,4 @@ services:
 volumes:
   pgdata:
   redisdata:
+  file-workspace:

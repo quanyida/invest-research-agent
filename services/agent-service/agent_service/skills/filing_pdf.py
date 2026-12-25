@@ -7,20 +7,21 @@ import json
 import re
 import time
 import unicodedata
-from contextlib import closing
 from datetime import date
 from functools import partial
-from threading import Lock
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 import httpx
-import pypdfium2 as pdfium
 from agentscope.message import TextBlock, ToolResultState
 from agentscope.permission import PermissionBehavior, PermissionDecision
 from agentscope.tool import FunctionTool, ToolChunk
 from jsonschema import Draft202012Validator
 from pypdf import PdfReader
 
+from agent_service.file_workspace.downloader import WorkspaceError, fetch_official_pdf
+from agent_service.file_workspace.parsers import pdf_layout_page, pdf_text_pages
+from agent_service.file_workspace.workspace import Workspace
+from filelock import Timeout as LockTimeout
 from agent_service.skills.filing_mineru import MinerUError, parse_pages
 from agent_service.agents.budget import BudgetExceeded
 from agent_service.agents.evidence_collector import ToolOutcome
@@ -87,25 +88,10 @@ def _official_url(value):
 
 
 async def _fetch(url, timeout):
-    async with httpx.AsyncClient(follow_redirects=False, trust_env=False, timeout=timeout) as client:
-        async with client.stream("GET", url, headers={"Accept-Encoding": "identity"}) as response:
-            response.raise_for_status()
-            content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
-            if content_type not in {"application/pdf", "application/octet-stream", "binary/octet-stream"}:
-                raise FilingError("NOT_A_PDF")
-            if response.headers.get("content-encoding", "identity").lower() != "identity":
-                raise FilingError("UNSUPPORTED_FILING_ENCODING")
-            length = response.headers.get("content-length")
-            if length is not None and int(length) > MAX_BYTES:
-                raise FilingError("FILING_TOO_LARGE")
-            data = bytearray()
-            async for chunk in response.aiter_raw(chunk_size=65536):
-                if len(data) + len(chunk) > MAX_BYTES:
-                    raise FilingError("FILING_TOO_LARGE")
-                data.extend(chunk)
-    if not data.startswith(b"%PDF-"):
-        raise FilingError("NOT_A_PDF")
-    return data
+    try:
+        return await fetch_official_pdf(url, timeout, MAX_BYTES)
+    except WorkspaceError as exc:
+        raise FilingError(str(exc)) from None
 
 
 _PERIOD_NUMBER = re.compile(r"(?<![0-9零一二三四五六七八九十百千万两])([一二三四五六七八九两])(?=年|月|日|季|期|天|个月)")
@@ -117,27 +103,11 @@ def _normalize(value):
     return _PERIOD_NUMBER.sub(lambda match: match[1].translate(_PERIOD_DIGITS), text)
 
 
-# PDFium is not thread-safe, even when documents are independent.
-_PDFIUM_LOCK = Lock()
-
-
 def _index_text(data, deadline):
-    with _PDFIUM_LOCK:
-        with pdfium.PdfDocument(bytes(data)) as document:
-            total = len(document)
-            if not 1 <= total <= MAX_PAGES:
-                raise FilingError("FILING_PAGE_LIMIT")
-            pages = []
-            for number in range(total):
-                if time.monotonic() >= deadline:
-                    raise TimeoutError
-                with closing(document[number]) as pdf_page:
-                    text_page = pdf_page.get_textpage()
-                    try:
-                        pages.append(_normalize(text_page.get_text_bounded()))
-                    finally:
-                        text_page.close()
-            return tuple(pages)
+    try:
+        return pdf_text_pages(data, deadline, _normalize, max_text=None)
+    except WorkspaceError as exc:
+        raise FilingError(str(exc)) from None
 
 
 def _read(data, keyword, page, deadline, *, index=None, mineru_pages=None):
@@ -167,9 +137,7 @@ def _read(data, keyword, page, deadline, *, index=None, mineru_pages=None):
                 raise TimeoutError
             scan_complete = False
             break
-        text = mineru_pages[i] if mineru_pages is not None else reader.pages[i].extract_text(
-            extraction_mode="layout", layout_mode_space_vertically=False,
-        )
+        text = mineru_pages[i] if mineru_pages is not None else pdf_layout_page(reader, i)
         lines = [line.strip() for line in text.splitlines() if line.strip()]
         has_blank |= not bool(lines)
         if not lines:
@@ -235,7 +203,19 @@ async def _call(ctx, cache, /, **args):
             document = cache.get(url)
             cached = document is not None
             if not cached:
-                data = await _fetch(url, timeout)
+                data = None
+                root = getattr(ctx.settings, "file_workspace_root", "")
+                run = getattr(ctx, "run", None)
+                if root and run is not None:
+                    ids = [getattr(run, key, None) for key in ("tenant_id", "user_id", "conversation_id")]
+                    try:
+                        ws = Workspace(root, *ids, ttl=getattr(ctx.settings, "file_workspace_ttl_seconds", 86400))
+                        data = await asyncio.to_thread(ws.official_bytes, url)
+                    except (LockTimeout, OSError, WorkspaceError):
+                        pass
+                cached = data is not None
+                if data is None:
+                    data = await _fetch(url, timeout)
                 reader = PdfReader(io.BytesIO(data))
                 if reader.is_encrypted:
                     raise FilingError("ENCRYPTED_FILING")
