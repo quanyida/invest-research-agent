@@ -46,6 +46,15 @@ def make_pdf(*rows):
     return buf.getvalue()
 
 
+def test_cninfo_announcements_resolve_without_fetching_html():
+    detail = ("http://www.cninfo.com.cn/new/disclosure/detail?stockCode=900948"
+              "&announcementId=1212731480&orgId=gssh0900948&announcementTime=2022-03-30")
+    assert pdf._official_url(detail) == URL
+    for bad in (detail + "&announcementId=1", detail.replace("2022-03-30", "2022-02-30")):
+        with pytest.raises(pdf.FilingError, match="INVALID_FILING_URL"):
+            pdf._official_url(bad)
+
+
 def test_historical_official_url_upgraded_and_fragment_not_sent():
     assert pdf._official_url(URL.replace("https:", "http:") + "#page=86") == URL
 
@@ -66,8 +75,8 @@ def test_only_expected_disclosure_locations(url):
 def test_parser_locates_page_preserves_row_and_supports_page_lookup():
     data = make_pdf("Report cover", "2021 net cash flows from investing -1,075,750,034.18")
     result = pdf._read(data, "netcashflowsfrominvesting", None, time.monotonic() + 10)
-    assert result == (2, False, [(2, "2021 net cash flows from investing -1,075,750,034.18")])
-    assert pdf._read(data, "", 1, time.monotonic() + 10)[2] == [(1, "Report cover")]
+    assert result == (2, False, True, [(2, "2021 net cash flows from investing -1,075,750,034.18")])
+    assert pdf._read(data, "", 1, time.monotonic() + 10)[3] == [(1, "Report cover")]
     with pytest.raises(pdf.FilingError, match="FILING_PAGE_OUT_OF_RANGE"):
         pdf._read(data, "", 3, time.monotonic() + 10)
 

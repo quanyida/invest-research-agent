@@ -7,8 +7,9 @@ import json
 import re
 import time
 import unicodedata
+from datetime import date
 from functools import partial
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 import httpx
 from agentscope.message import TextBlock, ToolResultState
@@ -35,7 +36,7 @@ SCHEMA = {
     "type": "object",
     "properties": {
         "url": {"type": "string", "maxLength": 1024,
-                "description": "From the issuer disclosure listing (AKTools); official PDF URL."},
+                "description": "Official PDF link or CNINFO announcement detail link returned by AKTools."},
         "keyword": {"type": "string", "minLength": 1, "maxLength": 80,
                     "description": "Literal text in the report, e.g. a table heading, metric or project. Not a web query."},
         "page": {"type": "integer", "minimum": 1, "maximum": MAX_PAGES,
@@ -57,8 +58,20 @@ def _official_url(value):
         raise FilingError("INVALID_FILING_URL")
     try:
         uri = urlsplit(value)
-        prefixes = HOSTS.get(uri.netloc.lower())
-        if (uri.scheme not in {"http", "https"} or not prefixes or uri.query
+        if uri.scheme not in {"http", "https"}:
+            raise ValueError
+        host = uri.netloc.lower()
+        if host in {"cninfo.com.cn", "www.cninfo.com.cn"} and uri.path == "/new/disclosure/detail":
+            params = parse_qs(uri.query, strict_parsing=True, max_num_fields=8)
+            ids = params.get("announcementId", [])
+            days = params.get("announcementTime", [])
+            if (len(ids) != 1 or len(days) != 1 or not re.fullmatch(r"[0-9]{1,20}", ids[0])
+                    or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", days[0])):
+                raise ValueError
+            day = date.fromisoformat(days[0])
+            return f"https://static.cninfo.com.cn/finalpage/{day.isoformat()}/{ids[0]}.PDF"
+        prefixes = HOSTS.get(host)
+        if (not prefixes or uri.query
                 or not uri.path.startswith(prefixes)
                 or not re.fullmatch(r"/[a-zA-Z0-9._/-]+[.]pdf", uri.path, re.IGNORECASE)
                 or any(part in {"", ".", ".."} for part in uri.path[1:].split("/"))):
@@ -108,9 +121,13 @@ def _read(data, keyword, page, deadline):
     hits = []
     has_text = False
     has_blank = False
+    scan_complete = True
     for index in indices:
         if time.monotonic() >= deadline:
-            raise TimeoutError
+            if not hits:
+                raise TimeoutError
+            scan_complete = False
+            break
         pdf_page = reader.pages[index]
         if page is None:
             plain = pdf_page.extract_text()
@@ -141,10 +158,11 @@ def _read(data, keyword, page, deadline):
             excerpt = "\n".join(lines)
         hits.append((index + 1, excerpt[:MAX_EXCERPT]))
         if len(hits) == MAX_HITS:
+            scan_complete = index == indices[-1]
             break
     if not has_text:
         raise FilingError("FILING_NO_TEXT_LAYER")
-    return total, has_blank, hits
+    return total, has_blank, scan_complete, hits
 
 
 def functions(ctx):
@@ -154,8 +172,9 @@ def functions(ctx):
         partial(_call, ctx, {}), name=TOOL_NAME,
         description=(
             "Read the original filing PDF from an official CNINFO, SSE or SZSE disclosure link "
-            "(often returned by AKTools). For exact filing-specific figures or quotations do not stop at "
-            "the listing: call this tool with the URL and an exact term (table title, row or project name), "
+            "or the CNINFO announcement detail URL returned by AKTools. For exact filing-specific figures "
+            "or quotations, once the correct report is listed, pass that link directly to this tool instead "
+            "of repeating the catalogue query or guessing a PDF URL. Supply a literal term (table, row or project), "
             "or a 1-based PDF page. Results are page-linked excerpts, not a guarantee of the entity, "
             "period, units or scope. Check adjacent pages if a table heading appears separately. "
             "Scanned pages without a text layer are not OCRed. Do not use if external lookup is forbidden."
@@ -189,12 +208,15 @@ async def _call(ctx, cache, /, **args):
                 data = await _fetch(url, timeout)
                 cache.clear()
                 cache[url] = data
-            total, blanks, hits = await asyncio.to_thread(_read, data, keyword, page, deadline)
+            # Reserve a short margin to publish partial page hits before the call deadline.
+            total, blanks, complete, hits = await asyncio.to_thread(
+                _read, data, keyword, page, deadline - 0.75,
+            )
         limit = getattr(ctx.settings, "tool_result_limit", 32000)
         observations = []
         for number, excerpt in hits or [(None, "")]:
             evidence = {"empty_result": number is None}
-            payload = {"pdf_page": number, "total_pdf_pages": total}
+            payload = {"pdf_page": number, "total_pdf_pages": total, "scan_complete": complete}
             if number is not None:
                 link = f"{url}#page={number}"
                 evidence.update(source_url=link, source_title=f"官方财报 PDF · 第 {number} 页")
