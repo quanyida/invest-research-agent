@@ -101,6 +101,8 @@ class Settings:
 
     context_compression_threshold: float = DEFAULT_CONTEXT_COMPRESSION_THRESHOLD
     llm_model_context_limit: int = 0
+    filing_mineru_python: str = ""
+    filing_mineru_tier: str = "flash"
 
     @property
     def effective_llm_context_size(self) -> int:
@@ -118,6 +120,8 @@ def get_settings() -> Settings:
     load_dotenv(ROOT / ".env")
     sanitize_no_proxy()
     return Settings(
+        filing_mineru_python=os.getenv("FILING_MINERU_PYTHON", "").strip(),
+        filing_mineru_tier=os.getenv("FILING_MINERU_TIER", "flash").strip().lower(),
         app_env=os.getenv("APP_ENV", "dev"),
         log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
         agent_database_url=database_url("AGENT_DATABASE_URL", DEFAULT_AGENT_DATABASE_URL),

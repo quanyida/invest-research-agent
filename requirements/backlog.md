@@ -50,3 +50,4 @@
 | REQ-AGENT-011 | 替换普通聊天 System 提示词 | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-011.md) |
 | REQ-AGENT-012 | 接入官方 AKTools MCP | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-012.md) |
 | REQ-AGENT-014 | 财报 PDF 阅读工具 | AGENT | P1 | DEV_DONE | [文档](active/REQ-AGENT-014.md) |
+| REQ-AGENT-018 | 财报文本索引与可选 MinerU 解析 | AGENT | P1 | DEV_DONE | [文档](active/REQ-AGENT-018.md) |

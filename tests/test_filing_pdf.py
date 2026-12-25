@@ -163,3 +163,77 @@ async def test_bounded_fetch(monkeypatch, status, headers, body, error):
     with pytest.raises(error):
         await pdf._fetch(URL, 5)
     assert seen == [URL]
+
+
+@pytest.mark.asyncio
+async def test_late_exact_hit_and_second_search_reuse_index(monkeypatch):
+    async def fetch(*args):
+        return make_pdf(*(["Lease liabilities 9"] * 30),
+                        "Due within one year 18,216,907.71",
+                        "Due within one year 18,216,907.71")
+    monkeypatch.setattr(pdf, "_fetch", fetch)
+    native = pdf._index_text
+    indexed = []
+
+    def count_index(data, deadline):
+        indexed.append(True)
+        return native(data, deadline)
+
+    monkeypatch.setattr(pdf, "_index_text", count_index)
+    ctx = context()
+    tool, = pdf.functions(ctx)
+    result = await tool.call(url=URL, keyword="due within one year")
+    assert result.state == ToolResultState.SUCCESS
+    assert [row["source_url"] for row in ctx.collector.public_evidences()] == [
+        URL + "#page=31", URL + "#page=32",
+    ]
+    await tool.call(url=URL, keyword="lease liabilities")
+    await tool.call(url=URL, page=32)
+    assert indexed == [True]
+
+
+@pytest.mark.asyncio
+async def test_mineru_configured_parser_index_and_citation(monkeypatch):
+    async def fetch(*args):
+        return make_pdf("Cover", "Lease liabilities")
+    calls = []
+
+    async def parse(executable, tier, data, total, requested):
+        calls.append((executable, tier, total, requested))
+        return ("Cover", "期末余额  期初余额\u005cn一年内到期的租赁负债  18,216,907.71  10,573,041.74")
+
+    monkeypatch.setattr(pdf, "_fetch", fetch)
+    monkeypatch.setattr(pdf, "parse_pages", parse)
+    ctx = context()
+    ctx.settings.filing_mineru_python = "/trusted/python"
+    ctx.settings.filing_mineru_tier = "basic"
+    tool, = pdf.functions(ctx)
+    result = await tool.call(url=URL, keyword="lease liabilities")
+    assert result.state == ToolResultState.SUCCESS
+    assert "18,216,907.71" in result.content[0].text
+    assert ctx.collector.public_evidences()[0]["source_url"] == URL + "#page=2"
+    await tool.call(url=URL, page=2)
+    assert calls == [("/trusted/python", "basic", 2, [2])]
+
+
+def test_mineru_preserves_physical_pages_and_table_rows():
+    import json
+    from agent_service.skills.filing_mineru import _decode_pages, MinerUError
+
+    blob = {"schema": "docvortex.middle", "schema_version": "2.0", "pages": [
+        {"page_idx": 1, "blocks": [{"type": "table", "content": [{"type": "table_body", "content":
+            "<table><tr><td>期末</td><td>期初</td></tr>"
+            "<tr><td>18,216,907.71</td><td>10,573,041.74</td></tr></table>"}]}]},
+        {"page_idx": 0, "blocks": []},
+    ]}
+    pages = _decode_pages(json.dumps(blob), 2)
+    assert pages[0] == ""
+    assert _decode_pages(json.dumps({**blob, "pages": blob["pages"][:1]}), 2, [2]) == pages
+    assert pages[1].splitlines()[1].split() == ["18,216,907.71", "10,573,041.74"]
+    with pytest.raises(MinerUError, match="INVALID_OUTPUT"):
+        _decode_pages(json.dumps(blob), 3)
+
+
+def test_search_normalizes_common_period_number_variants():
+    assert pdf._normalize("１ 年内到期") == pdf._normalize("一年内到期")
+    assert pdf._normalize("十一年前") != pdf._normalize("十1年前")
