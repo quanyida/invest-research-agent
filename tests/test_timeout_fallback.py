@@ -22,7 +22,7 @@ def turn(monkeypatch):
     saved = AsyncMock(return_value=True)
     monkeypatch.setattr(runner, "_persist", saved)
     monkeypatch.setattr(runner, "_model", lambda: None)
-    monkeypatch.setattr(runner, "_toolkit", lambda ctx: None)
+    monkeypatch.setattr(runner, "_toolkit", lambda ctx, external_tools=(): None)
     monkeypatch.setattr(runner, "_load_history_context", AsyncMock(return_value=([], {})))
     agent = Mock()
     factory = Mock(return_value=agent)

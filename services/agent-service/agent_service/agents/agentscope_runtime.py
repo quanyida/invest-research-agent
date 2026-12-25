@@ -33,7 +33,7 @@ from agent_service.infrastructure.events.persist import persist_turn
 from agent_service.agents.run_context import build_run_context, plan_payload
 from agent_service.agents.verify import VerifyResult, strip_citations
 from agent_service.core.config import DEFAULT_CONTEXT_COMPRESSION_THRESHOLD, get_settings
-from agent_service.skills import aktools
+from agent_service.skills import aktools, filing_pdf
 from agent_service.skills.http import functions
 
 logger = logging.getLogger(__name__)
@@ -384,7 +384,7 @@ class AgentScopeRunner:
             if profile_middleware is not None:
                 chain.append(profile_middleware)
             chain.extend([context_middleware, time_budget, TurnDeliveryMiddleware(ctx), probe])
-            external_tools = await aktools.functions(ctx)
+            external_tools = [*await aktools.functions(ctx), *filing_pdf.functions(ctx)]
             ctx.allowed_tools.extend(tool.name for tool in external_tools)
             agent = Agent(
                 name=profile.agent_name,
