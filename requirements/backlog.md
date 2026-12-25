@@ -47,3 +47,4 @@
 | REQ-AGENT-009 | 移除内置示例 Skill | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-009.md) |
 | REQ-AGENT-010 | 记录实际 System 提示词 | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-010.md) |
 | REQ-AGENT-011 | 替换普通聊天 System 提示词 | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-011.md) |
+| REQ-AGENT-012 | 接入官方 AKTools MCP | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-012.md) |

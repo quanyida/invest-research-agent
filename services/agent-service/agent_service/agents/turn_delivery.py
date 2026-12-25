@@ -4,6 +4,7 @@ from agentscope.message import AssistantMsg, HintBlock, UserMsg
 from agentscope.middleware import MiddlewareBase
 
 from agent_service.agents.time_budget import CAUTION_SECONDS
+from agent_service.skills.aktools import TOOL_NAMES
 from agent_service.skills.http import source_fields
 
 
@@ -20,8 +21,9 @@ class TurnDeliveryMiddleware(MiddlewareBase):
                 and (budget.max_tools is None or budget.tools_used < budget.max_tools)):
             for tool in tools:
                 name = tool["function"]["name"]
-                if (name in ctx.operations and name in ctx.allowed_tools
-                        and source_fields(ctx.operations[name])["source_kind"] == "web"):
+                if name in ctx.allowed_tools and (name in TOOL_NAMES or (
+                    name in ctx.operations and source_fields(ctx.operations[name])["source_kind"] == "web"
+                )):
                     available.append(name)
         public = [r for r in ctx.collector.records if r.channel == "web"]
         queries = {r.args_hash for r in public if r.evidence and not r.evidence.get("empty_result")}
@@ -36,7 +38,7 @@ class TurnDeliveryMiddleware(MiddlewareBase):
             if not public:
                 state += f"若任一子问要求核验或依赖外部事实，下一步只调用 {names}，先不写正文。"
                 state += "只给出文件名不等于给出了数据。即使是判断披露范围、解释原因或追问，也先查原文再推理。"
-                if any("search_depth" in ctx.operations[n].get("parameters", {}).get("properties", {}) for n in available):
+                if any("search_depth" in ctx.operations.get(n, {}).get("parameters", {}).get("properties", {}) for n in available):
                     state += "指定文件、精确数字优先 search_depth=advanced，查询写发布方、原文标题或表名、年份与指标，避免泛搜。"
                 if budget.max_tools is None or budget.max_tools - budget.tools_used >= 2:
                     state += "多项财务指标按科目并行检索，同份报表也分开查，避免把不同科目挤进一条查询。"

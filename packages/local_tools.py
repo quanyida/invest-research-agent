@@ -82,8 +82,6 @@ def local_tools():
     for path in sorted(TOOLS.glob("*")):
         if not path.is_dir() or path.is_symlink() or path.resolve().parent != TOOLS.resolve():
             continue
-        if path.name == "akshare-financial-facts" and "akshare" not in connections(None):
-            continue  # Optional sidecar, disabled by default.
         config = path / "http.json"
         try:
             if (not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", path.name)

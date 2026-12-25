@@ -33,6 +33,7 @@ from agent_service.infrastructure.events.persist import persist_turn
 from agent_service.agents.run_context import build_run_context, plan_payload
 from agent_service.agents.verify import VerifyResult, strip_citations
 from agent_service.core.config import DEFAULT_CONTEXT_COMPRESSION_THRESHOLD, get_settings
+from agent_service.skills import aktools
 from agent_service.skills.http import functions
 
 logger = logging.getLogger(__name__)
@@ -117,13 +118,14 @@ class AgentScopeRunner:
             client_kwargs={"timeout": self.settings.llm_timeout_seconds},
         )
 
-    def _toolkit(self, ctx: Any) -> Toolkit:
+    def _toolkit(self, ctx: Any, external_tools=()) -> Toolkit:
         skill_paths = [
             str(path)
             for path in (getattr(ctx, "skill_paths", None) or [])
             if str(path).strip()
         ]
-        return Toolkit(tools=list(functions(ctx)), skills_or_loaders=[LocalSkillLoader(p) for p in skill_paths])
+        return Toolkit(tools=[*functions(ctx), *external_tools],
+                       skills_or_loaders=[LocalSkillLoader(p) for p in skill_paths])
 
     def _context_config(self) -> ContextConfig:
         return ContextConfig(
@@ -382,11 +384,13 @@ class AgentScopeRunner:
             if profile_middleware is not None:
                 chain.append(profile_middleware)
             chain.extend([context_middleware, time_budget, TurnDeliveryMiddleware(ctx), probe])
+            external_tools = await aktools.functions(ctx)
+            ctx.allowed_tools.extend(tool.name for tool in external_tools)
             agent = Agent(
                 name=profile.agent_name,
                 system_prompt=build_agent_system_prompt(ctx),
                 model=model,
-                toolkit=self._toolkit(ctx),
+                toolkit=self._toolkit(ctx, external_tools) if external_tools else self._toolkit(ctx),
                 context_config=self._context_config(),
                 react_config=self._react_config(ctx),
                 middlewares=chain,
