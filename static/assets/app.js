@@ -315,37 +315,23 @@
     state.researchClock = null;
   }
 
-  const TOOL_PROGRESS_LABELS = {
-    "ifind.stock_quote": "iFinD 行情",
-    "ifind.stock_summary": "iFinD 概况",
-    "ifind.stock_financials": "iFinD 财报",
-    "ifind.stock_performance": "iFinD 行情",
-    "ifind.stock_holders": "iFinD 股东",
-    "ifind.stock_events": "iFinD 事件",
-    "ifind.stock_risk": "iFinD 风险",
-    "ifind.notice_search": "iFinD 公告",
-    "ifind.news_search": "iFinD 资讯",
-    "ifind.macro": "iFinD 宏观",
-    "ifind.index": "iFinD 指数",
-    "ifind.screen": "iFinD 选股",
-    "ifind.global_profile": "iFinD 概况",
-    "ifind.global_quotes": "iFinD 行情",
-    "ifind.global_financials": "iFinD 财报",
-    "ifind.global_events": "iFinD 事件",
-    "ifind.global_screen": "iFinD 选股",
-    "web.search": "网页搜索",
-    "web_search": "Tavily 网页搜索",
-    "memory_search": "检索记忆",
-    "knowledge_search": "检索知识页",
-    "memory_page": "读取知识页",
-    "conversation_search": "查找历史消息",
-    "conversation_read": "回读原文",
-    "session_overview": "查询会话概览",
+  // User-visible milestones derived from real events. Never render private
+  // model reasoning, tool internals, or claims unsupported by a result.
+  const RESEARCH_STAGES = {
+    lookup: ["正在找可用的资料入口…", "已查看可用的资料入口", "暂未确定合适的资料入口"],
+    retrieve: ["正在查询相关资料…", "已完成一轮资料查询", "这轮资料查询没有取得结果"],
+    filing: ["正在查阅公告或年报原文…", "已完成一轮原文查阅", "这轮没有取到可核对的原文"],
+    history: ["正在查找前面讨论过的内容…", "已完成历史记录查询", "暂未取到相关历史记录"],
+    calculate: ["正在核算相关数字…", "已完成一轮计算", "这轮计算没有得到结果"],
   };
 
-  function progressLabelForTool(tool) {
-    const key = String(tool || "").trim();
-    return TOOL_PROGRESS_LABELS[key] || key || "工具";
+  function researchStageForTool(tool) {
+    const key = String(tool || "");
+    if (key === "read_filing_pdf") return "filing";
+    if (key === "mcp__aktools__search_interfaces" || key === "mcp__aktools__describe_interface") return "lookup";
+    if (/^(conversation_|search_conversation_|memory_|knowledge_|session_overview)/.test(key)) return "history";
+    if (/^(calculate_|calculator)/.test(key)) return "calculate";
+    return "retrieve";
   }
 
   function clearRunProgressTimers(progress) {
@@ -356,20 +342,12 @@
 
   function updateRunProgressSummary(progress) {
     if (!progress) return;
-    const total = progress.steps.length;
-    const failed = progress.steps.filter((step) => step.status === "failed").length;
-    const running = progress.steps.some((step) => step.status === "running");
-    let text;
-    if (!total) {
-      text = progress.finished ? "已结束" : "准备中";
-    } else if (progress.finished) {
-      if (isFailureStatus(progress.finalStatus)) text = total + " 步 · 已中断";
-      else text = total + " 步" + (failed ? " · " + failed + " 步失败" : " · 已完成");
-    } else {
-      const parts = [total + " 步"];
-      if (running) parts.push("进行中");
-      if (failed) parts.push(failed + " 步失败");
-      text = parts.join(" · ");
+    const hasFailures = progress.steps.some((step) => step.status === "failed");
+    let text = progress.steps.length || progress.phase ? "进行中" : "准备中";
+    if (progress.finished) {
+      text = progress.finalStatus === "cancelled" ? "已取消"
+        : isFailureStatus(progress.finalStatus) ? "已中断"
+        : hasFailures ? "已结束 · 有查询未成功" : "已完成";
     }
     setText(progress.meta, text);
   }
@@ -382,7 +360,7 @@
     summary.className = "run-progress-summary";
     const title = document.createElement("span");
     title.className = "run-progress-title";
-    title.textContent = "执行过程";
+    title.textContent = "研究进展";
     const meta = document.createElement("span");
     meta.className = "run-progress-meta";
     summary.append(title, meta);
@@ -390,7 +368,7 @@
     body.className = "run-progress-body";
     const empty = document.createElement("div");
     empty.className = "run-progress-empty";
-    empty.textContent = "Agent 正在分析并选择工具…";
+    empty.textContent = "正在梳理问题，确认需要核对的资料…";
     body.appendChild(empty);
     const hint = document.createElement("div");
     hint.className = "run-progress-hint";
@@ -403,6 +381,8 @@
       empty,
       hint,
       steps: [],
+      stages: new Map(),
+      filingPages: new Set(),
       phase: null,
       finished: false,
       finalStatus: "",
@@ -411,14 +391,14 @@
     progress.timers.push(
       window.setTimeout(() => {
         if (progress.finished || !progress.details.isConnected) return;
-        hint.textContent = "本次分析较复杂，仍在进行中…";
+        hint.textContent = "这一轮还在进行，暂时没有新的进展…";
         hint.hidden = false;
       }, 30000)
     );
     progress.timers.push(
       window.setTimeout(() => {
         if (progress.finished || !progress.details.isConnected) return;
-        hint.textContent = "深度分析需要较长时间，请稍候…";
+        hint.textContent = "这一轮用时较久，结果出来后会在这里更新…";
         hint.hidden = false;
       }, 60000)
     );
@@ -426,36 +406,48 @@
     return progress;
   }
 
-  function appendRunProgressStep(progress, tool) {
-    const label = progressLabelForTool(tool);
-    const row = document.createElement("div");
-    row.className = "run-step";
-    row.dataset.state = "running";
-    row.dataset.tool = String(tool || "");
-    const mark = document.createElement("span");
-    mark.className = "run-step-mark";
-    mark.textContent = "…";
-    const copy = document.createElement("span");
-    copy.className = "run-step-copy";
-    copy.textContent = "正在取数 · " + label;
-    const time = document.createElement("span");
-    time.className = "run-step-time";
-    row.append(mark, copy, time);
-    progress.body.appendChild(row);
-    const step = {
-      tool: String(tool || ""),
-      label,
-      status: "running",
-      row,
-      mark,
-      copy,
-      time,
-    };
+  function paintResearchStage(progress, key) {
+    const stage = progress.stages.get(key);
+    if (!stage) return;
+    const current = progress.steps.filter((step) => step.stage === key);
+    const active = current.some((step) => step.status === "running");
+    const ok = current.some((step) => step.status === "ok");
+    const failed = current.some((step) => step.status === "failed");
+    const words = RESEARCH_STAGES[key];
+    const pages = [...progress.filingPages].sort((a, b) => a - b);
+    const foundPages = key === "filing" && pages.length > 0;
+    const state = active ? "running" : ok || foundPages ? (failed ? "partial" : "ok") : "failed";
+    stage.row.dataset.state = state;
+    stage.mark.textContent = state === "running" ? "…" : state === "ok" ? "✓" : "!";
+    if (active) stage.copy.textContent = words[0];
+    else if (foundPages) {
+      const shown = pages.slice(0, 3).join("、");
+      stage.copy.textContent = "已摘录原文第 " + shown + " 页" + (pages.length > 3 ? "等页面" : "")
+        + (failed ? "；有其他原文查询未成功" : "");
+    } else if (ok) stage.copy.textContent = words[1] + (failed ? "；有查询未成功" : "");
+    else stage.copy.textContent = words[2];
+  }
+
+  function appendRunProgressStep(progress, tool, id) {
+    const key = researchStageForTool(tool);
+    if (!progress.stages.has(key)) {
+      const row = document.createElement("div");
+      row.className = "run-step";
+      const mark = document.createElement("span");
+      mark.className = "run-step-mark";
+      const copy = document.createElement("span");
+      copy.className = "run-step-copy";
+      row.append(mark, copy);
+      progress.body.appendChild(row);
+      progress.stages.set(key, { row, mark, copy });
+    }
+    const step = {tool: String(tool || ""), id: id || "", stage: key, status: "running"};
     progress.steps.push(step);
     if (progress.empty) {
       progress.empty.remove();
       progress.empty = null;
     }
+    paintResearchStage(progress, key);
     updateRunProgressSummary(progress);
     return step;
   }
@@ -467,32 +459,33 @@
       progress.phase.remove();
       progress.phase = null;
     }
-    appendRunProgressStep(progress, data && data.tool);
+    if (data && data.tool_call_id && progress.steps.some((step) => step.id === data.tool_call_id)) return;
+    appendRunProgressStep(progress, data && data.tool, data && data.tool_call_id);
   }
 
   function finishRunProgressStep(current, data) {
     const progress = current && current.view && current.view.progress;
     if (!progress || progress.finished) return;
     const tool = String((data && data.tool) || "");
-    let step = null;
-    for (let index = progress.steps.length - 1; index >= 0; index -= 1) {
-      const item = progress.steps[index];
-      if (item.status === "running" && item.tool === tool) {
-        step = item;
-        break;
-      }
-    }
-    if (!step) step = appendRunProgressStep(progress, tool);
-    const ok = data && (data.status === "ok" || data.status === "success");
-    step.status = ok ? "ok" : "failed";
-    step.row.dataset.state = step.status;
-    step.mark.textContent = ok ? "✓" : "!"; // taste-skill-ignore: checkmark marks a completed step
-    step.copy.textContent = (ok ? "已取回" : "取数失败") + " · " + step.label;
-    const parts = [formatMs(data && data.latency_ms)];
-    if (data && data.cached) parts.push("缓存");
-    if (!ok && data && data.error_code) parts.push(String(data.error_code));
-    step.time.textContent = parts.filter(Boolean).join(" · ");
+    const id = (data && data.tool_call_id) || "";
+    let step = id ? progress.steps.find((item) => item.id === id) : null;
+    if (step && step.status !== "running") return;
+    if (!step) step = progress.steps.find((item) => item.tool === tool && item.status === "running");
+    if (!step) step = appendRunProgressStep(progress, tool, id);
+    step.status = data && (data.status === "ok" || data.status === "success") ? "ok" : "failed";
+    paintResearchStage(progress, step.stage);
     updateRunProgressSummary(progress);
+  }
+
+  function noteResearchEvidence(current, evidence) {
+    const progress = current && current.view && current.view.progress;
+    if (!progress || progress.finished || !progress.stages.has("filing")) return;
+    const title = String(evidence.source_title || "");
+    const link = String(evidence.source_url || evidence.url || "");
+    const match = link.match(/#page=([1-9][0-9]{0,3})$/);
+    if (!match || (!/官方财报 PDF/.test(title) && !/read_filing_pdf/.test(evidence.tool || ""))) return;
+    progress.filingPages.add(Number(match[1]));
+    paintResearchStage(progress, "filing");
   }
 
   function setRunProgressPhase(current, text) {
@@ -521,13 +514,9 @@
       progress.phase = null;
     }
     for (const step of progress.steps) {
-      if (step.status !== "running") continue;
-      step.status = "failed";
-      step.row.dataset.state = "failed";
-      step.mark.textContent = "!";
-      step.copy.textContent = "未返回结果 · " + step.label;
-      step.time.textContent = "—";
+      if (step.status === "running") step.status = "failed";
     }
+    for (const key of progress.stages.keys()) paintResearchStage(progress, key);
     if (!progress.steps.length) {
       progress.details.remove();
       return;
@@ -740,24 +729,16 @@
       return;
     }
     if (eventName === "plan") {
-      if (data.mode === "agentscope_auto") {
-        const allowed = Array.isArray(data.allowed) ? data.allowed.length : 0;
-        setAgentStatus("Agent 自主选择工具" + (allowed ? " · 可用 " + allowed + " 个" : ""));
-      } else {
-        const tools = Array.isArray(data.tools) ? data.tools.map((item) => item.name).join("、") : "";
-        setAgentStatus("已规划 · " + (data.intent || "unknown") + (tools ? " · " + tools : ""));
-      }
+      setAgentStatus("正在确认要核对的内容…");
       return;
     }
     if (eventName === "tool_start") {
       startRunProgressStep(current, data);
-      setAgentStatus("正在取数 · " + progressLabelForTool(data.tool));
+      setAgentStatus(RESEARCH_STAGES[researchStageForTool(data && data.tool)][0]);
       return;
     }
     if (eventName === "tool_end") {
-      const ok = data.status === "ok" || data.status === "success";
       finishRunProgressStep(current, data);
-      setAgentStatus((ok ? "已取回" : "取数失败") + " · " + progressLabelForTool(data.tool) + " · " + formatMs(data.latency_ms));
       return;
     }
     if (eventName === "evidence") {
@@ -766,19 +747,16 @@
         const id = evidence.citation_id || evidence.id;
         current.evidence = current.evidence.filter(e => (e.citation_id || e.id) !== id);
         current.evidence.push(evidence);
+        noteResearchEvidence(current, evidence);
         if (view) renderAnswer(view.textNode, current.content, current.evidence);
       }
       return;
     }
     if (eventName === "thinking") {
-      // 推理模型先思考后出正文；这段不推 delta，只推思考进度，避免界面长时间无反应。
-      const chars = Number((data && data.chars) || 0);
-      if (data && data.active === false) {
-        setRunProgressPhase(current, "正在组织答案…");
-        return;
-      }
-      setRunProgressPhase(current, "模型正在思考… 已产出 " + formatNumber(chars) + " 字");
-      setAgentStatus("模型正在思考…");
+      if (data && data.active === false) return;
+      const label = current.evidence.length ? "正在整理已取得的资料…" : "正在梳理问题…";
+      setRunProgressPhase(current, label);
+      setAgentStatus(label);
       return;
     }
     if (eventName === "delta") {
@@ -824,7 +802,7 @@
     }
     if (eventName === "usage") {
       current.meta = { ...(current.meta || {}), budget: data };
-      setAgentStatus("已完成 · " + formatNumber(data.tools_used || 0) + " 个工具 · " + formatMs(data.elapsed_ms));
+
       return;
     }
     if (eventName === "done") {
@@ -913,6 +891,8 @@
         empty: existing.querySelector(".run-progress-empty"),
         hint: existing.querySelector(".run-progress-hint"),
         steps: [],
+        stages: new Map(),
+        filingPages: new Set(),
         phase: null,
         finished: false,
         timers: [],

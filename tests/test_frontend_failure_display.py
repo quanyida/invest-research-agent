@@ -177,3 +177,55 @@ def test_all_failure_paths_use_shared_failure_card():
     assert "function renderFailure(view, current)" in source
     css = (ROOT / "static/assets/app.css").read_text(encoding="utf-8")
     assert "answer-error" not in css
+
+
+def test_research_progress_groups_events_without_exposing_internal_content():
+    source = _source()
+    progress = "const RESEARCH_STAGES" + _between(
+        source, "const RESEARCH_STAGES", "function syncLiveAssistant"
+    )
+    handler = "function applyAgentEvent" + _between(
+        source, "function applyAgentEvent", "async function openConversation"
+    )
+    _run_js(
+        """
+const current = {view: {progress: createRunProgress()}, evidence: []};
+state.currentAssistant = current;
+const progress = current.view.progress;
+const trace = progress.details;
+function event(name, data) { applyAgentEvent(name, data); }
+event("thinking", {active:true, chars:12345, text:"PRIVATE_TEST_REASONING"});
+for (const tool of ["mcp__aktools__search_interfaces","mcp__aktools__describe_interface"]) {
+  event("tool_start", {tool});
+  event("tool_end", {tool, status:"ok", latency_ms:312});
+}
+event("tool_start", {tool:"mcp__aktools__get_data"});
+event("tool_end", {tool:"mcp__aktools__get_data", status:"error", error_code:"AKTOOLS_UPSTREAM_ERROR"});
+if (!textOf(trace).includes("这轮资料查询没有取得结果")) throw Error("missing query failure");
+event("tool_start", {tool:"mcp__aktools__get_data"});
+event("tool_end", {tool:"mcp__aktools__get_data", status:"ok"});
+event("tool_start", {tool:"read_filing_pdf"});
+event("evidence", {evidence:{id:"E1",source_title:"官方财报 PDF · 第 67 页",source_url:"https://static.cninfo.com.cn/finalpage/test.PDF#page=67"}});
+event("tool_end", {tool:"read_filing_pdf", status:"ok"});
+event("tool_start", {tool:"unknown_internal_tool", tool_call_id:"last"});
+event("tool_start", {tool:"unknown_internal_tool", tool_call_id:"last"});
+if (progress.steps.filter(s=>s.id==="last").length!==1) throw Error("duplicate replay event");
+finishRunProgress(current, "done");
+const words = textOf(trace);
+for (const expected of ["研究进展", "已查看可用的资料入口", "已摘录原文第 67 页", "有查询未成功"]) {
+  if (!words.includes(expected)) throw Error("missing " + expected + ": " + words);
+}
+for (const hidden of ["PRIVATE_TEST_REASONING","12345","mcp__","AKTOOLS_UPSTREAM_ERROR","read_filing_pdf","unknown_internal_tool","312"]) {
+  if (words.includes(hidden)) throw Error("technical detail leaked: " + hidden);
+}
+if (trace.querySelectorAll(".run-step").length !== 3) throw Error("repeated tools should form three phases");
+if (trace.open) throw Error("completed summary should collapse");
+""",
+        extra="""
+const window={setTimeout:()=>0,clearTimeout:()=>{}};
+function setText(node,text) { node.textContent=text; }
+function setAgentStatus() {}
+function isFailureStatus(status) { return ["failed","error","cancelled"].includes(status); }
+function renderAnswer() {}
+""" + progress + handler,
+    )
