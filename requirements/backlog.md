@@ -42,6 +42,7 @@
 | REQ-AGENT-005 | 投研专业能力与执行质量优化 | AGENT | P0 | DEV_DONE | [规格](active/REQ-AGENT-005.md) |
 | REQ-EVAL-023 | Answer Eval 用例格式与加载入口统一 | EVAL | P1 | DEV_DONE | [规格](active/REQ-EVAL-023.md) |
 | REQ-AGENT-006 | 回答取证、财务推导与评测核验 | AGENT | P0 | DEV_DONE | [规格](active/REQ-AGENT-006.md) |
+| REQ-AGENT-015 | 普通聊天默认不限制工具调用次数 | AGENT | P1 | DEV_DONE | [文档](active/REQ-AGENT-015.md) |
 | REQ-AGENT-007 | 跨 Run 会话分段摘要与历史召回 | AGENT | P0 | DEV_DONE | [规格](active/REQ-AGENT-007.md) |
 | REQ-AGENT-008 | 固定工具与工作流 Skill 解耦 | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-008.md) |
 | REQ-AGENT-009 | 移除内置示例 Skill | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-009.md) |

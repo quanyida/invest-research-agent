@@ -90,9 +90,31 @@ def test_default_chat_uses_framework_ceiling_and_keeps_run_budgets(monkeypatch):
         research_ctx = build_run_context(SimpleNamespace(run_type="research"), settings, with_capabilities=False)
         runner = AgentScopeRunner()
         assert runner._react_config(chat_ctx).max_iters == ReActConfig().max_iters == 50
-        assert chat_ctx.budget.max_tools == 8
+        assert settings.chat_max_tools == 0
+        assert chat_ctx.budget.max_tools is None
+        assert research_ctx.budget.max_tools == 15
         assert chat_ctx.budget.timeout_seconds == 180
         assert runner._react_config(research_ctx).max_iters == 10
+    finally:
+        config.get_settings.cache_clear()
+
+
+@pytest.mark.parametrize("name, expected", [("CHAT_MAX_TOOLS", 8), ("TOOL_MAX_CALLS_PER_RUN", 8)])
+def test_chat_preserves_explicit_tool_limits(monkeypatch, name, expected):
+    from agent_service.core import config
+
+    monkeypatch.setattr(config, "load_dotenv", lambda *a, **kw: None)
+    for key in ("CHAT_MAX_TOOLS", "TOOL_MAX_CALLS_PER_TURN", "TOOL_MAX_CALLS_PER_RUN"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv(name, str(expected))
+    config.get_settings.cache_clear()
+    try:
+        ctx = build_run_context(SimpleNamespace(run_type="chat"), config.get_settings(), with_capabilities=False)
+        assert ctx.budget.max_tools == expected
+        for _ in range(expected):
+            ctx.budget.take_tool()
+        with pytest.raises(BudgetExceeded, match="TOOL_LIMIT"):
+            ctx.budget.take_tool()
     finally:
         config.get_settings.cache_clear()
 
@@ -204,14 +226,15 @@ def test_react_loop_terminates_at_max_iters(monkeypatch):
     assert final.get_text_content() == "达到迭代上限后的收尾答案"
 
 
-def test_default_chat_completes_after_five_tool_rounds(monkeypatch):
-    ctx, tool = _web_search_context(monkeypatch)
-    ctx.budget.max_tools = 8
-    model = _AlwaysToolCallModel(required_tools=5)
+def test_default_chat_completes_after_ten_tool_rounds(monkeypatch):
+    audit_ctx, tool = _web_search_context(monkeypatch)
+    model = _AlwaysToolCallModel(required_tools=10)
     runner = AgentScopeRunner()
     runner.settings = SimpleNamespace()
     run = SimpleNamespace(run_type="chat")
-    config = runner._react_config(SimpleNamespace(profile=None, run=run))
+    ctx = build_run_context(run, runner.settings, with_capabilities=False)
+    audit_ctx.budget = ctx.budget
+    config = runner._react_config(ctx)
     agent = Agent(
         name="chat_longer_probe", system_prompt="test", model=model,
         toolkit=Toolkit(tools=[tool]), react_config=config,
@@ -223,9 +246,11 @@ def test_default_chat_completes_after_five_tool_rounds(monkeypatch):
         )]
 
     events = asyncio.run(collect())
-    assert model.calls == 6
+    assert model.calls == 11
     assert model.forced_finalization_calls == 0
-    assert ctx.budget.tools_used == 5
+    assert ctx.budget.tools_used == 10
+    assert all(r.status == "ok" for r in audit_ctx.collector.records)
+    assert len(audit_ctx.collector.records) == 10
     final = next(item for item in events if isinstance(item, Msg))
     assert final.get_text_content() == "第五次取证后的最终答案"
     assert next(item.finished_reason for item in events if isinstance(item, ReplyEndEvent)) == ReplyFinishedReason.COMPLETED
