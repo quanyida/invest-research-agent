@@ -101,6 +101,7 @@ class Settings:
 
     context_compression_threshold: float = DEFAULT_CONTEXT_COMPRESSION_THRESHOLD
     llm_model_context_limit: int = 0
+    web_search_enabled: bool = True
 
     @property
     def effective_llm_context_size(self) -> int:
@@ -164,6 +165,7 @@ def get_settings() -> Settings:
             if item.strip()
         ),
         skill_context_enabled=env_bool("SKILL_CONTEXT_ENABLED", True),
+        web_search_enabled=env_bool("WEB_SEARCH_ENABLED", True),
         run_queue_poll_seconds=env_float("RUN_QUEUE_POLL_SECONDS", 0.05),
         run_lease_seconds=env_float("RUN_LEASE_SECONDS", 120.0),
         run_max_attempts=env_int("RUN_MAX_ATTEMPTS", 2),

@@ -67,3 +67,5 @@ python -m aktools --host 127.0.0.1 --port 8080
 Worker 配置 `AKTOOLS_MCP_URL=http://127.0.0.1:8080/mcp` 后重启。分容器部署时填写 Worker 可达的私有服务地址；令牌通过 `AKTOOLS_MCP_TOKEN` 提供（非回环地址带令牌时要求 HTTPS）。不设 URL 则关闭。服务不可达时保留原有工具。不要将服务暴露在公网。
 
 Agent 读取官方 MCP 的工具描述和参数，直接调用 `search_interfaces`、`describe_interface`、`get_data`，不加载 Skill、不改 System。接口目录和字段说明不算财务数据；取数成功的结果进入证据链，模型仍需核对报告期、口径和单位。公开接口只传证券和数据查询参数，不传私人信息。
+
+仅使用 AKTools 取公开资料时，设置 `WEB_SEARCH_ENABLED=0` 后重启 Agent Worker；该开关从工具列表中移除 Web Search，不影响历史或记忆。默认开启以兼容已有部署。AKTools 接口按问题选择：标准指标优先结构化接口；指定版本、原文或页码先定位公告，只有目录链接时明确未取得正文。

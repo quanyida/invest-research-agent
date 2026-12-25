@@ -20,7 +20,10 @@ class CapabilitySelection:
 def discover_capabilities(settings):
     selected = CapabilitySelection()
     for _, operations in local_tools():
-        selected.operations.update(operations)
+        selected.operations.update({
+            name: op for name, op in operations.items()
+            if name != "web_search" or getattr(settings, "web_search_enabled", True)
+        })
     if getattr(settings, "skill_context_enabled", True):
         for path in local_skill_paths():
             selected.skills.append(path.name)
