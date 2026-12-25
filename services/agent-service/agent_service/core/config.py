@@ -98,6 +98,8 @@ class Settings:
     # 混合推理模型（Qwen3 等）的思考开关：None 表示不干预，交厂商默认。
     llm_enable_thinking: bool | None = None
     conversation_summary_enabled: bool = True
+    file_workspace_root: str = ""
+    file_workspace_ttl_seconds: int = 86400
 
     context_compression_threshold: float = DEFAULT_CONTEXT_COMPRESSION_THRESHOLD
     llm_model_context_limit: int = 0
@@ -120,6 +122,8 @@ def get_settings() -> Settings:
     load_dotenv(ROOT / ".env")
     sanitize_no_proxy()
     return Settings(
+        file_workspace_root=os.getenv("FILE_WORKSPACE_ROOT", "").strip(),
+        file_workspace_ttl_seconds=max(60, env_int("FILE_WORKSPACE_TTL_SECONDS", 86400)),
         filing_mineru_python=os.getenv("FILING_MINERU_PYTHON", "").strip(),
         filing_mineru_tier=os.getenv("FILING_MINERU_TIER", "flash").strip().lower(),
         app_env=os.getenv("APP_ENV", "dev"),
