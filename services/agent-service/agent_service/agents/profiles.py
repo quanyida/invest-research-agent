@@ -26,9 +26,11 @@ class AgentProfile:
         field = "max_steps" if self.key == "chat" else f"{self.key}_max_steps"
         return max(1, int(getattr(settings, field, self.default_steps) or self.default_steps))
 
-    def max_tools(self, settings: Any) -> int:
+    def max_tools(self, settings: Any) -> int | None:
         field = f"{self.key}_max_tools"
-        return max(1, int(getattr(settings, field, self.default_max_tools) or self.default_max_tools))
+        value = getattr(settings, field, None)
+        limit = int(self.default_max_tools if value is None else value)
+        return limit if limit > 0 else None
 
     def timeout_seconds(self, settings: Any, run: Any = None) -> float:
         explicit = getattr(run, "timeout_seconds", None)
@@ -56,7 +58,7 @@ CHAT_PROFILE = AgentProfile(
     key="chat",
     agent_name="invest_chat_agent",
     default_steps=DEFAULT_CHAT_MAX_STEPS,
-    default_max_tools=8,
+    default_max_tools=0,
     default_timeout_seconds=180.0,
     default_convergence_seconds=60.0,
 )

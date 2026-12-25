@@ -142,7 +142,7 @@ def get_settings() -> Settings:
         # 共用执行引擎，分别控制聊天和深度研究的迭代、超时和工具预算。
         research_max_steps=max(1, env_int("RESEARCH_MAX_STEPS", 10)),
         # 工具面：聊天只给少量高相关工具，研究允许更宽。
-        chat_max_tools=max(1, env_int("CHAT_MAX_TOOLS", 8)),
+        chat_max_tools=max(0, env_int("CHAT_MAX_TOOLS", 0)),
         research_max_tools=max(1, env_int("RESEARCH_MAX_TOOLS", 15)),
         # 预算：聊天快进快出，研究允许长跑。
         chat_timeout_seconds=max(30.0, env_float("CHAT_TIMEOUT_SECONDS", 180.0)),

@@ -319,7 +319,8 @@ python services/memory-service/scripts/local_stub.py 8765   # 内存版，写日
 - `LLM_ENABLE_THINKING`：混合推理模型（Qwen3 等）的思考开关。留空按厂商默认；填 `false` 关闭，避免先吐大段 reasoning 再出正文
 - `LLM_CONTEXT_SIZE`：模型上下文窗口，用于压缩阈值（`0.7 × context_size` 触发），必须按模型真实窗口填
 - TOOL_TIMEOUT_SECONDS 控制 HTTP 超时，默认 30 秒。
-- `TOOL_MAX_CALLS_PER_TURN` / `TOOL_MAX_CALLS_PER_RUN`：工具调用次数上限，默认 `0` 表示不限
+- `CHAT_MAX_TOOLS`：普通聊天默认 `0`，不设工具次数上限；此前显式设置过 `8` 的环境，需改为 `0` 并重启 Worker。单次工具超时、整轮截止时间和 AgentScope 的循环兜底仍有效。深度研究默认仍为 15 次。
+- `TOOL_MAX_CALLS_PER_TURN` / `TOOL_MAX_CALLS_PER_RUN`：可选的全局显式上限，默认 `0` 表示不设。
 - `SKILL_CONTEXT_ENABLED` 仅控制工作流 Skill 装配，默认开启；固定取数工具独立加载。
 - `REDIS_URL`：不填或连不上时自动回退进程内缓存
 - `DATABASE_URL`：单库时代的遗留变量，只被 `scripts/migrate_split_db.py` 读取，两个服务都不使用
