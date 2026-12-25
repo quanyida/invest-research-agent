@@ -1,7 +1,7 @@
 # 固定工具与工作流 Skill
 
 固定工具的运行时声明在根目录的 `tool_configs/<name>/http.json`，不依赖任何 `SKILL.md`。
-参照 [web-search](../tool_configs/web-search) 或 [AKShare](../tool_configs/akshare-financial-facts)。
+参照 [web-search](../tool_configs/web-search)。
 目录名使用小写字母、数字和短横线。AgentScope 以 FunctionTool 执行，权限由现有白名单和 Run 身份控制。
 固定工具的名称、描述和入参仅由 Toolkit 放在请求的 `tools` 字段，不再在 System 末尾注入工具指引。
 
@@ -53,4 +53,17 @@ API 与 Worker 使用同一版目录。自定义服务需在两端配置相同�
 
 旧自定义 HTTP 声明如在 `skills/<name>/http.json`，请将其迁移到 `tool_configs/<name>/http.json`。
 原有 `SKILL_SERVICES_JSON` 接口、连接白名单和密钥变量仍可用；不需要数据库迁移。
-AKShare 是可选工具，未配置只读 sidecar 时不对模型暴露。
+## AKShare：官方 AKTools MCP
+
+不再使用自建取数服务或旧的 AKShare HTTP 操作。清理 `SKILL_SERVICES_JSON` 中原有的 `akshare` 项，其他项保留。
+
+在独立的 Python 环境中部署 [AKTools](https://github.com/akfamily/aktools)，例如：
+
+```sh
+pip install aktools==0.1.14 akshare==1.20.94
+python -m aktools --host 127.0.0.1 --port 8080
+```
+
+Worker 配置 `AKTOOLS_MCP_URL=http://127.0.0.1:8080/mcp` 后重启。分容器部署时填写 Worker 可达的私有服务地址；令牌通过 `AKTOOLS_MCP_TOKEN` 提供（非回环地址带令牌时要求 HTTPS）。不设 URL 则关闭。服务不可达时保留原有工具。不要将服务暴露在公网。
+
+Agent 读取官方 MCP 的工具描述和参数，直接调用 `search_interfaces`、`describe_interface`、`get_data`，不加载 Skill、不改 System。接口目录和字段说明不算财务数据；取数成功的结果进入证据链，模型仍需核对报告期、口径和单位。公开接口只传证券和数据查询参数，不传私人信息。

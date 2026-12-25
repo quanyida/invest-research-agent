@@ -1,4 +1,3 @@
-import json
 from types import SimpleNamespace
 
 import pytest
@@ -36,16 +35,13 @@ async def test_first_model_request_keeps_tools_with_skill_off_and_reveals_body_o
         "逐项把结论与来源对应\n", encoding="utf-8",
     )
     monkeypatch.setattr(local_skills, "SKILLS", skills)
-    monkeypatch.setenv("SKILL_SERVICES_JSON", json.dumps({
-        "akshare": {"url": "http://127.0.0.1:8090", "allow": ["POST /v1/facts"]},
-    }))
     def names(payload):
         return {row["function"]["name"] for row in payload["tools"]}
 
     off = await runtime(False)._prepare_model_input()
     on_agent = runtime(True)
     on = await on_agent._prepare_model_input()
-    required = {"web_search", "memory_search", "search_conversation_messages", "get_financial_facts"}
+    required = {"web_search", "memory_search", "search_conversation_messages"}
     assert required <= names(off)
     assert names(on) == names(off) | {"Skill"}
     off_system = off["messages"][0].get_text_content()
@@ -68,15 +64,12 @@ async def test_no_workflows_omits_skill_viewer_but_keeps_fixed_tools(monkeypatch
     if directory_exists:
         skills.mkdir()
     monkeypatch.setattr(local_skills, "SKILLS", skills)
-    monkeypatch.setenv("SKILL_SERVICES_JSON", json.dumps({
-        "akshare": {"url": "http://127.0.0.1:8090", "allow": ["POST /v1/facts"]},
-    }))
     payload = await runtime(True)._prepare_model_input()
     system = payload["messages"][0].get_text_content()
     names = {row["function"]["name"] for row in payload["tools"]}
     assert "<agent-skills>" not in system and "Skill" not in names
     assert {"search_conversation_history", "search_conversation_messages", "memory_search",
-            "get_financial_facts", "web_search"} <= names
+            "web_search"} <= names
     assert system == "BASE"
 
 
