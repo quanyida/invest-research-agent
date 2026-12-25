@@ -7,17 +7,21 @@ import json
 import re
 import time
 import unicodedata
+from contextlib import closing
 from datetime import date
 from functools import partial
+from threading import Lock
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 import httpx
+import pypdfium2 as pdfium
 from agentscope.message import TextBlock, ToolResultState
 from agentscope.permission import PermissionBehavior, PermissionDecision
 from agentscope.tool import FunctionTool, ToolChunk
 from jsonschema import Draft202012Validator
 from pypdf import PdfReader
 
+from agent_service.skills.filing_mineru import MinerUError, parse_pages
 from agent_service.agents.budget import BudgetExceeded
 from agent_service.agents.evidence_collector import ToolOutcome
 
@@ -104,42 +108,70 @@ async def _fetch(url, timeout):
     return data
 
 
+_PERIOD_NUMBER = re.compile(r"(?<![0-9零一二三四五六七八九十百千万两])([一二三四五六七八九两])(?=年|月|日|季|期|天|个月)")
+_PERIOD_DIGITS = str.maketrans("一二三四五六七八九两", "1234567892")
+
+
 def _normalize(value):
-    return "".join(unicodedata.normalize("NFKC", value).split()).casefold()
+    text = "".join(unicodedata.normalize("NFKC", value).split()).casefold()
+    return _PERIOD_NUMBER.sub(lambda match: match[1].translate(_PERIOD_DIGITS), text)
 
 
-def _read(data, keyword, page, deadline):
-    reader = PdfReader(io.BytesIO(data))
-    if reader.is_encrypted:
+# PDFium is not thread-safe, even when documents are independent.
+_PDFIUM_LOCK = Lock()
+
+
+def _index_text(data, deadline):
+    with _PDFIUM_LOCK:
+        with pdfium.PdfDocument(bytes(data)) as document:
+            total = len(document)
+            if not 1 <= total <= MAX_PAGES:
+                raise FilingError("FILING_PAGE_LIMIT")
+            pages = []
+            for number in range(total):
+                if time.monotonic() >= deadline:
+                    raise TimeoutError
+                with closing(document[number]) as pdf_page:
+                    text_page = pdf_page.get_textpage()
+                    try:
+                        pages.append(_normalize(text_page.get_text_bounded()))
+                    finally:
+                        text_page.close()
+            return tuple(pages)
+
+
+def _read(data, keyword, page, deadline, *, index=None, mineru_pages=None):
+    reader = PdfReader(io.BytesIO(data)) if mineru_pages is None else None
+    if reader is not None and reader.is_encrypted:
         raise FilingError("ENCRYPTED_FILING")
-    total = len(reader.pages)
+    total = len(reader.pages) if reader is not None else len(mineru_pages)
     if not 1 <= total <= MAX_PAGES:
         raise FilingError("FILING_PAGE_LIMIT")
     if page is not None and page > total:
         raise FilingError("FILING_PAGE_OUT_OF_RANGE")
-    indices = [page - 1] if page is not None else range(total)
+    if page is None and index is None:
+        index = (tuple(_normalize(text) for text in mineru_pages)
+                 if mineru_pages is not None else _index_text(data, deadline))
+    if page is not None:
+        indices = [page - 1]
+    else:
+        if not any(index):
+            raise FilingError("FILING_NO_TEXT_LAYER")
+        indices = [i for i, text in enumerate(index) if keyword in text]
     hits = []
-    has_text = False
-    has_blank = False
-    scan_complete = True
-    for index in indices:
+    has_blank = index is not None and not all(index)
+    scan_complete = len(indices) <= MAX_HITS
+    for i in indices[:MAX_HITS]:
         if time.monotonic() >= deadline:
             if not hits:
                 raise TimeoutError
             scan_complete = False
             break
-        pdf_page = reader.pages[index]
-        if page is None:
-            plain = pdf_page.extract_text()
-            has_text |= bool(plain.strip())
-            has_blank |= not bool(plain.strip())
-            if keyword not in _normalize(plain):
-                continue
-        lines = [line.strip() for line in pdf_page.extract_text(
+        text = mineru_pages[i] if mineru_pages is not None else reader.pages[i].extract_text(
             extraction_mode="layout", layout_mode_space_vertically=False,
-        ).splitlines() if line.strip()]
+        )
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
         has_blank |= not bool(lines)
-        has_text |= bool(lines)
         if not lines:
             continue
         matches = [n for n, line in enumerate(lines) if keyword in _normalize(line)] if keyword else []
@@ -156,11 +188,8 @@ def _read(data, keyword, page, deadline):
             excerpt = "\n".join(preview)
         else:
             excerpt = "\n".join(lines)
-        hits.append((index + 1, excerpt[:MAX_EXCERPT]))
-        if len(hits) == MAX_HITS:
-            scan_complete = index == indices[-1]
-            break
-    if not has_text:
+        hits.append((i + 1, excerpt[:MAX_EXCERPT]))
+    if page is not None and not hits:
         raise FilingError("FILING_NO_TEXT_LAYER")
     return total, has_blank, scan_complete, hits
 
@@ -177,7 +206,8 @@ def functions(ctx):
             "of repeating the catalogue query or guessing a PDF URL. Supply a literal term (table, row or project), "
             "or a 1-based PDF page. Results are page-linked excerpts, not a guarantee of the entity, "
             "period, units or scope. Check adjacent pages if a table heading appears separately. "
-            "Scanned pages without a text layer are not OCRed. Do not use if external lookup is forbidden."
+            "If the result reports missing text, do not assume the figure is absent. "
+            "Do not use if external lookup is forbidden."
         ),
         input_schema=SCHEMA, is_read_only=True,
         permission=PermissionDecision(behavior=PermissionBehavior.ALLOW, message="Read-only official filing PDF"),
@@ -202,21 +232,59 @@ async def _call(ctx, cache, /, **args):
         timeout = min(ctx.budget.remaining(), getattr(ctx.settings, "tool_timeout_seconds", 30))
         deadline = time.monotonic() + timeout
         async with asyncio.timeout_at(deadline):
-            data = cache.get(url)
-            cached = data is not None
+            document = cache.get(url)
+            cached = document is not None
             if not cached:
                 data = await _fetch(url, timeout)
+                reader = PdfReader(io.BytesIO(data))
+                if reader.is_encrypted:
+                    raise FilingError("ENCRYPTED_FILING")
+                count = len(reader.pages)
+                if not 1 <= count <= MAX_PAGES:
+                    raise FilingError("FILING_PAGE_LIMIT")
+                document = {"data": data, "page_count": count}
                 cache.clear()
-                cache[url] = data
-            # Reserve a short margin to publish partial page hits before the call deadline.
+                cache[url] = document
+            data = document["data"]
+            executable = getattr(ctx.settings, "filing_mineru_python", "")
+            if page is None and "index" not in document:
+                document["index"] = await asyncio.to_thread(_index_text, data, deadline - 0.75)
+            if page is not None and page > document["page_count"]:
+                raise FilingError("FILING_PAGE_OUT_OF_RANGE")
+            index = document.get("index")
+            mineru_pages = None
+            if executable:
+                parsed = document.setdefault("mineru_pages", {})
+                # Search the cheap native index first. Only OCR/parse the hit pages,
+                # except when a scanned document has no native text to locate them.
+                if page is not None:
+                    candidates = [page]
+                elif any(index):
+                    candidates = [i + 1 for i, text in enumerate(index) if keyword in text][:MAX_HITS]
+                else:
+                    candidates = None
+                needed = ([n for n in candidates if n not in parsed]
+                          if candidates is not None else None)
+                if needed or (needed is None and len(parsed) != document["page_count"]):
+                    rendered = await parse_pages(
+                        executable, getattr(ctx.settings, "filing_mineru_tier", "flash"),
+                        data, document["page_count"], needed,
+                    )
+                    for number in needed or range(1, document["page_count"] + 1):
+                        parsed[number] = rendered[number - 1]
+                mineru_pages = tuple(parsed.get(i + 1, "") for i in range(document["page_count"]))
+                if candidates is None:
+                    index = tuple(map(_normalize, mineru_pages))
             total, blanks, complete, hits = await asyncio.to_thread(
                 _read, data, keyword, page, deadline - 0.75,
+                index=index, mineru_pages=mineru_pages,
             )
         limit = getattr(ctx.settings, "tool_result_limit", 32000)
         observations = []
         for number, excerpt in hits or [(None, "")]:
             evidence = {"empty_result": number is None}
-            payload = {"pdf_page": number, "total_pdf_pages": total, "scan_complete": complete}
+            payload = {"pdf_page": number, "total_pdf_pages": total, "scan_complete": complete,
+                       "parser": "mineru" if executable else "native"}
             if number is not None:
                 link = f"{url}#page={number}"
                 evidence.update(source_url=link, source_title=f"官方财报 PDF · 第 {number} 页")
@@ -225,7 +293,9 @@ async def _call(ctx, cache, /, **args):
                 payload["note"] = ("文本层未找到该关键词；不能据此断言没有披露。"
                                    "可缩短关键词，或指定 PDF 页码。")
             if blanks:
-                payload["text_layer_warning"] = "部分检查页没有可读取的文本；未进行 OCR。"
+                payload["text_layer_warning"] = (
+                    "部分页未提取到文本。" if executable else "部分检查页没有可读取的文本；未进行 OCR。"
+                )
             record = ctx.collector.add_outcome(
                 TOOL_NAME, audit, ToolOutcome(
                     "ok", evidence, None, int((time.monotonic() - start) * 1000), cached,
@@ -236,7 +306,7 @@ async def _call(ctx, cache, /, **args):
             observations.append(record.observation)
         return ToolChunk(content=[TextBlock(text="\n\n".join(observations)[:limit])],
                          state=ToolResultState.SUCCESS)
-    except (FilingError, BudgetExceeded) as exc:
+    except (FilingError, MinerUError, BudgetExceeded) as exc:
         code = str(exc)
     except (TimeoutError, httpx.TimeoutException):
         code = "TOOL_TIMEOUT"
