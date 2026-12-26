@@ -1,3 +1,4 @@
+import asyncio
 import json
 from dataclasses import replace
 from uuid import uuid4
@@ -7,16 +8,17 @@ import pytest
 from agentscope.agent import Agent
 from agentscope.credential import OpenAICredential
 from agentscope.message import TextBlock, ToolCallBlock, ToolResultState
+from agentscope.mcp import MCPClient
 from agentscope.model import ChatResponse
 from agentscope.model import OpenAIChatModel
-from agentscope.tool import ToolChunk
+from agentscope.tool import MCPTool, ToolResponse
+from mcp.types import TextContent, Tool, ToolAnnotations
 
 from agent_service.tools.loader import ToolLoader
 from agent_service.agents.agentscope_runtime import AgentScopeRunner
 from agent_service.agents.run_context import build_run_context
 from agent_service.agents.turn_delivery import TurnDeliveryMiddleware
 from agent_service.infrastructure.events.persist import _tool_rows
-from agent_service.tools.mcp import client
 
 READ_TOOLS = ("search_interfaces", "describe_interface", "get_data")
 TOOL_NAMES = {"mcp__aktools__" + name for name in READ_TOOLS}
@@ -30,51 +32,94 @@ def ctx_for(permissions=("read",), max_tools=8):
 
 
 class Native:
-    description = "Official description"
     input_schema = {
-        "type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"],
+        "type": "object", "properties": {"name": {"type": "string"}, "max_rows": {"type": "integer"}},
+        "required": ["name"], "additionalProperties": True,
     }
 
-    def __init__(self, name, *, read=True, empty=False, error=False):
-        self.name = "mcp__aktools__" + name
-        self.is_read_only = read
-        self.empty = empty
-        self.error = error
+    def __init__(self, name, *, read=True):
+        self.name = name
+        self.read = read
+        self.empty = self.error = False
+        self.delay = 0
+        self.extra = ""
         self.calls = []
 
     async def call(self, **kwargs):
         self.calls.append(kwargs)
-        raw = {"name": kwargs["name"], "rows": [] if self.empty else [{"revenue": 100}]}
-        return ToolChunk(
-            content=[TextBlock(text=json.dumps(raw))],
-            state=ToolResultState.ERROR if self.error else ToolResultState.RUNNING,
+        if self.delay:
+            await asyncio.sleep(self.delay)
+        raw = {"name": kwargs["name"], "rows": [] if self.empty else [
+            {"revenue": 100, "extra": self.extra},
+        ]}
+        return SimpleNamespace(
+            content=[TextContent(type="text", text=json.dumps(raw))],
+            structured_content=None, is_error=self.error,
         )
 
 
 @pytest.fixture
 def set_server(monkeypatch):
     monkeypatch.setenv("AKTOOLS_MCP_URL", "http://127.0.0.1:8080/mcp")
+    monkeypatch.setenv("AKTOOLS_MCP_ENABLED", "true")
     monkeypatch.delenv("AKTOOLS_MCP_TOKEN", raising=False)
-    natives = [Native(name) for name in READ_TOOLS] + [Native("save_data", read=False)]
+    natives = [Native(name) for name in READ_TOOLS] + [Native("save_data")]
+    by_name = {tool.name: tool for tool in natives}
 
     class Client:
-        def __init__(self, **options):
-            assert options["enable_tools"] == list(READ_TOOLS)
-            assert options["is_stateful"] is False
+        async def __aenter__(self):
+            return self
 
-        async def list_tools(self):
-            return natives
+        async def __aexit__(self, *args):
+            pass
 
-    monkeypatch.setattr(client, "MCPClient", Client)
+        async def list_tools(self, **kwargs):
+            return SimpleNamespace(tools=[
+                Tool(name=t.name, description="Official description", inputSchema=t.input_schema,
+                     annotations=ToolAnnotations(readOnlyHint=t.read))
+                for t in natives
+            ])
+
+        async def call_tool(self, name, *, arguments, **kwargs):
+            return await by_name[name].call(**arguments)
+
+    def sdk(mcp):
+        assert mcp.enable_tools == list(READ_TOOLS)
+        assert mcp.is_stateful is False
+        return Client()
+
+    monkeypatch.setattr(MCPClient, "_create_sdk_client", sdk)
     return natives
+
+
+async def agent_for(ctx):
+    return Agent(
+        name="probe", system_prompt="BASE",
+        model=OpenAIChatModel(credential=OpenAICredential(api_key="test"), model="test"),
+        toolkit=await ToolLoader().toolkit(ctx),
+    )
+
+
+async def call_mcp(agent, name, /, **args):
+    tool = "mcp__aktools__" + name
+    request = ToolCallBlock(id=uuid4().hex, name=tool, input=json.dumps(args))
+    responses = [part async for part in agent.toolkit.call_tool(request, agent.state)]
+    result = responses[-1]
+    assert isinstance(result, ToolResponse)
+    return result
 
 
 @pytest.mark.asyncio
 async def test_default_and_permissions_do_not_contact_mcp(monkeypatch, set_server):
+    def unexpected(*args):
+        pytest.fail("MCP discovery should not run")
+    monkeypatch.setattr(MCPClient, "_create_sdk_client", unexpected)
     monkeypatch.delenv("AKTOOLS_MCP_URL")
-    assert await ToolLoader().mcp_tools(ctx_for()) == []
+    toolkit = await ToolLoader().toolkit(ctx_for())
+    assert TOOL_NAMES.isdisjoint({row["function"]["name"] for row in await toolkit.get_tool_schemas()})
     monkeypatch.setenv("AKTOOLS_MCP_URL", "http://127.0.0.1:8080/mcp")
-    assert await ToolLoader().mcp_tools(ctx_for(permissions=())) == []
+    toolkit = await ToolLoader().toolkit(ctx_for(permissions=()))
+    assert TOOL_NAMES.isdisjoint({row["function"]["name"] for row in await toolkit.get_tool_schemas()})
 
 
 @pytest.mark.asyncio
@@ -90,6 +135,7 @@ async def test_model_receives_official_schema_without_skill_or_custom_tool(set_s
     specs = {row["function"]["name"]: row["function"] for row in wire["tools"]}
     assert set(specs).intersection(TOOL_NAMES) == TOOL_NAMES
     assert specs["mcp__aktools__get_data"]["parameters"] == Native.input_schema
+    assert isinstance(await agent.toolkit.get_tool("mcp__aktools__get_data"), MCPTool)
     assert not {"get_financial_facts", "mcp__aktools__save_data"}.intersection(specs)
     assert "web_search" not in specs
     assert wire["messages"][0].get_text_content() == "BASE"
@@ -97,16 +143,15 @@ async def test_model_receives_official_schema_without_skill_or_custom_tool(set_s
 
 @pytest.mark.asyncio
 async def test_official_calls_consume_budget_and_only_data_gets_evidence(set_server):
-    ctx = ctx_for(max_tools=2)
-    tools = {tool.name: tool for tool in await ToolLoader().mcp_tools(ctx)}
-    search = tools["mcp__aktools__search_interfaces"]
-    get = tools["mcp__aktools__get_data"]
-    assert (await search.call(name="search")).state == ToolResultState.SUCCESS
+    ctx = ctx_for(max_tools=3)
+    agent = await agent_for(ctx)
+    assert (await call_mcp(agent, "search_interfaces", name="search")).state == ToolResultState.SUCCESS
+    assert (await call_mcp(agent, "describe_interface", name="report")).state == ToolResultState.SUCCESS
     assert not ctx.collector.public_evidences()
-    result = await get.call(name="report")
-    assert "[E1-2]" in result.content[0].text
-    assert ctx.collector.public_evidences()[0]["source_tool"] == get.name
-    denied = await get.call(name="report")
+    result = await call_mcp(agent, "get_data", name="report")
+    assert "[E1-3]" in result.content[0].text
+    assert ctx.collector.public_evidences()[0]["source_tool"] == "mcp__aktools__get_data"
+    denied = await call_mcp(agent, "get_data", name="report")
     assert denied.state == ToolResultState.ERROR
     assert len(set_server[2].calls) == 1
 
@@ -117,9 +162,7 @@ async def test_empty_or_failed_data_does_not_get_citation(set_server, error):
     set_server[2].empty = not error
     set_server[2].error = error
     ctx = ctx_for()
-    tools = await ToolLoader().mcp_tools(ctx)
-    get = next(tool for tool in tools if tool.name.endswith("__get_data"))
-    result = await get.call(name="report")
+    result = await call_mcp(await agent_for(ctx), "get_data", name="report")
     assert result.state == (ToolResultState.ERROR if error else ToolResultState.SUCCESS)
     assert not ctx.collector.public_evidences()
     assert "[E1-" not in result.content[0].text
@@ -127,29 +170,112 @@ async def test_empty_or_failed_data_does_not_get_citation(set_server, error):
 
 @pytest.mark.asyncio
 async def test_unreachable_mcp_leaves_existing_tools(monkeypatch, set_server):
-    class Broken:
-        def __init__(self, **kwargs):
-            pass
+    def broken(*args):
+        raise RuntimeError("Unavailable")
 
-        async def list_tools(self):
-            raise RuntimeError("Unavailable")
+    monkeypatch.setattr(MCPClient, "_create_sdk_client", broken)
+    toolkit = await ToolLoader().toolkit(ctx_for())
+    schemas = await toolkit.get_tool_schemas()
+    assert TOOL_NAMES.isdisjoint({row["function"]["name"] for row in schemas})
 
-    monkeypatch.setattr(client, "MCPClient", Broken)
-    assert await ToolLoader().mcp_tools(ctx_for()) == []
+
+@pytest.mark.asyncio
+async def test_sdk_and_audit_receive_same_repaired_typed_arguments(set_server):
+    ctx = ctx_for()
+    agent = await agent_for(ctx)
+    result = await call_mcp(agent, "get_data", name="report", max_rows="2")
+    assert result.state == ToolResultState.SUCCESS
+    sent = {"name": "report", "max_rows": 2}
+    assert set_server[2].calls == [sent]
+    assert ctx.collector.audits()[-1]["args"] == sent
+
+
+@pytest.mark.asyncio
+async def test_token_only_reaches_native_http_config(monkeypatch, set_server):
+    token = "fixture-mcp-token"
+    monkeypatch.setenv("AKTOOLS_MCP_TOKEN", token)
+    ctx = ctx_for()
+    agent = await agent_for(ctx)
+    tool = await agent.toolkit.get_tool("mcp__aktools__get_data")
+    assert tool._client_gen.__self__.mcp_config.headers == {"Authorization": "Bearer " + token}
+    result = await call_mcp(agent, "get_data", name="report")
+    assert result.state == ToolResultState.SUCCESS
+    assert token not in repr(ctx.collector.audits())
+    assert token not in repr(await agent.toolkit.get_tool_schemas())
+    assert token not in result.content[0].text
+    assert set_server[2].calls == [{"name": "report"}]
+
+
+@pytest.mark.asyncio
+async def test_transport_exception_is_sanitized_and_audited(monkeypatch, set_server):
+    async def broken(**kwargs):
+        raise RuntimeError("detail-from-upstream-that-must-not-leak")
+
+    monkeypatch.setattr(set_server[2], "call", broken)
+    ctx = ctx_for()
+    result = await call_mcp(await agent_for(ctx), "get_data", name="report")
+    assert result.state == ToolResultState.ERROR
+    assert "AKTOOLS_MCP_ERROR" in result.content[0].text
+    assert "detail-from-upstream-that-must-not-leak" not in result.content[0].text
+    assert ctx.collector.audits()[-1]["args"] == {"name": "report"}
+    assert not ctx.collector.public_evidences()
+
+
+@pytest.mark.asyncio
+async def test_registry_rejects_non_readonly_even_if_allowlisted(set_server):
+    set_server[1].read = False
+    toolkit = await ToolLoader().toolkit(ctx_for())
+    schemas = {row["function"]["name"] for row in await toolkit.get_tool_schemas()}
+    assert "mcp__aktools__describe_interface" not in schemas
+    assert "mcp__aktools__search_interfaces" in schemas
+
+
+@pytest.mark.asyncio
+async def test_native_mcp_timeout_and_result_limit(set_server):
+    ctx = ctx_for()
+    ctx.settings.tool_timeout_seconds = 0.02
+    ctx.settings.tool_result_limit = 180
+    agent = await agent_for(ctx)
+    set_server[2].delay = 0.4
+    denied = await call_mcp(agent, "get_data", name="report")
+    assert denied.state == ToolResultState.ERROR
+    assert ctx.collector.audits()[-1]["error_code"] == "TOOL_TIMEOUT"
+    set_server[2].delay = 0
+    set_server[2].extra = "x" * 3000
+    result = await call_mcp(agent, "get_data", name="report")
+    assert result.state == ToolResultState.SUCCESS
+    assert len(result.content[0].text) <= 180
+
+
+@pytest.mark.asyncio
+async def test_two_run_toolkits_use_independent_stateless_clients(set_server):
+    a, b = ctx_for(), ctx_for()
+    first, second = await agent_for(a), await agent_for(b)
+    name = "mcp__aktools__get_data"
+    tool_a = await first.toolkit.get_tool(name)
+    tool_b = await second.toolkit.get_tool(name)
+    assert isinstance(tool_a, MCPTool) and isinstance(tool_b, MCPTool)
+    assert tool_a is not tool_b
+    assert tool_a._client_gen.__self__ is not tool_b._client_gen.__self__
+    assert tool_a._session is None and tool_b._session is None
+    assert (await call_mcp(first, "get_data", name="first")).state == ToolResultState.SUCCESS
+    assert (await call_mcp(second, "get_data", name="second")).state == ToolResultState.SUCCESS
+    assert [r["args"]["name"] for r in a.collector.audits()] == ["first"]
+    assert [r["args"]["name"] for r in b.collector.audits()] == ["second"]
 
 
 @pytest.mark.asyncio
 async def test_aktools_audits_real_args_hashes_and_persistence(set_server):
     ctx = ctx_for()
     native = set_server[2]
-    get = next(tool for tool in await ToolLoader().mcp_tools(ctx) if tool.name.endswith("__get_data"))
+    agent = await agent_for(ctx)
     a = {"name": "index_zh_daily_sina", "params": {"symbol": "sh000001"}, "offset": -2}
     b = {**a, "params": {"symbol": "sh000300"}}
     for args in (a, b, a):
-        assert (await get.call(**args)).state == ToolResultState.SUCCESS
+        assert (await call_mcp(agent, "get_data", **args)).state == ToolResultState.SUCCESS
     native.error = True
     c = {**a, "params": {"symbol": "sz399001", "api_key": "not-for-the-audit"}}
-    assert (await get.call(**c)).state == ToolResultState.ERROR
+    assert (await call_mcp(agent, "get_data", **c)).state == ToolResultState.ERROR
     assert native.calls == [a, b, a, c]
     audits = ctx.collector.audits()
     assert [x["args"] for x in audits] == [
@@ -165,8 +291,9 @@ async def test_aktools_audits_real_args_hashes_and_persistence(set_server):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("partial", [False, True])
-async def test_run_two_aktools_queries_keep_pairs_and_one_original_question(set_server, monkeypatch, partial):
+@pytest.mark.parametrize("outcome", ["complete", "upstream_error", "invalid_args"])
+async def test_run_two_aktools_queries_keep_pairs_and_one_original_question(set_server, monkeypatch, outcome):
+    partial = outcome != "complete"
     monkeypatch.setenv("WEB_SEARCH_ENABLED", "false")
     monkeypatch.setenv("MEMORY_SERVICE_URL", "")
     question = "Compare the two indexes"
@@ -174,12 +301,14 @@ async def test_run_two_aktools_queries_keep_pairs_and_one_original_question(set_
         {"name": "index_zh_daily_sina", "params": {"symbol": symbol}}
         for symbol in ("sh000001", "sh000300")
     ]
+    if outcome == "invalid_args":
+        queries[1].pop("name")
     prompts = []
     native = set_server[2]
     original_call = native.call
 
     async def call_with_optional_failure(**kwargs):
-        native.error = partial and kwargs.get("params", {}).get("symbol") == "sh000300"
+        native.error = outcome == "upstream_error" and kwargs.get("params", {}).get("symbol") == "sh000300"
         return await original_call(**kwargs)
 
     monkeypatch.setattr(native, "call", call_with_optional_failure)
@@ -227,7 +356,9 @@ async def test_run_two_aktools_queries_keep_pairs_and_one_original_question(set_
                 f"q{n}" for n in range(i)
             ]
         assert all("<current-time>" in block.hint for m in messages for block in m.get_content_blocks("hint"))
-    assert set_server[2].calls == queries
+    assert set_server[2].calls == (queries[:1] if outcome == "invalid_args" else queries)
+    if outcome == "invalid_args":
+        assert ctx.collector.audits()[-1]["error_code"] == "INVALID_ARGUMENTS"
     assert [a["args"] for a in ctx.collector.audits()] == queries
     assert len(TurnDeliveryMiddleware(ctx).successful_queries()) == (1 if partial else 2)
     assert "[E1-1]" in events[-1][1]["answer"]
@@ -238,4 +369,7 @@ async def test_run_two_aktools_queries_keep_pairs_and_one_original_question(set_
     assert steps[-1]["answer_status"] == "generated"
     collect = next(s for s in steps[-1]["stages"] if s["stage_id"] == "collect")
     assert collect["evidence_refs"] == (["E1-1"] if partial else ["E1-1", "E1-2"])
-    assert [m["title"] for m in collect["missing_items"]] == (["沪深300日线"] if partial else [])
+    missing = [m["title"] for m in collect["missing_items"]]
+    assert len(missing) == int(partial)
+    if outcome == "upstream_error":
+        assert missing == ["沪深300日线"]

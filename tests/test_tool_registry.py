@@ -133,10 +133,13 @@ async def test_new_configured_python_tool_binds_each_run_without_runtime_import(
 
 @pytest.mark.asyncio
 async def test_mcp_disable_respected_without_connection(edit_registry, tmp_path, monkeypatch):
-    from agent_service.tools.mcp.providers import aktools
+    from agentscope.mcp import MCPClient
     cfg, save = edit_registry
     cfg["mcp"][0]["enabled"] = False
     spec = AsyncMock()
-    monkeypatch.setattr(aktools, "discover", spec)
-    assert not await save().mcp_tools(run_ctx(tmp_path))
+    monkeypatch.setenv("AKTOOLS_MCP_URL", "http://127.0.0.1:8080/mcp")
+    monkeypatch.setattr(MCPClient, "list_tools", spec)
+    toolkit = await save().toolkit(run_ctx(tmp_path))
+    assert not any(row["function"]["name"].startswith("mcp__aktools__")
+                   for row in await toolkit.get_tool_schemas())
     spec.assert_not_called()

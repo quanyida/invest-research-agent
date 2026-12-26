@@ -109,12 +109,15 @@ def skill(spec, root):
 
 
 def mcp(spec):
-    fields(spec, ("name", "enabled", "implementation", "url_env", "token_env",
-                  "discovery_timeout_seconds", "exposure", "execution", "tools"), ("enabled_env", "transport", "public_research"))
+    fields(spec, ("name", "enabled", "url_env", "token_env", "transport", "is_stateful",
+                  "discovery_timeout_seconds", "exposure", "execution", "tools"),
+           ("enabled_env", "public_research", "result_policy"))
     flags(spec)
     execution(spec["execution"])
-    if spec.get("transport", "http_mcp") != "http_mcp" or type(spec.get("public_research", False)) is not bool:
-        raise ValueError("invalid MCP transport/public_research")
+    if (spec["transport"] != "http_mcp" or spec["is_stateful"] is not False
+            or type(spec.get("public_research", False)) is not bool
+            or spec.get("result_policy") not in (None, "aktools")):
+        raise ValueError("invalid MCP transport/statefulness/result policy")
     if (not NAME.fullmatch(spec["name"]) or not ENV.fullmatch(spec["url_env"])
             or (spec["token_env"] is not None and not ENV.fullmatch(spec["token_env"]))
             or type(spec["discovery_timeout_seconds"]) not in (int, float)

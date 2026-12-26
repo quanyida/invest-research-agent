@@ -1,76 +1,72 @@
-"""Shared read-only HTTP MCP transport. Credentials are environment references."""
+"""Registry policy around AgentScope's native, stateless HTTP MCP discovery."""
+import asyncio
 import os
 from urllib.parse import urlsplit
 
 from agentscope.mcp import HttpMCPConfig, MCPClient
+from agentscope.tool import MCPTool
+from jsonschema import Draft202012Validator
+from pydantic import PrivateAttr
 
 
-async def discover_http(spec, exposed):
+class RegistryMCPClient(MCPClient):
+    """Filter/cache native MCPTool instances once per Run, not MCP sessions."""
+
+    _catalog: tuple[MCPTool, ...] | None = PrivateAttr(default=None)
+    _catalog_lock: asyncio.Lock = PrivateAttr(default_factory=asyncio.Lock)
+    _exposed: dict = PrivateAttr(default_factory=dict)
+    _governance: object = PrivateAttr(default=None)
+
+    async def list_tools(self) -> list[MCPTool]:
+        async with self._catalog_lock:
+            if self._catalog is not None:
+                return list(self._catalog)
+
+            accepted = []
+            names = set()
+            for tool in await super().list_tools():
+                metadata = self._exposed.get(tool.name)
+                if not metadata or not tool.is_read_only:
+                    continue
+                if tool.name in names:
+                    raise ValueError("duplicate MCP discovery result")
+                Draft202012Validator.check_schema(tool.input_schema)
+                tool.description = metadata.get("description", tool.description)
+                if metadata.get("description_suffix"):
+                    tool.description += "\n" + metadata["description_suffix"]
+                if self._governance is not None:
+                    # 2.0.12 MCPClient.get_tool does not accept middlewares,
+                    # though the native MCPTool runs this middleware list.
+                    tool._middlewares.append(self._governance)
+                accepted.append(tool)
+                names.add(tool.name)
+            self._catalog = tuple(accepted)
+            return list(self._catalog)
+
+
+def create_http_client(spec, exposed, *, timeout, governance):
     url = os.getenv(spec["url_env"], "").strip()
     if not url:
-        return []
+        return None
     endpoint = urlsplit(url)
     if (endpoint.scheme not in {"http", "https"} or not endpoint.hostname
-            or endpoint.username or endpoint.query or endpoint.fragment):
+            or endpoint.username is not None or endpoint.password is not None
+            or endpoint.query or endpoint.fragment):
         raise ValueError("invalid MCP endpoint")
+    if spec.get("result_policy") == "aktools" and endpoint.path.rstrip("/") != "/mcp":
+        raise ValueError("invalid AKTools MCP endpoint")
     token = os.getenv(spec["token_env"], "").strip() if spec["token_env"] else ""
     if token and endpoint.scheme != "https" and endpoint.hostname not in {"localhost", "127.0.0.1", "::1"}:
         raise ValueError("MCP bearer token requires TLS outside loopback")
-    client = MCPClient(
-        name=spec["name"], is_stateful=False,
+    client = RegistryMCPClient(
+        name=spec["name"], is_stateful=spec["is_stateful"],
         enable_tools=[tool["name"] for tool in exposed.values()],
+        stream_progress=False,
         mcp_config=HttpMCPConfig(
-            url=url, type="http_mcp", timeout=spec["discovery_timeout_seconds"],
+            url=url, type=spec["transport"], timeout=timeout,
             headers={"Authorization": "Bearer " + token} if token else None,
         ),
     )
-    return await client.list_tools()
-
-
-async def discover(ctx, spec, exposed):
-    """Generic opt-in read-only HTTP MCP provider; financial evidence needs its own adapter."""
-    from functools import partial
-
-    from agentscope.permission import PermissionBehavior, PermissionDecision
-    from agentscope.tool import FunctionTool
-
-    tools = []
-    for tool in await discover_http(spec, exposed):
-        metadata = exposed.get(tool.name)
-        if metadata is None or not tool.is_read_only:
-            continue
-        desc = metadata.get("description", tool.description)
-        if metadata.get("description_suffix"):
-            desc += "\n" + metadata["description_suffix"]
-        tools.append(FunctionTool(
-            partial(_call, ctx, tool, spec["execution"]), name=tool.name, description=desc,
-            input_schema=tool.input_schema, is_read_only=True,
-            permission=PermissionDecision(behavior=PermissionBehavior.ALLOW, message="read-only MCP"),
-        ))
-    return tools
-
-
-async def _call(ctx, tool, policy, /, **args):
-    import asyncio
-
-    from agentscope.message import TextBlock, ToolResultState
-    from agentscope.tool import ToolChunk
-    from jsonschema import Draft202012Validator, ValidationError
-
-    from agent_service.agents.budget import BudgetExceeded
-    from agent_service.tools.validators import timeout_seconds
-
-    try:
-        ctx.budget.take_tool()
-        Draft202012Validator(tool.input_schema).validate(args)
-        async with asyncio.timeout(min(ctx.budget.remaining(), timeout_seconds(ctx, policy))):
-            return await tool.call(**args)
-    except BudgetExceeded as exc:
-        code = str(exc)
-    except ValidationError:
-        code = "INVALID_ARGUMENTS"
-    except TimeoutError:
-        code = "TOOL_TIMEOUT"
-    except Exception:
-        code = "MCP_UPSTREAM_ERROR"
-    return ToolChunk(content=[TextBlock(text=code)], state=ToolResultState.ERROR)
+    client._exposed = exposed
+    client._governance = governance
+    return client
