@@ -371,7 +371,8 @@ class AgentScopeRunner:
             chain = []
             if profile_middleware is not None:
                 chain.append(profile_middleware)
-            chain.extend([context_middleware, time_budget, TurnDeliveryMiddleware(ctx), probe])
+            delivery = TurnDeliveryMiddleware(ctx)
+            chain.extend([context_middleware, time_budget, delivery, probe])
             toolkit = await ToolLoader().toolkit(ctx)
             agent = Agent(
                 name=profile.agent_name,
@@ -388,15 +389,16 @@ class AgentScopeRunner:
             async with asyncio.timeout(ctx.budget.timeout_seconds):
                 final_msg = None
                 finished_reason = None
-                async for item in agent.reply_stream(
-                    UserMsg(name="user", content=run.question, metadata={"turn": int(ctx.turn)}),
-                    yield_final_msg=True,
-                ):
+                question = UserMsg(name="user", content=run.question, metadata={"turn": int(ctx.turn)})
+                delivery.question_id = question.id
+                delivery.dump_messages("user_entry", [question], question_id=question.id)
+                async for item in agent.reply_stream(question, yield_final_msg=True):
                     if isinstance(item, Msg):
                         final_msg = item
                         continue
                     if isinstance(item, ReplyEndEvent):
                         finished_reason = _reason_value(item.finished_reason)
+                    delivery.trace_tool_event(item)
                     for event in bridge.handle(item):
                         yield event
 
@@ -411,6 +413,8 @@ class AgentScopeRunner:
                 }:
                     raise RuntimeError("MODEL_INCOMPLETE")
                 final_answer = _final_text(final_msg)
+                if final_msg is not None:
+                    delivery.dump_messages("final_reply", [final_msg], question_id=question.id)
 
         evidences = ctx.collector.public_evidences()
         errors = ctx.collector.error_messages()
