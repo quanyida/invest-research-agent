@@ -53,3 +53,4 @@
 | REQ-AGENT-018 | 财报文本索引与可选 MinerU 解析 | AGENT | P1 | DEV_DONE | [文档](active/REQ-AGENT-018.md) |
 | REQ-AGENT-019 | 通用文件工作区和可追溯检索 | AGENT | P1 | DEV_DONE | [文档](active/REQ-AGENT-019.md) |
 | REQ-AGENT-020 | 下线旧财报读取工具 | AGENT | P1 | DEV_DONE | [文档](active/REQ-AGENT-020.md) |
+| REQ-AGENT-021 | File Workspace 原生 grep 对照 | AGENT | P1 | DEV_DONE | [文档](active/REQ-AGENT-021.md) |
