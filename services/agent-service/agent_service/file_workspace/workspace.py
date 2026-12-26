@@ -16,6 +16,7 @@ from uuid import uuid4
 from filelock import FileLock
 from pypdf import PdfReader
 
+from . import native_grep
 from .downloader import WorkspaceError, download, validate_url
 from .parsers import extract, identify, pdf_layout_page
 
@@ -92,10 +93,11 @@ class Workspace:
             else:
                 remaining.append(item)
         live = {(item["sha256"], item["format"]) for item in remaining}
-        for path in self.path.glob("*.parsed.json"):
-            parts = path.name.split(".")
-            if len(parts) == 5 and (parts[0], parts[1]) not in live and _DIGEST.fullmatch(parts[0]):
-                path.unlink(missing_ok=True)
+        for pattern in ("*.parsed.json", "*.grep-v1.txt", "*.grep-v1.map"):
+            for path in self.path.glob(pattern):
+                parts = path.name.split(".")
+                if len(parts) == 5 and (parts[0], parts[1]) not in live and _DIGEST.fullmatch(parts[0]):
+                    path.unlink(missing_ok=True)
         raw = {sha for sha, _ in live}
         for path in self.path.glob("*.blob"):
             if _DIGEST.fullmatch(path.stem) and path.stem not in raw:
@@ -120,8 +122,30 @@ class Workspace:
             raise WorkspaceError("FILE_NOT_FOUND")
         return item
 
+    def _search_path(self, meta, suffix):
+        digest, fmt = meta["sha256"], meta["format"]
+        if not _DIGEST.fullmatch(digest) or fmt not in {"pdf", "md", "txt", "pptx", "docx", "xlsx"}:
+            raise WorkspaceError("FILE_NOT_FOUND")
+        path = self.path / f"{digest}.{fmt}.v{_SCHEMA_VERSION}.{suffix}"
+        if path.resolve() != path:
+            raise WorkspaceError("FILE_NOT_FOUND")
+        return path
+
     def _parsed(self, meta):
-        return _json(self.path / f'{meta["sha256"]}.{meta["format"]}.v{_SCHEMA_VERSION}.parsed.json')
+        return _json(self._search_path(meta, "parsed.json"))
+
+    def _grep_blocks(self, meta, query, case, context, deadline):
+        if os.getenv("FILE_WORKSPACE_GREP_BACKEND", "python").strip().lower() == "system":
+            parsed = self._search_path(meta, "parsed.json")
+            index = self._search_path(meta, "grep-v1.txt")
+            map_file = self._search_path(meta, "grep-v1.map")
+            try:
+                return native_grep.candidates(parsed, index, map_file, query, case, context, deadline, _atomic)
+            except (native_grep.NativeUnavailable, OSError, KeyError, IndexError, ValueError, TypeError):
+                if time.monotonic() >= deadline:
+                    raise WorkspaceError("FILE_TIMEOUT") from None
+                # Optional search index; never make the only copy of a document depend on it.
+        return enumerate(self._parsed(meta), 1)
 
     def ingest(self, url, filename, deadline, *, fetch=download, reuse=False, official=False, ocr=None):
         url = validate_url(url)
@@ -209,7 +233,9 @@ class Workspace:
             refs = [self._meta(file_id)] if file_id else sorted(self._refs(), key=lambda m: m["file_id"])
             found, seen = [], 0
             for ref in refs:
-                for i, block in enumerate(self._parsed(ref), 1):
+                if time.monotonic() >= deadline:
+                    raise WorkspaceError("FILE_TIMEOUT")
+                for i, block in self._grep_blocks(ref, query, case, context, deadline):
                     if time.monotonic() >= deadline:
                         raise WorkspaceError("FILE_TIMEOUT")
                     value = block["text"]

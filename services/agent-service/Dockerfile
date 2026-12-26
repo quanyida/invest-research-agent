@@ -6,6 +6,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends grep \
+    && grep --version | grep -q 'GNU grep' \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY packages /app/packages
 COPY tool_configs /app/tool_configs
 COPY services/agent-service /app/services/agent-service

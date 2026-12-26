@@ -14,3 +14,11 @@ FILE_WORKSPACE_TTL_SECONDS 默认 86400。会话内读写会拒绝过期 ID，�
 4. 证据保存原链接、版本、哈希和位置。公开引用去掉 URL query，避免外泄签名参数；带签名下载地址不应作为公开披露出处。
 5. REQ-AGENT-020 起不再向 Agent 注册 read_filing_pdf。对于官方年报，download_file 仍复用巨潮公告详情链接转换与官方披露地址校验；检索和页级引用走 grep、read_file。未配置 FILE_WORKSPACE_ROOT 时，没有可调用的 PDF 原文读取工具。
 6. 通用 PDF 默认走文本层。仅显式配置 MinerU basic 才尝试纯扫描件 OCR（最多 24 页）；未配置不会伪装解析成功。电子表格仅读取已有缓存值，不运行公式。大规模开放前应对文件解析进程另设资源限额，并提供出网限制。
+
+## grep 后端
+
+默认使用 Python。可在 Agent Worker 环境设置 FILE_WORKSPACE_GREP_BACKEND=system，启用 GNU grep 候选定位。Linux 镜像安装 GNU grep；Windows 优先检查 PATH，其次检查 Git for Windows 自带的 usr/bin/grep.exe。找不到时记日志并回退。首次检索按解析缓存生成 UTF-8 文本和独立行号映射；原文件及 parsed.json 格式不变。
+
+索引只保存去空白、折叠大小写的受控候选文本，长段分块并重叠，不写入会与正文混淆的页码标记。行号映射指向原 JSON 段落和字节位置：PDF 回到页码，PPTX 回到幻灯片，DOCX 回到章节/段落，XLSX 回到 Sheet/单元格，Markdown/TXT 回到标题（如有）和原行号。最终用原文核验字面匹配、大小写和中文空白；context_chars 仍按原文字符数截取。原生输出无法保证完整时使用 Python，分页、授权和证据编号保持原约定。索引、映射和解析缓存随现有 TTL 回收，不改锁、会话范围或下载格式。
+
+[基准及结果](file-workspace-grep-benchmark.md)
