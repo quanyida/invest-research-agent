@@ -301,6 +301,26 @@ def persist_turn(
                         "meta": json.dumps(json_safe(meta or {}), ensure_ascii=False),
                     },
                 )
+                if run_terminal_status(status) == "done":
+                    # Same fenced transaction as result and audit writes. PostgreSQL
+                    # delivers NOTIFY only after commit; the row is the reliable event.
+                    inserted = db.execute(text("""
+                        insert into outbox_events (
+                            event_id, event_type, run_id, tenant_id, user_id,
+                            conversation_id, message_id, request_id, run_type, turn,
+                            completed_at, memory_eligible
+                        )
+                        select :event_id, 'RunCompleted', id, tenant_id, user_id,
+                            conversation_id, message_id, request_id, run_type, turn,
+                            finished_at, :memory_eligible
+                        from chat_runs where id = :run_id and tenant_id = :tenant_id
+                        on conflict (run_id, event_type) do nothing
+                    """), {
+                        "event_id": uuid.uuid4(), "run_id": run_id, "tenant_id": tenant_id,
+                        "memory_eligible": (meta or {}).get("answer_source") != "unsupported",
+                    })
+                    if inserted.rowcount == 1:
+                        db.execute(text("select pg_notify('agent_outbox', '')"))
             if not run_finalized:
                 raise RunFenced(
                     f"run {run_id} is not owned by worker {worker_id} (attempt {attempt})"
