@@ -12,7 +12,6 @@ from agentscope.credential import OpenAICredential
 from agentscope.event import ReplyEndEvent
 from agentscope.message import AssistantMsg, Msg, UserMsg
 from agentscope.model import OpenAIChatModel
-from agentscope.tool import Toolkit
 from agentscope.types import ReplyFinishedReason
 
 from agent_service.agents.context_budget import BudgetedChatModel, tool_result_budget
@@ -21,7 +20,6 @@ from agent_service.agents.context_probe import ContextProbeMiddleware
 from agent_service.agents.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
 from agent_service.agents.turn_delivery import TurnDeliveryMiddleware
 from agent_service.agents.memory_service import MemoryServiceMiddleware
-from agentscope.skill import LocalSkillLoader
 from agent_service.agents.profile_context import UserProfileMiddleware
 from agent_service.agents.chat_context import ChatContextBuilder
 from agent_service.clients.history_client import load_history_turns
@@ -33,8 +31,7 @@ from agent_service.infrastructure.events.persist import persist_turn
 from agent_service.agents.run_context import build_run_context, plan_payload
 from agent_service.agents.verify import VerifyResult, strip_citations
 from agent_service.core.config import DEFAULT_CONTEXT_COMPRESSION_THRESHOLD, get_settings
-from agent_service.skills import aktools, file_workspace
-from agent_service.skills.http import functions
+from agent_service.tools.loader import ToolLoader
 
 logger = logging.getLogger(__name__)
 
@@ -117,18 +114,6 @@ class AgentScopeRunner:
             ),
             client_kwargs={"timeout": self.settings.llm_timeout_seconds},
         )
-
-    async def _external_tools(self, ctx: Any):
-        return [*await aktools.functions(ctx), *file_workspace.functions(ctx)]
-
-    def _toolkit(self, ctx: Any, external_tools=()) -> Toolkit:
-        skill_paths = [
-            str(path)
-            for path in (getattr(ctx, "skill_paths", None) or [])
-            if str(path).strip()
-        ]
-        return Toolkit(tools=[*functions(ctx), *external_tools],
-                       skills_or_loaders=[LocalSkillLoader(p) for p in skill_paths])
 
     def _context_config(self) -> ContextConfig:
         return ContextConfig(
@@ -387,13 +372,12 @@ class AgentScopeRunner:
             if profile_middleware is not None:
                 chain.append(profile_middleware)
             chain.extend([context_middleware, time_budget, TurnDeliveryMiddleware(ctx), probe])
-            external_tools = await self._external_tools(ctx)
-            ctx.allowed_tools.extend(tool.name for tool in external_tools)
+            toolkit = await ToolLoader().toolkit(ctx)
             agent = Agent(
                 name=profile.agent_name,
                 system_prompt=build_agent_system_prompt(ctx),
                 model=model,
-                toolkit=self._toolkit(ctx, external_tools) if external_tools else self._toolkit(ctx),
+                toolkit=toolkit,
                 context_config=self._context_config(),
                 react_config=self._react_config(ctx),
                 middlewares=chain,

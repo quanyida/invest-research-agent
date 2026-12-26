@@ -16,9 +16,9 @@ from agent_service.agents.evidence_collector import EvidenceCollector
 from agent_service.agents.agentscope_runtime import AgentScopeRunner
 from agent_service.agents.run_context import build_run_context
 
-from agent_service.skills.http import functions, parse_operations
-from packages.env import ROOT
-import json
+from agent_service.tools.loader import ToolLoader
+from agent_service.tools.tool.http import function
+from packages.tool_manifest import operation
 import httpx
 
 
@@ -32,9 +32,9 @@ def _web_search_context(monkeypatch):
         allowed_tools=["web_search"], allowed_permissions=("read",),
         settings=SimpleNamespace(), budget=Budget(timeout_seconds=60),
         collector=EvidenceCollector(turn=1),
-        operations=parse_operations(json.loads((ROOT / "tool_configs/web-search/http.json").read_text("utf8"))),
+        operations={"web_search": operation(ToolLoader().load().tools["web_search"][0])},
     )
-    return ctx, next(functions(ctx))
+    return ctx, function(ctx, ctx.operations["web_search"])
 
 
 async def invoke(tool, **args):

@@ -108,7 +108,7 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
 
     from agent_service.agents import summary_service as service
     from agent_service.clients.history_client import HistoryClient
-    from agent_service.agents import history_tools
+    from agent_service.tools.tool.context import history as history_tools
     from agent_service.infrastructure.database.session import agent_session_scope, agent_tenant_scope
     from api_service.api.routes.internal_history import router
     from api_service.infrastructure.database.session import api_tenant_scope

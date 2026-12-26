@@ -22,7 +22,7 @@ async def baseline(inputs):
     from agent_service.agents.agentscope_runtime import AgentScopeRunner, _final_text
     from agent_service.agents.run_context import build_run_context
     from agent_service.domain.events import EventBridge
-    from agent_service.skills.http import functions
+    from agent_service.tools.loader import ToolLoader
 
     item, = inputs
     runner = AgentScopeRunner()
@@ -37,7 +37,7 @@ async def baseline(inputs):
     ctx.allowed_tools = ["web_search"]
     bridge = EventBridge(ctx.collector, ctx.budget, ctx.operations)
     agent = Agent(name="assistant", system_prompt=PROMPT, model=runner._model(),
-                  toolkit=Toolkit(tools=list(functions(ctx))),
+                  toolkit=Toolkit(tools=list(ToolLoader().python_tools(ctx))),
                   context_config=runner._context_config(), react_config=runner._react_config(ctx))
     row = dict(question=item["question"], started_at=datetime.now(timezone.utc).isoformat(),
                status="error", answer="")

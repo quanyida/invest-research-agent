@@ -1,0 +1,397 @@
+{
+  "search_conversation_history": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "stock_codes": {
+        "type": "array",
+        "maxItems": 6,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        }
+      },
+      "period": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1,
+        "maxLength": 32
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 8,
+        "default": 4
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "search_conversation_messages": {
+    "type": "object",
+    "properties": {
+      "message_ids": {
+        "type": "array",
+        "maxItems": 16,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36
+        }
+      },
+      "query": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 16,
+        "default": 8
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "memory_search": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "kinds": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 100
+      },
+      "topic": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "sources": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 100
+      },
+      "time_from": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "time_to": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "top_k": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "default": 5
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "knowledge_search": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "top_k": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "default": 5
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "memory_page": {
+    "type": "object",
+    "properties": {
+      "page_key": {
+        "type": "string"
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "session_overview": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+  },
+  "conversation_search": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "scope": {
+        "type": "string",
+        "enum": [
+          "current",
+          "all"
+        ],
+        "default": "current"
+      },
+      "top_k": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "default": 5
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "conversation_read": {
+    "type": "object",
+    "properties": {
+      "message_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 100
+      },
+      "request_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 100
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "web_search": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "search_depth": {
+        "type": "string",
+        "enum": [
+          "basic",
+          "advanced"
+        ],
+        "description": "查指定文件、表格或精确数值时用 advanced，返回多个相关片段；一般查找用 basic。"
+      },
+      "max_results": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10,
+        "default": 5
+      },
+      "topic": {
+        "type": "string",
+        "enum": [
+          "general",
+          "news"
+        ],
+        "default": "general"
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "download_file": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2048
+      },
+      "filename": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 180
+      },
+      "description": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    },
+    "required": [
+      "url"
+    ],
+    "additionalProperties": false
+  },
+  "grep": {
+    "type": "object",
+    "properties": {
+      "file_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{32}$",
+        "maxLength": 32
+      },
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "case_sensitive": {
+        "type": "boolean"
+      },
+      "context_chars": {
+        "type": "integer",
+        "minimum": 20,
+        "maximum": 400
+      },
+      "max_results": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 6
+      },
+      "offset": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 12000
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "read_file": {
+    "type": "object",
+    "properties": {
+      "file_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{32}$",
+        "maxLength": 32
+      },
+      "offset": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4000000
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 3500
+      },
+      "location": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12000
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 650
+          },
+          "slide": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12000
+          },
+          "paragraph": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12000
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4000000
+          },
+          "end_line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4000000
+          },
+          "heading": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "sheet": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 31
+          },
+          "row": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8000
+          },
+          "cells": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "file_id"
+    ],
+    "additionalProperties": false
+  },
+  "list_files": {
+    "type": "object",
+    "properties": {
+      "offset": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 32
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 12
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  }
+}

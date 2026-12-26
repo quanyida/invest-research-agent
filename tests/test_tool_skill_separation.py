@@ -6,18 +6,28 @@ from agentscope.agent import Agent
 from agentscope.credential import OpenAICredential
 from agentscope.model import OpenAIChatModel
 
-from agent_service.agents.agentscope_runtime import AgentScopeRunner
+import yaml
+from agent_service.tools.loader import ToolLoader
 from agent_service.agents.run_context import build_run_context
-from packages import local_skills
+from packages import tool_manifest
 
 
-def runtime(enabled, permissions=("read",)):
+def registry(monkeypatch, root, names):
+    data = yaml.safe_load(tool_manifest.REGISTRY.read_text("utf8"))
+    data["skills"] = [dict(name=name, path=name, enabled=True) for name in names]
+    dest = root / "registry.yaml"
+    dest.write_text(yaml.safe_dump(data, allow_unicode=True), "utf8")
+    monkeypatch.setattr(tool_manifest, "REGISTRY", dest)
+    monkeypatch.setenv("WEB_SEARCH_ENABLED", "1")
+
+
+async def runtime(enabled, permissions=("read",)):
     settings = SimpleNamespace(
         skill_context_enabled=enabled, tool_allowed_permissions=permissions,
         api_service_url="http://127.0.0.1:8000", memory_service_url="http://127.0.0.1:8765",
     )
     ctx = build_run_context(SimpleNamespace(run_type="chat"), settings)
-    toolkit = AgentScopeRunner._toolkit(None, ctx)
+    toolkit = await ToolLoader().toolkit(ctx)
     return Agent(
         name="test", system_prompt="BASE",
         model=OpenAIChatModel(credential=OpenAICredential(api_key="test"), model="test"),
@@ -27,19 +37,19 @@ def runtime(enabled, permissions=("read",)):
 
 @pytest.mark.asyncio
 async def test_first_model_request_keeps_tools_with_skill_off_and_reveals_body_on_demand(monkeypatch, tmp_path):
-    skills = tmp_path / "skills"
+    skills = tmp_path / "skill"
     workflow = skills / "validation-workflow"
     workflow.mkdir(parents=True)
     (workflow / "SKILL.md").write_text(
         "---\nname: validation-workflow\ndescription: Verify filings\n---\n"
         "逐项把结论与来源对应\n", encoding="utf-8",
     )
-    monkeypatch.setattr(local_skills, "SKILLS", skills)
+    registry(monkeypatch, tmp_path, [workflow.name])
     def names(payload):
         return {row["function"]["name"] for row in payload["tools"]}
 
-    off = await runtime(False)._prepare_model_input()
-    on_agent = runtime(True)
+    off = await (await runtime(False))._prepare_model_input()
+    on_agent = await runtime(True)
     on = await on_agent._prepare_model_input()
     required = {"web_search", "memory_search", "search_conversation_messages"}
     assert required <= names(off)
@@ -60,11 +70,11 @@ async def test_first_model_request_keeps_tools_with_skill_off_and_reveals_body_o
 @pytest.mark.asyncio
 @pytest.mark.parametrize("directory_exists", [False, True])
 async def test_no_workflows_omits_skill_viewer_but_keeps_fixed_tools(monkeypatch, tmp_path, directory_exists):
-    skills = tmp_path / "skills"
+    skills = tmp_path / "skill"
     if directory_exists:
         skills.mkdir()
-    monkeypatch.setattr(local_skills, "SKILLS", skills)
-    payload = await runtime(True)._prepare_model_input()
+    registry(monkeypatch, tmp_path, [])
+    payload = await (await runtime(True))._prepare_model_input()
     system = payload["messages"][0].get_text_content()
     names = {row["function"]["name"] for row in payload["tools"]}
     assert "<agent-skills>" not in system and "Skill" not in names
@@ -76,18 +86,18 @@ async def test_no_workflows_omits_skill_viewer_but_keeps_fixed_tools(monkeypatch
 @pytest.mark.asyncio
 async def test_workflow_http_json_is_ignored_and_unconfigured_akshare_not_advertised(monkeypatch, tmp_path):
     monkeypatch.setenv("SKILL_SERVICES_JSON", "{}")
-    folder = tmp_path / "custom-workflow"
-    folder.mkdir()
+    folder = tmp_path / "skill" / "custom-workflow"
+    folder.mkdir(parents=True)
     (folder / "SKILL.md").write_text(
         "---\nname: custom-workflow\ndescription: Workflow only\n---\nprivate body\n", encoding="utf-8"
     )
     (folder / "http.json").write_text('{"operations": [{"name": "unexpected"}]}', encoding="utf-8")
-    monkeypatch.setattr(local_skills, "SKILLS", tmp_path)
-    payload = await runtime(True)._prepare_model_input()
+    registry(monkeypatch, tmp_path, [folder.name])
+    payload = await (await runtime(True))._prepare_model_input()
     system = payload["messages"][0].get_text_content()
     names = {row["function"]["name"] for row in payload["tools"]}
     assert "custom-workflow" in system and "private body" not in system
     assert "unexpected" not in names and "get_financial_facts" not in names
     assert "get_financial_facts" not in system
-    denied = await runtime(False, ())._prepare_model_input()
+    denied = await (await runtime(False, ()))._prepare_model_input()
     assert "【取数与证据】" not in denied["messages"][0].get_text_content()

@@ -23,6 +23,7 @@ dependencies = [
     "redis==5.2.1",
     "agentscope==2.0.12",
     "jsonschema>=4.18",
+    "PyYAML>=6,<7",
     "python-frontmatter>=1",
     "openai>=1.59",
 ]
@@ -30,3 +31,6 @@ dependencies = [
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["agent_service*"]
+
+[tool.setuptools.package-data]
+"agent_service.tools" = ["registry.yaml", "skill/*/SKILL.md"]

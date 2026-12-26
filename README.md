@@ -1,7 +1,7 @@
 # 投研 Agent
 
 面向 C 端用户的垂直投研 Agent：用户在会话中提出 A 股 / 港股 / 美股、新闻、公告、宏观、
-指数、选股等问题。普通聊天按问题组织回答，深度研究走独立提示词。固定取数工具从 `tool_configs/` 加载。
+指数、选股等问题。普通聊天按问题组织回答，深度研究走独立提示词。固定取数工具由 [Agent 工具注册表](docs/agent-tool-registry.md) 统一加载。
 
 - [投研 Agent System 提示词](投研Agent%20System提示词.md)：普通聊天的 System 基础原文，以及运行时追加规则的来源。
 
@@ -13,7 +13,7 @@ flowchart TB
   API -->|"内部 HTTP · AGENT_INTERNAL_TOKEN"| AAPI["Agent API :8001<br/>内部 Run 接口 · SSE Gateway"]
   AAPI <-->|"PG 队列 / 事件表"| WK["Agent Worker<br/>Chat × 8 · Research × 2"]
   WK --> AS["AgentScope ReAct<br/>多步规划 · Tool Calling"]
-  WK --> SKILLS["本地 tool_configs/"]
+  WK --> SKILLS["统一 tools/registry.yaml"]
   API --> SKILLS
   AS --> HTTP["FunctionTool · 声明式 HTTP"]
   HTTP --> TAVILY["Tavily Search"]
@@ -307,7 +307,7 @@ python services/memory-service/scripts/local_stub.py 8765   # 内存版，写日
 | `/readyz` 返回 `llm: missing_key` | 没填 `LLM_API_KEY` | 填好重启；服务本身可用 |
 | 回答停在「正在分析」 | Worker 没起，或队列没被消费 | 确认 `worker_main` 进程在跑，看 Worker 日志 |
 | 模型调用返回 429 `quota exceeded` | 模型账户配额耗尽 | 换 key 或换模型；不是代码问题 |
-| 页面能开但没有工具执行 | 本地文件缺失或校验失败 | 检查 `tool_configs/` 和 Worker 日志 |
+| 页面能开但没有工具执行 | 本地文件缺失或校验失败 | 检查 `tools/registry.yaml` 和 Worker 日志 |
 | 端口 55432 被占用 | 本机已有 PostgreSQL | 改 `docker-compose.yml` 端口映射，同步改两个连接串后重跑 `bootstrap_db.py` |
 
 ## 配置
@@ -350,7 +350,7 @@ python services/memory-service/scripts/local_stub.py 8765   # 内存版，写日
 | `infra/sql/` | `api/`（API 库）与 `agent/`（Agent 库）两套迁移；`legacy/` 是单库时代归档 |
 | `docs/` | 设计文档、版本方案与交接文档 |
 | `scripts/` | 初始化、启动与运维脚本 |
-| `tool_configs/` | 固定工具定义与说明 |
+| `services/agent-service/agent_service/tools/` | 注册表、Python Tool、Skill 与 MCP 接入 |
 | `skills/`（可选） | 部署方按需添加的工作流，默认不附带 |
 | `samples/` | 示例数据 |
 

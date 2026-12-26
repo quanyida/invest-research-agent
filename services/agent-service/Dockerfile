@@ -12,7 +12,6 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY packages /app/packages
-COPY tool_configs /app/tool_configs
 COPY services/agent-service /app/services/agent-service
 
 RUN pip install --no-cache-dir -e /app/services/agent-service
