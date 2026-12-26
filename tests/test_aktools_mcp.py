@@ -165,7 +165,8 @@ async def test_aktools_audits_real_args_hashes_and_persistence(set_server):
 
 
 @pytest.mark.asyncio
-async def test_run_two_aktools_queries_keep_pairs_and_one_original_question(set_server, monkeypatch):
+@pytest.mark.parametrize("partial", [False, True])
+async def test_run_two_aktools_queries_keep_pairs_and_one_original_question(set_server, monkeypatch, partial):
     monkeypatch.setenv("WEB_SEARCH_ENABLED", "false")
     monkeypatch.setenv("MEMORY_SERVICE_URL", "")
     question = "Compare the two indexes"
@@ -174,6 +175,14 @@ async def test_run_two_aktools_queries_keep_pairs_and_one_original_question(set_
         for symbol in ("sh000001", "sh000300")
     ]
     prompts = []
+    native = set_server[2]
+    original_call = native.call
+
+    async def call_with_optional_failure(**kwargs):
+        native.error = partial and kwargs.get("params", {}).get("symbol") == "sh000300"
+        return await original_call(**kwargs)
+
+    monkeypatch.setattr(native, "call", call_with_optional_failure)
 
     class ScriptedModel:
         model = "test"
@@ -192,7 +201,8 @@ async def test_run_two_aktools_queries_keep_pairs_and_one_original_question(set_
                     id=f"q{i}", name="mcp__aktools__get_data", input=json.dumps(queries[i]),
                 )], is_last=True)
             return ChatResponse(content=[TextBlock(
-                text="Both index queries returned data [E1-1][E1-2].",
+                text=("The first index returned data [E1-1]; the second is unavailable." if partial
+                      else "Both index queries returned data [E1-1][E1-2]."),
             )], is_last=True)
 
     runner = AgentScopeRunner()
@@ -219,5 +229,13 @@ async def test_run_two_aktools_queries_keep_pairs_and_one_original_question(set_
         assert all("<current-time>" in block.hint for m in messages for block in m.get_content_blocks("hint"))
     assert set_server[2].calls == queries
     assert [a["args"] for a in ctx.collector.audits()] == queries
-    assert len(TurnDeliveryMiddleware(ctx).successful_queries()) == 2
-    assert events[-1][1]["answer"] == "Both index queries returned data [E1-1][E1-2]."
+    assert len(TurnDeliveryMiddleware(ctx).successful_queries()) == (1 if partial else 2)
+    assert "[E1-1]" in events[-1][1]["answer"]
+    steps = [data for name, data in events if name == "research_progress"]
+    assert any(s["stage_status"] == "running" for step in steps for s in step["stages"])
+    assert steps[-1]["task_status"] == "completed"
+    assert steps[-1]["data_status"] == ("partial" if partial else "complete")
+    assert steps[-1]["answer_status"] == "generated"
+    collect = next(s for s in steps[-1]["stages"] if s["stage_id"] == "collect")
+    assert collect["evidence_refs"] == (["E1-1"] if partial else ["E1-1", "E1-2"])
+    assert [m["title"] for m in collect["missing_items"]] == (["沪深300日线"] if partial else [])

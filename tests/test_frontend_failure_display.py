@@ -99,7 +99,7 @@ function textOf(node) {
 def test_failure_and_cancellation_labels(status):
     label, dot = ("已取消", "warn") if status == "cancelled" else ("异常", "err")
     source = _source()
-    function = "function statusInfo" + _between(source, "function statusInfo", "async function api")
+    function = "function researchProgressOf() { return null; }\nfunction statusInfo" + _between(source, "function statusInfo", "async function api")
     _run_js(
         function
         + "\n"
@@ -179,53 +179,106 @@ def test_all_failure_paths_use_shared_failure_card():
     assert "answer-error" not in css
 
 
-def test_research_progress_groups_events_without_exposing_internal_content():
+def test_research_progress_renders_live_and_historical_snapshots_without_traces():
     source = _source()
-    progress = "const RESEARCH_STAGES" + _between(
-        source, "const RESEARCH_STAGES", "function syncLiveAssistant"
+    progress = "const RESEARCH_STAGE_STATUS" + _between(
+        source, "const RESEARCH_STAGE_STATUS", "function syncLiveAssistant"
     )
     handler = "function applyAgentEvent" + _between(
         source, "function applyAgentEvent", "async function openConversation"
     )
+    answer = (ROOT / "static/assets/answer.js").read_text(encoding="utf-8")
+    evidence = "function webURL" + _between(answer, "function webURL", "function markdown")
+    evidence += "window.researchEvidenceLinks" + _between(
+        answer, "window.researchEvidenceLinks", "function sourceLink"
+    )
     _run_js(
-        """
-const current = {view: {progress: createRunProgress()}, evidence: []};
+        r"""
+function makeView() {
+  const body = new Node("div"), textNode = new Node("div");
+  body.append(textNode);
+  return { body, textNode };
+}
+const view = makeView();
+const current = { id:"m1", status:"running", view, meta:{ request_id:"request-a" }, evidence:[] };
 state.currentAssistant = current;
-const progress = current.view.progress;
-const trace = progress.details;
+const refs = [
+  {id:"E1-1",channel:"web",source_title:"示例公司年报",source_url:"https://example.org/annual.pdf#page=67"},
+  {id:"E1-2",channel:"web",source_title:"不安全的资料",source_url:"javascript:alert(1)"},
+  {id:"E1-3",channel:"memory",source_title:"PRIVATE_MEMORY",source_url:"https://example.org/private"},
+  {id:"E1-4",channel:"web",source_title:"AKTools / index_zh_daily_sina"},
+];
 function event(name, data) { applyAgentEvent(name, data); }
-event("thinking", {active:true, chars:12345, text:"PRIVATE_TEST_REASONING"});
-for (const tool of ["mcp__aktools__search_interfaces","mcp__aktools__describe_interface"]) {
-  event("tool_start", {tool});
-  event("tool_end", {tool, status:"ok", latency_ms:312});
+function snapshot(run, task_status, data_status, title, request_id = "request-a") {
+  return {
+    version:1, run_id:run, message_id:"m1", request_id, task_status, data_status, attempt: request_id === "request-b" ? 2 : 1,
+    answer_status:task_status==="completed" ? "generated" : "not_generated",
+    stages:[{ stage_id:"filing", stage_title:title, stage_status:task_status==="running"?"running":"partial",
+      activity:[{title:"查阅公告",description:"按年报口径核对合并数据"}],
+      findings:[{title:"取得报告原表",description:"已定位合并口径数据",evidence_refs:["E1-1"]}],
+      evidence_refs:["E1-1","E1-2","E1-3","E1-4"],
+      missing_items:[{title:"行业数据",description:"未取得可用于比较的数据"}]
+    }]};
 }
+event("thinking", {active:true, text:"PRIVATE_TEST_REASONING"});
 event("tool_start", {tool:"mcp__aktools__get_data"});
-event("tool_end", {tool:"mcp__aktools__get_data", status:"error", error_code:"AKTOOLS_UPSTREAM_ERROR"});
-if (!textOf(trace).includes("这轮资料查询没有取得结果")) throw Error("missing query failure");
-event("tool_start", {tool:"mcp__aktools__get_data"});
-event("tool_end", {tool:"mcp__aktools__get_data", status:"ok"});
-event("tool_start", {tool:"read_filing_pdf"});
-event("evidence", {evidence:{id:"E1",source_title:"官方财报 PDF · 第 67 页",source_url:"https://static.cninfo.com.cn/finalpage/test.PDF#page=67"}});
-event("tool_end", {tool:"read_filing_pdf", status:"ok"});
-event("tool_start", {tool:"unknown_internal_tool", tool_call_id:"last"});
-event("tool_start", {tool:"unknown_internal_tool", tool_call_id:"last"});
-if (progress.steps.filter(s=>s.id==="last").length!==1) throw Error("duplicate replay event");
-finishRunProgress(current, "done");
-const words = textOf(trace);
-for (const expected of ["研究进展", "已查看可用的资料入口", "已摘录原文第 67 页", "有查询未成功"]) {
-  if (!words.includes(expected)) throw Error("missing " + expected + ": " + words);
-}
-for (const hidden of ["PRIVATE_TEST_REASONING","12345","mcp__","AKTOOLS_UPSTREAM_ERROR","read_filing_pdf","unknown_internal_tool","312"]) {
-  if (words.includes(hidden)) throw Error("technical detail leaked: " + hidden);
-}
-if (trace.querySelectorAll(".run-step").length !== 3) throw Error("repeated tools should form three phases");
+event("tool_end", {status:"error", error_code:"AKTOOLS_UPSTREAM_ERROR"});
+if (view.body.querySelector(".run-progress")) throw Error("raw events must not create stages");
+event("research_progress", snapshot("r1","running",null,"核查年报"));
+let trace = view.body.querySelector(".run-progress");
+if (!trace?.open || !trace.querySelector(".run-progress-stage")?.open) throw Error("live stages should be expanded");
+trace.querySelector(".run-progress-stage").open = false;
+for (const e of refs) event("evidence", {evidence:e});
+if (trace.querySelector(".run-progress-stage").open) throw Error("streaming updates reset disclosure preference");
+event("research_progress", snapshot("old","running",null,"上一轮内容"));
+if (textOf(trace).includes("上一轮内容")) throw Error("mixed runs");
+event("research_progress", {...snapshot("r1","running",null,"另一条消息"), message_id:"m2"});
+if (textOf(trace).includes("另一条消息")) throw Error("mixed messages");
+event("research_progress", snapshot("r1","completed","partial","核查年报"));
 if (trace.open) throw Error("completed summary should collapse");
+trace.open = true;
+if (!textOf(trace).includes("核对合并数据")) throw Error("manual reopening lost details");
+event("research_progress", snapshot("r1","running",null,"旧快照"));
+if (textOf(trace).includes("旧快照")) throw Error("completed state regressed on replay");
+for (const expected of ["研究过程","部分资料缺失","核查年报","研究活动","研究发现",
+                      "资料依据","示例公司年报","第 67 页","未取得的资料","行业数据","公开市场数据"]) {
+  if (!textOf(trace).includes(expected)) throw Error("missing " + expected);
+}
+for (const hidden of ["PRIVATE_TEST_REASONING","PRIVATE_MEMORY","mcp__","AKTOOLS_UPSTREAM_ERROR","index_zh_daily_sina"]) {
+  if (textOf(trace).includes(hidden)) throw Error("technical or private detail leaked: " + hidden);
+}
+const all = (node, tag) => [...(node.tag===tag?[node]:[]), ...node.children.flatMap(child=>all(child,tag))];
+if (all(trace,"a").length !== 2 || !all(trace,"a").every(a=>a.href==="https://example.org/annual.pdf#page=67")) {
+  throw Error("expected correct official-source links only");
+}
+const historical = makeView();
+const restored = JSON.parse(JSON.stringify({id:current.id, status:"done", meta:current.meta, evidence:current.evidence}));
+renderRunProgress(historical, restored);
+const prior = historical.body.querySelector(".run-progress");
+if (prior?.open || !textOf(prior).includes("阶段 · 部分资料缺失")) throw Error("historical restoration failed");
+event("meta", {message_id:"m1",request_id:"request-b",run_id:"r2",attempt:2});
+if (view.body.querySelector(".run-progress")) throw Error("retry leaked its previous running snapshot");
+event("research_progress", snapshot("r1","completed","partial","上一轮内容"));
+if (view.body.querySelector(".run-progress")) throw Error("retry replay accepted stale snapshot");
+event("research_progress", {...snapshot("r2","completed","unavailable","旧 Worker","request-b"), attempt:1});
+if (view.body.querySelector(".run-progress")) throw Error("retry accepted stale worker attempt");
+event("research_progress", snapshot("r2","completed","unavailable","重新核查","request-b"));
+trace = view.body.querySelector(".run-progress");
+if (!textOf(trace).includes("未取得所需资料") || textOf(trace).includes("核查年报")) throw Error("wrong retry outcome");
 """,
-        extra="""
-const window={setTimeout:()=>0,clearTimeout:()=>{}};
+        extra=r"""
+const window = {};
+Node.prototype.insertBefore = function(node, target) {
+  const index = this.children.indexOf(target);
+  if (index === -1) { this.append(node); return; }
+  node.parent = this;
+  this.children.splice(index, 0, node);
+};
 function setText(node,text) { node.textContent=text; }
 function setAgentStatus() {}
 function isFailureStatus(status) { return ["failed","error","cancelled"].includes(status); }
 function renderAnswer() {}
-""" + progress + handler,
+function $(selector) { return null; }
+function renderConversationList() {}
+""" + progress + evidence + handler,
     )

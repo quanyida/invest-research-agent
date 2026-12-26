@@ -52,6 +52,7 @@ def _last_message_payload(row: Any) -> dict | None:
         return None
     content = str(row["content"] or "")
     meta = _public_meta(row["meta"])
+    meta.pop("research_progress", None)
     return {
         "id": str(row["id"]),
         "status": row["status"],
@@ -149,6 +150,11 @@ def _message_payload(row: Message, evidence: list[Any]) -> dict:
     ]
     meta = _public_meta(row.meta)
     if row.role == "assistant" and isinstance(meta, dict):
+        progress = meta.get("research_progress")
+        if isinstance(progress, dict) and (
+            progress.get("request_id") != request_id or progress.get("message_id") != str(row.id)
+        ):
+            meta.pop("research_progress", None)
         verify = meta.get("verify")
         if isinstance(verify, dict):
             support = build_citation_support(row.content or "", evidence_payload)

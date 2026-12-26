@@ -107,6 +107,8 @@ def merge_meta(row: _MessageLike, result: Any) -> dict[str, Any]:
     merged.pop("queued", None)
     merged.pop("run_id", None)
     merged.pop("previous_run_id", None)
+    if "research_progress" not in (result.meta or {}):
+        merged.pop("research_progress", None)
     merged["run_type"] = result.run_type
     if result.turn is not None:
         merged["turn"] = int(result.turn)
@@ -168,7 +170,7 @@ def reset_for_retry(
     row.submission_lease_until = None
     row.submission_lease_owner = None
     row.meta = {
-        **{key: value for key, value in meta.items() if key not in {"run_id", "previous_run_id"}},
+        **{key: value for key, value in meta.items() if key not in {"run_id", "previous_run_id", "research_progress"}},
         "run_type": str(meta.get("run_type") or "chat"),
         "run_creation_reason": "user_retry",
         "turn": int(meta.get("turn") or 1),

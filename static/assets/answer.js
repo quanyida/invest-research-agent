@@ -77,6 +77,35 @@
     return { urls, ids };
   }
 
+  // Research stages resolve only existing, citation-safe evidence; never parse upstream HTML.
+  window.researchEvidenceLinks = (ref, evidence) => {
+    const links = [];
+    const seen = new Set();
+    for (const e of evidence) {
+      if ((e.citation_id || e.id) !== ref || e.channel !== "web" ||
+          ["memory", "api", "internal"].includes(e.source_kind) || e.empty_result ||
+          e.error_code || (e.status && !["ok", "success"].includes(e.status))) continue;
+      for (const item of e.source_items?.length ? e.source_items : [{}]) {
+        const url = webURL(item.url || e.source_url);
+        const rawTitle = String(item.title || e.source_title || url?.hostname || "已取得的资料");
+        const title = /^AKTools\s*\//i.test(rawTitle) ? "公开市场数据" : rawTitle;
+        const page = url?.hash.match(/^#page=([1-9]\d*)$/)?.[1];
+        const key = url?.href || title;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const date = String(item.published_at || e.source_published_at || "").match(/^\d{4}-\d\d-\d\d/)?.[0];
+        const label = [title, page && !title.includes("第 " + page + " 页") ? "第 " + page + " 页" : "", date, ref].filter(Boolean).join(" · ");
+        if (url) links.push(link(url, label));
+        else {
+          const span = document.createElement("span");
+          span.textContent = label;
+          links.push(span);
+        }
+      }
+    }
+    return links;
+  };
+
   function sourceLink(source) {
     const row = document.createElement("div");
     row.className = "source-row";

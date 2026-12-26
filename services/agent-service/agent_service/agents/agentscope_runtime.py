@@ -9,7 +9,7 @@ from typing import Any, AsyncIterator
 
 from agentscope.agent import Agent, ContextConfig, ReActConfig
 from agentscope.credential import OpenAICredential
-from agentscope.event import ReplyEndEvent
+from agentscope.event import ReplyEndEvent, ToolResultEndEvent
 from agentscope.message import AssistantMsg, Msg, UserMsg
 from agentscope.model import OpenAIChatModel
 from agentscope.types import ReplyFinishedReason
@@ -27,6 +27,7 @@ from agent_service.agents.answer_guard import guard_answer, verify_payload
 from agent_service.agents.context import build_agent_system_prompt, unsupported_answer
 from agent_service.agents.profiles import profile_of
 from agent_service.domain.events import EventBridge
+from agent_service.domain.research_progress import EVENT as PROGRESS_EVENT, ResearchProgress
 from agent_service.infrastructure.events.persist import persist_turn
 from agent_service.agents.run_context import build_run_context, plan_payload
 from agent_service.agents.verify import VerifyResult, strip_citations
@@ -306,6 +307,11 @@ class AgentScopeRunner:
 
         trace: list[dict[str, Any]] = []
         bridge = EventBridge(ctx.collector, ctx.budget, getattr(ctx, "operations", None))
+        progress = ResearchProgress(run)
+        if not ctx.plan.unsupported:
+            progress.start()
+        if initial_progress := progress.changed():
+            yield (PROGRESS_EVENT, initial_progress)
         status = "done"
         quality = "normal"
         issues = []
@@ -399,8 +405,17 @@ class AgentScopeRunner:
                     if isinstance(item, ReplyEndEvent):
                         finished_reason = _reason_value(item.finished_reason)
                     delivery.trace_tool_event(item)
-                    for event in bridge.handle(item):
-                        yield event
+                    progress_changed = False
+                    for event, data in bridge.handle(item):
+                        if event in {"tool_start", "tool_end"}:
+                            progress.observe(event, data, ctx.collector.records)
+                            progress_changed = True
+                        yield (event, data)
+                    if isinstance(item, ToolResultEndEvent):
+                        progress.tool_finished(item.tool_call_id)
+                        progress_changed = True
+                    if progress_changed and (update := progress.changed()):
+                        yield (PROGRESS_EVENT, update)
 
                 reason = finished_reason or _reason_value(getattr(final_msg, "finished_reason", None))
                 if reason == ReplyFinishedReason.INTERRUPTED.value:
@@ -419,6 +434,9 @@ class AgentScopeRunner:
         evidences = ctx.collector.public_evidences()
         errors = ctx.collector.error_messages()
         if not ctx.plan.unsupported:
+            progress.checking()
+            if update := progress.changed():
+                yield (PROGRESS_EVENT, update)
             guard = guard_answer(
                 final_answer,
                 evidences,
@@ -434,6 +452,10 @@ class AgentScopeRunner:
         usage = {**ctx.budget.snapshot(), **bridge.usage()}
         verdict = verify_payload(final_verify, final_answer, evidences)
         verdict.update(answer_quality=quality, quality_issues=issues, repaired=repaired)
+        final_progress = progress.finish(final_answer, verdict)
+        if final_progress:
+            final_progress["attempt"] = int(getattr(run, "attempt", 1) or 1)
+            meta[PROGRESS_EVENT] = final_progress
 
         meta.update(
             {
@@ -500,6 +522,8 @@ class AgentScopeRunner:
         if repaired:
             yield ("delta_reset", {"reason": "local_repair"})
             yield ("delta", {"text": final_answer})
+        if final_progress:
+            yield (PROGRESS_EVENT, final_progress)
         yield ("verify", verdict)
         # 正文已由模型流式下发（EventBridge 转发 TextBlockDeltaEvent）；
         # 这里只补一份定稿，供前端在 done 时以校验后的文本为准。

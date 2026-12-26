@@ -528,7 +528,10 @@ async def _replay_run(
                     )
                 except Exception:
                     logger.exception("terminal reconcile failed for message %s", message_id)
-            yield format_sse(event.event, _public_event_data(event.data), event.id)
+            public = _public_event_data(event.data)
+            if event.event == "research_progress" and isinstance(event.data.get("run_id"), str):
+                public["run_id"] = event.data["run_id"]
+            yield format_sse(event.event, public, event.id)
     except AgentServiceError as exc:
         logger.warning("agent event stream for message %s failed: %s", message_id, exc)
         yield _sse("error", {"code": exc.code, "message": exc.message})

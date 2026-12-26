@@ -261,6 +261,9 @@ class _Result:
     def first(self):
         return self._row
 
+    def scalar_one_or_none(self):
+        return self._row
+
 class _FakeSession:
     def __init__(self, rowcount: int, row=None) -> None:
         self.rowcount = rowcount
