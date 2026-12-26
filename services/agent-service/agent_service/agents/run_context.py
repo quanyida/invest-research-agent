@@ -29,6 +29,7 @@ class RunContext:
     collector: EvidenceCollector
     operations: dict = field(default_factory=dict)
     memory_hits: int = 0
+    mcp_policies: dict[str, dict[str, Any]] = field(default_factory=dict)
     mcp_tool_names: frozenset[str] = field(default_factory=frozenset)
     allowed_skills: list[str] = field(default_factory=list)
     skill_paths: list[str] = field(default_factory=list)

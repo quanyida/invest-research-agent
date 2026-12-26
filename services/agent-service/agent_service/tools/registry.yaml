@@ -645,9 +645,9 @@ skills: []
 mcp:
 - name: aktools
   enabled: true
-  implementation:
-    module: agent_service.tools.mcp.providers.aktools
-    function: discover
+  is_stateful: false
+  result_policy: aktools
+  enabled_env: AKTOOLS_MCP_ENABLED
   url_env: AKTOOLS_MCP_URL
   token_env: AKTOOLS_MCP_TOKEN
   discovery_timeout_seconds: 5

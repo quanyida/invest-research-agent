@@ -16,6 +16,8 @@ from packages import tool_manifest as manifest
 from agent_service.agents.budget import BudgetExceeded
 from agent_service.tools import validators
 from agent_service.tools.registry import Registry
+from agent_service.tools.mcp.client import create_http_client
+from agent_service.tools.mcp.middleware import MCPGovernance
 
 log = logging.getLogger(__name__)
 
@@ -53,19 +55,19 @@ def load_registry(path):
                 if group == "skills":
                     target[name] = (spec, result)
                     continue
-                impl = spec["implementation"]
-                validators.fields(impl, ("module", "function"))
-                root = "agent_service.tools.tool." if group == "tools" else "agent_service.tools.mcp."
-                binding = resolve(impl["module"], impl["function"], root)
-                guard = None
                 if group == "mcp":
                     for tool in spec["tools"]:
                         full = f"mcp__{name}__{tool['name']}"
                         if full in names:
                             raise ValueError(f"duplicate registration: {full}")
                         names.add(full)
-                elif "availability" in spec:
-                    guard = resolve(*spec["availability"].split(":", 1), root)
+                    target[name] = spec
+                    continue
+                impl = spec["implementation"]
+                validators.fields(impl, ("module", "function"))
+                root = "agent_service.tools.tool."
+                binding = resolve(impl["module"], impl["function"], root)
+                guard = resolve(*spec["availability"].split(":", 1), root) if "availability" in spec else None
                 target[name] = (spec, binding, guard)
             except (ValueError, TypeError, KeyError, AttributeError, ImportError, SchemaError) as exc:
                 raise manifest.RegistryError(f"{path}: {group}[{label}]: {exc}") from None
@@ -132,39 +134,52 @@ class ToolLoader:
                                               message="deployed Run-bound tool"),
             )
 
-    async def mcp_tools(self, ctx):
-        if "read" not in ctx.allowed_permissions:
+    async def mcp_clients(self, ctx):
+        if "read" not in ctx.allowed_permissions or getattr(ctx, "budget", None) is None:
             return []
-        result = []
-        for spec, discover, _ in self.load().servers.values():
-            if not manifest.enabled(spec) or not spec["exposure"]["llm"]:
+        clients = []
+        for spec in self.load().servers.values():
+            enabled_env = spec.get("enabled_env")
+            if (not spec["enabled"] or (enabled_env and not manifest.env_bool(enabled_env, True))
+                    or not spec["exposure"]["llm"]):
                 continue
-            tools = {f"mcp__{spec['name']}__{tool['name']}": tool for tool in spec["tools"] if tool.get("enabled", True)}
-            if not tools:
+            exposed = {f"mcp__{spec['name']}__{tool['name']}": tool
+                       for tool in spec["tools"] if tool.get("enabled", True)}
+            if not exposed:
                 continue
-            found = []
             try:
-                async with asyncio.timeout(min(spec["discovery_timeout_seconds"], ctx.budget.remaining())):
-                    for tool in await discover(ctx, spec, tools):
-                        if tool.name in tools and tool.is_read_only:
-                            Draft202012Validator.check_schema(tool.input_schema)
-                            found.append(tool)
-                if len({tool.name for tool in found}) != len(found):
-                    raise ValueError("duplicate MCP discovery result")
-                result.extend(found)
+                discovery_timeout = min(spec["discovery_timeout_seconds"], ctx.budget.remaining())
+                if discovery_timeout <= 0:
+                    continue
+                execution_timeout = validators.timeout_seconds(ctx, spec["execution"])
+                client = create_http_client(spec, exposed, timeout=max(discovery_timeout, execution_timeout),
+                                            governance=MCPGovernance(ctx))
+                if client is None:
+                    continue
+                async with asyncio.timeout(discovery_timeout):
+                    tools = await client.list_tools()
+                if not tools:
+                    continue
             except Exception as exc:
                 log.warning("MCP %s unavailable (%s); retaining other tools", spec["name"], type(exc).__name__)
-        return result
+                continue
+            clients.append(client)
+            for tool in tools:
+                ctx.mcp_policies[tool.name] = {
+                    "server": spec["name"], "execution": spec["execution"],
+                    "result_policy": spec.get("result_policy"),
+                    "tool": exposed[tool.name]["name"],
+                    "public_research": spec.get("public_research", False),
+                }
+        return clients
 
     async def toolkit(self, ctx):
+        ctx.mcp_policies = {}
         local = list(self.python_tools(ctx))
-        operations = [tool for tool in local if tool.name in ctx.operations]
-        native = [tool for tool in local if tool.name not in ctx.operations]
-        external = await self.mcp_tools(ctx)
-        ctx.allowed_tools.extend(tool.name for tool in [*external, *native] if tool.name not in ctx.allowed_tools)
-        research = {f"mcp__{spec['name']}__{tool['name']}"
-                    for spec, *_ in self.load().servers.values() if spec.get("public_research", False)
-                    for tool in spec["tools"]}
-        ctx.mcp_tool_names = frozenset(tool.name for tool in external if tool.name in research)
-        return Toolkit(tools=[*operations, *external, *native],
+        clients = await self.mcp_clients(ctx)
+        ctx.allowed_tools.extend(name for name in [*ctx.mcp_policies, *(tool.name for tool in local)]
+                                 if name not in ctx.allowed_tools)
+        ctx.mcp_tool_names = frozenset(name for name, policy in ctx.mcp_policies.items()
+                                      if policy["public_research"])
+        return Toolkit(tools=local, mcps=clients,
                        skills_or_loaders=[LocalSkillLoader(p) for p in ctx.skill_paths])

@@ -10,7 +10,7 @@
 | 私人召回 | `memory_search`、`knowledge_search`、`memory_page`、`session_overview`、`conversation_search`、`conversation_read` | memory-recall/http.json → `tools/tool/http.py` | 原有 Memory/API 地址、身份与权限 |
 | 网页搜索 | `web_search` | web-search/http.json → `tools/tool/http.py` | `WEB_SEARCH_ENABLED=1`；默认关闭 |
 | File Workspace | `download_file`、`grep`、`read_file`、`list_files` | skills/file_workspace.py → `tools/tool/file_workspace/adapter.py` | 原有工作区配置、读取权限及会话范围 |
-| AKShare | `mcp__aktools__search_interfaces`、`mcp__aktools__describe_interface`、`mcp__aktools__get_data` | skills/aktools.py → `tools/mcp/providers/aktools.py` | 只读 MCP 服务可用，且通过 YAML 白名单 |
+| AKShare | `mcp__aktools__search_interfaces`、`mcp__aktools__describe_interface`、`mcp__aktools__get_data` | 原生 `MCPClient → Toolkit(mcps=…)` | 只读 MCP 服务可用，且通过 YAML 白名单 |
 | 工作流 Skill | 无默认内置 Skill；启用时仅有框架的 `Skill` 阅读器 | 根目录扫描 → `tools/skill/` + 显式声明 | `SKILL_CONTEXT_ENABLED` 未关闭 |
 | 已退役 | `read_filing_pdf`、`get_financial_facts` | 不注册 | PDF 解析与旧证据仍兼容 |
 
@@ -48,7 +48,9 @@ execution: {timeout_seconds: 5, retry: 0}
 ## 新增 Skill 或 MCP Server
 
 - Skill：添加 `skill/<name>/SKILL.md`，在 `skills` 声明 `{name: <name>, path: <name>, enabled: true}`；front matter 的 name 要匹配、description 不能为空。使用 AgentScope `LocalSkillLoader`：磁盘文件可被框架预读，但**初次请求只把简介发给模型**，只有通过 `Skill` 阅读器才在工具结果中提供正文。不会因此注册新业务工具，或无条件注入全文；旧 SKILL.md 需迁入新目录并声明。
-- MCP：在 `mcp` 写 Server 名、启用条件、`url_env`、可选 `token_env`、发现超时、只读工具白名单和是否参与公开取证提示（`public_research`）。复用 `agent_service.tools.mcp.client:discover` 接入非有状态 HTTP MCP，或为需要证据归因的服务增加 provider。可覆盖描述或追加说明，不允许在 YAML 覆盖 MCP 参数、传输协议或扩大权限。发现失败记录告警，不阻断其他工具。非回环地址带 Token 必须用 HTTPS。
+- MCP：在 `mcp` 声明 Server 名、`enabled` / `enabled_env`、`url_env`、可选 `token_env`、`transport: http_mcp`、`is_stateful: false`、发现及执行超时、工具白名单。AKTools 默认随 URL 启用；用 `AKTOOLS_MCP_ENABLED=false` 显式关闭。非回环地址携带 Token 时必须用 HTTPS。
+- Loader 构造 AgentScope 2.0.12 原生 MCPClient，并把客户端交给 `Toolkit(mcps=…)`。项目只在目录发现阶段校验远端 Schema 和只读注解，按 Run 缓存原生 MCPTool；不创建常驻 MCP Session，不用 FunctionTool 代理执行。不可用时只退出该 Server 的工具，不阻断其他工具。
+- 原生 ToolMiddleware 在实际执行前后做预算、时限、参数脱敏、统一错误、结果上限及证据采集。`result_policy: aktools` 让 `get_data` 的真实行结果产出 EvidenceCollector 引用；空结果、目录工具和失败不产生公开引用。2.0.12 的 MCPClient 工厂没有传入 ToolMiddleware 的参数，因此对返回的原生工具集中挂一次中间件；调用、内容转换及工具结果累计仍由框架完成。
 - Worker 在创建 `Agent` 前通过 `ToolLoader.toolkit(ctx)` 构建真实 `Toolkit`。按 Run 核对权限、启用条件、预算与身份；配置与实现绑定可缓存，工具实例及审计缓存不跨 Run 共享。重名、错误配置、失效的实现路径启动时报错，不静默跳过。
 
 ## Harness 边界

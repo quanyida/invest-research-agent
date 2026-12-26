@@ -33,6 +33,7 @@ from agent_service.agents.run_context import build_run_context, plan_payload
 from agent_service.agents.verify import VerifyResult, strip_citations
 from agent_service.core.config import DEFAULT_CONTEXT_COMPRESSION_THRESHOLD, get_settings
 from agent_service.tools.loader import ToolLoader
+from agent_service.tools.mcp.middleware import MCPGovernance
 
 logger = logging.getLogger(__name__)
 
@@ -380,6 +381,7 @@ class AgentScopeRunner:
             delivery = TurnDeliveryMiddleware(ctx)
             chain.extend([context_middleware, time_budget, delivery, probe])
             toolkit = await ToolLoader().toolkit(ctx)
+            mcp_governance = MCPGovernance(ctx)
             agent = Agent(
                 name=profile.agent_name,
                 system_prompt=build_agent_system_prompt(ctx),
@@ -405,6 +407,7 @@ class AgentScopeRunner:
                     if isinstance(item, ReplyEndEvent):
                         finished_reason = _reason_value(item.finished_reason)
                     delivery.trace_tool_event(item)
+                    mcp_governance.observe(agent, item)
                     progress_changed = False
                     for event, data in bridge.handle(item):
                         if event in {"tool_start", "tool_end"}:
