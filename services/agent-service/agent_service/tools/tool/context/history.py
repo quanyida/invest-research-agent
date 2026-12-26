@@ -17,6 +17,7 @@ from jsonschema import Draft202012Validator, ValidationError
 
 from agent_service.agents import conversation_summary as schema
 from agent_service.agents import summary_service
+from agent_service.tools.validators import timeout_seconds
 from agent_service.agents.budget import BudgetExceeded
 from agent_service.agents.evidence_collector import ToolOutcome
 from agent_service.clients.history_client import HistoryFetchError, _client_for
@@ -155,8 +156,9 @@ async def execute(ctx, handler, **args):
 
 
 class Audit(ToolMiddlewareBase):
-    def __init__(self,ctx):
+    def __init__(self,ctx,execution):
         self.ctx=ctx
+        self.execution=execution
 
     async def on_tool_call(self,tool,input_kwargs,next_handler):
         ctx = self.ctx
@@ -170,7 +172,7 @@ class Audit(ToolMiddlewareBase):
                 ctx.budget.take_tool()
                 args = dict(input_kwargs)
                 Draft202012Validator(tool.input_schema).validate(args)
-                timeout = min(ctx.budget.remaining(), getattr(ctx.settings,"tool_timeout_seconds",30))
+                timeout = min(ctx.budget.remaining(), timeout_seconds(ctx,self.execution))
                 async with asyncio.timeout(timeout):
                     async for chunk in next_handler(**args):
                         response = chunk.metadata["response"]
@@ -210,4 +212,4 @@ def function(ctx,op):
                         permission=PermissionDecision(behavior=PermissionBehavior.ALLOW if permitted
                                                        else PermissionBehavior.DENY,
                                                        message="current-conversation scoped read"),
-                        middlewares=[Audit(ctx)])
+                        middlewares=[Audit(ctx,op["execution"])])

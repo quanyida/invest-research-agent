@@ -1,9 +1,3 @@
----
-name: web-search
-version: "1.2.0"
-description: 通过 web_search 函数核实公开事实。适用于财报公告、行情、政策、事件、合作关系、行业及产业链研究，包括同时需要题设测算与核验的任务。优先用原语言检索发布方原文，必要时用 site 限定发布方域名。核对报告期、发布日期和生效日期，不以转载时间代替。仅依题设、纯概念或私人回忆无需公开检索。
----
-
 # 公开信息检索与研究方法
 
 本能力通过 `web_search` 从公开网络获取可回溯的网页证据。只发送公开的研究对象和关键词，去掉用户身份、持仓、对话原句及内部标识。
@@ -39,6 +33,6 @@ description: 通过 web_search 函数核实公开事实。适用于财报公告�
 - **行业研究 / 产业链研究**：按统计机构 + 指标 + 地区 + 频率检索权威数据，厘清产业链上下游主体与口径，交叉核验关键数字。
 - **新闻事件 / 合作关系核实**：按主体 + 日期 + 事件类型检索，找至少一方原始声明；核实是否存在合作，而非仅凭二手转述。
 
-以上是 Skill 层的研究方法指引，由 Agent 在获得本能力说明后自主运用，不是固定执行脚本。
+这是供维护者参考的研究方法，不作为 Skill 注入模型。
 
 Normal runtime and the public tool catalog do not expose Tavily. Retained for historical benchmark reproduction only; explicitly set `WEB_SEARCH_ENABLED=true` in an isolated environment with quota to enable it.

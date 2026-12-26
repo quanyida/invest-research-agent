@@ -10,12 +10,13 @@ from openpyxl import Workbook
 from pptx import Presentation
 from pptx.util import Inches
 
-from agent_service.agents.agentscope_runtime import AgentScopeRunner
+from agent_service.tools.loader import ToolLoader
 from agent_service.agents.run_context import build_run_context
 from agent_service.file_workspace import downloader as net
 from agent_service.file_workspace.parsers import extract, identify
 from agent_service.file_workspace.workspace import Workspace
-from agent_service.skills import file_workspace as tools, filing_pdf
+from agent_service.tools.tool.file_workspace import adapter as tools
+from agent_service.skills import filing_pdf
 from tests.test_filing_pdf import URL as OFFICIAL, make_pdf
 
 URL = "https://example.org/dataset"
@@ -170,14 +171,15 @@ async def test_toolkit_pdf_workflow_cross_run_citations_and_legacy_reuse(tmp_pat
     monkeypatch.setattr(filing_pdf, "_fetch", unexpected_fetch)
     first = context(tmp_path)
     first.operations.clear()
-    registered = tools.functions(first)
+    registered = list(ToolLoader().python_tools(first))
     first.allowed_tools = [tool.name for tool in registered]
-    schema_names = {s["function"]["name"] for s in await AgentScopeRunner._toolkit(None, first, registered).get_tool_schemas()}
+    toolkit = await ToolLoader().toolkit(first)
+    schema_names = {s["function"]["name"] for s in await toolkit.get_tool_schemas()}
     assert schema_names == {"download_file", "grep", "read_file", "list_files"}
     detail = ("http://www.cninfo.com.cn/new/disclosure/detail?stockCode=900948"
               "&announcementId=1212731480&orgId=gssh0900948&announcementTime=2022-03-30")
     def named(ctx, name):
-        return next(tool for tool in tools.functions(ctx) if tool.name == name)
+        return next(tool for tool in ToolLoader().python_tools(ctx) if tool.name == name)
     doc = json.loads((await named(first, "download_file").call(url=detail)).content[0].text)
     second = context(tmp_path)
     docs = json.loads((await named(second, "list_files").call()).content[0].text)
@@ -240,7 +242,7 @@ async def test_tool_sequence_for_other_file_sources(tmp_path, monkeypatch, fmt, 
         blob, mime = file_bytes(deck), "application/octet-stream"
     monkeypatch.setattr(tools, "download", provider(blob, mime))
     ctx = context(tmp_path)
-    registered = {tool.name: tool for tool in tools.functions(ctx)}
+    registered = {tool.name: tool for tool in ToolLoader().python_tools(ctx)}
     async def call(name, **kwargs):
         out = await registered[name].call(**kwargs)
         return json.loads(out.content[0].text)
@@ -257,8 +259,7 @@ async def test_runtime_does_not_advertise_retired_filing_tool(tmp_path, monkeypa
     monkeypatch.delenv("AKTOOLS_MCP_URL", raising=False)
     ctx = context(tmp_path if enabled else "")
     ctx.operations.clear()
-    runtime = AgentScopeRunner()
-    tools = await runtime._external_tools(ctx)
-    names = {t["function"]["name"] for t in await runtime._toolkit(ctx, tools).get_tool_schemas()}
+    toolkit = await ToolLoader().toolkit(ctx)
+    names = {t["function"]["name"] for t in await toolkit.get_tool_schemas()}
     assert names == ({"download_file", "grep", "read_file", "list_files"} if enabled else set())
     assert "read_filing_pdf" not in names

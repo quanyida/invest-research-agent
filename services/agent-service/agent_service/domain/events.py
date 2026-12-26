@@ -15,7 +15,7 @@ from agentscope.message import ToolResultState
 
 from agent_service.agents.budget import Budget
 from agent_service.agents.evidence_collector import EvidenceCollector, ToolRecord, public_evidence_payload
-from agent_service.skills.http import source_fields
+from agent_service.tools.tool.http import source_fields
 
 def _public_evidence(record: ToolRecord) -> dict[str, Any]:
     return public_evidence_payload(record.evidence or {})

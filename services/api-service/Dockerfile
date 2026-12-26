@@ -8,7 +8,7 @@ WORKDIR /app
 
 COPY services/api-service /app/services/api-service
 COPY packages /app/packages
-COPY tool_configs /app/tool_configs
+COPY services/agent-service/agent_service/tools/registry.yaml /app/services/agent-service/agent_service/tools/registry.yaml
 COPY static /app/static
 
 RUN pip install --no-cache-dir -e /app/services/api-service

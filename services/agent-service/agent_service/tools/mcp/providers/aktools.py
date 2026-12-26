@@ -7,56 +7,41 @@ import time
 from functools import partial
 from urllib.parse import urlsplit
 
-from agentscope.mcp import HttpMCPConfig, MCPClient
 from agentscope.message import TextBlock, ToolResultState
 from agentscope.permission import PermissionBehavior, PermissionDecision
 from agentscope.tool import FunctionTool, ToolChunk
 from jsonschema import Draft202012Validator, ValidationError
 
+from agent_service.tools.mcp.client import discover_http
+from agent_service.tools.validators import timeout_seconds
 from agent_service.agents.budget import BudgetExceeded
 from agent_service.agents.evidence_collector import ToolOutcome
 
 logger = logging.getLogger(__name__)
-READ_TOOLS = ("search_interfaces", "describe_interface", "get_data")
-TOOL_NAMES = frozenset("mcp__aktools__" + name for name in READ_TOOLS)
-
-
-async def functions(ctx):
-    url = os.getenv("AKTOOLS_MCP_URL", "").strip()
-    if not url or "read" not in ctx.allowed_permissions:
+async def discover(ctx, spec, exposed):
+    url = os.getenv(spec["url_env"], "").strip()
+    if not url:
         return []
-    try:
-        endpoint = urlsplit(url)
-        if (endpoint.scheme not in {"http", "https"} or not endpoint.hostname
-                or endpoint.username or endpoint.query or endpoint.fragment
-                or endpoint.path.rstrip("/") != "/mcp"):
-            raise ValueError("Invalid AKTools MCP endpoint")
-        token = os.getenv("AKTOOLS_MCP_TOKEN", "").strip()
-        if token and endpoint.scheme != "https" and endpoint.hostname not in {"localhost", "127.0.0.1", "::1"}:
-            raise ValueError("AKTools bearer token requires TLS outside loopback")
-        client = MCPClient(
-            name="aktools", is_stateful=False, enable_tools=list(READ_TOOLS),
-            mcp_config=HttpMCPConfig(
-                url=url, type="http_mcp", timeout=5,
-                headers={"Authorization": "Bearer " + token} if token else None,
-            ),
-        )
-        async with asyncio.timeout(min(5, ctx.budget.remaining())):
-            tools = await client.list_tools()
-    except Exception as exc:
-        logger.warning("AKTools MCP unavailable (%s); retaining existing tools", type(exc).__name__)
-        return []
-    return [
-        FunctionTool(
-            partial(_call, ctx, tool), name=tool.name, description=tool.description,
+    endpoint = urlsplit(url)
+    if endpoint.path.rstrip("/") != "/mcp":
+        raise ValueError("Invalid AKTools MCP endpoint")
+    result = []
+    for tool in await discover_http(spec, exposed):
+        metadata = exposed.get(tool.name)
+        if not metadata or not tool.is_read_only:
+            continue
+        desc = metadata.get("description", tool.description)
+        if metadata.get("description_suffix"):
+            desc += "\n" + metadata["description_suffix"]
+        result.append(FunctionTool(
+            partial(_call, ctx, tool, spec["execution"]), name=tool.name, description=desc,
             input_schema=tool.input_schema, is_read_only=True,
             permission=PermissionDecision(behavior=PermissionBehavior.ALLOW, message="read-only AKTools MCP"),
-        )
-        for tool in tools if tool.name in TOOL_NAMES and tool.is_read_only
-    ]
+        ))
+    return result
 
 
-async def _call(ctx, tool, /, **args):
+async def _call(ctx, tool, execution, /, **args):
     started = time.monotonic()
     is_data = tool.name == "mcp__aktools__get_data"
     fields = dict(channel="web" if is_data else "catalog", source_type="mcp",
@@ -65,7 +50,7 @@ async def _call(ctx, tool, /, **args):
     try:
         ctx.budget.take_tool()
         Draft202012Validator(tool.input_schema).validate(args)
-        async with asyncio.timeout(min(ctx.budget.remaining(), getattr(ctx.settings, "tool_timeout_seconds", 30))):
+        async with asyncio.timeout(min(ctx.budget.remaining(), timeout_seconds(ctx, execution))):
             result = await tool.call(**args)
         if result.state == ToolResultState.ERROR:
             code = "AKTOOLS_UPSTREAM_ERROR"

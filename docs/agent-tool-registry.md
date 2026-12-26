@@ -1,0 +1,56 @@
+# Agent 工具注册表（REQ-AGENT-022）
+
+[registry.yaml](../services/agent-service/agent_service/tools/registry.yaml) 是部署配置。Worker 启动时安全加载并校验；不监听文件热更新，修改后重启 Worker。API 的原有工具目录接口只读同一份声明，不导入 AgentScope 或业务实现。不会把工具描述追加到 System。
+
+## 清单和迁移
+
+| 类别 | 工具名 | 旧入口 → 新实现 | 条件 |
+|---|---|---|---|
+| 会话历史 | `search_conversation_history`、`search_conversation_messages` | conversation-history/http.json → `tools/tool/context/history.py` | 现有 Run 权限，当前会话 |
+| 私人召回 | `memory_search`、`knowledge_search`、`memory_page`、`session_overview`、`conversation_search`、`conversation_read` | memory-recall/http.json → `tools/tool/http.py` | 原有 Memory/API 地址、身份与权限 |
+| 网页搜索 | `web_search` | web-search/http.json → `tools/tool/http.py` | `WEB_SEARCH_ENABLED=1`；默认关闭 |
+| File Workspace | `download_file`、`grep`、`read_file`、`list_files` | skills/file_workspace.py → `tools/tool/file_workspace/adapter.py` | 原有工作区配置、读取权限及会话范围 |
+| AKShare | `mcp__aktools__search_interfaces`、`mcp__aktools__describe_interface`、`mcp__aktools__get_data` | skills/aktools.py → `tools/mcp/providers/aktools.py` | 只读 MCP 服务可用，且通过 YAML 白名单 |
+| 工作流 Skill | 无默认内置 Skill；启用时仅有框架的 `Skill` 阅读器 | 根目录扫描 → `tools/skill/` + 显式声明 | `SKILL_CONTEXT_ENABLED` 未关闭 |
+| 已退役 | `read_filing_pdf`、`get_financial_facts` | 不注册 | PDF 解析与旧证据仍兼容 |
+
+迁移保留 13 个原生工具的名称与模型参数 Schema、原有适配器的输出/审计/证据结构。AKTools 的参数 Schema 直接使用 Server discovery；未新增或修改远端参数。描述为本次主动调整项：File Workspace 说明跨 Run 复用以及先搜再读；历史工具提示只补缺失上下文；AKTools 先找接口、查市场与参数，再取数，公告链接不等于正文。市场、日期范围和返回字段以具体接口说明为准，不在本地静态复制整个 AKShare 目录。
+
+## 新增原生 Python Tool
+
+在 `tools/tool/` 下放可导入的实现。默认 `binding: handler` 调用 `async def lookup(ctx, /, **args)`，返回 AgentScope `ToolChunk`；Loader 注入当前 Run 校验 Schema、权限、预算及超时。已有 File Workspace 使用 `binding: native`，由适配器执行既有审计及边界逻辑；已有 HTTP 操作用 `operation` 与原适配器。不要让业务工具自己定义另一份输入 Schema。给任何写操作增加新的授权流程之前，不要把它暴露给模型。
+
+```yaml
+name: example_market_data
+type: tool
+category: akshare
+enabled: false
+description: 查询示例市场数据；不查询未支持的市场或隐私数据。
+use_cases: [按市场和证券代码查经审核的数据]
+avoid_cases: [本地文件搜索]
+workflow: 核对市场和代码，再取数
+constraints: [不把用户身份作为工具参数]
+implementation:
+  module: agent_service.tools.tool.akshare.example
+  function: lookup
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [ticker]
+  properties:
+    ticker: {type: string, minLength: 1}
+exposure: {llm: true, internal: false}
+execution: {timeout_seconds: 5, retry: 0}
+```
+
+可选 `enabled_env` 引用布尔开关，而不复制配置值。既有工具用 `settings.tool_timeout_seconds` 读取原配置，并继续受本轮剩余时长约束；`retry: 0` 保留既有行为，目前不支持额外重试。YAML 为部署者维护，不接受模型或用户动态上传的 Python 模块路径。
+
+## 新增 Skill 或 MCP Server
+
+- Skill：添加 `skill/<name>/SKILL.md`，在 `skills` 声明 `{name: <name>, path: <name>, enabled: true}`；front matter 的 name 要匹配、description 不能为空。使用 AgentScope `LocalSkillLoader`：磁盘文件可被框架预读，但**初次请求只把简介发给模型**，只有通过 `Skill` 阅读器才在工具结果中提供正文。不会因此注册新业务工具，或无条件注入全文；旧 SKILL.md 需迁入新目录并声明。
+- MCP：在 `mcp` 写 Server 名、启用条件、`url_env`、可选 `token_env`、发现超时、只读工具白名单和是否参与公开取证提示（`public_research`）。复用 `agent_service.tools.mcp.client:discover` 接入非有状态 HTTP MCP，或为需要证据归因的服务增加 provider。可覆盖描述或追加说明，不允许在 YAML 覆盖 MCP 参数、传输协议或扩大权限。发现失败记录告警，不阻断其他工具。非回环地址带 Token 必须用 HTTPS。
+- Worker 在创建 `Agent` 前通过 `ToolLoader.toolkit(ctx)` 构建真实 `Toolkit`。按 Run 核对权限、启用条件、预算与身份；配置与实现绑定可缓存，工具实例及审计缓存不跨 Run 共享。重名、错误配置、失效的实现路径启动时报错，不静默跳过。
+
+## Harness 边界
+
+`exposure.llm` 与 `exposure.internal` 互斥。后者可以查询注册元数据，但不会进入模型的工具列表。压缩、预算、State 保存、Memory Extract/Job、EvidenceCollector 继续由现有内部代码控制，没有为了配置统一而添加新的模型调用入口。API、数据库、Agent Loop、Memory Service 与两种 grep 后端的行为不变。

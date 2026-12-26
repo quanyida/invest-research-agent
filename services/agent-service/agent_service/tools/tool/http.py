@@ -15,7 +15,8 @@ from jsonschema import Draft202012Validator, ValidationError
 from agent_service.agents.budget import BudgetExceeded
 from agent_service.agents.evidence_collector import ToolOutcome, args_hash
 
-from packages.local_tools import IDENTITY, connections, parse_operations
+from agent_service.tools.validators import timeout_seconds
+from packages.local_tools import IDENTITY, connections
 
 
 class MissingCredential(Exception):
@@ -78,6 +79,7 @@ async def request(ctx, op, connection, /, **args):
 class Audit(ToolMiddlewareBase):
     def __init__(self, ctx, op):
         self.ctx = ctx
+        self.execution = op["execution"]
         self.private = op["service"] in {"memory", "api"}
         self.fields = source_fields(op)
         self.fields["channel"] = "memory" if self.private else "web"
@@ -98,7 +100,7 @@ class Audit(ToolMiddlewareBase):
                     args.setdefault(key, spec["default"])
             Draft202012Validator(tool.input_schema).validate(args)
             key = args_hash(args)
-            timeout = min(ctx.budget.remaining(), getattr(ctx.settings, "tool_timeout_seconds", 30))
+            timeout = min(ctx.budget.remaining(), timeout_seconds(ctx, self.execution))
             async with asyncio.timeout(timeout), self.locks.setdefault(key, asyncio.Lock()):
                 cached = key in self.cache
                 if not cached:
@@ -151,30 +153,25 @@ class Audit(ToolMiddlewareBase):
         yield ToolChunk(content=[TextBlock(text=record.observation)], state=ToolResultState.ERROR)
 
 
-def functions(ctx):
-    services = connections(ctx.settings)
-    for name, op in ctx.operations.items():
-        if op["service"] == "conversation_history":
-            from agent_service.agents.history_tools import function
-            yield function(ctx, op)
-            continue
-        connection = services.get(op["service"], {})
-        try:
-            url = urlsplit(connection.get("url") or "")
-        except ValueError:
-            continue
-        if (not url.hostname or url.scheme not in {"http", "https"} or url.username or url.query
-                or url.fragment or f"{op['method']} {op['path']}" not in connection.get("allow", [])):
-            continue
-        permitted = name in ctx.allowed_tools and "read" in ctx.allowed_permissions
-        yield FunctionTool(
-            partial(request, ctx, op, connection), name=name, description=op["description"],
-            input_schema=op["parameters"], is_read_only=True,
-            permission=PermissionDecision(
-                behavior=PermissionBehavior.ALLOW if permitted else PermissionBehavior.DENY,
-                message="trusted read-only tool" if permitted else (
-                    "TOOL_NOT_ALLOWED" if name not in ctx.allowed_tools else "TOOL_PERMISSION_DENIED"
-                ),
+def function(ctx, op):
+    name = op["name"]
+    connection = connections(ctx.settings).get(op["service"], {})
+    try:
+        url = urlsplit(connection.get("url") or "")
+    except ValueError:
+        return None
+    if (not url.hostname or url.scheme not in {"http", "https"} or url.username or url.query
+            or url.fragment or f"{op['method']} {op['path']}" not in connection.get("allow", [])):
+        return None
+    permitted = name in ctx.allowed_tools and "read" in ctx.allowed_permissions
+    return FunctionTool(
+        partial(request, ctx, op, connection), name=name, description=op["description"],
+        input_schema=op["parameters"], is_read_only=True,
+        permission=PermissionDecision(
+            behavior=PermissionBehavior.ALLOW if permitted else PermissionBehavior.DENY,
+            message="trusted read-only tool" if permitted else (
+                "TOOL_NOT_ALLOWED" if name not in ctx.allowed_tools else "TOOL_PERMISSION_DENIED"
             ),
-            middlewares=[Audit(ctx, op)],
-        )
+        ),
+        middlewares=[Audit(ctx, op)],
+    )

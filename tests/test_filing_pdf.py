@@ -11,7 +11,7 @@ from agentscope.model import OpenAIChatModel
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-from agent_service.agents.agentscope_runtime import AgentScopeRunner
+from agentscope.tool import Toolkit
 from agent_service.agents.run_context import build_run_context
 from agent_service.skills import filing_pdf as pdf
 
@@ -92,7 +92,7 @@ async def test_registered_separately_from_system_and_read_only():
     agent = Agent(
         name="test", system_prompt="BASE",
         model=OpenAIChatModel(credential=OpenAICredential(api_key="test"), model="test"),
-        toolkit=AgentScopeRunner._toolkit(None, ctx, tools),
+        toolkit=Toolkit(tools=tools),
     )
     wire = await agent._prepare_model_input()
     assert {s["function"]["name"] for s in wire["tools"]} == {pdf.TOOL_NAME}

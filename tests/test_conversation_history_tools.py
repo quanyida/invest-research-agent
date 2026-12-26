@@ -4,8 +4,8 @@ import uuid
 from types import SimpleNamespace
 from contextlib import nullcontext
 
-from agent_service.agents import history_tools as tools
-from agent_service.agents.agentscope_runtime import AgentScopeRunner
+from agent_service.tools.tool.context import history as tools
+from agent_service.tools.loader import ToolLoader
 from agent_service.agents.budget import Budget
 from agent_service.agents.capability import discover_capabilities
 from agent_service.agents.evidence_collector import EvidenceCollector
@@ -16,7 +16,7 @@ def test_history_registry_binds_private_tools_without_workflow_skills():
     caps = discover_capabilities(cfg)
     ctx = SimpleNamespace(settings=cfg, operations=caps.operations, allowed_tools=caps.tools,
                           allowed_permissions=("read",), skill_paths=caps.skill_paths)
-    toolkit = AgentScopeRunner()._toolkit(ctx)
+    toolkit = asyncio.run(ToolLoader().toolkit(ctx))
     assert caps.skills == []
     native = {op["name"]:op for op in caps.operations.values() if op["service"]=="conversation_history"}
     assert set(native)=={"search_conversation_history","search_conversation_messages"}
@@ -38,7 +38,7 @@ def test_tool_scope_is_bound_and_rejects_extra_arguments():
         called.append(args)
         yield SimpleNamespace(metadata={"response":tools.envelope("not_found")})
     async def call(args):
-        out, = [chunk async for chunk in tools.Audit(ctx).on_tool_call(tool,args,request)]
+        out, = [chunk async for chunk in tools.Audit(ctx, {"timeout_seconds": 2}).on_tool_call(tool,args,request)]
         return json.loads(out.content[0].text)
     assert asyncio.run(call({"query":"xyz","conversation_id":str(uuid.uuid4())}))["status"]=="invalid_argument"
     assert called==[]

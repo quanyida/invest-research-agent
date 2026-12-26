@@ -12,15 +12,23 @@ from agentscope.tool import FunctionTool
 
 from agent_service.agents.budget import Budget
 from agent_service.agents.evidence_collector import EvidenceCollector
-from agent_service.skills.http import functions, parse_operations
+from agent_service.tools.tool.http import function
+from agent_service.tools.loader import ToolLoader
+from packages.local_tools import parse_operations
+from packages.tool_manifest import operation
 
-ROOT = Path(__file__).resolve().parents[1]
+def functions(ctx):
+    for op in ctx.operations.values():
+        tool = function(ctx, op)
+        if tool is not None:
+            yield tool
 
 
 def context(user="alice"):
-    ops = {}
-    for skill in ["web-search", "memory-recall"]:
-        ops.update(parse_operations(json.loads((ROOT / "tool_configs" / skill / "http.json").read_bytes())))
+    declared = ToolLoader().load().tools
+    ops = {name: operation(spec) for name, (spec, *_) in declared.items()
+           if spec["category"] == "memory-recall"}
+    ops = {"web_search": operation(declared["web_search"][0]), **ops}
     return SimpleNamespace(
         operations=ops, allowed_tools=list(ops), allowed_permissions=("read",), memory_hits=0,
         settings=SimpleNamespace(memory_service_url="http://memory", api_service_url="http://api",
@@ -165,7 +173,7 @@ async def test_memory_scope_six_operations_and_empty_hits(client):
 def test_reject_dynamic_urls(path):
     op = context().operations["web_search"]
     with pytest.raises(ValueError):
-        parse_operations({"version": 1, "operations": [dict(op, path=path)]})
+        parse_operations({"version": 1, "operations": [dict({k: v for k, v in op.items() if k != "execution"}, path=path)]})
 
 
 def test_unauthorized_connection_not_registered():

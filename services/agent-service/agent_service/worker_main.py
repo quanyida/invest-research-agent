@@ -6,6 +6,7 @@ import logging
 import signal
 
 from agent_service.core.config import get_settings
+from agent_service.tools.loader import ToolLoader
 from agent_service.worker.runner import RunWorker
 
 async def _run() -> None:
@@ -14,6 +15,7 @@ async def _run() -> None:
         level=getattr(logging, settings.log_level, logging.INFO),
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
+    ToolLoader().load()
     worker = RunWorker(settings)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

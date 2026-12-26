@@ -1,8 +1,7 @@
 """Snapshot verified skills once per run."""
 from dataclasses import dataclass, field
 
-from packages.local_skills import local_skill_paths
-from packages.local_tools import local_tools
+from agent_service.tools.loader import ToolLoader
 
 
 @dataclass
@@ -18,11 +17,10 @@ class CapabilitySelection:
 
 
 def discover_capabilities(settings):
-    selected = CapabilitySelection()
-    for _, operations in local_tools():
-        selected.operations.update(operations)
+    loader = ToolLoader()
+    selected = CapabilitySelection(operations=loader.operations())
     if getattr(settings, "skill_context_enabled", True):
-        for path in local_skill_paths():
-            selected.skills.append(path.name)
-            selected.skill_paths.append(str(path))
+        for name, path in loader.skills():
+            selected.skills.append(name)
+            selected.skill_paths.append(path)
     return selected
