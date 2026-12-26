@@ -43,3 +43,10 @@ Runtime 输出经校验的 `RunResult`，由应用层交接函数持久化。持
 - Windows 离线，本次未改 Windows checkout、未部署、不重启现有应用。未上传远程分支或提 PR。
 - 新旧 Worker 不能混着上线：先让旧 Worker 停止领取并收尾，迁移后启动新 Worker。异常未投递事件先归档再回滚。终态 Outbox 容量与失败积压纳入运维监控。
 - 在极长历史超过现有 API 分页上限时，摘要侧可能重试后进入 failed，不会输出假装完整的分段；重试不改变 Run 结果。后台的外部调用仍受具体客户端超时约束。
+
+## Windows 本地补充验收
+
+- 保留 Windows main 和现有进程不变；导入功能分支至独立 Git worktree，用独立 PostgreSQL 16.10 实例和分离的测试业务库。
+- 定向回归：52 通过。全量回归：979 passed, 1 warning in 106.36s (0:01:46)。
+- 使用项目原有模型配置，通过本地临时 API、Agent API 和 Worker 发送 1 道普通 Chat、1 道 Research。真实模型调用 2 次，API 回填 2 次，产生并发布 2 条 RunCompleted，记录 4 个消费者凭据。记忆服务使用本地 HTTP 夹具，未写真实记忆库。
+- 正在使用的 API、Agent API、Memory 健康检查各返回 200。未推送或部署该分支。
