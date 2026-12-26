@@ -3,6 +3,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import time
 from functools import partial
 from urllib.parse import urlsplit
@@ -18,6 +19,32 @@ from agent_service.agents.budget import BudgetExceeded
 from agent_service.agents.evidence_collector import ToolOutcome
 
 logger = logging.getLogger(__name__)
+
+# MCP transport credentials are configured separately; defensively redact
+# credential-like fields in model-supplied arguments, even on validation errors.
+_SECRET_KEY = re.compile(
+    r"api[_-]?key|token|secret|password|passwd|authorization|credential|cookie|private[_-]?key",
+    re.IGNORECASE,
+)
+_SECRET_TEXT = re.compile(
+    r"(?i)(?:\bbearer +\S+|[?&](?:api[_-]?key|token|secret|password|signature)=[^&\s]+)"
+    r"|(?i:https?://[^/\s]+:[^/\s]+@)"
+)
+
+
+def _audit_args(value):
+    if isinstance(value, dict):
+        return {
+            key: "[REDACTED]" if _SECRET_KEY.search(key) else _audit_args(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_audit_args(item) for item in value]
+    if isinstance(value, str):
+        return _SECRET_TEXT.sub("[REDACTED]", value)
+    return value
+
+
 async def discover(ctx, spec, exposed):
     url = os.getenv(spec["url_env"], "").strip()
     if not url:
@@ -43,6 +70,7 @@ async def discover(ctx, spec, exposed):
 
 async def _call(ctx, tool, execution, /, **args):
     started = time.monotonic()
+    audit_args = _audit_args(args)
     is_data = tool.name == "mcp__aktools__get_data"
     fields = dict(channel="web" if is_data else "catalog", source_type="mcp",
                   tool_id=tool.name, source_kind="web" if is_data else "catalog")
@@ -66,7 +94,7 @@ async def _call(ctx, tool, execution, /, **args):
                     raise ValueError("Unexpected AKTools result")
                 evidence = {"source_title": "AKTools / " + data["name"], "empty_result": not rows}
             record = ctx.collector.add_outcome(
-                tool.name, {}, ToolOutcome(
+                tool.name, audit_args, ToolOutcome(
                     "ok", evidence, None, int((time.monotonic() - started) * 1000), False, "",
                     ["aktools"], raw[:limit] if is_data else None,
                 ), **fields,
@@ -83,6 +111,6 @@ async def _call(ctx, tool, execution, /, **args):
     except Exception as exc:
         logger.warning("AKTools MCP call failed (%s)", type(exc).__name__)
         code = "AKTOOLS_MCP_ERROR"
-    record = ctx.collector.add_error(tool.name, {}, code, code,
+    record = ctx.collector.add_error(tool.name, audit_args, code, code,
                                      latency_ms=int((time.monotonic() - started) * 1000), **fields)
     return ToolChunk(content=[TextBlock(text=record.observation)], state=ToolResultState.ERROR)

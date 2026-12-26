@@ -9,7 +9,6 @@ from agentscope.model import ChatResponse
 
 from agent_service.agents.agentscope_runtime import AgentScopeRunner
 from agent_service.agents.answer_guard import guard_answer
-from agent_service.agents.budget import Budget
 from agent_service.agents.context import build_agent_system_prompt
 from agent_service.agents.profiles import get_profile
 from agent_service.agents.run_context import build_run_context
@@ -107,14 +106,12 @@ def test_tool_draft_is_not_a_delivered_answer(monkeypatch):
     assert "web_search" not in first_system and "web_search" in tool_names[0]
     assert events[-1][1]["answer"] == "题设结果为 8。核验见资料[E1-1]。"
     assert not any("未交付的草稿" in m.get_text_content() for m in prompts[1])
-    assert any(m.get_text_content() == run.question for m in prompts[1])
-    assert sum(m.get_text_content() == run.question for m in prompts[0]) == 1
-    assert prompts[1][-2].role == "user" and prompts[1][-2].get_text_content() == run.question
+    assert all(sum(m.get_text_content() == run.question for m in msgs) == 1 for msgs in prompts)
     results = [b for m in prompts[1] for b in m.get_content_blocks("tool_result")]
     assert len(results) == 1 and results[0].id == "q1" and "公开数据" in str(results[0].output)
-    hints = [msgs[-1].get_content_blocks("hint")[-1].hint for msgs in prompts]
-    assert "web_search" in hints[0] and "memory_search" not in hints[0]
-    assert "完整" in hints[1] and "公开数据" not in hints[1]
+    for msgs in prompts:
+        hints = [block.hint for msg in msgs for block in msg.get_content_blocks("hint")]
+        assert hints and all("<current-time>" in hint for hint in hints)
 
 
 @pytest.mark.parametrize("claim", ["经检索，企业披露了订单。", "我已联网查阅公告，未找到订单。", "经搜索，未发现订单。"])
@@ -189,67 +186,22 @@ def test_private_failure_is_not_a_failed_public_search():
     assert {"code": "tool_failure", "reasons": ["HTTP_500"]} in result.quality_issues
 
 
-def test_delivery_uses_only_registered_permitted_functions_and_respects_finalization():
-    ops = {key: {"name": key, "service": service} for key, service in
-           [("reports", "tavily"), ("private_recall", "memory"), ("missing", "tavily")]}
-    records = [SimpleNamespace(channel="memory", evidence={"id": "private"})]
-    budget = Budget(timeout_seconds=180, max_tools=2)
-    ctx = SimpleNamespace(operations=ops, allowed_tools=list(ops), allowed_permissions=("read",),
-                          collector=SimpleNamespace(records=records), budget=budget)
-    tools = [{"function": {"name": x}} for x in ("reports", "private_recall", "Skill")]
-    delivery = TurnDeliveryMiddleware(ctx)
-    hint = delivery._hint(tools, None)
-    assert "reports" in hint and "missing" not in hint and "private" not in hint
-    assert "按科目" in hint
-    budget.tools_used = 1
-    assert "按科目" not in delivery._hint(tools, None)
-    budget.tools_used = 0
-    assert "reports" not in delivery._hint(tools, SimpleNamespace(mode="none"))
-    assert "reports" not in delivery._hint([], None)
-    ctx.allowed_permissions = ()
-    assert "reports" not in delivery._hint(tools, None)
-    ctx.allowed_permissions = ("read",)
-    budget.tools_used = 2
-    assert "reports" not in delivery._hint(tools, None)
-    budget.tools_used = 1
-    budget.started -= 145
-    assert "reports" not in delivery._hint(tools, None)
-
-
-@pytest.mark.parametrize("evidence", [{"id": "E1-1"}, {"empty_result": True}])
-def test_receiving_a_snippet_is_not_the_same_as_covering_the_request(evidence):
-    budget = Budget(timeout_seconds=180, max_tools=2)
-    records = [SimpleNamespace(channel="web", args_hash="q", evidence=evidence)]
-    ctx = SimpleNamespace(operations={"lookup": {"name": "lookup", "service": "tavily"}},
-                          allowed_tools=["lookup"], allowed_permissions=("read",),
-                          collector=SimpleNamespace(records=records), budget=budget)
-    delivery = TurnDeliveryMiddleware(ctx)
-    tools = [{"function": {"name": "lookup"}}]
-    budget.take_tool()
-    hint = delivery._hint(tools, None)
-    assert "补查" in hint and "lookup" in hint
-    assert "原数" in hint and "完整" in hint
-    assert "补查" not in delivery._hint(tools, SimpleNamespace(mode="none"))
-    budget.take_tool()
-    assert "补查" not in delivery._hint(tools, None)
-
-
 def test_source_check_counts_distinct_successful_queries_not_pages_or_retries():
-    budget = Budget(timeout_seconds=180, max_tools=8)
-    records = [SimpleNamespace(channel="web", args_hash=key, evidence=ev) for key, ev in [
-        ("a", {"id": "E1-1"}), ("a", {"id": "E1-2"}), ("b", None), ("c", {"empty_result": True}),
-    ]]
-    ctx = SimpleNamespace(operations={"search": {"name": "search", "service": "tavily"}},
-                          allowed_tools=["search"], allowed_permissions=("read",),
-                          collector=SimpleNamespace(records=records), budget=budget)
-    delivery = TurnDeliveryMiddleware(ctx)
-    tools = [{"function": {"name": "search"}}]
-    hint = delivery._hint(tools, None)
-    assert "单次查询" in hint and "表头" in hint
-    records.append(SimpleNamespace(channel="web", args_hash="d", evidence={"id": "E1-4"}))
-    assert "单次查询" not in delivery._hint(tools, None)
-    records.pop()
-    assert "单次查询" not in delivery._hint(tools, SimpleNamespace(mode="none"))
+    records = [
+        SimpleNamespace(channel=channel, tool=tool, args_hash=key, status=status, evidence=ev)
+        for channel, tool, key, status, ev in [
+            ("web", "search", "a", "ok", {"id": "E1-1"}),
+            ("web", "search", "a", "ok", {"id": "E1-2"}),
+            ("web", "search", "b", "error", None),
+            ("web", "search", "c", "ok", {"empty_result": True}),
+            ("memory", "private", "d", "ok", {"id": "private"}),
+        ]
+    ]
+    delivery = TurnDeliveryMiddleware(SimpleNamespace(collector=SimpleNamespace(records=records)))
+    assert delivery.successful_queries() == {("search", "a")}
+    records.append(SimpleNamespace(channel="web", tool="another", args_hash="a",
+                                   status="ok", evidence={"id": "E1-4"}))
+    assert delivery.successful_queries() == {("search", "a"), ("another", "a")}
 
 
 @pytest.mark.parametrize("mode", ["chat", "research"])

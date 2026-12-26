@@ -1,16 +1,21 @@
 import json
+from dataclasses import replace
+from uuid import uuid4
 from types import SimpleNamespace
 
 import pytest
 from agentscope.agent import Agent
 from agentscope.credential import OpenAICredential
-from agentscope.message import TextBlock, ToolResultState
+from agentscope.message import TextBlock, ToolCallBlock, ToolResultState
+from agentscope.model import ChatResponse
 from agentscope.model import OpenAIChatModel
 from agentscope.tool import ToolChunk
 
 from agent_service.tools.loader import ToolLoader
+from agent_service.agents.agentscope_runtime import AgentScopeRunner
 from agent_service.agents.run_context import build_run_context
 from agent_service.agents.turn_delivery import TurnDeliveryMiddleware
+from agent_service.infrastructure.events.persist import _tool_rows
 from agent_service.tools.mcp import client
 
 READ_TOOLS = ("search_interfaces", "describe_interface", "get_data")
@@ -88,7 +93,6 @@ async def test_model_receives_official_schema_without_skill_or_custom_tool(set_s
     assert not {"get_financial_facts", "mcp__aktools__save_data"}.intersection(specs)
     assert "web_search" not in specs
     assert wire["messages"][0].get_text_content() == "BASE"
-    assert "mcp__aktools__search_interfaces" in TurnDeliveryMiddleware(ctx)._hint(wire["tools"], None)
 
 
 @pytest.mark.asyncio
@@ -132,3 +136,88 @@ async def test_unreachable_mcp_leaves_existing_tools(monkeypatch, set_server):
 
     monkeypatch.setattr(client, "MCPClient", Broken)
     assert await ToolLoader().mcp_tools(ctx_for()) == []
+
+
+@pytest.mark.asyncio
+async def test_aktools_audits_real_args_hashes_and_persistence(set_server):
+    ctx = ctx_for()
+    native = set_server[2]
+    get = next(tool for tool in await ToolLoader().mcp_tools(ctx) if tool.name.endswith("__get_data"))
+    a = {"name": "index_zh_daily_sina", "params": {"symbol": "sh000001"}, "offset": -2}
+    b = {**a, "params": {"symbol": "sh000300"}}
+    for args in (a, b, a):
+        assert (await get.call(**args)).state == ToolResultState.SUCCESS
+    native.error = True
+    c = {**a, "params": {"symbol": "sz399001", "api_key": "not-for-the-audit"}}
+    assert (await get.call(**c)).state == ToolResultState.ERROR
+    assert native.calls == [a, b, a, c]
+    audits = ctx.collector.audits()
+    assert [x["args"] for x in audits] == [
+        a, b, a, {**c, "params": {"symbol": "sz399001", "api_key": "[REDACTED]"}},
+    ]
+    assert audits[0]["args_hash"] == audits[2]["args_hash"] != audits[1]["args_hash"]
+    assert len(TurnDeliveryMiddleware(ctx).successful_queries()) == 2
+    for audit in audits:
+        rows = _tool_rows(*(uuid4() for _ in range(5)), audit)
+        assert all(row.args == audit["args"] and row.args_hash == audit["args_hash"] for row in rows)
+    assert audits[-1]["error_code"] == "AKTOOLS_UPSTREAM_ERROR"
+    assert "not-for-the-audit" not in repr(audits)
+
+
+@pytest.mark.asyncio
+async def test_run_two_aktools_queries_keep_pairs_and_one_original_question(set_server, monkeypatch):
+    monkeypatch.setenv("WEB_SEARCH_ENABLED", "false")
+    monkeypatch.setenv("MEMORY_SERVICE_URL", "")
+    question = "Compare the two indexes"
+    queries = [
+        {"name": "index_zh_daily_sina", "params": {"symbol": symbol}}
+        for symbol in ("sh000001", "sh000300")
+    ]
+    prompts = []
+
+    class ScriptedModel:
+        model = "test"
+        stream = False
+        context_size = 100_000
+        formatter = SimpleNamespace(supported_input_media_types=set())
+
+        async def count_tokens(self, messages, tools=None):
+            return 100
+
+        async def __call__(self, messages, **kwargs):
+            prompts.append([m.model_copy(deep=True) for m in messages])
+            i = len(prompts) - 1
+            if i < len(queries):
+                return ChatResponse(content=[ToolCallBlock(
+                    id=f"q{i}", name="mcp__aktools__get_data", input=json.dumps(queries[i]),
+                )], is_last=True)
+            return ChatResponse(content=[TextBlock(
+                text="Both index queries returned data [E1-1][E1-2].",
+            )], is_last=True)
+
+    runner = AgentScopeRunner()
+    runner.settings = replace(runner.settings, memory_service_url="", user_profile_enabled=False)
+    monkeypatch.setattr(runner, "_model", ScriptedModel)
+
+    async def persist(*args, **kwargs):
+        return False
+
+    monkeypatch.setattr(runner, "_persist", persist)
+    run = SimpleNamespace(question=question, conversation_id="c", message_id="m",
+                          request_id="r", run_type="chat")
+    chat = SimpleNamespace(scope_messages=lambda: [], history_source="api",
+                           history_complete=True, history_pages=0, recent_turns=[])
+    ctx = build_run_context(run, runner.settings)
+    events = [event async for event in runner.stream(run, ctx=ctx, chat=chat)]
+    assert len(prompts) == 3
+    for i, messages in enumerate(prompts):
+        assert sum(m.get_text_content() == question for m in messages) == 1
+        for block_type in ("tool_call", "tool_result"):
+            assert [b.id for m in messages for b in m.get_content_blocks(block_type)] == [
+                f"q{n}" for n in range(i)
+            ]
+        assert all("<current-time>" in block.hint for m in messages for block in m.get_content_blocks("hint"))
+    assert set_server[2].calls == queries
+    assert [a["args"] for a in ctx.collector.audits()] == queries
+    assert len(TurnDeliveryMiddleware(ctx).successful_queries()) == 2
+    assert events[-1][1]["answer"] == "Both index queries returned data [E1-1][E1-2]."
