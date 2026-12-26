@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from urllib.parse import urlsplit
 
 import psycopg
 from sqlalchemy import text
@@ -17,9 +18,47 @@ logger = logging.getLogger(__name__)
 POLL_SECONDS = 2
 
 
+class ConsumerConfigurationError(RuntimeError):
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def _consumer_is_active(settings, event: dict, name: str) -> bool:
+    # Shared Agent DB policy is authoritative for skipping. Local settings can
+    # prevent a replica from delivering, but can never retire a required event.
+    if not event[f"{name}_enabled"]:
+        return False
+    if name == "memory":
+        if not event["memory_eligible"]:
+            return False
+        if not settings.memory_service_enabled:
+            raise ConsumerConfigurationError("ReplicaDisabled")
+        required = (("MEMORY_SERVICE_URL", settings.memory_service_url),)
+    else:
+        if not settings.conversation_summary_enabled:
+            raise ConsumerConfigurationError("ReplicaDisabled")
+        required = (("LLM_API_KEY", settings.llm_api_key),
+                    ("LLM_BASE_URL", settings.llm_base_url),
+                    ("LLM_MODEL", settings.llm_model),
+                    ("API_SERVICE_URL", settings.api_service_url),
+                    ("AGENT_INTERNAL_TOKEN", settings.agent_internal_token))
+    for key, value in required:
+        if not str(value or "").strip():
+            raise ConsumerConfigurationError(f"Missing_{key}")
+        if key.endswith("_URL"):
+            try:
+                url = urlsplit(value)
+                valid = url.scheme in ("http", "https") and bool(url.hostname)
+                _ = url.port
+            except ValueError:
+                valid = False
+            if not valid:
+                raise ConsumerConfigurationError(f"Invalid_{key}")
+    return True
+
+
 def _summary_job(settings, event: dict):
-    if not (settings.conversation_summary_enabled and settings.llm_api_key):
-        return None
     scope = {k: event[k] for k in ("tenant_id", "user_id", "conversation_id")}
     export = summary._client_for(settings).fetch_rows(**scope)
     if not export.complete:
@@ -51,63 +90,117 @@ def _summary_job(settings, event: dict):
         invalid = summary._invalid_digests(db, scope, str(settings.llm_model))
         if all(p.fingerprint in existing or p.fingerprint in invalid for p in parts):
             return
+        params = {**scope, "message_id": latest["message_id"],
+                  "request_id": latest["request_id"], "turn": latest["turn"]}
+        finished = db.execute(text("""
+            select finished_at from chat_runs
+            where tenant_id=:tenant_id and user_id=:user_id and conversation_id=:conversation_id
+                and message_id=:message_id and request_id=:request_id and status='done'
+        """), params).scalar()
+        if finished is None:
+            raise summary.NotReady("latest canonical run not yet visible")
+        # A concurrent consumer can have fetched an older API snapshot. Compare
+        # freshness in SQL, not just whether the two request ids differ.
         db.execute(text("""
             insert into conversation_summary_jobs (
-                tenant_id, user_id, conversation_id, target_message_id, target_request_id
-            ) values (:tenant_id, :user_id, :conversation_id, :message_id, :request_id)
+                tenant_id, user_id, conversation_id, target_message_id, target_request_id,
+                target_turn, target_finished_at
+            ) select :tenant_id, :user_id, :conversation_id, :message_id, :request_id,
+                     :turn, :finished_at
+            where not exists (
+                select 1 from outbox_events e
+                join event_consumptions c on c.event_id=e.event_id and c.consumer_name='summary'
+                where e.tenant_id=:tenant_id and e.user_id=:user_id and e.conversation_id=:conversation_id
+                  and e.event_type='RunCompleted'
+                  and (e.turn, e.completed_at, e.request_id) > (:turn, :finished_at, :request_id)
+            )
             on conflict (tenant_id, user_id, conversation_id) do update
             set target_message_id=excluded.target_message_id,
                 target_request_id=excluded.target_request_id,
+                target_turn=excluded.target_turn, target_finished_at=excluded.target_finished_at,
                 revision=conversation_summary_jobs.revision+1, attempts=0, available_at=now()
-            where conversation_summary_jobs.target_request_id
-                is distinct from excluded.target_request_id
-        """), {**scope, "message_id": latest["message_id"], "request_id": latest["request_id"]})
+            where conversation_summary_jobs.target_turn is null
+                or (excluded.target_turn, excluded.target_finished_at, excluded.target_request_id)
+                 > (conversation_summary_jobs.target_turn, conversation_summary_jobs.target_finished_at,
+                    conversation_summary_jobs.target_request_id)
+        """), {**params, "finished_at": finished})
     return apply
 
 
 async def _submit_memory(settings, event: dict) -> None:
-    if not event["memory_eligible"]:
-        return
     writer = memory_writer_from_settings(
         settings, user_id=str(event["user_id"]), tenant_id=str(event["tenant_id"]),
         conversation_id_provider=lambda: str(event["conversation_id"]),
         request_id_provider=lambda: str(event["request_id"]),
         turn_provider=lambda: event["turn"],
     )
-    if writer is not None:
-        # The existing /turns protocol sends references only; request_id is a
-        # durable idempotency key verified by the Memory Service DB.
-        # HTTP is outside the Agent DB transaction, including on retry.
-        if await writer.write_turn(str(event["user_id"]), "", "") is None:
-            raise RuntimeError("Memory Service did not acknowledge the turn")
+    # HTTP stays outside the Agent DB transaction. A request already accepted
+    # remotely is safe to replay with the same durable idempotency key.
+    if writer is None or await writer.write_turn(str(event["user_id"]), "", "") is None:
+        raise RuntimeError("Memory Service did not acknowledge the turn")
 
 
-async def dispatch_one(settings) -> bool:
-    event = await asyncio.to_thread(outbox.claim)
-    if event is None:
-        return False
+async def _lease_heartbeat(event: dict) -> None:
+    while True:
+        await asyncio.sleep(outbox.LEASE_SECONDS / 3)
+        if not await asyncio.to_thread(outbox.renew, event):
+            raise outbox.LeaseLost
+
+
+async def _deliver(settings, event: dict) -> tuple[str | None, bool]:
     errors = []
+    config_errors = 0
     if (event["event_type"], event["payload_version"]) != ("RunCompleted", 1):
-        await asyncio.to_thread(outbox.finish, event, "UnsupportedEventVersion")
-        return True
+        return "UnsupportedEventVersion", False
     for name in ("memory", "summary"):
         try:
             if await asyncio.to_thread(outbox.consumed, event, name):
                 continue
+            if not await asyncio.to_thread(outbox.renew, event):
+                raise outbox.LeaseLost
             apply = None
-            if name == "memory":
-                await _submit_memory(settings, event)
-            else:
-                apply = await asyncio.to_thread(_summary_job, settings, event)
+            if _consumer_is_active(settings, event, name):
+                if name == "memory":
+                    await _submit_memory(settings, event)
+                else:
+                    apply = await asyncio.to_thread(_summary_job, settings, event)
             if not await asyncio.to_thread(outbox.record_consumption, event, name, apply):
-                return True  # A newer claimant owns the event; do not mark it failed.
+                raise outbox.LeaseLost
+        except outbox.LeaseLost:
+            raise
+        except ConsumerConfigurationError as exc:
+            errors.append(f"{name}:{exc.code}")
+            config_errors += 1
+            logger.warning("outbox consumer %s configuration for %s (%s)", name, event["event_id"], exc.code)
         except summary.NotReady as exc:
             errors.append(f"{name}:NotReady")
             logger.debug("outbox summary not ready for %s (%s)", event["event_id"], exc)
         except Exception as exc:
             errors.append(f"{name}:{type(exc).__name__}")
             logger.warning("outbox consumer %s failed for %s (%s)", name, event["event_id"], type(exc).__name__)
-    await asyncio.to_thread(outbox.finish, event, ",".join(errors) or None)
+    return ",".join(errors) or None, bool(errors) and config_errors == len(errors)
+
+
+async def dispatch_one(settings) -> bool:
+    event = await asyncio.to_thread(outbox.claim)
+    if event is None:
+        return False
+    delivery = asyncio.create_task(_deliver(settings, event))
+    heartbeat = asyncio.create_task(_lease_heartbeat(event))
+    try:
+        done, _ = await asyncio.wait((delivery, heartbeat), return_when=asyncio.FIRST_COMPLETED)
+        if heartbeat in done:
+            heartbeat.result()
+        error, configuration_only = delivery.result()
+    except outbox.LeaseLost:
+        logger.info("outbox lease lost for %s", event["event_id"])
+        return True
+    finally:
+        for task in (delivery, heartbeat):
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(delivery, heartbeat, return_exceptions=True)
+    await asyncio.to_thread(outbox.finish, event, error, configuration_only=configuration_only)
     return True
 
 

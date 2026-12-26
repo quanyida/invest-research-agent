@@ -28,6 +28,9 @@ create index outbox_due on outbox_events (available_at, completed_at, event_id)
     where status in ('pending','retry');
 create index outbox_expired on outbox_events (lease_until, event_id)
     where status = 'processing';
+create index outbox_summary_cursor on outbox_events
+    (tenant_id, user_id, conversation_id, turn, completed_at, request_id)
+    where event_type = 'RunCompleted';
 create table event_consumptions (
     consumer_name text not null,
     event_id uuid not null,
@@ -36,4 +39,7 @@ create table event_consumptions (
 );
 -- The old scheduling side effect came from a DB trigger, not Runtime.
 drop trigger queue_conversation_summary on run_results;
+alter table conversation_summary_jobs
+    add column target_turn integer,
+    add column target_finished_at timestamptz;
 commit;

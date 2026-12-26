@@ -39,13 +39,31 @@ def claim() -> dict | None:
             )
             update outbox_events e set status='processing', attempts=e.attempts+1,
                 claim_token=:token, lease_until=now() + :lease * interval '1 second'
-            from next_event where e.event_id=next_event.event_id returning e.*
+            from next_event where e.event_id=next_event.event_id
+            returning e.*,
+                coalesce(nullif(current_setting('app.outbox_memory_enabled', true), '')::boolean, true)
+                    as memory_enabled,
+                coalesce(nullif(current_setting('app.outbox_summary_enabled', true), '')::boolean, true)
+                    as summary_enabled
         """), {"max": MAX_ATTEMPTS, "lease": LEASE_SECONDS, "token": uuid.uuid4()}).mappings().first()
         return dict(row) if row else None
 
 
 _OWNED = """event_id=:event_id and status='processing' and claim_token=:claim_token
-            and lease_until > now()"""
+            and lease_until > clock_timestamp()"""
+
+
+class LeaseLost(RuntimeError):
+    pass
+
+
+def renew(event: dict) -> bool:
+    with agent_session_scope() as db:
+        return db.execute(text(f"""
+            update outbox_events set lease_until=clock_timestamp() + :lease * interval '1 second'
+            where {_OWNED}
+        """), {"event_id": event["event_id"], "claim_token": event["claim_token"],
+                "lease": LEASE_SECONDS}).rowcount == 1
 
 
 def consumed(event: dict, name: str) -> bool:
@@ -60,25 +78,32 @@ def record_consumption(
 ) -> bool:
     """For local handlers the job write and receipt commit (or roll back) together."""
     ids = {key: event[key] for key in ("event_id", "claim_token")}
-    with agent_tenant_scope(event["tenant_id"], event["user_id"]) as db:
-        if db.execute(text(f"select 1 from outbox_events where {_OWNED} for update"), ids).scalar() != 1:
-            return False
-        inserted = db.execute(text("""
-            insert into event_consumptions (consumer_name, event_id)
-            values (:name, :event_id) on conflict do nothing
-        """), {"event_id": ids["event_id"], "name": name}).rowcount == 1
-        if inserted and apply is not None:
-            apply(db)
-        return True
+    try:
+        with agent_tenant_scope(event["tenant_id"], event["user_id"]) as db:
+            if db.execute(text(f"select 1 from outbox_events where {_OWNED} for update"), ids).scalar() != 1:
+                return False
+            inserted = db.execute(text("""
+                insert into event_consumptions (consumer_name, event_id)
+                values (:name, :event_id) on conflict do nothing
+            """), {"event_id": ids["event_id"], "name": name}).rowcount == 1
+            if inserted and apply is not None:
+                apply(db)
+            if db.execute(text(f"select 1 from outbox_events where {_OWNED}"), ids).scalar() != 1:
+                raise LeaseLost
+            return True
+    except LeaseLost:
+        return False
 
 
-def finish(event: dict, error: str | None = None) -> bool:
-    status = ("failed" if event["attempts"] >= MAX_ATTEMPTS else "retry") if error else "published"
+def finish(event: dict, error: str | None = None, *, configuration_only: bool = False) -> bool:
+    status = ("failed" if event["attempts"] >= MAX_ATTEMPTS and not configuration_only else "retry") if error else "published"
     with agent_session_scope() as db:
         return db.execute(text(f"""
             update outbox_events set status=:status, claim_token=null, lease_until=null,
+                attempts=attempts - :refund,
                 available_at=now() + :delay * interval '1 second', last_error=:error
             where {_OWNED}
         """), {"event_id": event["event_id"], "claim_token": event["claim_token"],
-                "status": status, "error": error, "delay": min(60, 2 ** event["attempts"]) if error else 0}
+                "status": status, "error": error, "refund": int(configuration_only),
+                "delay": 15 if configuration_only else min(60, 2 ** event["attempts"]) if error else 0}
         ).rowcount == 1

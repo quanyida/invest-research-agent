@@ -189,7 +189,7 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
         try:
             persist_turn(**scope, run_id=params["run_id"], message_id=row["message_id"],
                          request_id=row["request_id"], question="", answer=row["content"], status=status,
-                         meta={}, evidences=[], tool_audits=[], llm_audits=[], usage={},
+                         meta={"answer_source": "unsupported"}, evidences=[], tool_audits=[], llm_audits=[], usage={},
                          worker_id="fixture", attempt=1)
         except RunFenced:
             return False

@@ -98,6 +98,7 @@ class Settings:
     # 混合推理模型（Qwen3 等）的思考开关：None 表示不干预，交厂商默认。
     llm_enable_thinking: bool | None = None
     conversation_summary_enabled: bool = True
+    memory_service_enabled: bool = True
     file_workspace_root: str = ""
     file_workspace_ttl_seconds: int = 86400
 
@@ -189,6 +190,7 @@ def get_settings() -> Settings:
         event_retention_research_hours=max(1, env_int("EVENT_RETENTION_RESEARCH_HOURS", 24)),
         event_purge_interval_seconds=max(1.0, env_float("EVENT_PURGE_INTERVAL_SECONDS", 600.0)),
         memory_service_url=os.getenv("MEMORY_SERVICE_URL", "").strip(),
+        memory_service_enabled=env_bool("MEMORY_SERVICE_ENABLED", True),
         user_profile_enabled=env_bool("USER_PROFILE_ENABLED", True),
         user_profile_cache_ttl_seconds=max(0, env_int("USER_PROFILE_CACHE_TTL_SECONDS", 60)),
     )

@@ -173,9 +173,10 @@ def _collect(mode):
             db.execute(text("""insert into chat_runs(id,tenant_id,user_id,conversation_id,message_id,
                 request_id,status,turn,worker_id,attempt)
                 values (:run,:tenant_id,:user_id,:conversation_id,:mid,:req,'running',:i,'eval',1)"""),args)
+        # These synthetic runs exercise Summary only, never remote Memory ingestion.
         persist_turn(**scope, run_id=row["run"], message_id=row["a_msg"],
                      request_id=row["req"], question=row["q"], answer=row["a"], status="done",
-                     meta={}, evidences=[], tool_audits=[], llm_audits=[], usage={},
+                     meta={"answer_source": "unsupported"}, evidences=[], tool_audits=[], llm_audits=[], usage={},
                      worker_id="eval", attempt=1)
 
     def read_db():
