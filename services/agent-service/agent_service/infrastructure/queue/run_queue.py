@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from agent_service.core.config import get_settings
+from agent_service.domain.research_progress import EVENT as PROGRESS_EVENT, interrupted
 from agent_service.infrastructure.events.persist import RunFenced
 
 from agent_service.infrastructure.database.session import agent_session_scope as session_scope, agent_tenant_scope as tenant_scope
@@ -193,6 +194,38 @@ def owns_run(run_id: uuid.UUID, worker_id: str, attempt: int) -> bool:
         ).first()
     return row is not None
 
+def _persist_interrupted_progress(
+    db: Session, ticket: QueueTicket, status: str, code: str | None, message: str | None,
+) -> dict | None:
+    # Scope to both run and lease attempt. An automatic retry may reuse a
+    # run ID, but its history must never pick up the previous attempt's steps.
+    db.execute(
+        text("select set_config('app.tenant_id', :tenant, true), set_config('app.user_id', :user, true)"),
+        {"tenant": str(ticket.tenant_id), "user": str(ticket.user_id)},
+    )
+    scope = {"run": str(ticket.run_id), "tenant": str(ticket.tenant_id),
+             "user": str(ticket.user_id), "message_id": str(ticket.message_id),
+             "conversation": str(ticket.conversation_id), "run_type": ticket.run_type,
+             "attempt": str(ticket.attempt), "event": PROGRESS_EVENT}
+    snapshot = db.execute(text(
+        "select data from session_events where run_id=:run and message_id=:message_id"
+        " and tenant_id=:tenant and user_id=:user and event=:event"
+        " and data->>'attempt'=:attempt order by id desc limit 1"
+    ), scope).scalar_one_or_none()
+    if not isinstance(snapshot, dict):
+        return None
+    snapshot = interrupted(snapshot, status)
+    db.execute(text(
+        "insert into run_results (run_id, tenant_id, user_id, conversation_id, message_id,"
+        " run_type, status, meta, error_code, error_message)"
+        " values (:run, :tenant, :user, :conversation, :message_id, :run_type,"
+        " :status, cast(:meta as jsonb), :code, :error)"
+        " on conflict (run_id) do nothing"
+    ), {**scope, "status": status, "meta": json.dumps({PROGRESS_EVENT: snapshot}, ensure_ascii=False),
+        "code": code, "error": message})
+    return snapshot
+
+
 def finish(
     run_id: uuid.UUID,
     status: str,
@@ -201,6 +234,7 @@ def finish(
     error_message: str | None = None,
     worker_id: str | None = None,
     attempt: int | None = None,
+    progress_ticket: QueueTicket | None = None,
 ) -> bool:
     """把 run 落到终态；带 worker_id/attempt 时只有持有者能写。
 
@@ -231,7 +265,10 @@ def finish(
             ),
             params,
         )
-        return int(result.rowcount or 0) == 1
+        updated = int(result.rowcount or 0) == 1
+        if updated and status == "failed" and progress_ticket is not None:
+            _persist_interrupted_progress(db, progress_ticket, status, error_code, params["message"])
+        return updated
 
 def sweep(
     max_attempts: int,
@@ -310,6 +347,9 @@ def sweep(
             if int(result.rowcount or 0) != 1:
                 continue
             if state == "failed":
+                snapshot = _persist_interrupted_progress(db, ticket, state, code, message)
+                if snapshot:
+                    append_event_in_session(db, ticket, PROGRESS_EVENT, snapshot, fenced=False)
                 # 阶段 3 起不再改 API 侧消息；API 按 run_id 从 run_results 回填。
                 # 同一事务补两条事件：观战中的前端靠它立刻收尾，
                 # 否则要等 EVENT_TAIL_TIMEOUT_SECONDS（600 秒）才断开。
@@ -680,7 +720,11 @@ def cancel_run(tenant_id: uuid.UUID, user_id: uuid.UUID, message_id: uuid.UUID, 
         ).mappings().first()
         if row is None:
             return False
-        append_events_in_session(db, _ticket(row), [
+        ticket = _ticket(row)
+        progress = _persist_interrupted_progress(db, ticket, "cancelled", "USER_CANCELLED", "用户已取消任务")
+        events = [(PROGRESS_EVENT, progress)] if progress else []
+        append_events_in_session(db, ticket, [
+            *events,
             ("delta_reset", {"reason": "cancelled"}),
             ("done", {"status": "cancelled", "message_id": str(message_id),
                       "request_id": str(request_id), "run_finalized": True, "answer": ""}),

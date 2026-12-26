@@ -448,6 +448,7 @@ class RunWorker:
                     finish, ticket.run_id, "failed",
                     error_code=type(exc).__name__, error_message=error["message"],
                     worker_id=ticket.worker_id, attempt=ticket.attempt,
+                    progress_ticket=ticket,
                 )
             except RunFenced:
                 logger.warning(
@@ -498,6 +499,7 @@ class RunWorker:
                     error_message="turn persistence did not complete",
                     worker_id=ticket.worker_id,
                     attempt=ticket.attempt,
+                    progress_ticket=ticket,
                 )
             except RunFenced:
                 logger.warning(
@@ -562,6 +564,6 @@ class RunWorker:
         attempt: int,
     ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
         async for event, data in dispatch_stream(run, self.settings):
-            if event == "meta":
+            if event in {"meta", "research_progress"}:
                 data = {**data, "attempt": attempt}
             yield event, data

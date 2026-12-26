@@ -72,10 +72,13 @@
   }
 
   function statusInfo(status, message) {
-    if (removedCitationCount(message) > 0 && status === "done") {
-      return { label: "部分引用无法核实", dot: "warn" };
+    if (status === "done") {
+      const progress = researchProgressOf(message);
+      if (progress?.data_status === "unavailable") return { label: "未取得所需资料", dot: "warn" };
+      if (progress?.data_status === "partial") return { label: "已回答 · 部分资料缺失", dot: "warn" };
+      if (removedCitationCount(message) > 0) return { label: "部分引用无法核实", dot: "warn" };
+      return { label: "已完成", dot: "ok" };
     }
-    if (status === "done") return { label: "已完成", dot: "ok" };
     if (status === "cancelled") return { label: "已取消", dot: "warn" };
     if (status === "failed" || status === "error") {
       return { label: "异常", dot: "err" };
@@ -315,227 +318,132 @@
     state.researchClock = null;
   }
 
-  // User-visible milestones derived from real events. Never render private
-  // model reasoning, tool internals, or claims unsupported by a result.
-  const RESEARCH_STAGES = {
-    lookup: ["正在找可用的资料入口…", "已查看可用的资料入口", "暂未确定合适的资料入口"],
-    retrieve: ["正在查询相关资料…", "已完成一轮资料查询", "这轮资料查询没有取得结果"],
-    filing: ["正在查阅公告或年报原文…", "已完成一轮原文查阅", "这轮没有取到可核对的原文"],
-    history: ["正在查找前面讨论过的内容…", "已完成历史记录查询", "暂未取到相关历史记录"],
-    calculate: ["正在核算相关数字…", "已完成一轮计算", "这轮计算没有得到结果"],
+  const RESEARCH_STAGE_STATUS = {
+    pending: "待开始", running: "进行中", completed: "已完成",
+    partial: "部分资料缺失", failed: "未取得资料", skipped: "已跳过",
   };
 
-  function researchStageForTool(tool) {
-    const key = String(tool || "");
-    if (key === "read_filing_pdf") return "filing";
-    if (key === "mcp__aktools__search_interfaces" || key === "mcp__aktools__describe_interface") return "lookup";
-    if (/^(conversation_|search_conversation_|memory_|knowledge_|session_overview)/.test(key)) return "history";
-    if (/^(calculate_|calculator)/.test(key)) return "calculate";
-    return "retrieve";
-  }
-
-  function clearRunProgressTimers(progress) {
-    if (!progress) return;
-    for (const timer of progress.timers || []) window.clearTimeout(timer);
-    progress.timers = [];
-  }
-
-  function updateRunProgressSummary(progress) {
-    if (!progress) return;
-    const hasFailures = progress.steps.some((step) => step.status === "failed");
-    let text = progress.steps.length || progress.phase ? "进行中" : "准备中";
-    if (progress.finished) {
-      text = progress.finalStatus === "cancelled" ? "已取消"
-        : isFailureStatus(progress.finalStatus) ? "已中断"
-        : hasFailures ? "已结束 · 有查询未成功" : "已完成";
-    }
-    setText(progress.meta, text);
-  }
-
-  function createRunProgress() {
-    const details = document.createElement("details");
-    details.className = "run-progress";
-    details.open = true;
-    const summary = document.createElement("summary");
-    summary.className = "run-progress-summary";
-    const title = document.createElement("span");
-    title.className = "run-progress-title";
-    title.textContent = "研究进展";
-    const meta = document.createElement("span");
-    meta.className = "run-progress-meta";
-    summary.append(title, meta);
-    const body = document.createElement("div");
-    body.className = "run-progress-body";
-    const empty = document.createElement("div");
-    empty.className = "run-progress-empty";
-    empty.textContent = "正在梳理问题，确认需要核对的资料…";
-    body.appendChild(empty);
-    const hint = document.createElement("div");
-    hint.className = "run-progress-hint";
-    hint.hidden = true;
-    details.append(summary, body, hint);
-    const progress = {
-      details,
-      meta,
-      body,
-      empty,
-      hint,
-      steps: [],
-      stages: new Map(),
-      filingPages: new Set(),
-      phase: null,
-      finished: false,
-      finalStatus: "",
-      timers: [],
-    };
-    progress.timers.push(
-      window.setTimeout(() => {
-        if (progress.finished || !progress.details.isConnected) return;
-        hint.textContent = "这一轮还在进行，暂时没有新的进展…";
-        hint.hidden = false;
-      }, 30000)
-    );
-    progress.timers.push(
-      window.setTimeout(() => {
-        if (progress.finished || !progress.details.isConnected) return;
-        hint.textContent = "这一轮用时较久，结果出来后会在这里更新…";
-        hint.hidden = false;
-      }, 60000)
-    );
-    updateRunProgressSummary(progress);
+  function researchProgressOf(message) {
+    const progress = message?.meta?.research_progress;
+    if (!progress || progress.version !== 1 || !Array.isArray(progress.stages)) return null;
+    if (message.id && progress.message_id !== message.id) return null;
+    const runId = message.researchRunId;
+    if (runId && runId !== progress.run_id) return null;
+    if (message.meta?.request_id && progress.request_id && message.meta.request_id !== progress.request_id) return null;
+    if (message.meta?.attempt && progress.attempt && Number(message.meta.attempt) !== Number(progress.attempt)) return null;
     return progress;
   }
 
-  function paintResearchStage(progress, key) {
-    const stage = progress.stages.get(key);
-    if (!stage) return;
-    const current = progress.steps.filter((step) => step.stage === key);
-    const active = current.some((step) => step.status === "running");
-    const ok = current.some((step) => step.status === "ok");
-    const failed = current.some((step) => step.status === "failed");
-    const words = RESEARCH_STAGES[key];
-    const pages = [...progress.filingPages].sort((a, b) => a - b);
-    const foundPages = key === "filing" && pages.length > 0;
-    const state = active ? "running" : ok || foundPages ? (failed ? "partial" : "ok") : "failed";
-    stage.row.dataset.state = state;
-    stage.mark.textContent = state === "running" ? "…" : state === "ok" ? "✓" : "!";
-    if (active) stage.copy.textContent = words[0];
-    else if (foundPages) {
-      const shown = pages.slice(0, 3).join("、");
-      stage.copy.textContent = "已摘录原文第 " + shown + " 页" + (pages.length > 3 ? "等页面" : "")
-        + (failed ? "；有其他原文查询未成功" : "");
-    } else if (ok) stage.copy.textContent = words[1] + (failed ? "；有查询未成功" : "");
-    else stage.copy.textContent = words[2];
+  function progressElement(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
   }
 
-  function appendRunProgressStep(progress, tool, id) {
-    const key = researchStageForTool(tool);
-    if (!progress.stages.has(key)) {
-      const row = document.createElement("div");
-      row.className = "run-step";
-      const mark = document.createElement("span");
-      mark.className = "run-step-mark";
-      const copy = document.createElement("span");
-      copy.className = "run-step-copy";
-      row.append(mark, copy);
-      progress.body.appendChild(row);
-      progress.stages.set(key, { row, mark, copy });
+  function renderProgressEntries(body, heading, values, evidence) {
+    if (!Array.isArray(values) || !values.length) return;
+    const group = progressElement("section", "run-progress-group");
+    group.append(progressElement("h4", "", heading));
+    const list = progressElement("ul");
+    for (const value of values) {
+      if (!value || !(value.title || value.description)) continue;
+      const item = progressElement("li");
+      if (value.title) item.append(progressElement("strong", "", value.title));
+      if (value.description && value.description !== value.title) {
+        item.append(progressElement("p", "", value.description));
+      }
+      appendProgressEvidence(item, value.evidence_refs, evidence);
+      list.append(item);
     }
-    const step = {tool: String(tool || ""), id: id || "", stage: key, status: "running"};
-    progress.steps.push(step);
-    if (progress.empty) {
-      progress.empty.remove();
-      progress.empty = null;
+    if (list.children.length) {
+      group.append(list);
+      body.append(group);
     }
-    paintResearchStage(progress, key);
-    updateRunProgressSummary(progress);
-    return step;
   }
 
-  function startRunProgressStep(current, data) {
-    const progress = current && current.view && current.view.progress;
-    if (!progress || progress.finished) return;
-    if (progress.phase) {
-      progress.phase.remove();
-      progress.phase = null;
+  function appendProgressEvidence(body, refs, evidence, heading) {
+    if (!Array.isArray(refs) || !refs.length) return;
+    const links = progressElement("ul", "run-progress-sources");
+    for (const ref of new Set(refs)) {
+      for (const source of window.researchEvidenceLinks?.(ref, evidence || []) || []) {
+        const item = progressElement("li");
+        item.append(source);
+        links.append(item);
+      }
     }
-    if (data && data.tool_call_id && progress.steps.some((step) => step.id === data.tool_call_id)) return;
-    appendRunProgressStep(progress, data && data.tool, data && data.tool_call_id);
+    if (!links.children.length) return;
+    if (heading) body.append(progressElement("h4", "", heading));
+    body.append(links);
   }
 
-  function finishRunProgressStep(current, data) {
-    const progress = current && current.view && current.view.progress;
-    if (!progress || progress.finished) return;
-    const tool = String((data && data.tool) || "");
-    const id = (data && data.tool_call_id) || "";
-    let step = id ? progress.steps.find((item) => item.id === id) : null;
-    if (step && step.status !== "running") return;
-    if (!step) step = progress.steps.find((item) => item.tool === tool && item.status === "running");
-    if (!step) step = appendRunProgressStep(progress, tool, id);
-    step.status = data && (data.status === "ok" || data.status === "success") ? "ok" : "failed";
-    paintResearchStage(progress, step.stage);
-    updateRunProgressSummary(progress);
-  }
-
-  function noteResearchEvidence(current, evidence) {
-    const progress = current && current.view && current.view.progress;
-    if (!progress || progress.finished || !progress.stages.has("filing")) return;
-    const title = String(evidence.source_title || "");
-    const link = String(evidence.source_url || evidence.url || "");
-    const match = link.match(/#page=([1-9][0-9]{0,3})$/);
-    if (!match || (!/官方财报 PDF/.test(title) && !/read_filing_pdf/.test(evidence.tool || ""))) return;
-    progress.filingPages.add(Number(match[1]));
-    paintResearchStage(progress, "filing");
-  }
-
-  function setRunProgressPhase(current, text) {
-    const progress = current && current.view && current.view.progress;
-    if (!progress || progress.finished) return;
-    if (progress.phase) {
-      progress.phase.textContent = text;
+  function renderRunProgress(view, message) {
+    if (!view?.body || !view.textNode) return;
+    const snapshot = researchProgressOf(message);
+    let details = view.body.querySelector(".run-progress");
+    if (!snapshot?.stages.length) {
+      if (details) details.remove();
       return;
     }
-    const phase = document.createElement("div");
-    phase.className = "run-progress-phase";
-    phase.textContent = text;
-    progress.body.appendChild(phase);
-    progress.phase = phase;
-  }
-
-  function finishRunProgress(current, status) {
-    const progress = current && current.view && current.view.progress;
-    if (!progress || progress.finished) return;
-    progress.finished = true;
-    progress.finalStatus = status || "";
-    clearRunProgressTimers(progress);
-    progress.hint.hidden = true;
-    if (progress.phase) {
-      progress.phase.remove();
-      progress.phase = null;
+    const cancelled = message.status === "cancelled" || snapshot.task_status === "cancelled";
+    const failed = !cancelled && (isFailureStatus(message.status) || snapshot.task_status === "failed");
+    const active = !cancelled && !failed && message.status !== "done" && snapshot.task_status === "running";
+    const finished = !active;
+    const sameRun = details?.dataset.runId === snapshot.run_id;
+    const stageOpen = new Map();
+    if (sameRun) {
+      for (const stage of details.querySelectorAll(".run-progress-stage")) {
+        stageOpen.set(stage.dataset.stageId, {open: stage.open, status: stage.dataset.stageStatus});
+      }
+    } else {
+      if (details) details.remove();
+      details = progressElement("details", "run-progress");
+      details.open = active;
+      details.dataset.runId = snapshot.run_id;
+      view.body.insertBefore(details, view.textNode);
     }
-    for (const step of progress.steps) {
-      if (step.status === "running") step.status = "failed";
+    if (finished && details.dataset.finished !== "true") details.open = false;
+    details.dataset.finished = String(finished);
+    const summary = progressElement("summary", "run-progress-summary");
+    summary.append(progressElement("span", "run-progress-title", "研究过程"));
+    const status = cancelled ? "已取消" : failed ? "研究中断"
+      : active ? "研究中"
+      : snapshot.answer_status !== "generated" ? "未生成回答"
+      : snapshot.data_status === "unavailable" ? "未取得所需资料"
+      : snapshot.data_status === "partial" ? "部分资料缺失" : "研究已结束";
+    summary.append(progressElement("span", "run-progress-meta", snapshot.stages.length + " 个研究阶段 · " + status));
+    const body = progressElement("div", "run-progress-body");
+    for (const phase of snapshot.stages) {
+      const stage = progressElement("details", "run-progress-stage");
+      stage.dataset.stageId = phase.stage_id;
+      stage.dataset.stageStatus = phase.stage_status;
+      const previous = stageOpen.get(phase.stage_id);
+      stage.open = (active && phase.stage_status === "running" && previous?.status !== "running") || Boolean(previous?.open);
+      const head = progressElement("summary", "run-progress-stage-summary");
+      head.append(progressElement("span", "", phase.stage_title));
+      const phaseStatus = finished && phase.stage_status === "running" && (failed || cancelled)
+        ? "未完成"
+        : phase.stage_id === "verify" && phase.stage_status === "partial"
+          ? "部分引用待核实" : RESEARCH_STAGE_STATUS[phase.stage_status];
+      if (phaseStatus) head.append(progressElement("small", "", phaseStatus));
+      const content = progressElement("div", "run-progress-stage-content");
+      renderProgressEntries(content, "研究活动", phase.activity, message.evidence);
+      renderProgressEntries(content, "研究发现", phase.findings, message.evidence);
+      appendProgressEvidence(content, phase.evidence_refs, message.evidence, "资料依据");
+      renderProgressEntries(content, "未取得的资料", phase.missing_items, message.evidence);
+      stage.append(head, content);
+      body.append(stage);
     }
-    for (const key of progress.stages.keys()) paintResearchStage(progress, key);
-    if (!progress.steps.length) {
-      progress.details.remove();
-      return;
-    }
-    progress.details.open = false;
-    progress.details.classList.add("is-complete");
-    updateRunProgressSummary(progress);
+    details.replaceChildren(summary, body);
   }
 
   function resetRunProgress(current) {
-    const old = current && current.view && current.view.progress;
-    if (old) {
-      clearRunProgressTimers(old);
-      old.details.remove();
+    if (!current) return;
+    current.researchRunId = null;
+    if (current.meta) {
+      delete current.meta.research_progress;
     }
-    if (!current || !current.view || !current.view.body || !current.view.textNode) return;
-    const progress = createRunProgress();
-    current.view.progress = progress;
-    current.view.body.insertBefore(progress.details, current.view.textNode);
+    current.view?.body?.querySelector(".run-progress")?.remove();
   }
 
   function syncLiveAssistant(current) {
@@ -587,11 +495,6 @@
 
     const body = document.createElement("div");
     body.className = "message-body";
-    let progress = null;
-    if (message.role === "assistant" && options.live) {
-      progress = createRunProgress();
-      body.appendChild(progress.details);
-    }
     let textNode = null;
     if (message.role === "assistant") {
       textNode = document.createElement("div");
@@ -607,7 +510,8 @@
     }
 
     row.append(meta, body);
-    const view = { row, textNode, statusLabelNode, statusDotNode, body, progress };
+    const view = { row, textNode, statusLabelNode, statusDotNode, body };
+    if (message.role === "assistant") renderRunProgress(view, message);
     if (message.role === "assistant" && message.content) renderAnswer(textNode, message.content, message.evidence || []);
     renderVerifyLine(view, message);
     if (message.role === "assistant" && isFailureStatus(message.status)) {
@@ -633,7 +537,7 @@
         lines.push("部分信息待核实" + (verify.issues && verify.issues.length ? " · " + verify.issues[0] : ""));
       }
     }
-    if ((verify?.quality_issues || meta.quality_issues || []).some(issue => issue.code === "tool_failure")) {
+    if (!researchProgressOf(message) && (verify?.quality_issues || meta.quality_issues || []).some(issue => issue.code === "tool_failure")) {
       lines.push("部分工具调用失败，相关信息本次无法核实。");
     }
     if (!lines.length) return;
@@ -708,12 +612,17 @@
         current.id = data.message_id;
         if (view && view.row) view.row.dataset.messageId = data.message_id;
       }
+      const previousRequest = current.meta?.request_id;
+      const previousAttempt = Number(current.meta?.attempt || 1);
+      const changedRequest = previousRequest && data.request_id && data.request_id !== previousRequest;
+      const changedAttempt = Number(data.attempt || 1) > previousAttempt;
+      if (changedRequest || changedAttempt) resetRunProgress(current);
       current.meta = { ...(current.meta || {}), ...data };
       if (state.streaming && current.id && data.request_id && $("#sendButton")) {
         $("#sendButton").disabled = false;
         setText($("#sendLabel"), "取消");
       }
-      if (Number(data.attempt) > 1) {
+      if (changedAttempt || changedRequest) {
         current.content = "";
         current.evidence = [];
         current.meta.verify = null;
@@ -723,7 +632,6 @@
           view.textNode.classList.add("answer-empty");
           view.textNode.classList.remove("answer-text");
         }
-        resetRunProgress(current);
         setAgentStatus("正在重试…");
       }
       return;
@@ -732,13 +640,22 @@
       setAgentStatus("正在确认要核对的内容…");
       return;
     }
-    if (eventName === "tool_start") {
-      startRunProgressStep(current, data);
-      setAgentStatus(RESEARCH_STAGES[researchStageForTool(data && data.tool)][0]);
-      return;
-    }
-    if (eventName === "tool_end") {
-      finishRunProgressStep(current, data);
+    if (eventName === "research_progress") {
+      if (!data?.run_id || !data.message_id || (current.id && current.id !== data.message_id)) return;
+      const activeRun = current.researchRunId;
+      if (activeRun && activeRun !== data.run_id) return;
+      if (current.meta?.request_id && data.request_id && current.meta.request_id !== data.request_id) return;
+      if (current.meta?.attempt && data.attempt && Number(current.meta.attempt) !== Number(data.attempt)) return;
+      if (Number(current.meta?.attempt) > 1 && !data.attempt) return;
+      const previous = researchProgressOf(current);
+      if (previous && previous.task_status !== "running" && data.task_status === "running") return;
+      current.researchRunId = data.run_id;
+      current.meta = { ...(current.meta || {}), research_progress: data };
+      if (data.task_status === "running" && current.status === "queued") {
+        current.status = "running";
+        if (view) setRowStatus(view, "running", "研究中");
+      }
+      renderRunProgress(view, current);
       return;
     }
     if (eventName === "evidence") {
@@ -747,7 +664,7 @@
         const id = evidence.citation_id || evidence.id;
         current.evidence = current.evidence.filter(e => (e.citation_id || e.id) !== id);
         current.evidence.push(evidence);
-        noteResearchEvidence(current, evidence);
+        if (view) renderRunProgress(view, current);
         if (view) renderAnswer(view.textNode, current.content, current.evidence);
       }
       return;
@@ -755,12 +672,10 @@
     if (eventName === "thinking") {
       if (data && data.active === false) return;
       const label = current.evidence.length ? "正在整理已取得的资料…" : "正在梳理问题…";
-      setRunProgressPhase(current, label);
       setAgentStatus(label);
       return;
     }
     if (eventName === "delta") {
-      setRunProgressPhase(current, "正在组织答案…");
       if (data && typeof data.text === "string") appendDelta(current, data.text);
       return;
     }
@@ -771,7 +686,6 @@
       current.shown = data.text.length;
       current.typing = false;
       if (view) renderAnswer(view.textNode, current.content, current.evidence);
-      setRunProgressPhase(current, "正在组织答案…");
       scrollBottom();
       return;
     }
@@ -792,7 +706,6 @@
     }
     if (eventName === "verify") {
       current.meta = { ...(current.meta || {}), verify: data };
-      setRunProgressPhase(current, "正在核对引用…");
       const label =
         data.removed_citations > 0
           ? "部分引用无法核实 · 已移除 " + data.removed_citations + " 条"
@@ -814,12 +727,12 @@
         renderAnswer(view.textNode, current.content, current.evidence);
         renderVerifyLine(view, current);
       }
-      finishRunProgress(current, current.status);
-      if (view) setRowStatus(view, current.status, statusInfo(current.status, current.meta).label);
+      renderRunProgress(view, current);
+      if (view) setRowStatus(view, current.status, statusInfo(current.status, current).label);
       setAgentStatus(
         current.status === "cancelled" ? "已取消" : isFailureStatus(current.status)
           ? "异常"
-          : "完成 · " + statusInfo(current.status, current.meta).label
+          : "完成 · " + statusInfo(current.status, current).label
       );
       if (isFailureStatus(current.status)) {
         renderFailure(view, current);
@@ -830,7 +743,7 @@
       current.status = "failed";
       current.content = "";
       stopResearchTimer();
-      finishRunProgress(current, "failed");
+      renderRunProgress(current.view, current);
       if (view) setRowStatus(view, "failed");
       current.meta = {
         ...(current.meta || {}),
@@ -880,27 +793,6 @@
     const textNode = row.querySelector(".answer-text, .answer-empty");
     const body = row.querySelector(".message-body");
     if (!textNode || !body) return false;
-    // 历史渲染不建执行过程卡片，回放要补一个，否则 tool_start 无处可写。
-    let progress = null;
-    const existing = row.querySelector(".run-progress");
-    if (existing) {
-      progress = {
-        details: existing,
-        meta: existing.querySelector(".run-progress-meta"),
-        body: existing.querySelector(".run-progress-body"),
-        empty: existing.querySelector(".run-progress-empty"),
-        hint: existing.querySelector(".run-progress-hint"),
-        steps: [],
-        stages: new Map(),
-        filingPages: new Set(),
-        phase: null,
-        finished: false,
-        timers: [],
-      };
-    } else {
-      progress = createRunProgress();
-      body.insertBefore(progress.details, body.firstChild);
-    }
     state.currentAssistant = {
       ...pending,
       content: "",
@@ -908,7 +800,8 @@
       typing: false,
       evidence: pending.evidence || [],
       meta: pending.meta || {},
-      view: { row, textNode, body, progress },
+      view: { row, textNode, body, statusDotNode: row.querySelector(".status-dot"),
+        statusLabelNode: row.querySelector(".message-status span:last-child") },
     };
     try {
       await streamChat(null, (eventName, data) => {
@@ -1050,7 +943,7 @@
         current.content = "";
       }
       if (current.status === "failed") {
-        finishRunProgress(current, "failed");
+        renderRunProgress(current.view, current);
         renderFailure(current.view, current);
         setAgentStatus("异常");
       }
@@ -1265,7 +1158,7 @@
       }
       if (state.currentAssistant && state.currentAssistant.status === "running") {
         state.currentAssistant.status = "failed";
-        finishRunProgress(state.currentAssistant, "failed");
+        renderRunProgress(state.currentAssistant.view, state.currentAssistant);
         setRowStatus(view, "failed");
         renderFailure(view, state.currentAssistant);
         setAgentStatus("异常");
@@ -1281,7 +1174,7 @@
       }
       if (!recovered) {
         state.currentAssistant.status = "failed";
-        finishRunProgress(state.currentAssistant, "failed");
+        renderRunProgress(state.currentAssistant.view, state.currentAssistant);
         setRowStatus(view, "failed");
         renderFailure(view, state.currentAssistant);
         setAgentStatus("异常");
