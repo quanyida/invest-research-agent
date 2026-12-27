@@ -1,5 +1,6 @@
 """Delivery tests using the real runner, with model and persistence isolated."""
 import asyncio
+from dataclasses import asdict
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -20,7 +21,6 @@ def turn(monkeypatch):
                           message_id="m", run_id="id", run_type="chat")
     ctx = runtime.build_run_context(run, runner.settings)
     saved = AsyncMock(return_value=True)
-    monkeypatch.setattr(runner, "_persist", saved)
     monkeypatch.setattr(runner, "_model", lambda: None)
     monkeypatch.setattr(runner, "_load_history_context", AsyncMock(return_value=([], {})))
     agent = Mock()
@@ -35,10 +35,10 @@ def turn(monkeypatch):
                 await asyncio.sleep(1)
             yield AssistantMsg(name="agent", content=answer, finished_reason=reason)
         agent.reply_stream = reply
-        events = dict([item async for item in runner.stream(run, ctx=ctx)])
+        events = dict([item async for item in runner.stream(run, ctx=ctx, deliver_result=saved)])
         factory.assert_called_once()
         saved.assert_awaited_once()
-        data = saved.await_args.kwargs
+        data = asdict(saved.await_args.args[0])
         assert events["done"]["answer"] == data["answer"]
         if data["meta"]["repaired"]:
             assert events["delta_reset"]["reason"] == "local_repair"
@@ -128,16 +128,18 @@ async def test_no_raw_web_digest_or_partial_success(turn, answer, reason, error)
 
 
 @pytest.mark.asyncio
-async def test_memory_receives_only_persisted_final_answer(turn, monkeypatch):
+async def test_runtime_delivers_validated_result_without_memory_write(turn, monkeypatch):
     ctx, saved, execute = turn
     ctx.run.user_id = "user"
     monkeypatch.setenv("MEMORY_SERVICE_URL", "http://memory.invalid")
-    writer = AsyncMock()
-    monkeypatch.setattr(runtime, "MemoryServiceMiddleware", Mock(return_value=writer))
+    post = AsyncMock(side_effect=AssertionError("Run completion must not POST to Memory"))
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
     data = await execute("只保留正文[E2-9]。")
     assert data["answer"] == "只保留正文。"
-    writer.write_turn.assert_awaited_once_with("user", ctx.run.question, data["answer"])
+    post.assert_not_awaited()
+    saved.reset_mock()
     saved.side_effect = RuntimeError("fenced")
     with pytest.raises(RuntimeError, match="fenced"):
         await execute("取消前的草稿")
-    assert writer.write_turn.await_count == 1
+    saved.assert_awaited_once()
+    post.assert_not_awaited()

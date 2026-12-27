@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from agent_service.agents.agentscope_runtime import _await_write
+from agent_service.application.dispatchers.dispatch import _await_write
 from agent_service.infrastructure.events.persist import run_terminal_status
 
 

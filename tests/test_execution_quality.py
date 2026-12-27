@@ -87,15 +87,14 @@ def test_tool_draft_is_not_a_delivered_answer(monkeypatch):
     runner = AgentScopeRunner()
     runner.settings = replace(runner.settings, user_profile_enabled=False, memory_service_url="")
     monkeypatch.setattr(runner, "_model", Model)
-    monkeypatch.setattr(runner, "_persist", persist)
     run = SimpleNamespace(question="请算 4+4，再查公开资料。", conversation_id="c",
-                          message_id="m", request_id="r", run_type="chat")
+                          message_id="m", request_id="r", run_id="test-run", run_type="chat")
     ctx = build_run_context(run, runner.settings)
     chat = SimpleNamespace(scope_messages=lambda: [], history_source="api",
                            history_complete=True, history_pages=0, recent_turns=[])
 
     async def collect():
-        return [event async for event in runner.stream(run, ctx=ctx, chat=chat)]
+        return [event async for event in runner.stream(run, ctx=ctx, chat=chat, deliver_result=persist)]
 
     events = asyncio.run(collect())
     assert len(prompts) == 2

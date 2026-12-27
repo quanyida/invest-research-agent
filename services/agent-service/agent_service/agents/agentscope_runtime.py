@@ -5,7 +5,7 @@ import logging
 from math import ceil
 import os
 import time
-from typing import Any, AsyncIterator
+from typing import Any, AsyncIterator, Awaitable, Callable
 
 from agentscope.agent import Agent, ContextConfig, ReActConfig
 from agentscope.credential import OpenAICredential
@@ -19,7 +19,6 @@ from agent_service.agents.context_pruning import ContextPruningMiddleware
 from agent_service.agents.context_probe import ContextProbeMiddleware
 from agent_service.agents.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
 from agent_service.agents.turn_delivery import TurnDeliveryMiddleware
-from agent_service.agents.memory_service import MemoryServiceMiddleware
 from agent_service.agents.profile_context import UserProfileMiddleware
 from agent_service.agents.chat_context import ChatContextBuilder
 from agent_service.clients.history_client import load_history_turns
@@ -28,7 +27,7 @@ from agent_service.agents.context import build_agent_system_prompt, unsupported_
 from agent_service.agents.profiles import profile_of
 from agent_service.domain.events import EventBridge
 from agent_service.domain.research_progress import EVENT as PROGRESS_EVENT, ResearchProgress
-from agent_service.infrastructure.events.persist import persist_turn
+from agent_service.domain.run_result import RunResult
 from agent_service.agents.run_context import build_run_context, plan_payload
 from agent_service.agents.verify import VerifyResult, strip_citations
 from agent_service.core.config import DEFAULT_CONTEXT_COMPRESSION_THRESHOLD, get_settings
@@ -36,18 +35,6 @@ from agent_service.tools.loader import ToolLoader
 from agent_service.tools.mcp.middleware import MCPGovernance
 
 logger = logging.getLogger(__name__)
-
-PERSIST_GRACE_SECONDS = 150
-
-
-async def _await_write(task: "asyncio.Task[Any]") -> Any:
-    """Let an in-flight database write finish before propagating cancellation."""
-    try:
-        return await asyncio.shield(task)
-    except asyncio.CancelledError:
-        await task
-        raise
-
 
 def _reason_value(value: Any) -> str | None:
     if value is None:
@@ -188,46 +175,6 @@ class AgentScopeRunner:
             messages = self._history_messages(run.history)
         return messages, info
 
-    async def _persist(
-        self,
-        run: Any,
-        ctx: Any,
-        *,
-        answer: str,
-        status: str,
-        meta: dict[str, Any],
-        evidences: list[dict[str, Any]],
-        tool_audits: list[dict[str, Any]],
-        llm_audits: list[dict[str, Any]],
-        usage: dict[str, Any],
-    ) -> bool:
-        """落库本轮结果。上下文无状态，不保存任何会话快照。"""
-        persist_task = asyncio.create_task(
-            asyncio.to_thread(
-                persist_turn,
-                tenant_id=run.tenant_id,
-                user_id=run.user_id,
-                conversation_id=run.conversation_id,
-                message_id=run.message_id,
-                request_id=run.request_id,
-                question=run.question,
-                answer=answer,
-                status=status,
-                meta=meta,
-                evidences=evidences,
-                tool_audits=tool_audits,
-                llm_audits=llm_audits,
-                usage=usage,
-                elapsed_ms=int(ctx.budget.elapsed_ms()),
-                run_id=run.run_id,
-                worker_id=getattr(run, "worker_id", None),
-                attempt=getattr(run, "attempt", None),
-            )
-        )
-        # The turn is already produced; a cancellation (timeout, disconnect)
-        # must not throw away the collected tool results before they are stored.
-        return await _await_write(persist_task)
-
     async def stream(
         self,
         run: Any,
@@ -237,6 +184,7 @@ class AgentScopeRunner:
         chat: Any = None,
         emit_header: bool = True,
         upgrade_reason: str | None = None,
+        deliver_result: Callable[[RunResult], Awaitable[bool]] | None = None,
     ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
         """执行一条 run。
 
@@ -330,8 +278,7 @@ class AgentScopeRunner:
             ctx.budget.convergence_seconds or CONVERGENCE_SECONDS,
         )
 
-        # 记忆服务：只在配置了地址时启用，未配置则整条链路与原来一致
-        memory_middleware: MemoryServiceMiddleware | None = None
+        # Memory remains a read-only input to the runtime.
         memory_service_url = str(
             getattr(self.settings, "memory_service_url", "")
             or os.environ.get("MEMORY_SERVICE_URL", "")
@@ -356,16 +303,6 @@ class AgentScopeRunner:
                 task_type_provider=lambda: "research" if profile.key == "research" else (
                     getattr(ctx.run, "task_type", None) or getattr(ctx.run, "mode", None)
                 ),
-            )
-
-        if memory_service_url:
-            memory_middleware = MemoryServiceMiddleware(
-                base_url=memory_service_url,
-                user_id_provider=lambda: getattr(ctx.run, "user_id", None),
-                tenant_id_provider=lambda: getattr(ctx.run, "tenant_id", None),
-                conversation_id_provider=lambda: getattr(ctx.run, "conversation_id", None),
-                turn_provider=lambda: getattr(ctx, "turn", None),
-                request_id_provider=lambda: getattr(ctx.run, "request_id", None),
             )
 
         if ctx.plan.unsupported:
@@ -492,24 +429,12 @@ class AgentScopeRunner:
             }
         )
 
-        async with asyncio.timeout(ctx.budget.timeout_seconds + PERSIST_GRACE_SECONDS):
-            run_finalized = await self._persist(
-                run,
-                ctx,
-                answer=final_answer,
-                status=status,
-                meta=meta,
-                evidences=evidences,
-                tool_audits=tool_audits,
-                llm_audits=llm_audits,
-                usage=usage,
-            )
-
-        if run_finalized and memory_middleware and getattr(run, "user_id", None) and not ctx.plan.unsupported:
-            try:
-                await memory_middleware.write_turn(str(run.user_id), run.question, final_answer)
-            except Exception as exc:
-                logger.warning("memory indexing failed (%s)", type(exc).__name__)
+        result = RunResult(
+            run_id=run.run_id, status=status, answer=final_answer, meta=meta,
+            evidences=evidences, tool_audits=tool_audits, llm_audits=llm_audits,
+            usage=usage, elapsed_ms=int(ctx.budget.elapsed_ms()),
+        )
+        run_finalized = await deliver_result(result) if deliver_result is not None else False
 
         logger.info(
             "chat_metrics run=%s engine=agentscope route=agent_loop status=%s "

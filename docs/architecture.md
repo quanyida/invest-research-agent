@@ -101,6 +101,8 @@ scripts/  tests/  docs/  static/  skills/
 
 ## 五、Agent 执行内核（保持不变，仅换归属）
 
+运行结果的事务边界、摘要和记忆订阅及发布顺序见 [RunCompleted Outbox](architecture/run-completed-outbox.md)。
+
 Chat 与 Research 共用一条执行流（`agent_service/worker/runner.py`）：
 
 - delta 进入内存缓冲，按字符阈值或最大时间间隔合并落一条 delta。

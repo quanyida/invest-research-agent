@@ -152,6 +152,9 @@ def _collect(mode):
             calls[-1]["validation"] = "accepted"
         return result
 
+    from agent_service.application.run_completed import dispatch_one
+    from agent_service.infrastructure.events.persist import persist_turn
+
     def seed(rows):
         with api_tenant_scope(tenant, user) as db:
             for row in rows:
@@ -168,9 +171,13 @@ def _collect(mode):
         args = {**scope,"run":row["run"],"mid":row["a_msg"],"req":row["req"],"i":row["i"],"body":row["a"]}
         with agent_tenant_scope(tenant,user) as db:
             db.execute(text("""insert into chat_runs(id,tenant_id,user_id,conversation_id,message_id,
-                request_id,status,turn) values (:run,:tenant_id,:user_id,:conversation_id,:mid,:req,'done',:i)"""),args)
-            db.execute(text("""insert into run_results(run_id,tenant_id,user_id,conversation_id,message_id,
-                status,answer,turn) values (:run,:tenant_id,:user_id,:conversation_id,:mid,'done',:body,:i)"""),args)
+                request_id,status,turn,worker_id,attempt)
+                values (:run,:tenant_id,:user_id,:conversation_id,:mid,:req,'running',:i,'eval',1)"""),args)
+        # These synthetic runs exercise Summary only, never remote Memory ingestion.
+        persist_turn(**scope, run_id=row["run"], message_id=row["a_msg"],
+                     request_id=row["req"], question=row["q"], answer=row["a"], status="done",
+                     meta={"answer_source": "unsupported"}, evidences=[], tool_audits=[], llm_audits=[], usage={},
+                     worker_id="eval", attempt=1)
 
     def read_db():
         with agent_tenant_scope(tenant,user) as db:
@@ -201,6 +208,7 @@ def _collect(mode):
                 started = perf_counter()
                 before = len(calls)
                 seed(dialogue[boundary-10:boundary])
+                asyncio.run(dispatch_one(cfg))
                 for _ in range(3):
                     with agent_session_scope() as db:
                         db.execute(text("update conversation_summary_jobs set available_at=now() where conversation_id=:c"),

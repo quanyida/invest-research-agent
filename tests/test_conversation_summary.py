@@ -107,6 +107,8 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
     from sqlalchemy import text
 
     from agent_service.agents import summary_service as service
+    from agent_service.application.run_completed import dispatch_one
+    from agent_service.infrastructure.events.persist import persist_turn, RunFenced
     from agent_service.clients.history_client import HistoryClient
     from agent_service.tools.tool.context import history as history_tools
     from agent_service.infrastructure.database.session import agent_session_scope, agent_tenant_scope
@@ -176,15 +178,25 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
                     :role,:status,:content,:created_at,cast(:meta as jsonb))"""), {**scope,**r,"meta":json.dumps(meta)})
 
     def terminal(row,status="done"):
+        # A regenerated answer is a new Run/request; duplicate persistence is fenced.
+        params = {**scope,"run_id":uuid.uuid5(c,row["request_id"] + status),"request_id":row["request_id"],
+                  "mid":row["message_id"],"turn":row["meta"]["turn"]}
         with agent_tenant_scope(t,u) as db:
-            params = {**scope,"run_id":uuid.uuid5(c,row["request_id"]),"request_id":row["request_id"],
-                      "mid":row["message_id"],"status":status,"answer":row["content"],"turn":row["meta"]["turn"]}
             db.execute(text("""insert into chat_runs (id,tenant_id,user_id,conversation_id,message_id,
-                request_id,status,turn) values (:run_id,:tenant_id,:user_id,:conversation_id,:mid,
-                :request_id,:status,:turn) on conflict (id) do update set status=excluded.status"""),params)
-            db.execute(text("""insert into run_results(run_id,tenant_id,user_id,conversation_id,message_id,
-                status,answer,turn) values(:run_id,:tenant_id,:user_id,:conversation_id,:mid,:status,:answer,:turn)
-                on conflict (run_id) do update set status=excluded.status,answer=excluded.answer"""),params)
+                request_id,status,turn,worker_id,attempt)
+                values (:run_id,:tenant_id,:user_id,:conversation_id,:mid,
+                :request_id,'running',:turn,'fixture',1) on conflict (id) do nothing"""), params)
+        try:
+            persist_turn(**scope, run_id=params["run_id"], message_id=row["message_id"],
+                         request_id=row["request_id"], question="", answer=row["content"], status=status,
+                         meta={"answer_source": "unsupported"}, evidences=[], tool_audits=[], llm_audits=[], usage={},
+                         worker_id="fixture", attempt=1)
+        except RunFenced:
+            return False
+        return True
+
+    def dispatch():
+        return asyncio.run(dispatch_one(cfg))
 
     def due():
         with agent_session_scope() as db:
@@ -201,34 +213,39 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
     first9 = [row for i in range(9) for row in fixture(0,i)]
     add(first9)
     terminal(first9[-1])
-    current = fixture(0,9)
-    terminal(current[-1],"failed")
+    assert dispatch()
     assert service.claim() is None
-    # Result is durable before API projects the assistant: worker retries; no model called.
+    current = fixture(0,9)
+    terminal({**current[-1], "request_id": str(uuid.uuid4())},"failed")
+    assert service.claim() is None
+    # The dispatcher retries while API projection is missing; no summary job or LLM.
     terminal(current[-1])
-    due()
-    assert service.work_one(cfg)
-    assert model_calls == []
+    assert dispatch()
+    assert service.claim() is None and model_calls == []
     add(current)
     batch.extend(first9+current)
+    with agent_session_scope() as db:
+        db.execute(text("update outbox_events set available_at=now() where conversation_id=:c"), {"c":c})
+    assert dispatch()
     due()
     with ThreadPoolExecutor(max_workers=5) as pool:
         claims = [job for job in pool.map(lambda _:service.claim(),range(5)) if job]
-    assert len(claims)==1 and claims[0]["attempts"]==1
+    assert len(claims)==1 and claims[0]["attempts"]==0
     assert str(claims[0]["target_request_id"]) == current[-1]["request_id"]
     assert service.refresh(cfg,claims[0]) == "done"
     service.finish(claims[0],"done")
     assert model_calls == [("segment",1)]
     # Repeated event does not generate duplicate models or summary rows.
-    terminal(current[-1])
-    due()
-    assert service.work_one(cfg)
+    assert not terminal(current[-1])
+    assert not dispatch()
+    assert not service.work_one(cfg)
     assert len(model_calls)==1
     for group in range(1,10):
         rows=[r for i in range(10) for r in fixture(group,i)]
         add(rows)
         batch.extend(rows)
         terminal(rows[-1])
+        assert dispatch()
         due()
         if group == 1:
             fail_next[0] = True
@@ -277,7 +294,8 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
     terminal({**batch[-1], "request_id": str(uuid.uuid4())})
     due()
     before = len(model_calls)
-    assert service.work_one(cfg)
+    assert dispatch()
+    assert not service.work_one(cfg)
     assert len(model_calls) == before  # Same message id but API still has the previous attempt.
     with agent_session_scope() as db:
         db.execute(text("delete from conversation_summary_jobs where conversation_id=:c"), {"c":c})
@@ -287,6 +305,7 @@ def test_postgres_history_job_and_100_turn_acceptance(monkeypatch):
         rows = [r for idx in range(10) for r in fixture(group, idx)]
         add(rows)
         terminal(rows[-1])
+        assert dispatch()
         due()
         assert service.work_one(cfg)
     assert model_calls.count(("segment", 101)) == 2

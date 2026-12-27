@@ -341,13 +341,12 @@ async def test_run_two_aktools_queries_keep_pairs_and_one_original_question(set_
     async def persist(*args, **kwargs):
         return False
 
-    monkeypatch.setattr(runner, "_persist", persist)
     run = SimpleNamespace(question=question, conversation_id="c", message_id="m",
-                          request_id="r", run_type="chat")
+                          request_id="r", run_id="test-run", run_type="chat")
     chat = SimpleNamespace(scope_messages=lambda: [], history_source="api",
                            history_complete=True, history_pages=0, recent_turns=[])
     ctx = build_run_context(run, runner.settings)
-    events = [event async for event in runner.stream(run, ctx=ctx, chat=chat)]
+    events = [event async for event in runner.stream(run, ctx=ctx, chat=chat, deliver_result=persist)]
     assert len(prompts) == 3
     for i, messages in enumerate(prompts):
         assert sum(m.get_text_content() == question for m in messages) == 1

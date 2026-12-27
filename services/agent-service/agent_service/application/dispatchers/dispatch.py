@@ -1,24 +1,45 @@
-"""执行编排：一条 run 进来，交给 AgentScope ReAct 执行器。
-
-历史上这里有一条"快路"（router/planner/chat_fast_path），在 REQ-TOOL-BUILTIN
-架构重构中已移除——统一走 AgentScope 原生 ReAct，不再按问题内容做规则路由。
-保留这一层是为了让 worker 不直接依赖具体执行器，未来替换执行实现只改这里。
-"""
+"""Application boundary between an Agent runtime and durable Run completion."""
 from __future__ import annotations
 
+import asyncio
 from typing import Any, AsyncIterator
+
+from agent_service.domain.run_result import RunResult
+from agent_service.infrastructure.events.persist import persist_turn
+
+
+async def _await_write(task: asyncio.Task[Any]) -> Any:
+    """Let an in-flight fenced DB transaction finish before propagating cancellation."""
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await task
+        raise
+
+
+async def finalize_run(run: Any, result: RunResult) -> bool:
+    if run.run_id != result.run_id:
+        raise ValueError("Runtime result belongs to a different run")
+    return await _await_write(asyncio.create_task(asyncio.to_thread(
+        persist_turn,
+        tenant_id=run.tenant_id, user_id=run.user_id,
+        conversation_id=run.conversation_id, message_id=run.message_id,
+        request_id=run.request_id, question=run.question, answer=result.answer,
+        status=result.status, meta=result.meta, evidences=result.evidences,
+        tool_audits=result.tool_audits, llm_audits=result.llm_audits,
+        usage=result.usage, elapsed_ms=result.elapsed_ms, run_id=result.run_id,
+        worker_id=getattr(run, "worker_id", None), attempt=getattr(run, "attempt", None),
+    )))
 
 
 async def dispatch_stream(
     run: Any,
     settings: Any = None,
 ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
-    """统一走 AgentScope ReAct，产出事件流。
-
-    ``settings`` 保留为兼容参数（worker / agent_eval 仍会传入），执行器本身
-    通过配置单例自行读取所需设置。
-    """
     from agent_service.agents.agentscope_runtime import AgentScopeRunner
 
-    async for item in AgentScopeRunner().stream(run):
+    async def deliver(result: RunResult) -> bool:
+        return await finalize_run(run, result)
+
+    async for item in AgentScopeRunner().stream(run, deliver_result=deliver):
         yield item
