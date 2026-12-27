@@ -338,7 +338,10 @@ async def test_run_two_aktools_queries_keep_pairs_and_one_original_question(set_
     runner.settings = replace(runner.settings, memory_service_url="", user_profile_enabled=False)
     monkeypatch.setattr(runner, "_model", ScriptedModel)
 
-    async def persist(*args, **kwargs):
+    delivered = []
+
+    async def persist(result):
+        delivered.append(result)
         return False
 
     run = SimpleNamespace(question=question, conversation_id="c", message_id="m",
@@ -361,6 +364,18 @@ async def test_run_two_aktools_queries_keep_pairs_and_one_original_question(set_
     assert [a["args"] for a in ctx.collector.audits()] == queries
     assert len(TurnDeliveryMiddleware(ctx).successful_queries()) == (1 if partial else 2)
     assert "[E1-1]" in events[-1][1]["answer"]
+    [run_result] = delivered
+    assert run_result.answer == events[-1][1]["answer"]
+    expected_ids = ["E1-1"] if partial else ["E1-1", "E1-2"]
+    assert [item["id"] for item in run_result.evidences] == expected_ids
+    first_claim = run_result.meta["verify"]["claims"][0]
+    assert first_claim == {
+        "claim_id": "C001",
+        "text": "The first index returned data" if partial else "Both index queries returned data",
+        "evidence_ids": expected_ids,
+        "verification_status": "linked",
+        "issues": [],
+    }
     steps = [data for name, data in events if name == "research_progress"]
     assert any(s["stage_status"] == "running" for step in steps for s in step["stages"])
     assert steps[-1]["task_status"] == "completed"

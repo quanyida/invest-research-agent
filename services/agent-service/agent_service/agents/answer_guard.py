@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 from typing import Any
 
 from agent_service.agents.answer_format import answer_is_complete
+from agent_service.agents.claim_evidence import Claim, bind_claims
 from agent_service.agents.verify import VerifyResult, strip_citations, verify_answer, verify_raw_answer
 from packages.citations import build_citation_support, mask_code
 
@@ -17,6 +18,7 @@ class GuardResult:
     answer_quality: str
     quality_issues: list[dict[str, Any]]
     repaired: bool
+    claims: list[Claim] = field(default_factory=list)
 
 
 def _arithmetic_warnings(answer: str) -> list[str]:
@@ -68,6 +70,7 @@ def guard_answer(
     structured = verify_numbers and bool(facts)
     ids = [{"id": fact.get("fact_id")} for fact in facts] if structured else evidences
     answer, result = verify_raw_answer(text, ids)
+    claim_text = text  # Preserve attempted IDs before the existing Guard removes them.
     issues = []
     if not evidences and not empty_results:
         failed = bool(errors) if public_search_failed is None else public_search_failed
@@ -86,6 +89,8 @@ def guard_answer(
         for claim in reversed(claims):
             answer = answer[:claim.start("claim")] + notice + answer[claim.end("claim"):]
         if claims:
+            # Do not deliver superseded execution assertions as final Claims.
+            claim_text = answer
             issues.append({"code": "unsupported_search_claim", "count": len(claims)})
             result.issues.append("检索声明与本轮执行记录不符")
             result.passed = False
@@ -137,13 +142,21 @@ def guard_answer(
         quality = "unverified"
     elif gap:
         quality = "partial"
-    return GuardResult(answer, result, quality, issues, answer != text)
+    known_ids = {
+        str(item.get("citation_id") or item.get("id"))
+        for item in ids
+        if item.get("citation_id") or item.get("id")
+    }
+    claims = bind_claims(claim_text, known_ids)
+    return GuardResult(answer, result, quality, issues, answer != text, claims)
 
 
 def verify_payload(
     result: VerifyResult,
     answer: str | None = None,
     evidences: list[dict[str, Any]] | None = None,
+    *,
+    claims: list[Claim] | None = None,
 ) -> dict[str, Any]:
     payload = {
         "passed": result.passed,
@@ -159,4 +172,6 @@ def verify_payload(
     }
     if answer is not None and evidences is not None:
         payload["citation_support"] = build_citation_support(answer, evidences)
+    if claims is not None:
+        payload["claims"] = [asdict(claim) for claim in claims]
     return payload

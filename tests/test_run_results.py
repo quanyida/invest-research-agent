@@ -15,6 +15,7 @@ from contextlib import contextmanager
 
 import pytest
 
+from api_service.api.routes.conversations import _evidence_payload
 from agent_service.infrastructure.events import persist
 from agent_service.infrastructure.events.persist import RunFenced
 
@@ -182,3 +183,15 @@ def test_partial_answer_is_preserved_in_run_results(monkeypatch):
     assert params["status"] == "done"
     assert json.loads(params["meta"])["answer_quality"] == "partial"
     assert params["answer"] == "partial answer"
+
+
+def test_claim_metadata_serializes_with_run_evidence(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+    claim = dict(claim_id="C001", text="Revenue rose", evidence_ids=["E1-1"],
+                 verification_status="linked", issues=[])
+    _persist(fake, meta={"verify": {"claims": [claim]}},
+             evidences=[{"id": "E1-1", "seq": 1, "tool": "aktools"}])
+    params = _result_params(fake)
+    assert json.loads(params["meta"])["verify"]["claims"] == [claim]
+    assert _evidence_payload(fake.added[0], turn=1)["citation_id"] == claim["evidence_ids"][0]
