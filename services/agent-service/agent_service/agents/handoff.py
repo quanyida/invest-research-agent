@@ -27,22 +27,19 @@ class CoverageError(RuntimeError):
     """Native output cannot be attributed to a complete API history prefix."""
 
 
-class _NoWholePrefix(Exception):
-    """The native boundary does not include an eligible complete turn."""
-
-
 class HandoffModel(BudgetedChatModel):
     # The model instance belongs to a single serving Agent. Only the native
     # compression call sets this contract; ordinary structured output is unaffected.
     handoff_input: tuple[str, ...] | None = None
     handoff_verified: bool = False
+    handoff_compacting: bool = False
 
     async def generate_structured_output(self, messages, structured_model, **kwargs):
-        if self.handoff_input is None:
+        if not self.handoff_compacting and self.handoff_input is None:
             return await super().generate_structured_output(messages, structured_model, **kwargs)
         self.handoff_verified = False
         sources = tuple(m.id for m in messages if (m.metadata or {}).get("api_source_id"))
-        if sources != self.handoff_input:
+        if self.handoff_input is not None and sources != self.handoff_input:
             # Native overflow recovery may retry with the oldest messages dropped.
             raise CoverageError("native retry did not include the complete history prefix")
         # Model-visible provenance belongs only to the handoff prompt, not the
@@ -72,6 +69,10 @@ class ServingAgent(Agent):
 
     async def _split_context_for_compression(self, to_reserved_tokens, tools):
         selected, reserved = await super()._split_context_for_compression(to_reserved_tokens, tools)
+        # A temporary summary can include unfinished work. Once one has been
+        # produced, all later compactions of this Agent must remain temporary.
+        if self.handoff.transient_count or self.handoff.covered >= len(self.handoff.turns):
+            return selected, reserved
         # The boundary message can share an ID in both halves. Never cover it.
         suffix_ids = {m.id for m in reserved}
         whole = 0
@@ -91,7 +92,7 @@ class ServingAgent(Agent):
                 break
             count += 2
         if not count:
-            raise _NoWholePrefix
+            return selected, reserved
         prefix = self.state.context[:count]
         self.handoff.selected = count // 2
         self.model.handoff_input = tuple(m.id for m in prefix)
@@ -99,13 +100,23 @@ class ServingAgent(Agent):
 
 
 class HandoffPersistenceMiddleware(MiddlewareBase):
-    def __init__(self, run, settings, turns=(), row=None, covered=0):
+    def __init__(self, run, settings, turns=(), row=None, covered=0, *, history_gap_turns=0):
         self.run = run
         self.settings = settings
         self.turns = list(turns)
         self.version = int(row["version"]) if row else 0
         self.covered = covered
         self.selected = 0
+        self.history_gap_turns = history_gap_turns
+        self.transient_count = 0
+        self.durable_count = 0
+
+    def snapshot(self):
+        return {
+            "history_gap_turns": self.history_gap_turns,
+            "handoff_commits": self.durable_count,
+            "transient_compactions": self.transient_count,
+        }
 
     async def _write_values(self, markdown, token_count, through):
         prefix = self.turns[:through]
@@ -125,19 +136,23 @@ class HandoffPersistenceMiddleware(MiddlewareBase):
         )
 
     async def on_compress_context(self, agent, input_kwargs, next_handler):
-        if self.covered >= len(self.turns):
-            return
         snapshot = agent.state.model_copy(deep=True)
         self.selected = 0
         agent.model.handoff_input = None
         agent.model.handoff_verified = False
+        agent.model.handoff_compacting = True
         committed = False
         try:
             await next_handler(**input_kwargs)
-            if not self.selected:  # native threshold returned without splitting
-                return
             if not agent.model.handoff_verified:
-                raise CoverageError("native compaction has no verified source range")
+                if self.selected:
+                    raise CoverageError("native compaction has no verified source range")
+                return  # native threshold returned without generating a summary
+            if not self.selected:
+                # The framework's live Summary may now contain current-Run
+                # content. Do not write it or any future derivation of it.
+                self.transient_count += 1
+                return
             expected = [m.id for m in snapshot.context[self.selected * 2 :]]
             actual = [m.id for m in agent.state.context]
             # Native may append one empty bookkeeping message for reply/usage.
@@ -167,10 +182,9 @@ class HandoffPersistenceMiddleware(MiddlewareBase):
             committed = True
             self.covered = through
             self.version += 1
+            self.durable_count += 1
             if interrupted:
                 raise asyncio.CancelledError
-        except _NoWholePrefix:
-            agent.state = snapshot
         except BaseException:
             if not committed:
                 agent.state = snapshot
@@ -178,3 +192,4 @@ class HandoffPersistenceMiddleware(MiddlewareBase):
         finally:
             agent.model.handoff_input = None
             agent.model.handoff_verified = False
+            agent.model.handoff_compacting = False

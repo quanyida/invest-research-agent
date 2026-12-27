@@ -180,6 +180,7 @@ class AgentScopeRunner:
             "handoff_summary": chat.handoff_summary,
             "handoff_row": chat.handoff_row,
             "handoff_covered": chat.handoff_covered,
+            "history_gap_turns": chat.history_gap_turns,
             "canonical_history": chat.canonical_history,
         }
         messages = chat.scope_messages()
@@ -227,6 +228,7 @@ class AgentScopeRunner:
                 "handoff_summary": getattr(chat, "handoff_summary", ""),
                 "handoff_row": getattr(chat, "handoff_row", None),
                 "handoff_covered": getattr(chat, "handoff_covered", 0),
+                "history_gap_turns": getattr(chat, "history_gap_turns", 0),
                 "canonical_history": getattr(chat, "canonical_history", []),
                 "history_source": chat.history_source,
                 "history_complete": chat.history_complete,
@@ -320,6 +322,7 @@ class AgentScopeRunner:
                 ),
             )
 
+        persistence = None
         if ctx.plan.unsupported:
             final_answer = unsupported_answer(ctx.plan.note)
             final_verify = VerifyResult(passed=True)
@@ -336,6 +339,7 @@ class AgentScopeRunner:
                 run, self.settings,
                 history_info.get("canonical_history", []) if getattr(run, "worker_id", None) else (),
                 history_info.get("handoff_row"), history_info.get("handoff_covered", 0),
+                history_gap_turns=history_info.get("history_gap_turns", 0),
             )
             chain.extend([context_middleware, persistence, time_budget, delivery, probe])
             toolkit = await ToolLoader().toolkit(ctx)
@@ -437,7 +441,10 @@ class AgentScopeRunner:
                 "revision_triggered": False,
                 "fallback_triggered": False,
                 "answer_source": answer_source,
-                "context_compression": context_middleware.snapshot(),
+                "context_compression": {
+                    **context_middleware.snapshot(),
+                    **(persistence.snapshot() if persistence else {}),
+                },
                 "context_prompt_probe": probe.snapshot(),
                 "time_budget": time_budget.snapshot(),
                 # 注入层的真实体积：模型没调记忆工具也能答出跨会话事实时，

@@ -7,7 +7,7 @@ import uuid
 
 from agentscope.agent import Agent, ContextConfig
 from agentscope.credential import OpenAICredential
-from agentscope.message import UserMsg
+from agentscope.message import AssistantMsg, TextBlock, ToolCallBlock, ToolResultBlock, UserMsg
 from agentscope.model import OpenAIChatModel
 from agentscope.state import AgentState
 import pytest
@@ -29,8 +29,10 @@ from tests.test_run_completed_outbox import clean_outbox, pg, seed
 class FixtureModel(handoff.HandoffModel):
     seen = None
     failure = None
+    calls = 0
 
     async def _call_api_with_structured_output(self, model_name, messages, structured_model, **kwargs):
+        self.calls += 1
         assert structured_model == handoff.SCHEMA
         if self.failure:
             raise self.failure
@@ -39,6 +41,8 @@ class FixtureModel(handoff.HandoffModel):
                     if m.get_text_content().startswith(handoff.HEADER)), "")
         source_ids = [(m.metadata or {}).get("api_source_id") for m in messages
                       if m.role == "assistant" and (m.metadata or {}).get("api_source_id")]
+        if self.handoff_input is None:
+            source_ids.append("temporary run state")
         return SimpleNamespace(content={"markdown": " ".join([old, *source_ids]).strip()},
                                usage=None, finished_reason="completed")
 
@@ -50,10 +54,11 @@ def long_rows(count):
     return rows
 
 
-def setup_agent(run, rows, *, threshold=.5, window=4096, prior=None, covered=0, messages=None):
+def setup_agent(run, rows, *, threshold=.5, window=4096, prior=None, covered=0, messages=None, history_gap_turns=0):
     turns = complete_turns(rows)
     cfg = replace(get_settings(), llm_model="fixture")
-    mm = handoff.HandoffPersistenceMiddleware(run, cfg, turns, prior, covered)
+    mm = handoff.HandoffPersistenceMiddleware(run, cfg, turns, prior, covered,
+                                               history_gap_turns=history_gap_turns)
     model = FixtureModel(credential=OpenAICredential(api_key="fixture", base_url="http://fixture.invalid"),
                          model="fixture", context_size=window, stream=False, max_retries=0,
                          parameters=OpenAIChatModel.Parameters(max_tokens=320))
@@ -122,14 +127,79 @@ async def test_failure_restores_context_summary_and_reply_state(monkeypatch, fai
 
 
 @pytest.mark.asyncio
-async def test_native_split_does_not_cover_gap_or_unprojected_question():
+async def test_real_history_window_gap_compacts_temporarily_without_advancing_cursor(monkeypatch):
     rows = long_rows(5)
-    state_messages = turns_to_messages(complete_turns(rows)[1:])
-    agent, mm = setup_agent(None, rows, messages=state_messages)
-    before = agent.state.model_copy(deep=True)
+    cfg = SimpleNamespace(history_turns=4, context_handoff_enabled=True)
+    run = SimpleNamespace(tenant_id=uuid.uuid4(), user_id=uuid.uuid4(),
+                          conversation_id=uuid.uuid4(), request_id=uuid.uuid4(), question="next")
+    monkeypatch.setattr(handoff_store, "load", lambda _: None)
+    builder = ChatContextBuilder(cfg, history_loader=lambda *a, **kw:
+        HistoryTurnsResult(complete_turns(rows), True, 1, rows))
+    chat = await builder.build(run, with_profile=False, with_memory=False)
+    assert [t["turn"] for t in chat.canonical_history] == [1, 2, 3, 4, 5]
+    assert [t["turn"] for t in chat.recent_turns] == [2, 3, 4, 5]
+    assert chat.history_gap_turns == 1
+    agent, mm = setup_agent(run, rows, messages=chat.scope_messages(),
+                            history_gap_turns=chat.history_gap_turns)
+    mm._write_values = AsyncMock(side_effect=AssertionError("a history gap cannot write"))
     try:
         await agent.compress_context()
-        assert mm.version == 0 and agent.state == before and agent.model.seen is None
+        assert mm.version == mm.covered == 0
+        assert agent.model.calls == 1
+        assert mm.snapshot() == {"history_gap_turns": 1, "handoff_commits": 0,
+                                 "transient_compactions": 1}
+        assert "temporary run state" in agent.state.summary
+        mm._write_values.assert_not_awaited()
+        assert not (await builder.build(run, with_profile=False, with_memory=False)).handoff_summary
+    finally:
+        await agent.model.client.close()
+
+
+def add_tool_messages(agent, batches=4):
+    for i in range(batches):
+        agent.state.context.append(AssistantMsg("test", [
+            ToolCallBlock(id=f"fixture-{i}", name="financial_data", input="{}"),
+            ToolResultBlock(id=f"fixture-{i}", name="financial_data",
+                            output=" large tool result" * 135, state="success"),
+            TextBlock(text=f"finished tool {i}"),
+        ]))
+
+
+@pytest.mark.asyncio
+async def test_transient_summary_can_never_be_promoted_to_durable():
+    rows = long_rows(4)
+    agent, mm = setup_agent(None, rows, messages=[])
+    await agent.observe(UserMsg("user", "unfinished question"))
+    add_tool_messages(agent)
+    mm._write_values = AsyncMock(side_effect=AssertionError("mixed summary cannot write"))
+    try:
+        await agent.compress_context()
+        mixed_summary = agent.state.summary
+        assert mm.transient_count == 1
+        # Even if an in-run extension reintroduces a now-eligible canonical
+        # prefix, the already mixed summary must remain live-only.
+        agent.state.context = turns_to_messages(complete_turns(rows))
+        await agent.compress_context()
+        assert agent.model.calls == mm.transient_count == 2
+        assert any(m.get_text_content() == mixed_summary for m in agent.model.seen)
+        assert mm.version == mm.covered == 0
+        mm._write_values.assert_not_awaited()
+    finally:
+        await agent.model.client.close()
+
+
+@pytest.mark.asyncio
+async def test_transient_failure_restores_full_state():
+    agent, mm = setup_agent(None, [])
+    await agent.observe(UserMsg("user", "unfinished question"))
+    add_tool_messages(agent)
+    agent.model.failure = RuntimeError("temporary compaction failed")
+    before = agent.state.model_copy(deep=True)
+    try:
+        with pytest.raises(RuntimeError, match="temporary compaction failed"):
+            await agent.compress_context()
+        assert agent.state == before
+        assert mm.transient_count == 0 and mm.durable_count == 0
     finally:
         await agent.model.client.close()
 
@@ -284,6 +354,44 @@ async def test_next_run_sees_only_committed_handoff_then_restores_new_version(mo
         assert len(set(restored.handoff_summary.split())) == second_mm.covered
     finally:
         await second.model.client.close()
+
+
+@pg
+@pytest.mark.asyncio
+async def test_all_history_covered_active_tools_compact_only_in_this_run(clean_outbox):
+    rows = export_turns(2)
+    turns = complete_turns(rows)
+    run = activate(seed(persist=False))
+    scope = handoff_store.scope_of(run)
+    handoff_store.save_for_run(run, dict(
+        **scope, summary_text="committed history", model="fixture", token_count=10,
+        source_digest=handoff_store.prefix_digest(turns), covered_through_turn=2,
+        covered_through_message_id=turns[-1]["message_id"],
+    ), version=0)
+    prior = handoff_store.load(scope)
+    agent, mm = setup_agent(run, rows, prior=prior, covered=2)
+    mm._write_values = AsyncMock(side_effect=AssertionError("live summaries cannot write"))
+    try:
+        await agent.observe(UserMsg("user", "unfinished question"))
+        await agent.compress_context()
+        assert agent.model.calls == 0
+        add_tool_messages(agent)
+        await agent.compress_context()
+        assert agent.model.calls == mm.transient_count == 1
+        assert "temporary run state" in agent.state.summary
+        assert any(m.get_content_blocks("tool_result") for m in agent.model.seen)
+        assert handoff_store.load(scope) == prior
+        assert mm.covered == 2 and mm.version == 1
+        mm._write_values.assert_not_awaited()
+        assert persist_turn(**vars(run))
+        next_run = SimpleNamespace(**scope, request_id=uuid.uuid4(), question="next")
+        builder = ChatContextBuilder(SimpleNamespace(history_turns=2, context_handoff_enabled=True),
+            history_loader=lambda *a, **kw: HistoryTurnsResult(turns, True, 1, rows))
+        next_chat = await builder.build(next_run, with_profile=False, with_memory=False)
+        assert next_chat.handoff_summary == "committed history"
+        assert not next_chat.scope_messages()
+    finally:
+        await agent.model.client.close()
 
 
 @pg

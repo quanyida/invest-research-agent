@@ -57,6 +57,7 @@ class ChatContext:
     handoff_summary: str = ""
     handoff_row: dict | None = None
     handoff_covered: int = 0
+    history_gap_turns: int = 0
     canonical_history: list[dict] = field(default_factory=list)
     history_source: str = "api"
     history_complete: bool = False
@@ -226,6 +227,7 @@ class ChatContextBuilder:
         handoff_summary = ""
         handoff_row = None
         handoff_covered = 0
+        history_gap_turns = 0
         canonical_history = []
         if raw and info["history_complete"] and info["history_source"] == "api":
             # Canonical export provides identity even for a regenerated assistant.
@@ -241,6 +243,7 @@ class ChatContextBuilder:
                     if covered:
                         handoff_summary = row["summary_text"]
                         recent = valid[covered:][-size:]
+                    history_gap_turns = len(valid) - covered - len(recent)
                 except Exception as exc:
                     logger.warning("handoff lookup unavailable (%s)", type(exc).__name__)
         memory_context = ""
@@ -255,6 +258,7 @@ class ChatContextBuilder:
             handoff_summary=handoff_summary,
             handoff_row=handoff_row,
             handoff_covered=handoff_covered,
+            history_gap_turns=history_gap_turns,
             canonical_history=canonical_history,
             profile_text=profile_text,
             memories=list(memories),
