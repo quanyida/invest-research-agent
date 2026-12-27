@@ -20,8 +20,8 @@ Agent API 与 Agent Worker 属于同一个 Agent Service，分进程部署、共
 - `api_service/infrastructure/database/session.py`：`api_engine` / `ApiSessionLocal` / `api_session_scope` / `api_tenant_scope` / `api_session_token_scope`。
 - `agent_service/infrastructure/database/session.py`：`agent_engine` / `AgentSessionLocal` / `agent_session_scope` / `agent_tenant_scope`。
 - `api_service/infrastructure/database/models.py`：`ApiBase` + `tenants/users/sessions/conversations/messages/feedback/usage_daily`。
-- `agent_service/infrastructure/database/models.py`：`AgentBase` + `evidence/tool_calls/llm_calls`；`chat_runs/session_events/run_results` 由 `agent_service/infrastructure/queue/run_queue.py` 的原生 SQL 维护。
-- 迁移：`infra/sql/api/001…010`、`infra/sql/agent/001…011`；单库时代脚本归档到 `infra/sql/legacy/`。
+- `agent_service/infrastructure/database/models.py`：`AgentBase` + `evidence/tool_calls/llm_calls`；`chat_runs/session_events/run_results` 及 Outbox、消费凭据、会话交接由队列与持久化模块的原生 SQL 维护。
+- 迁移：`infra/sql/api/001…010`、`infra/sql/agent/001…017`；单库时代脚本归档到 `infra/sql/legacy/`。
 - 两个服务的连接串互不回落 `DATABASE_URL`；`DATABASE_URL` 只作为 `scripts/migrate_split_db.py` 的迁移源库。
 
 ## 二、服务边界
@@ -30,8 +30,8 @@ Agent API 与 Agent Worker 属于同一个 Agent Service，分进程部署、共
 不 import `agent_service`，不查 `chat_runs` / `session_events`，不触碰 `run_results` / `evidence`。
 
 **Agent → API：只按需取历史。** `agent_service.clients.history_client` 通过 API 的
-`GET /internal/v1/conversations/{id}/history` 导出权威原文并核对摘要版本，只注入最近 `HISTORY_TURNS` 轮原文。
-派生摘要存在 Agent DB；需要摘录时使用带会话约束的 `POST /internal/v1/messages/by-ids`，仍不访问 API DB。
+`GET /internal/v1/conversations/{id}/history` 导出权威原文；交接摘要按已覆盖前缀核对，只注入最近 `HISTORY_TURNS` 轮原文。
+需要摘录时使用带会话约束的 `POST /internal/v1/conversations/{id}/messages/search`，仍不访问 API DB。
 
 **无共享表。** 两个 ORM Base 之间没有外键；Agent 审计表只保留 `tenant_id/user_id/message_id` 冗余列。
 仓库内不存在混合 Base，也不存在 `app/` 共享包。
@@ -128,16 +128,11 @@ SSE 追尾路径：
 
 ## 七、会话上下文与长期记忆
 
-### Run 内压缩与跨 Run 会话摘要
+### 跨 Run 交接
 
-Run 内仍由 AgentScope 2.0.12 按上下文的 70% 阈值压缩。每个 Run 仍创建新 Agent，不加载旧的 AgentState、工具状态或旧配置。
+API DB 保存全部原始对话；Agent DB 只维护一份会话级 Markdown Handoff Summary。前台 Agent 从已提交并核对有效的摘要与最近 `HISTORY_TURNS` 轮原文启动；长期记忆单独加载。压缩由 RunCompleted 后台 Context 订阅复用 AgentScope 2.0.12 原生预算、阈值和切分，原始消息与前缀指纹决定覆盖边界，持有租约时以 CAS 提交。没有前台第二套摘要、分段、总览或摘要搜索。
 
-跨 Run 使用独立的会话 L0/L1/L2：
-
-- **L0 原文**：API DB；按 user-message 链接或原 request 配对，不保存原文副本。
-- **L1 分段**：Agent DB；每十个完整轮次独立生成，记录范围、来源 IDs 和版本。
-- **L2 总览**：Agent DB；从所有有效分段重建。新 Run 验证来源版本，仅注入有匹配的总览和少量相关历史，必要时按 ID 回 API 查原文。
-- 见 [REQ-AGENT-007](../requirements/active/REQ-AGENT-007.md)。下方四层为独立的跨会话长期记忆，不是会话 L0/L1/L2。
+细节见 [RunCompleted Outbox 与交接摘要](architecture/run-completed-outbox.md)。下方四层是独立长期记忆体系，与会话交接无关。
 
 长期记忆由独立的 `services/memory-service` 承担，按 Anthropic《The components of agent memory》做成四层：
 
@@ -154,8 +149,7 @@ Run 内仍由 AgentScope 2.0.12 按上下文的 70% 阈值压缩。每个 Run �
 
 ![记忆写入链路：两条执行路径到 memory_extract](assets/memory-write-path.png)
 
-普通聊天和深研在结果持久化成功后通过 `MemoryServiceMiddleware.write_turn` 调用
-`_write_turn()` → `HTTP POST /turns`。记忆服务不再写任何会话索引，只用 `request_id` 建一个幂等键就投递
+普通聊天和深研在结果持久化成功后由 RunCompleted 的独立 Memory 订阅调用 `HTTP POST /turns`。记忆服务不再写任何会话索引，只用 `request_id` 建一个幂等键就投递
 `memory_extract` 作业；原文由作业运行时按 `request_id` 回 API 读，抽取看到的是完整原文而不是截断副本。
 
 作业队列与 dreaming：
@@ -169,7 +163,7 @@ dreaming 从 `dreaming_cursors_v3.last_event_id` 之后的事件开始，回读�
 > 图一里「写入 transcript_refs」这一步已于 2026-12-14 删除：那张表只是 `request_id` 的冗余指针，
 > 现在 `/turns` 只创建 `memory_extract` 作业。其余流程与当前实现一致。
 
-Agent 侧地址由 `MEMORY_SERVICE_URL` 配置，为空则整条记忆链路不挂载。设计细节见 `docs/memory-v3-implementation.md`。
+Agent 侧地址由 `MEMORY_SERVICE_URL` 配置；为空时前台不召回，若 Outbox 的 Memory 订阅仍开启，则相应投递报告配置错误并重试。设计细节见 `docs/memory-v3-implementation.md`。
 
 ## 六、阶段状态
 

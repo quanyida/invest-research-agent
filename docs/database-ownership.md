@@ -28,14 +28,14 @@
 `messages.meta` / `messages.status`；`run_id` 只保存在 Agent DB，公开输出会过滤历史残留。
 
 Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/conversations/{id}/history`
-导出接口按需分页获取；每轮组装上下文时调用，只取最近 `HISTORY_TURNS` 轮。
+导出接口按需分页获取；原文为权威来源，用来校验摘要前缀并向模型提供最近 `HISTORY_TURNS` 轮。
 
 ### Agent DB：`invest_agent`
 
 - 连接账号：`invest_agent`（只能连 `invest_agent`）
 - Engine / Session：`agent_service/infrastructure/database/session.py::agent_engine` / `AgentSessionLocal`
 - ORM Base：`agent_service/infrastructure/database/models.py::AgentBase`
-- 迁移：`infra/sql/agent/001…011`（010 为 `run_events` 通知触发器，011 为按消息查最新 run 的索引）
+- 迁移：`infra/sql/agent/001…017`（016 引入 RunCompleted Outbox，017 把分段派生表替换为会话交接表）
 
 | 表 | 说明 | 实现 | RLS |
 |---|---|---|---|
@@ -45,8 +45,13 @@ Agent 需要历史消息时，不直连 API DB，而是通过 `GET /internal/v1/
 | `evidence` | 证据 | ORM / 原生写入 | FORCE |
 | `tool_calls` | 工具调用审计 | ORM | FORCE |
 | `llm_calls` | LLM 调用审计 | ORM | FORCE |
+| `outbox_events` | RunCompleted 路由坐标、lease、claim_token、重试 | 原生 SQL | 无（后台跨账号认领，不存正文） |
+| `event_consumptions` | 各订阅消费凭据；以 `(consumer_name, event_id)` 唯一 | 原生 SQL | 无（凭据提交校验事件所有权） |
+| `conversation_handoffs` | 会话级 Markdown 交接与前缀指纹，按 `tenant_id/user_id/conversation_id` 唯一 | 原生 SQL / CAS | FORCE |
 
-Agent DB 的 10 张业务表**没有任何外键**：`conversation_id` / `message_id` 只是业务关联 ID，
+`conversation_summary_segments`、`conversation_summary_invalid`、`conversation_summary_jobs` 与 `conversation_summary_overviews_legacy` 由 Agent DB 的 017 迁移删除。不会删除 API DB 原始对话或改动 Memory Service 自己的存储。
+
+Agent DB 的业务表**没有任何外键**：`conversation_id` / `message_id` 只是业务关联 ID，
 完整性由写入方保证。Research Plan / Report / Artifact 目前存于 evidence/state，尚未单独建表。
 
 ### 混放问题的解决状态（阶段 5）
@@ -62,7 +67,7 @@ Agent DB 的 10 张业务表**没有任何外键**：`conversation_id` / `messag
 
 ### 结果交付与回填（阶段 3）
 
-1. Agent 只写 Agent DB：`persist_turn` 在 `chat_runs` fence 成功后，同一事务 upsert `run_results`；
+1. Agent 只写 Agent DB：`persist_turn` 在 `chat_runs` fence 成功后，同一事务 upsert `run_results` 并为成功 Run 写入 `outbox_events`；
    `status` 保留消息级 `done` / `degraded`，而 `chat_runs.status` 只有 `done` / `failed` / `cancelled`。
 2. API 通过 `GET /internal/v1/runs/by-message/{message_id}/result` 取最新尝试结果；
    `result_ready=false` 表示 run 已终态但结果行未落库，API 不得据此完成消息。

@@ -15,6 +15,7 @@ from sqlalchemy.engine import make_url
 
 from agent_service.application import run_completed
 from agent_service.core.config import get_settings
+from agent_service.infrastructure.database import handoff_store
 from agent_service.infrastructure.database.session import agent_session_scope, agent_tenant_scope
 from agent_service.infrastructure.events import outbox
 from agent_service.infrastructure.events.persist import RunFenced, persist_turn
@@ -150,15 +151,18 @@ def test_exhausted_worker_crash_is_marked_failed(clean_outbox):
     assert event_row(args["run_id"])["status"] == "failed"
 
 
+def fixture_handoff(db, args):
+    handoff_store.save(db, {**handoff_store.scope_of(args), "summary_text": "seed",
+        "covered_through_turn": 1, "covered_through_message_id": args["message_id"],
+        "source_digest": "test", "model": "fixture", "token_count": 1}, version=0)
+
+
 @pg
 def test_receipt_rolls_back_with_local_job_and_is_idempotent(clean_outbox):
     args = seed()
     event = outbox.claim()
     def apply(db):
-        db.execute(text("""
-            insert into conversation_summary_jobs(tenant_id,user_id,conversation_id)
-            values(:tenant_id,:user_id,:conversation_id)
-        """), args)
+        fixture_handoff(db, args)
     def broken(db):
         apply(db)
         raise ValueError("failed after creating job")
@@ -168,9 +172,7 @@ def test_receipt_rolls_back_with_local_job_and_is_idempotent(clean_outbox):
     assert outbox.record_consumption(event, "summary", apply)
     assert outbox.record_consumption(event, "summary", broken)
     assert outbox.consumed(event, "summary")
-    with agent_session_scope() as db:
-        db.execute(text("delete from conversation_summary_jobs where conversation_id=:c"),
-                   {"c": args["conversation_id"]})
+    assert handoff_store.load(handoff_store.scope_of(args))["version"] == 1
 
 
 @pytest.fixture
@@ -197,7 +199,7 @@ async def test_memory_http_error_does_not_undo_run_or_replay_summary(clean_outbo
     args = seed()
     event = event_row(args["run_id"])
     settings = replace(get_settings(), memory_service_url="http://fixture.invalid",
-                       conversation_summary_enabled=False)
+                       context_handoff_enabled=False)
     posted = []
     async def http(self, path, *, json):
         assert path == "/turns"
@@ -233,7 +235,7 @@ def test_postgres_notifies_after_successful_transaction(clean_outbox):
 @pytest.mark.asyncio
 async def test_polling_recovers_without_listener_and_with_two_dispatchers(clean_outbox, monkeypatch, shared_policy):
     shared_policy(memory=False, summary=False)
-    settings = replace(get_settings(), memory_service_url="", conversation_summary_enabled=False,
+    settings = replace(get_settings(), memory_service_url="", context_handoff_enabled=False,
                        event_listen_enabled=False)
     monkeypatch.setattr(run_completed, "POLL_SECONDS", 0.03)
     stop = asyncio.Event()
@@ -276,7 +278,7 @@ async def test_background_worker_lifecycle():
 @pg
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("changes", "codes"), [
-    ({"memory_service_enabled": False, "conversation_summary_enabled": False},
+    ({"memory_service_enabled": False, "context_handoff_enabled": False},
      "memory:ReplicaDisabled,summary:ReplicaDisabled"),
     ({"memory_service_url": "", "llm_api_key": ""},
      "memory:Missing_MEMORY_SERVICE_URL,summary:Missing_LLM_API_KEY"),
@@ -287,13 +289,13 @@ async def test_bad_replica_does_not_ack_or_exhaust_event(clean_outbox, monkeypat
     args = seed()
     event = event_row(args["run_id"])
     good = replace(get_settings(), memory_service_url="http://fixture.invalid",
-                   llm_api_key="fixture", memory_service_enabled=True, conversation_summary_enabled=True)
+                   llm_api_key="fixture", memory_service_enabled=True, context_handoff_enabled=True)
     memory = AsyncMock()
     summary_job = []
-    def summary(settings, event):
+    async def summary(settings, event):
         summary_job.append(event["event_id"])
     monkeypatch.setattr(run_completed, "_submit_memory", memory)
-    monkeypatch.setattr(run_completed, "_summary_job", summary)
+    monkeypatch.setattr(run_completed, "_summary_update", summary)
     bad = replace(good, **changes)
     # Even a bad replica claiming repeatedly must leave a recoverable event.
     for _ in range(outbox.MAX_ATTEMPTS + 1):
@@ -316,9 +318,9 @@ async def test_shared_optout_allows_receipts_without_local_config(clean_outbox, 
     monkeypatch.setattr(run_completed, "_submit_memory", AsyncMock(side_effect=AssertionError))
     def forbidden(*args):
         pytest.fail("Disabled Summary must not fetch API history")
-    monkeypatch.setattr(run_completed, "_summary_job", forbidden)
+    monkeypatch.setattr(run_completed, "_summary_update", forbidden)
     settings = replace(get_settings(), memory_service_url="", llm_api_key="",
-                       memory_service_enabled=False, conversation_summary_enabled=False)
+                       memory_service_enabled=False, context_handoff_enabled=False)
     assert await run_completed.dispatch_one(settings)
     event = event_row(args["run_id"])
     assert (event["status"], event["last_error"]) == ("published", None)
@@ -332,13 +334,10 @@ def test_lease_expiry_during_receipt_rolls_back_local_write(clean_outbox):
     def apply(db):
         db.execute(text("update outbox_events set lease_until=clock_timestamp()-interval '1 second' "
                         "where event_id=:id"), {"id": event["event_id"]})
-        db.execute(text("""insert into conversation_summary_jobs(tenant_id,user_id,conversation_id)
-            values(:tenant_id,:user_id,:conversation_id)"""), args)
+        fixture_handoff(db, args)
     assert not outbox.record_consumption(event, "summary", apply)
     assert not outbox.consumed(event, "summary")
-    with agent_session_scope() as db:
-        assert not db.execute(text("select 1 from conversation_summary_jobs where conversation_id=:cid"),
-                              {"cid": args["conversation_id"]}).scalar()
+    assert handoff_store.load(handoff_store.scope_of(args)) is None
 
 
 @pg
@@ -367,72 +366,6 @@ async def test_active_dispatcher_renews_beyond_initial_lease(clean_outbox, monke
             release.set()
     assert task.result()
     assert event_row(args["run_id"])["status"] == "published"
-
-@pg
-@pytest.mark.asyncio
-@pytest.mark.parametrize("stale_snapshot", [False, True])
-async def test_summary_newer_run_consumed_first_never_regresses_or_regenerates(
-    clean_outbox, monkeypatch, shared_policy, stale_snapshot,
-):
-    from types import SimpleNamespace
-    from tests.test_conversation_summary import fixture, new_scope
-
-    shared_policy(memory=False)
-    cfg = replace(get_settings(), llm_api_key="fixture", conversation_summary_enabled=True)
-    service = run_completed.summary
-    scope = new_scope()
-    rows = [r for t in range(11) for r in fixture(t // 10, t % 10)]
-    older = seed(scope=scope, row=rows[19], turn=10)
-    newer = seed(scope=scope, row=rows[21], turn=11)
-    old_id = event_row(older["run_id"])["event_id"]
-    new_id = event_row(newer["run_id"])["event_id"]
-
-    def postpone_old():
-        with agent_session_scope() as db:
-            db.execute(text("update outbox_events set available_at=now()+interval '1 minute' where event_id=:id"),
-                       {"id": old_id})
-
-    def fetch_rows(**kwargs):
-        assert kwargs == scope
-        return SimpleNamespace(complete=True, rows=rows[:20] if read_stale else rows)
-
-    def job():
-        with agent_session_scope() as db:
-            return db.execute(text("select target_message_id,target_request_id,target_turn,revision "
-                                   "from conversation_summary_jobs where conversation_id=:cid"),
-                              {"cid": scope["conversation_id"]}).one_or_none()
-
-    generation = []
-    def generate(settings, kind, turns, ids):
-        generation.append([t["turn"] for t in turns])
-        return {"items": [{"category": "facts", "kind": "assistant_analysis", "text": "fixture",
-                           "source_message_ids": [turns[0]["message_id"]]}]}
-
-    read_stale = False
-    monkeypatch.setattr(service, "_client_for", lambda settings: SimpleNamespace(fetch_rows=fetch_rows))
-    monkeypatch.setattr(service.schema, "generate", generate)
-    postpone_old()
-    assert await run_completed.dispatch_one(cfg)
-    assert event_row(newer["run_id"])["status"] == "published"
-    assert event_row(older["run_id"])["status"] == "pending"
-    latest = (newer["message_id"], newer["request_id"], 11, 1)
-    assert job() == latest
-    assert generation == []
-
-    read_stale = stale_snapshot
-    expire({"event_id": old_id}, "available_at")
-    assert await run_completed.dispatch_one(cfg)
-    assert event_row(older["run_id"])["status"] == "published"
-    assert job() == latest
-
-    read_stale = False
-    assert await asyncio.to_thread(service.work_one, cfg)
-    assert generation == [list(range(1, 11))]
-    assert job() is None
-    assert not await asyncio.to_thread(service.work_one, cfg)
-    with agent_tenant_scope(scope["tenant_id"], scope["user_id"]) as db:
-        assert db.execute(text("select count(*) from conversation_summary_segments where conversation_id=:c"),
-                          {"c": scope["conversation_id"]}).scalar() == 1
 
 @pg
 @pytest.mark.asyncio

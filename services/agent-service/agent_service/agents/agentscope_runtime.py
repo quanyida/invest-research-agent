@@ -12,6 +12,9 @@ from agentscope.credential import OpenAICredential
 from agentscope.event import ReplyEndEvent, ToolResultEndEvent
 from agentscope.message import AssistantMsg, Msg, UserMsg
 from agentscope.model import OpenAIChatModel
+from agentscope.state import AgentState
+
+from agent_service.agents.handoff import DeferredHandoff, HEADER
 from agentscope.types import ReplyFinishedReason
 
 from agent_service.agents.context_budget import BudgetedChatModel, tool_result_budget
@@ -112,6 +115,7 @@ class AgentScopeRunner:
             ),
             trigger_ratio=self._compression_threshold(),
             compression_fallback_to_truncation=False,
+            compression_tool_enabled=False,
         )
 
     def _react_config(self, ctx: Any) -> ReActConfig:
@@ -144,10 +148,10 @@ class AgentScopeRunner:
         return messages
 
     def _history_window(self) -> int:
-        """与快路共用的历史窗口：配置值，封顶 4 轮。"""
+        """保留 HISTORY_TURNS 指定的最近原始轮次。"""
 
         configured = int(getattr(self.settings, "history_turns", 3) or 3)
-        return max(1, min(configured, 4))
+        return max(1, configured)
 
     async def _load_history_context(
         self,
@@ -169,6 +173,7 @@ class AgentScopeRunner:
             "history_source": chat.history_source,
             "history_complete": chat.history_complete,
             "history_pages": chat.history_pages,
+            "handoff_summary": chat.handoff_summary,
         }
         messages = chat.scope_messages()
         if not messages and getattr(run, "history", None):
@@ -206,13 +211,13 @@ class AgentScopeRunner:
         # 两类 Agent：chat 轻量快出，research 深挖多轮，提示词与工具面各自独立。
         profile = profile_of(ctx)
 
-        # 上下文无状态：每轮从 Agent DB 读最近 N 轮，更早的轮次交给
-        # 框架自己的上下文压缩处理。窗口与快路共用同一个 builder。
+        # Rehydrate only the committed handoff and recent API messages.
         if chat is None:
             recent_messages, history_info = await self._load_history_context(run, ctx)
         else:
             recent_messages = chat.scope_messages()
             history_info = {
+                "handoff_summary": getattr(chat, "handoff_summary", ""),
                 "history_source": chat.history_source,
                 "history_complete": chat.history_complete,
                 "history_pages": chat.history_pages,
@@ -312,17 +317,19 @@ class AgentScopeRunner:
             trace.append({"state": "UNSUPPORTED", "ms": int((time.monotonic() - started) * 1000)})
         else:
             model = self._model()
+            summary = history_info.get("handoff_summary") or ""
             chain = []
             if profile_middleware is not None:
                 chain.append(profile_middleware)
             delivery = TurnDeliveryMiddleware(ctx)
-            chain.extend([context_middleware, time_budget, delivery, probe])
+            chain.extend([context_middleware, DeferredHandoff(), time_budget, delivery, probe])
             toolkit = await ToolLoader().toolkit(ctx)
             mcp_governance = MCPGovernance(ctx)
             agent = Agent(
                 name=profile.agent_name,
                 system_prompt=build_agent_system_prompt(ctx),
                 model=model,
+                state=AgentState(summary=HEADER + summary if summary else ""),
                 toolkit=toolkit,
                 context_config=self._context_config(),
                 react_config=self._react_config(ctx),

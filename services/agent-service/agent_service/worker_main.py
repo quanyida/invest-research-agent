@@ -6,7 +6,6 @@ import logging
 import signal
 
 from agent_service.core.config import get_settings
-from agent_service.agents.summary_service import summary_loop
 from agent_service.application.run_completed import outbox_loop
 from agent_service.worker.background import BackgroundWorkerSupervisor
 from agent_service.tools.loader import ToolLoader
@@ -29,8 +28,6 @@ async def _run() -> None:
             pass
     background = BackgroundWorkerSupervisor()
     background.register("run-completed-outbox", lambda stopping: outbox_loop(settings, stopping))
-    if settings.conversation_summary_enabled and settings.llm_api_key:
-        background.register("conversation-summary", lambda stopping: summary_loop(settings, stopping))
     await background.start()
     try:
         await worker.start()
