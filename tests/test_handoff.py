@@ -157,6 +157,117 @@ async def test_runtime_restores_committed_handoff_and_recent_without_memory_mix(
     assert not (await ChatContextBuilder(cfg, history_loader=load).build(run)).handoff_summary
 
 
+
+@pytest.mark.asyncio
+async def test_native_token_threshold_not_history_turns_triggers_handoff():
+    rows = export_turns(4)
+    for row in rows:
+        row["content"] += " earnings statement" * 50
+    turns = complete_turns(rows)
+    cfg = replace(get_settings(), history_turns=2, context_compression_threshold=0.9)
+    model = fixture_model()
+    try:
+        assert await handoff.compact_with_model(model, cfg, "", turns) is None
+        assert model.seen is None
+        cfg = replace(cfg, context_compression_threshold=0.25)
+        draft = await handoff.compact_with_model(model, cfg, "", turns)
+        assert draft is not None and 0 < draft.covered_count <= 2
+        assert model.seen is not None
+    finally:
+        await model.client.close()
+
+
+@pg
+@pytest.mark.asyncio
+async def test_next_run_uses_committed_handoff_while_consumer_is_pending(
+        clean_outbox, shared_policy, monkeypatch):
+    shared_policy(memory=False)
+    settings = replace(get_settings(), llm_api_key="fixture", history_turns=2)
+    rows = export_turns(5)
+    warmup = seed(row=rows[5], turn=3)
+    scope = handoff_store.scope_of(warmup)
+    visible = rows[:6]
+
+    def fetch_rows(**kwargs):
+        assert kwargs == scope
+        return SimpleNamespace(complete=True, rows=visible)
+
+    async def compact(cfg, prior, turns):
+        covered = turns[:-cfg.history_turns]
+        assert len(covered) == 1
+        return handoff.Draft(f"{prior} turn {covered[0]['turn']}".strip(), 1, 12)
+
+    def load_history(*args, **kwargs):
+        snapshot = list(visible)
+        return HistoryTurnsResult(complete_turns(snapshot), True, 1, snapshot)
+
+    async def context_for(user_row):
+        # New builder per Run; no in-process summary is available to restore.
+        run = SimpleNamespace(**scope, request_id=uuid.UUID(user_row["request_id"]),
+                              question=user_row["content"])
+        return await ChatContextBuilder(settings, history_loader=load_history).build(
+            run, with_profile=False, with_memory=False,
+        )
+
+    monkeypatch.setattr(run_completed, "_client_for", lambda _: SimpleNamespace(fetch_rows=fetch_rows))
+    monkeypatch.setattr(handoff, "compact", compact)
+    assert await run_completed.dispatch_one(settings)
+    old = handoff_store.load(scope)
+    assert (old["version"], old["covered_through_turn"]) == (1, 1)
+
+    run1 = seed(scope=scope, row=rows[7], turn=4)
+    event = event_row(run1["run_id"])
+    assert event["status"] == "pending"
+    visible = rows[:9]  # Run 2's question is visible, but it has no answer yet.
+    run2 = await context_for(rows[8])
+    assert run2.handoff_summary == "turn 1"
+    assert run2.plain_messages() == [
+        {"role": "user", "content": "question 3"},
+        {"role": "assistant", "content": "answer 3"},
+        {"role": "user", "content": "question 4"},
+        {"role": "assistant", "content": "answer 4"},
+    ]
+
+    prepared, release = asyncio.Event(), asyncio.Event()
+    summary_update = run_completed._summary_update
+
+    async def pause_before_commit(cfg, claimed):
+        apply = await summary_update(cfg, claimed)
+        assert apply is not None
+        prepared.set()
+        await release.wait()
+        return apply
+
+    monkeypatch.setattr(run_completed, "_summary_update", pause_before_commit)
+    dispatch = asyncio.create_task(run_completed.dispatch_one(settings))
+    try:
+        await asyncio.wait_for(prepared.wait(), timeout=5)
+        assert not outbox.consumed(event, "summary")
+        assert handoff_store.load(scope) == old
+        during = await context_for(rows[8])
+        assert during.handoff_summary == run2.handoff_summary
+        assert during.plain_messages() == run2.plain_messages()
+    finally:
+        release.set()
+        assert await dispatch
+
+    saved = handoff_store.load(scope)
+    assert outbox.consumed(event, "summary")
+    assert (saved["version"], saved["covered_through_turn"]) == (2, 2)
+    assert saved["covered_through_message_id"] == uuid.UUID(rows[3]["message_id"])
+    assert saved["source_digest"] == handoff_store.prefix_digest(complete_turns(rows[:4]))
+    visible = rows  # Run 2 finished and its raw answer is now visible.
+    run3 = await context_for({"request_id": str(uuid.uuid4()), "content": "question 6"})
+    assert run3.handoff_summary == "turn 1 turn 2"
+    assert run3.plain_messages() == [
+        {"role": "user", "content": "question 4"},
+        {"role": "assistant", "content": "answer 4"},
+        {"role": "user", "content": "question 5"},
+        {"role": "assistant", "content": "answer 5"},
+    ]
+    assert run2.handoff_summary == "turn 1"
+
+
 @pg
 @pytest.mark.asyncio
 async def test_out_of_order_recursive_handoff_and_failure_preserve_committed_version(

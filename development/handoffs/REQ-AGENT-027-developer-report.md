@@ -32,3 +32,12 @@
 - 已验证 017 初装 → 回滚（旧任务结构恢复、Outbox 未回滚、017 迁移登记清除）→ 重装；API/Agent 分库结构与权限通过 bootstrap 校验。
 - 原生压缩测试使用真实 AgentScope 2.0.12；模型响应使用夹具，覆盖实际 OpenAI 兼容 HTTP 请求、不发送结构化输出工具/Schema，及 Markdown Prompt、生效范围、原文保留、跨 Run 恢复、超窗不得跳过前缀、失败重试、乱序、版本 CAS、旧 token 不可提交。未调用外部付费模型，未对用户运行中的服务做端到端部署验收。
 - 长期记忆评测 CLI 运行清单校验（45 例、49 探针），不是重跑真实 Memory 模型评测。
+
+## PR #41 最终复核（基于 `88cd2e5`）
+
+- **不是按轮数触发摘要。** `run_completed._summary_update` 在 RunCompleted 后让后台检查，并仅将尚未覆盖的完整历史交给适配器；`HISTORY_TURNS` 只是最近原文保留量。剩余轮数不超过它时没有可压前缀；超过它也只是有资格检查 Token，不代表会调用模型。
+- 已核对安装版 `agentscope==2.0.12`：`Agent.compress_context()` 经中间件入口进入 `_compress_context_impl()`，先对 `_prepare_model_input()` 调用模型的 `count_tokens()`。当估计值小于 `trigger_ratio × model.context_size` 时直接返回，达到阈值后才进入原生切分。后台实际按临时 Agent 的输入（已有交接、未覆盖历史及后台系统提示）计数，不是前台包含工具和长期记忆的对话请求 Token；有效阈值默认 `CONTEXT_COMPRESSION_THRESHOLD=0.9`。因此保留生产实现，不新增 Token 管理器。
+- 新增阈值测试：相同历史和 `HISTORY_TURNS`，在 90% 下不请求模型，在 25% 下实际走原生压缩。新增异步竞态测试：真实 PostgreSQL 中，Run 1 事件待消费、以及草稿生成但尚未提交，两次检查均只看得到旧的已提交版本；Run 2 的未完成问题不混入历史，最近原始轮次顺序不变且不重复。释放提交后，回读版本、覆盖消息 ID、`source_digest` 与消费凭据，下一 Run 恢复新版本。后台未追上时，旧摘要游标和最近 N 轮之间允许有暂时缺口，不额外塞入旧原文或猜测摘要。
+- 本轮只改 `tests/test_handoff.py` 和本报告；没有改压缩适配、提示词、持久化、CAS、迁移 017、Outbox 或 Memory。
+
+- 最终复核实测：Windows + 隔离 PostgreSQL 16.10，Handoff/Outbox 专项 **25 通过**；全量 **993 通过**（1 项既有依赖警告）。本轮复验数据库迁移状态与分库校验；竞态测试替换 API 历史响应和摘要生成，不替换 PostgreSQL、Outbox dispatcher、凭据或 CAS。未合并、未部署。
