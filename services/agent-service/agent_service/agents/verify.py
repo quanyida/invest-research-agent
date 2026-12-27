@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from packages.citations import (
-    CITATION_BLOCK_RE, CITATION_ID_RE, CITATION_LIKE_RE, CITATION_RE, mask_code,
+    CITATION_BLOCK_RE, CITATION_LIKE_RE, CITATION_RE, citation_reference_ids, mask_code,
 )
 
 NUMBER_RE = re.compile(
@@ -166,8 +166,7 @@ def verify_raw_answer(
     last = 0
     for match in CITATION_LIKE_RE.finditer(mask_code(answer)):
         token = match.group(0)
-        inner = re.sub(r"^(?:fact_id|citation_id)\s*[:：]\s*", "", token[1:-1].strip())
-        ids = [f"E{number}-{index}" for number, index in CITATION_ID_RE.findall(inner)]
+        ids = citation_reference_ids(token)
         if not ids:
             removed_count += 1
             label = "invalid_format"

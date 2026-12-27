@@ -25,6 +25,12 @@ CODE_SPAN = re.compile(
 )
 
 
+def citation_reference_ids(token: str) -> list[str]:
+    """Parse a token matched by CITATION_LIKE_RE using the Guard's syntax."""
+    inner = re.sub(r"^(?:fact_id|citation_id)\s*[:：]\s*", "", token[1:-1].strip())
+    return [f"E{number}-{index}" for number, index in CITATION_ID_RE.findall(inner)]
+
+
 def mask_code(text: str) -> str:
     """Keep offsets stable when validating and splicing the original Markdown."""
     return CODE_SPAN.sub(lambda m: " " * len(m.group()), text)

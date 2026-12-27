@@ -251,6 +251,12 @@ const all = (node, tag) => [...(node.tag===tag?[node]:[]), ...node.children.flat
 if (all(trace,"a").length !== 2 || !all(trace,"a").every(a=>a.href==="https://example.org/annual.pdf#page=67")) {
   throw Error("expected correct official-source links only");
 }
+const claims = [{claim_id:"C001",text:"营业收入增长",evidence_ids:["E1-1"],verification_status:"linked",issues:[]}];
+event("verify", {passed:true,removed_citations:0,claims});
+event("done", {status:"done",answer:"营业收入增长[E1-1]。"});
+if (current.meta.verify.claims[0].claim_id !== "C001" || textOf(view.textNode) !== "营业收入增长[E1-1]。") {
+  throw Error("claim metadata must not change answer rendering");
+}
 const historical = makeView();
 const restored = JSON.parse(JSON.stringify({id:current.id, status:"done", meta:current.meta, evidence:current.evidence}));
 renderRunProgress(historical, restored);
@@ -277,7 +283,11 @@ Node.prototype.insertBefore = function(node, target) {
 function setText(node,text) { node.textContent=text; }
 function setAgentStatus() {}
 function isFailureStatus(status) { return ["failed","error","cancelled"].includes(status); }
-function renderAnswer() {}
+function renderAnswer(node, content) { node.textContent = content; }
+function setRowStatus() {}
+function renderVerifyLine() {}
+function stopResearchTimer() {}
+function statusInfo() { return {label:"已完成"}; }
 function $(selector) { return null; }
 function renderConversationList() {}
 """ + progress + evidence + handler,

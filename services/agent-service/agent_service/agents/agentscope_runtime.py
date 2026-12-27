@@ -400,6 +400,7 @@ class AgentScopeRunner:
 
         evidences = ctx.collector.public_evidences()
         errors = ctx.collector.error_messages()
+        claims = []
         if not ctx.plan.unsupported:
             progress.checking()
             if update := progress.changed():
@@ -413,11 +414,12 @@ class AgentScopeRunner:
                 empty_results=sum(bool((r.evidence or {}).get("empty_result")) for r in ctx.collector.records),
             )
             final_answer, final_verify = guard.answer, guard.verify
+            claims = guard.claims
             quality, issues, repaired = guard.answer_quality, guard.quality_issues, guard.repaired
         tool_audits = ctx.collector.audits()
         llm_audits = list(bridge.llm_audits)
         usage = {**ctx.budget.snapshot(), **bridge.usage()}
-        verdict = verify_payload(final_verify, final_answer, evidences)
+        verdict = verify_payload(final_verify, final_answer, evidences, claims=claims)
         verdict.update(answer_quality=quality, quality_issues=issues, repaired=repaired)
         final_progress = progress.finish(final_answer, verdict)
         if final_progress:
