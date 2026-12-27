@@ -1,382 +1,429 @@
-"""Native compaction wire, restart recovery, and real PostgreSQL fencing."""
+"""Serving AgentScope 2.0.12 compaction, rollback, and durable fencing."""
 import asyncio
 from dataclasses import replace
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 import uuid
 
+from agentscope.agent import Agent, ContextConfig
 from agentscope.credential import OpenAICredential
-from agentscope.message import TextBlock
-from agentscope.model import ChatResponse, OpenAIChatModel
+from agentscope.message import AssistantMsg, TextBlock, ToolCallBlock, ToolResultBlock, UserMsg
+from agentscope.model import OpenAIChatModel
+from agentscope.state import AgentState
 import pytest
 from sqlalchemy import text
 
 from agent_service.agents import handoff
 from agent_service.agents.canonical_turns import complete_turns
 from agent_service.agents.chat_context import ChatContextBuilder
-from agent_service.application import run_completed
+from agent_service.agents.history_window import turns_to_messages
 from agent_service.clients.history_client import HistoryTurnsResult
 from agent_service.core.config import get_settings
 from agent_service.infrastructure.database import handoff_store
 from agent_service.infrastructure.database.session import agent_session_scope, agent_tenant_scope
-from agent_service.infrastructure.events import outbox
+from agent_service.infrastructure.events.persist import RunFenced, persist_turn
 from tests.test_canonical_turns import export_turns
-from tests.test_run_completed_outbox import clean_outbox, event_row, expire, pg, seed, shared_policy
+from tests.test_run_completed_outbox import clean_outbox, pg, seed
 
 
-class FixtureModel(handoff.MarkdownModel):
+class FixtureModel(handoff.HandoffModel):
     seen = None
+    failure = None
+    calls = 0
 
-    async def _call_api(self, model_name, messages, tools=None, tool_choice=None, **kwargs):
-        assert tools is None and tool_choice is None
+    async def _call_api_with_structured_output(self, model_name, messages, structured_model, **kwargs):
+        self.calls += 1
+        assert structured_model == handoff.SCHEMA
+        if self.failure:
+            raise self.failure
         self.seen = messages
-        return ChatResponse(content=[TextBlock(text="## 接续\n核对 600519.SH 的 2025 年报。")],
-                            is_last=True)
+        old = next((m.get_text_content()[len(handoff.HEADER):] for m in messages
+                    if m.get_text_content().startswith(handoff.HEADER)), "")
+        source_ids = [(m.metadata or {}).get("api_source_id") for m in messages
+                      if m.role == "assistant" and (m.metadata or {}).get("api_source_id")]
+        if self.handoff_input is None:
+            source_ids.append("temporary run state")
+        return SimpleNamespace(content={"markdown": " ".join([old, *source_ids]).strip()},
+                               usage=None, finished_reason="completed")
 
 
-def fixture_model():
-    return FixtureModel(credential=OpenAICredential(api_key="fixture", base_url="http://fixture.invalid"),
-                        model="fixture", context_size=4096, stream=False,
-                        parameters=OpenAIChatModel.Parameters(max_tokens=640))
-
-
-@pytest.mark.asyncio
-async def test_agent_scope_threshold_markdown_and_native_whole_turn_range(monkeypatch):
-    monkeypatch.setenv("APP_ENV", "test")
-    cfg = replace(get_settings(), history_turns=2, context_compression_threshold=0.5)
-    rows = export_turns(8)
-    model = fixture_model()
-    assert await handoff.compact_with_model(model, cfg, "", complete_turns(rows)) is None
-    assert model.seen is None
-
+def long_rows(count):
+    rows = export_turns(count)
     for row in rows:
-        row["content"] += (" earnings statement " * 160)
+        row["content"] += " earnings statement" * 65
+    return rows
+
+
+def setup_agent(run, rows, *, threshold=.5, window=4096, prior=None, covered=0, messages=None, history_gap_turns=0):
     turns = complete_turns(rows)
-    found = await handoff.compact_with_model(model, cfg, "旧结论是暂定的。", turns)
-    assert found.covered_count and found.covered_count <= 6
-    assert found.summary_text.startswith("## 接续")
-    assert found.token_count > 0
-    assert handoff.HEADER in model.seen[1].get_text_content()
-    assert "旧结论是暂定的" in model.seen[1].get_text_content()
-    assert "上下文检查点压缩" in model.seen[-1].get_text_content()
-    assert "报告期" in model.seen[-1].get_text_content()
-    selected = [m.metadata["handoff_source"] for m in model.seen if m.metadata
-                and "handoff_source" in m.metadata]
-    assert selected == [r["message_id"] for r in rows[:2 * found.covered_count]]
+    cfg = replace(get_settings(), llm_model="fixture")
+    mm = handoff.HandoffPersistenceMiddleware(run, cfg, turns, prior, covered,
+                                               history_gap_turns=history_gap_turns)
+    model = FixtureModel(credential=OpenAICredential(api_key="fixture", base_url="http://fixture.invalid"),
+                         model="fixture", context_size=window, stream=False, max_retries=0,
+                         parameters=OpenAIChatModel.Parameters(max_tokens=320))
+    config = ContextConfig(trigger_ratio=threshold, compression_tool_enabled=False,
+                           compression_fallback_to_truncation=False,
+                           compression_prompt=handoff.PROMPT, summary_schema=handoff.SCHEMA,
+                           summary_template=handoff.HEADER + "{markdown}")
+    agent = handoff.ServingAgent(
+        name="test", system_prompt="short", model=model, context_config=config,
+        state=AgentState(summary=handoff.HEADER + prior["summary_text"] if prior else "",
+                         context=turns_to_messages(turns[covered:]) if messages is None else messages),
+        middlewares=[mm],
+    )
+    agent.handoff = mm
+    return agent, mm
 
 
 @pytest.mark.asyncio
-async def test_openai_compatible_http_gets_markdown_prompt_without_schema():
+async def test_native_threshold_split_and_recursive_output(monkeypatch):
+    rows = long_rows(4)
+    agent, mm = setup_agent(None, rows, threshold=.9)
+    mm._write_values = AsyncMock(return_value={})
+    monkeypatch.setattr(handoff_store, 'save_for_run', lambda *a, **kw: None)
+    # Same history/summary and different native threshold, not a turn-count gate.
+    try:
+        await agent.compress_context()
+        assert agent.model.seen is None and mm.version == 0
+        mm._write_values.assert_not_awaited()
+        agent.context_config.trigger_ratio = .5
+        await agent.observe(UserMsg("user", "current question"))
+        _, native_suffix = await Agent._split_context_for_compression(
+            agent, agent.context_config.reserve_ratio * agent.model.context_size, [],
+        )
+        await agent.compress_context()
+        assert {m.id for m in native_suffix} <= {m.id for m in agent.state.context}
+        assert 0 < mm.covered < 4
+        messages = agent.model.seen
+        assert messages[-1].get_text_content().startswith("你正在执行")
+        assert not any(m.get_text_content() == "current question" for m in messages)
+        assert agent.state.context[-1].get_text_content() == "current question"
+    finally:
+        await agent.model.client.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failed_at", ["native", "write"])
+async def test_failure_restores_context_summary_and_reply_state(monkeypatch, failed_at):
+    rows = long_rows(4)
+    agent, mm = setup_agent(None, rows)
+    before = agent.state.model_copy(deep=True)
+    fail = RuntimeError("fixture failed")
+    mm._write_values = AsyncMock(return_value={})
+    if failed_at == "native":
+        agent.model.failure = fail
+    else:
+        def reject(*args, **kw):
+            raise fail
+        monkeypatch.setattr(handoff_store, "save_for_run", reject)
+    try:
+        with pytest.raises(RuntimeError, match="fixture failed"):
+            await agent.compress_context()
+        assert agent.state == before
+        assert mm.version == mm.covered == 0
+    finally:
+        await agent.model.client.close()
+
+
+@pytest.mark.asyncio
+async def test_real_history_window_gap_compacts_temporarily_without_advancing_cursor(monkeypatch):
+    rows = long_rows(5)
+    cfg = SimpleNamespace(history_turns=4, context_handoff_enabled=True)
+    run = SimpleNamespace(tenant_id=uuid.uuid4(), user_id=uuid.uuid4(),
+                          conversation_id=uuid.uuid4(), request_id=uuid.uuid4(), question="next")
+    monkeypatch.setattr(handoff_store, "load", lambda _: None)
+    builder = ChatContextBuilder(cfg, history_loader=lambda *a, **kw:
+        HistoryTurnsResult(complete_turns(rows), True, 1, rows))
+    chat = await builder.build(run, with_profile=False, with_memory=False)
+    assert [t["turn"] for t in chat.canonical_history] == [1, 2, 3, 4, 5]
+    assert [t["turn"] for t in chat.recent_turns] == [2, 3, 4, 5]
+    assert chat.history_gap_turns == 1
+    agent, mm = setup_agent(run, rows, messages=chat.scope_messages(),
+                            history_gap_turns=chat.history_gap_turns)
+    mm._write_values = AsyncMock(side_effect=AssertionError("a history gap cannot write"))
+    try:
+        await agent.compress_context()
+        assert mm.version == mm.covered == 0
+        assert agent.model.calls == 1
+        assert mm.snapshot() == {"history_gap_turns": 1, "handoff_commits": 0,
+                                 "transient_compactions": 1}
+        assert "temporary run state" in agent.state.summary
+        mm._write_values.assert_not_awaited()
+        assert not (await builder.build(run, with_profile=False, with_memory=False)).handoff_summary
+    finally:
+        await agent.model.client.close()
+
+
+def add_tool_messages(agent, batches=4):
+    for i in range(batches):
+        agent.state.context.append(AssistantMsg("test", [
+            ToolCallBlock(id=f"fixture-{i}", name="financial_data", input="{}"),
+            ToolResultBlock(id=f"fixture-{i}", name="financial_data",
+                            output=" large tool result" * 135, state="success"),
+            TextBlock(text=f"finished tool {i}"),
+        ]))
+
+
+@pytest.mark.asyncio
+async def test_transient_summary_can_never_be_promoted_to_durable():
+    rows = long_rows(4)
+    agent, mm = setup_agent(None, rows, messages=[])
+    await agent.observe(UserMsg("user", "unfinished question"))
+    add_tool_messages(agent)
+    mm._write_values = AsyncMock(side_effect=AssertionError("mixed summary cannot write"))
+    try:
+        await agent.compress_context()
+        mixed_summary = agent.state.summary
+        assert mm.transient_count == 1
+        # Even if an in-run extension reintroduces a now-eligible canonical
+        # prefix, the already mixed summary must remain live-only.
+        agent.state.context = turns_to_messages(complete_turns(rows))
+        await agent.compress_context()
+        assert agent.model.calls == mm.transient_count == 2
+        assert any(m.get_text_content() == mixed_summary for m in agent.model.seen)
+        assert mm.version == mm.covered == 0
+        mm._write_values.assert_not_awaited()
+    finally:
+        await agent.model.client.close()
+
+
+@pytest.mark.asyncio
+async def test_transient_failure_restores_full_state():
+    agent, mm = setup_agent(None, [])
+    await agent.observe(UserMsg("user", "unfinished question"))
+    add_tool_messages(agent)
+    agent.model.failure = RuntimeError("temporary compaction failed")
+    before = agent.state.model_copy(deep=True)
+    try:
+        with pytest.raises(RuntimeError, match="temporary compaction failed"):
+            await agent.compress_context()
+        assert agent.state == before
+        assert mm.transient_count == 0 and mm.durable_count == 0
+    finally:
+        await agent.model.client.close()
+
+
+@pytest.mark.asyncio
+async def test_native_retry_cannot_summarize_an_incomplete_prefix():
+    rows = long_rows(2)
+    agent, _ = setup_agent(None, rows)
+    model = agent.model
+    model.handoff_input = tuple(m.id for m in agent.state.context)
+    try:
+        with pytest.raises(handoff.CoverageError):
+            await model.generate_structured_output(agent.state.context[1:], handoff.SCHEMA)
+        assert model.seen is None and not model.handoff_verified
+    finally:
+        await model.client.close()
+
+
+
+@pytest.mark.asyncio
+async def test_native_wire_requests_one_markdown_schema(monkeypatch):
     import json
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from threading import Thread
 
     requests = []
-    class ModelServer(BaseHTTPRequestHandler):
+    committed = []
+
+    class Server(BaseHTTPRequestHandler):
         def do_POST(self):
-            request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            requests.append((self.path, request))
-            data = json.dumps({
-                "id": "handoff-fixture", "object": "chat.completion", "created": 0,
-                "model": "fixture", "choices": [{"index": 0, "finish_reason": "stop",
-                    "message": {"role": "assistant", "content": "## 进度\n保留 600519.SH"}}],
-                "usage": {"prompt_tokens": 2000, "completion_tokens": 12, "total_tokens": 2012}
+            requests.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            payload = json.dumps({
+                "id": "fixture", "object": "chat.completion", "created": 0, "model": "fixture",
+                "choices": [{"index": 0, "finish_reason": "tool_calls", "message": {
+                    "role": "assistant", "content": None, "tool_calls": [{
+                        "id": "call_fixture", "type": "function", "function": {
+                            "name": "generate_structured_output",
+                            "arguments": json.dumps({"markdown": "## 接续：先核对 600519.SH 年报"}),
+                        },
+                    }],
+                }}],
+                "usage": {"prompt_tokens": 1300, "completion_tokens": 15, "total_tokens": 1315},
             }).encode()
+            if len(requests) == 2:
+                payload = json.dumps({
+                    "id": "reply", "object": "chat.completion", "created": 0, "model": "fixture",
+                    "choices": [{"index": 0, "finish_reason": "stop", "message": {
+                        "role": "assistant", "content": "已继续",
+                    }}],
+                    "usage": {"prompt_tokens": 100, "completion_tokens": 2, "total_tokens": 102},
+                }).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
-            self.wfile.write(data)
+            self.wfile.write(payload)
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), ModelServer) as server:
+    agent, mm = setup_agent(None, long_rows(4))
+    await agent.model.client.close()
+    mm._write_values = AsyncMock(return_value={})
+    monkeypatch.setattr(handoff_store, 'save_for_run', lambda *a, **kw: committed.append(len(requests)))
+    with ThreadingHTTPServer(("127.0.0.1", 0), Server) as server:
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
-            cfg = replace(get_settings(), context_compression_threshold=0.5,
-                          history_turns=2, llm_context_size=4096, llm_model_context_limit=0,
-                          llm_max_tokens=640, llm_model="fixture", llm_api_key="fixture",
-                          llm_enable_thinking=None,
-                          llm_base_url=f"http://127.0.0.1:{server.server_port}/v1")
-            rows = export_turns(8)
-            for row in rows:
-                row["content"] += " earnings statement " * 150
-            draft = await handoff.compact(cfg, "", complete_turns(rows))
+            agent.model = handoff.HandoffModel(
+                credential=OpenAICredential(api_key="fixture",
+                    base_url=f"http://127.0.0.1:{server.server_port}/v1"),
+                model="fixture", context_size=4096, stream=False, max_retries=0,
+                parameters=OpenAIChatModel.Parameters(max_tokens=320),
+            )
+            async for _ in agent.reply_stream(UserMsg("user", "现在继续")):
+                pass
+            assert agent.state.summary.endswith("600519.SH 年报")
         finally:
+            await agent.model.client.close()
             server.shutdown()
             worker.join(timeout=3)
-    assert draft and "600519.SH" in draft.summary_text
-    assert len(requests) == 1
-    path, request = requests[0]
-    assert path == "/v1/chat/completions"
-    assert not request.get("tools") and not request.get("response_format")
-    assert "上下文检查点压缩" in str(request["messages"][-1]["content"])
+    assert len(requests) == 2 and committed == [1]
+    assert requests[0]["tools"][0]["function"]["parameters"] == handoff.SCHEMA
+    assert "API message" in str(requests[0]["messages"])
+    assert "600519.SH" in str(requests[1]["messages"])
 
-
-@pytest.mark.asyncio
-async def test_native_overflow_retry_cannot_drop_covered_inputs():
-    from agentscope.message import UserMsg
-    model = fixture_model()
-    first = UserMsg("user", "first", metadata={"handoff_source": "a"})
-    second = UserMsg("user", "second", metadata={"handoff_source": "b"})
-    model.planned = (first.id, second.id)
-    with pytest.raises(handoff.CoverageError):
-        await model.generate_structured_output([second], {})
-    assert model.seen is None
-
-
-@pytest.mark.asyncio
-async def test_runtime_restores_committed_handoff_and_recent_without_memory_mix(monkeypatch):
-    rows = export_turns(6)
-    turns = complete_turns(rows)
-    cfg = SimpleNamespace(history_turns=2, context_handoff_enabled=True, memory_service_url="")
-    run = SimpleNamespace(tenant_id=uuid.uuid4(), user_id=uuid.uuid4(), conversation_id=uuid.uuid4(),
-                          request_id=uuid.uuid4(), question="continue")
-    load = lambda *a, **kw: HistoryTurnsResult(turns, True, 1, rows)
-    row = {"summary_text": "committed only", "covered_through_turn": 3,
-           "covered_through_message_id": turns[2]["message_id"],
-           "source_digest": handoff_store.prefix_digest(turns[:3])}
-    monkeypatch.setattr(handoff_store, "load", lambda scope: row)
-    chat = await ChatContextBuilder(cfg, history_loader=load).build(run, with_profile=False)
-    assert chat.handoff_summary == "committed only"
-    assert [t["turn"] for t in chat.recent_turns] == [5, 6]
-    assert "committed only" not in chat.hint_block()
-    assert len(chat.scope_messages()) == 4
-
-    from agentscope.agent import Agent
-    from agentscope.state import AgentState
-    agent = Agent(name="restored", system_prompt="system", model=fixture_model(),
-                  state=AgentState(summary=handoff.HEADER + chat.handoff_summary),
-                  middlewares=[handoff.DeferredHandoff()])
-    await agent.observe(chat.scope_messages())
-    await agent.compress_context()
-    wire = (await agent._prepare_model_input())["messages"]
-    assert len(wire) == 6 and wire[1].role == "user"
-    assert wire[1].get_text_content() == handoff.HEADER + "committed only"
-    assert [m.get_text_content() for m in wire[2:]] == [
-        "question 5", "answer 5", "question 6", "answer 6"]
-    row["source_digest"] = "stale"
-    assert not (await ChatContextBuilder(cfg, history_loader=load).build(run)).handoff_summary
-
-
-
-@pytest.mark.asyncio
-async def test_native_token_threshold_not_history_turns_triggers_handoff():
-    rows = export_turns(4)
-    for row in rows:
-        row["content"] += " earnings statement" * 50
-    turns = complete_turns(rows)
-    cfg = replace(get_settings(), history_turns=2, context_compression_threshold=0.9)
-    model = fixture_model()
-    try:
-        assert await handoff.compact_with_model(model, cfg, "", turns) is None
-        assert model.seen is None
-        cfg = replace(cfg, context_compression_threshold=0.25)
-        draft = await handoff.compact_with_model(model, cfg, "", turns)
-        assert draft is not None and 0 < draft.covered_count <= 2
-        assert model.seen is not None
-    finally:
-        await model.client.close()
+def activate(args):
+    with agent_tenant_scope(args["tenant_id"], args["user_id"]) as db:
+        db.execute(text("update chat_runs set lease_until=now()+interval '5 minutes' where id=:run_id"), args)
+    return SimpleNamespace(**args)
 
 
 @pg
 @pytest.mark.asyncio
-async def test_next_run_uses_committed_handoff_while_consumer_is_pending(
-        clean_outbox, shared_policy, monkeypatch):
-    shared_policy(memory=False)
-    settings = replace(get_settings(), llm_api_key="fixture", history_turns=2)
-    rows = export_turns(5)
-    warmup = seed(row=rows[5], turn=3)
-    scope = handoff_store.scope_of(warmup)
-    visible = rows[:6]
-
-    def fetch_rows(**kwargs):
-        assert kwargs == scope
-        return SimpleNamespace(complete=True, rows=visible)
-
-    async def compact(cfg, prior, turns):
-        covered = turns[:-cfg.history_turns]
-        assert len(covered) == 1
-        return handoff.Draft(f"{prior} turn {covered[0]['turn']}".strip(), 1, 12)
-
-    def load_history(*args, **kwargs):
-        snapshot = list(visible)
-        return HistoryTurnsResult(complete_turns(snapshot), True, 1, snapshot)
-
-    async def context_for(user_row):
-        # New builder per Run; no in-process summary is available to restore.
-        run = SimpleNamespace(**scope, request_id=uuid.UUID(user_row["request_id"]),
-                              question=user_row["content"])
-        return await ChatContextBuilder(settings, history_loader=load_history).build(
-            run, with_profile=False, with_memory=False,
-        )
-
-    monkeypatch.setattr(run_completed, "_client_for", lambda _: SimpleNamespace(fetch_rows=fetch_rows))
-    monkeypatch.setattr(handoff, "compact", compact)
-    assert await run_completed.dispatch_one(settings)
-    old = handoff_store.load(scope)
-    assert (old["version"], old["covered_through_turn"]) == (1, 1)
-
-    run1 = seed(scope=scope, row=rows[7], turn=4)
-    event = event_row(run1["run_id"])
-    assert event["status"] == "pending"
-    visible = rows[:9]  # Run 2's question is visible, but it has no answer yet.
-    run2 = await context_for(rows[8])
-    assert run2.handoff_summary == "turn 1"
-    assert run2.plain_messages() == [
-        {"role": "user", "content": "question 3"},
-        {"role": "assistant", "content": "answer 3"},
-        {"role": "user", "content": "question 4"},
-        {"role": "assistant", "content": "answer 4"},
-    ]
-
+async def test_next_run_sees_only_committed_handoff_then_restores_new_version(monkeypatch, clean_outbox):
+    rows = long_rows(7)
+    visible = rows[:8]
+    run1 = activate(seed(persist=False))
+    scope = handoff_store.scope_of(run1)
+    # DB permits only one active Run per conversation. An independent request
+    # may read the committed snapshot now, but cannot take the serving slot.
+    observer = SimpleNamespace(**scope, request_id=uuid.uuid4(), question='next')
+    monkeypatch.setattr(handoff, "fetch_history_rows", lambda **kw: SimpleNamespace(complete=True, rows=visible))
     prepared, release = asyncio.Event(), asyncio.Event()
-    summary_update = run_completed._summary_update
+    first, mm = setup_agent(run1, visible)
+    actual = mm._write_values
 
-    async def pause_before_commit(cfg, claimed):
-        apply = await summary_update(cfg, claimed)
-        assert apply is not None
+    async def wait_before_write(*args):
+        result = await actual(*args)
         prepared.set()
         await release.wait()
-        return apply
+        return result
 
-    monkeypatch.setattr(run_completed, "_summary_update", pause_before_commit)
-    dispatch = asyncio.create_task(run_completed.dispatch_one(settings))
+    mm._write_values = wait_before_write
+    cfg = SimpleNamespace(history_turns=4, context_handoff_enabled=True)
+    builder = ChatContextBuilder(cfg, history_loader=lambda *a, **kw:
+        HistoryTurnsResult(complete_turns(visible), True, 1, visible))
+    pending = asyncio.create_task(first.compress_context())
     try:
-        await asyncio.wait_for(prepared.wait(), timeout=5)
-        assert not outbox.consumed(event, "summary")
-        assert handoff_store.load(scope) == old
-        during = await context_for(rows[8])
-        assert during.handoff_summary == run2.handoff_summary
-        assert during.plain_messages() == run2.plain_messages()
+        await asyncio.wait_for(prepared.wait(), 5)
+        during = await builder.build(observer, with_profile=False, with_memory=False)
+        assert not during.handoff_summary
+        assert [t["turn"] for t in during.recent_turns] == [1, 2, 3, 4]
+        assert handoff_store.load(scope) is None
     finally:
         release.set()
-        assert await dispatch
+        await pending
+        await first.model.client.close()
 
-    saved = handoff_store.load(scope)
-    assert outbox.consumed(event, "summary")
-    assert (saved["version"], saved["covered_through_turn"]) == (2, 2)
-    assert saved["covered_through_message_id"] == uuid.UUID(rows[3]["message_id"])
-    assert saved["source_digest"] == handoff_store.prefix_digest(complete_turns(rows[:4]))
-    visible = rows  # Run 2 finished and its raw answer is now visible.
-    run3 = await context_for({"request_id": str(uuid.uuid4()), "content": "question 6"})
-    assert run3.handoff_summary == "turn 1 turn 2"
-    assert run3.plain_messages() == [
-        {"role": "user", "content": "question 4"},
-        {"role": "assistant", "content": "answer 4"},
-        {"role": "user", "content": "question 5"},
-        {"role": "assistant", "content": "answer 5"},
-    ]
-    assert run2.handoff_summary == "turn 1"
+    assert persist_turn(**vars(run1))
+    run2 = activate(seed(persist=False, scope=scope))
+    v1 = handoff_store.load(scope)
+    recovered = await builder.build(run2, with_profile=False, with_memory=False)
+    assert recovered.handoff_summary == v1["summary_text"]
+    assert [t["turn"] for t in recovered.recent_turns] == list(range(mm.covered + 1, 5))
+    for message in recovered.scope_messages():
+        assert message.metadata["api_source_id"] not in v1["summary_text"]
 
-
-@pg
-@pytest.mark.asyncio
-async def test_out_of_order_recursive_handoff_and_failure_preserve_committed_version(
-        clean_outbox, shared_policy, monkeypatch):
-    shared_policy(memory=False)
-    settings = replace(get_settings(), llm_api_key="fixture", history_turns=2)
-    export = export_turns(9)
-    first = seed(row=export[9], turn=5)
-    scope = handoff_store.scope_of(first)
-    second = seed(scope=scope, row=export[11], turn=6)
-    newest = event_row(second["run_id"])
-    older = event_row(first["run_id"])
-    with agent_session_scope() as db:
-        db.execute(text("update outbox_events set available_at=now()+interval '1 minute' "
-                        "where event_id=:e"), {"e": older["event_id"]})
-    visible = export[:12]
-    calls = []
-    fail = False
-
-    def fetch_rows(**kwargs):
-        assert kwargs == scope
-        return SimpleNamespace(complete=True, rows=visible)
-
-    async def compact(cfg, prior, turns):
-        if len(turns) <= cfg.history_turns:
-            return None
-        calls.append((prior, [t["turn"] for t in turns]))
-        if fail:
-            raise TimeoutError()
-        return handoff.Draft(f"draft {len(calls)}", len(turns) - cfg.history_turns, 12)
-
-    monkeypatch.setattr(run_completed, "_client_for", lambda _: SimpleNamespace(fetch_rows=fetch_rows))
-    monkeypatch.setattr(handoff, "compact", compact)
-    assert await run_completed.dispatch_one(settings)
-    assert outbox.consumed(newest, "summary")
-    saved = handoff_store.load(scope)
-    assert (saved["version"], saved["covered_through_turn"]) == (1, 4)
-    visible = export[:10]  # The older consumer sees a stale export.
-    expire(older, "available_at")
-    assert await run_completed.dispatch_one(settings)
-    assert handoff_store.load(scope) == saved and len(calls) == 1
-    visible = export
-    third = seed(scope=scope, row=export[-1], turn=9)
-    fail = True
-    assert await run_completed.dispatch_one(settings)
-    event = event_row(third["run_id"])
-    assert event["status"] == "retry" and outbox.consumed(event, "memory")
-    assert not outbox.consumed(event, "summary") and handoff_store.load(scope) == saved
-    assert calls[-1] == ("draft 1", [5, 6, 7, 8, 9])
-    fail = False
-    expire(event, "available_at")
-    assert await run_completed.dispatch_one(settings)
-    updated = handoff_store.load(scope)
-    assert (updated["version"], updated["covered_through_turn"]) == (2, 7)
-    assert outbox.consumed(event, "summary")
-    assert len(visible) == 18  # Raw API input was not mutated.
-    run = SimpleNamespace(**scope, request_id=uuid.uuid4(), question="下一步")
-    builder = ChatContextBuilder(settings, history_loader=lambda *a, **kw:
-        HistoryTurnsResult(complete_turns(visible), True, 1, visible))
-    restored = await builder.build(run, with_profile=False, with_memory=False)
-    assert restored.handoff_summary == updated["summary_text"]
-    assert [t["turn"] for t in restored.recent_turns] == [8, 9]
-
+    visible = rows
+    recursive_builder = ChatContextBuilder(replace(get_settings(), history_turns=7),
+        history_loader=lambda *a, **kw: HistoryTurnsResult(complete_turns(visible), True, 1, visible))
+    second_chat = await recursive_builder.build(run2, with_profile=False, with_memory=False)
+    second, second_mm = setup_agent(run2, visible, prior=v1, covered=mm.covered,
+                                    messages=second_chat.scope_messages())
+    try:
+        await second.compress_context()
+        v2 = handoff_store.load(scope)
+        assert v2["version"] == 2
+        assert v2["covered_through_turn"] > v1["covered_through_turn"]
+        assert v2["summary_text"].startswith(v1["summary_text"] + " ")
+        assert v2["source_digest"] == handoff_store.prefix_digest(complete_turns(visible)[:second_mm.covered])
+        restored = await recursive_builder.build(observer, with_profile=False, with_memory=False)
+        assert restored.handoff_summary == v2["summary_text"]
+        assert [t["turn"] for t in restored.recent_turns] == list(range(second_mm.covered + 1, 8))
+        assert len(set(restored.handoff_summary.split())) == second_mm.covered
+    finally:
+        await second.model.client.close()
 
 
 @pg
 @pytest.mark.asyncio
-async def test_parallel_cas_and_lost_token_cannot_commit(clean_outbox):
-    scope = handoff_store.scope_of(seed())
-    seed(scope=scope)
-    first, second = outbox.claim(), outbox.claim()
-    barrier = asyncio.Event()
-    later = scope | {"summary_text": "current", "source_digest": "current", "model": "fixture",
-                     "token_count": 12, "covered_through_turn": 8,
-                     "covered_through_message_id": second["message_id"]}
-    earlier = later | {"covered_through_turn": 5, "summary_text": "old"}
+async def test_all_history_covered_active_tools_compact_only_in_this_run(clean_outbox):
+    rows = export_turns(2)
+    turns = complete_turns(rows)
+    run = activate(seed(persist=False))
+    scope = handoff_store.scope_of(run)
+    handoff_store.save_for_run(run, dict(
+        **scope, summary_text="committed history", model="fixture", token_count=10,
+        source_digest=handoff_store.prefix_digest(turns), covered_through_turn=2,
+        covered_through_message_id=turns[-1]["message_id"],
+    ), version=0)
+    prior = handoff_store.load(scope)
+    agent, mm = setup_agent(run, rows, prior=prior, covered=2)
+    mm._write_values = AsyncMock(side_effect=AssertionError("live summaries cannot write"))
+    try:
+        await agent.observe(UserMsg("user", "unfinished question"))
+        await agent.compress_context()
+        assert agent.model.calls == 0
+        add_tool_messages(agent)
+        await agent.compress_context()
+        assert agent.model.calls == mm.transient_count == 1
+        assert "temporary run state" in agent.state.summary
+        assert any(m.get_content_blocks("tool_result") for m in agent.model.seen)
+        assert handoff_store.load(scope) == prior
+        assert mm.covered == 2 and mm.version == 1
+        mm._write_values.assert_not_awaited()
+        assert persist_turn(**vars(run))
+        next_run = SimpleNamespace(**scope, request_id=uuid.uuid4(), question="next")
+        builder = ChatContextBuilder(SimpleNamespace(history_turns=2, context_handoff_enabled=True),
+            history_loader=lambda *a, **kw: HistoryTurnsResult(turns, True, 1, rows))
+        next_chat = await builder.build(next_run, with_profile=False, with_memory=False)
+        assert next_chat.handoff_summary == "committed history"
+        assert not next_chat.scope_messages()
+    finally:
+        await agent.model.client.close()
 
-    async def late():
-        await barrier.wait()
-        with pytest.raises(handoff_store.VersionConflict):
-            await asyncio.to_thread(outbox.record_consumption, first, "summary",
-                                    lambda db: handoff_store.save(db, earlier, version=0))
 
-    async def advance():
-        assert await asyncio.to_thread(outbox.record_consumption, second, "summary",
-                                       lambda db: handoff_store.save(db, later, version=0))
-        barrier.set()
-
-    await asyncio.gather(late(), advance())
+@pg
+def test_durable_cas_and_expired_or_taken_over_worker_cannot_write(clean_outbox):
+    run = activate(seed(persist=False))
+    scope = handoff_store.scope_of(run)
+    values = dict(**scope, summary_text="current", source_digest="digest", model="fixture",
+                  token_count=8, covered_through_message_id=run.message_id, covered_through_turn=3)
+    handoff_store.save_for_run(run, values, version=0)
+    with pytest.raises(handoff_store.VersionConflict):
+        handoff_store.save_for_run(run, dict(values, summary_text="wrong"), version=0)
+    with agent_tenant_scope(run.tenant_id, run.user_id) as db:
+        db.execute(text("update chat_runs set lease_until=now()-interval '1 second' where id=:id"),
+                   {"id": run.run_id})
+    with pytest.raises(RunFenced):
+        handoff_store.save_for_run(run, values, version=1)
+    with agent_tenant_scope(run.tenant_id, run.user_id) as db:
+        db.execute(text("update chat_runs set attempt=attempt+1, lease_until=now()+interval '1 minute'"
+                        " where id=:id"), {"id": run.run_id})
+    with pytest.raises(RunFenced):
+        handoff_store.save_for_run(run, values, version=1)
     assert handoff_store.load(scope)["summary_text"] == "current"
-    assert not outbox.consumed(first, "summary")
-    expire(first, "lease_until")
-    takeover = outbox.claim()
-    assert takeover["event_id"] == first["event_id"]
-    assert not outbox.record_consumption(first, "summary",
-                                       lambda db: pytest.fail("stale lease attempted a write"))
-    assert handoff_store.load(scope | {"user_id": uuid.uuid4()}) is None
 
 
 @pg
-def test_migrated_tables_and_raw_history_database_boundary():
+def test_migrated_database_boundary():
     from api_service.infrastructure.database.session import api_session_scope
     with agent_session_scope() as db:
         assert db.execute(text("select to_regclass('conversation_handoffs')")).scalar()
-        assert not db.execute(text("select to_regclass('conversation_summary_segments')")).scalar()
-        assert not db.execute(text("select to_regclass('conversation_summary_jobs')")).scalar()
-        assert not db.execute(text("select to_regclass('conversation_summary_invalid')")).scalar()
-        assert not db.execute(text("select to_regclass('conversation_summary_overviews_legacy')")).scalar()
-        assert not db.execute(text("select to_regclass('messages')")).scalar()
+        for table in ("conversation_summary_segments", "conversation_summary_jobs",
+                      "conversation_summary_invalid", "conversation_summary_overviews_legacy", "messages"):
+            assert not db.execute(text("select to_regclass(:table)"), {"table": table}).scalar()
     with api_session_scope() as db:
         assert db.execute(text("select to_regclass('messages')")).scalar()
         assert not db.execute(text("select to_regclass('conversation_handoffs')")).scalar()

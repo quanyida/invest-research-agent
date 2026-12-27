@@ -101,7 +101,7 @@ scripts/  tests/  docs/  static/  skills/
 
 ## 五、Agent 执行内核（保持不变，仅换归属）
 
-运行结果的事务边界、摘要和记忆订阅及发布顺序见 [RunCompleted Outbox](architecture/run-completed-outbox.md)。
+运行结果的事务边界、原生摘要持久化和记忆投递见 [RunCompleted Outbox](architecture/run-completed-outbox.md)。
 
 Chat 与 Research 共用一条执行流（`agent_service/worker/runner.py`）：
 
@@ -130,7 +130,7 @@ SSE 追尾路径：
 
 ### 跨 Run 交接
 
-API DB 保存全部原始对话；Agent DB 只维护一份会话级 Markdown Handoff Summary。前台 Agent 从已提交并核对有效的摘要与最近 `HISTORY_TURNS` 轮原文启动；长期记忆单独加载。压缩由 RunCompleted 后台 Context 订阅复用 AgentScope 2.0.12 原生预算、阈值和切分，原始消息与前缀指纹决定覆盖边界，持有租约时以 CAS 提交。没有前台第二套摘要、分段、总览或摘要搜索。
+API DB 保存全部原始对话；Agent DB 只维护一份会话级 Markdown Handoff Summary。前台 Agent 从已提交并核对有效的摘要与最近 `HISTORY_TURNS` 轮原文启动；长期记忆单独加载。压缩由当前运行的 AgentScope 2.0.12 Agent 原生完成，Middleware 验证权威原文前缀，并用 Run 租约与 CAS 提交后才继续。RunCompleted 只投递长期记忆，不再生成摘要；没有第二套摘要、分段、总览或摘要搜索。
 
 细节见 [RunCompleted Outbox 与交接摘要](architecture/run-completed-outbox.md)。下方四层是独立长期记忆体系，与会话交接无关。
 

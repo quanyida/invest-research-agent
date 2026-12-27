@@ -7,17 +7,18 @@ import os
 import time
 from typing import Any, AsyncIterator, Awaitable, Callable
 
-from agentscope.agent import Agent, ContextConfig, ReActConfig
+from agentscope.agent import ContextConfig, ReActConfig
 from agentscope.credential import OpenAICredential
 from agentscope.event import ReplyEndEvent, ToolResultEndEvent
 from agentscope.message import AssistantMsg, Msg, UserMsg
 from agentscope.model import OpenAIChatModel
 from agentscope.state import AgentState
 
-from agent_service.agents.handoff import DeferredHandoff, HEADER
+from agent_service.agents.handoff import HEADER, PROMPT, SCHEMA, HandoffModel, HandoffPersistenceMiddleware
+from agent_service.agents.handoff import ServingAgent as Agent
 from agentscope.types import ReplyFinishedReason
 
-from agent_service.agents.context_budget import BudgetedChatModel, tool_result_budget
+from agent_service.agents.context_budget import tool_result_budget
 from agent_service.agents.context_pruning import ContextPruningMiddleware
 from agent_service.agents.context_probe import ContextProbeMiddleware
 from agent_service.agents.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
@@ -85,7 +86,7 @@ class AgentScopeRunner:
         return getattr(self.settings, "context_compression_threshold", DEFAULT_CONTEXT_COMPRESSION_THRESHOLD)
 
     def _model(self) -> OpenAIChatModel:
-        return BudgetedChatModel(
+        return HandoffModel(
             credential=OpenAICredential(
                 api_key=self.settings.llm_api_key,
                 base_url=self.settings.llm_base_url,
@@ -116,6 +117,9 @@ class AgentScopeRunner:
             trigger_ratio=self._compression_threshold(),
             compression_fallback_to_truncation=False,
             compression_tool_enabled=False,
+            compression_prompt=PROMPT,
+            summary_schema=SCHEMA,
+            summary_template=HEADER + "{markdown}",
         )
 
     def _react_config(self, ctx: Any) -> ReActConfig:
@@ -174,6 +178,10 @@ class AgentScopeRunner:
             "history_complete": chat.history_complete,
             "history_pages": chat.history_pages,
             "handoff_summary": chat.handoff_summary,
+            "handoff_row": chat.handoff_row,
+            "handoff_covered": chat.handoff_covered,
+            "history_gap_turns": chat.history_gap_turns,
+            "canonical_history": chat.canonical_history,
         }
         messages = chat.scope_messages()
         if not messages and getattr(run, "history", None):
@@ -218,6 +226,10 @@ class AgentScopeRunner:
             recent_messages = chat.scope_messages()
             history_info = {
                 "handoff_summary": getattr(chat, "handoff_summary", ""),
+                "handoff_row": getattr(chat, "handoff_row", None),
+                "handoff_covered": getattr(chat, "handoff_covered", 0),
+                "history_gap_turns": getattr(chat, "history_gap_turns", 0),
+                "canonical_history": getattr(chat, "canonical_history", []),
                 "history_source": chat.history_source,
                 "history_complete": chat.history_complete,
                 "history_pages": chat.history_pages,
@@ -271,7 +283,7 @@ class AgentScopeRunner:
         issues = []
         repaired = False
         answer_source = "agent"
-        context_middleware = ContextPruningMiddleware()
+        context_middleware = ContextPruningMiddleware(propagate_errors=True)
         recent_questions = [
             str(item.get_text_content())
             for item in recent_messages
@@ -310,6 +322,7 @@ class AgentScopeRunner:
                 ),
             )
 
+        persistence = None
         if ctx.plan.unsupported:
             final_answer = unsupported_answer(ctx.plan.note)
             final_verify = VerifyResult(passed=True)
@@ -322,7 +335,13 @@ class AgentScopeRunner:
             if profile_middleware is not None:
                 chain.append(profile_middleware)
             delivery = TurnDeliveryMiddleware(ctx)
-            chain.extend([context_middleware, DeferredHandoff(), time_budget, delivery, probe])
+            persistence = HandoffPersistenceMiddleware(
+                run, self.settings,
+                history_info.get("canonical_history", []) if getattr(run, "worker_id", None) else (),
+                history_info.get("handoff_row"), history_info.get("handoff_covered", 0),
+                history_gap_turns=history_info.get("history_gap_turns", 0),
+            )
+            chain.extend([context_middleware, persistence, time_budget, delivery, probe])
             toolkit = await ToolLoader().toolkit(ctx)
             mcp_governance = MCPGovernance(ctx)
             agent = Agent(
@@ -335,6 +354,7 @@ class AgentScopeRunner:
                 react_config=self._react_config(ctx),
                 middlewares=chain,
             )
+            agent.handoff = persistence
             if recent_messages:
                 await agent.observe(recent_messages)
 
@@ -421,7 +441,10 @@ class AgentScopeRunner:
                 "revision_triggered": False,
                 "fallback_triggered": False,
                 "answer_source": answer_source,
-                "context_compression": context_middleware.snapshot(),
+                "context_compression": {
+                    **context_middleware.snapshot(),
+                    **(persistence.snapshot() if persistence else {}),
+                },
                 "context_prompt_probe": probe.snapshot(),
                 "time_budget": time_budget.snapshot(),
                 # 注入层的真实体积：模型没调记忆工具也能答出跨会话事实时，

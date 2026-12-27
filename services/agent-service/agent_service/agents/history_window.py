@@ -106,11 +106,15 @@ def turns_to_messages(turns: list[dict[str, Any]]) -> list[Any]:
     for item in turns:
         question = str(item.get("question") or "").strip()
         answer = strip_citations(str(item.get("answer") or "")).strip()
-        metadata = {"turn": int(item["turn"])}
+        metadata = {"turn": int(item["turn"]), "api_source_time": item.get("created_at")}
         if question:
-            messages.append(UserMsg(name="user", content=question, metadata=metadata))
+            messages.append(UserMsg(name="user", content=question, metadata={
+                **metadata, "api_source_id": item.get("user_message_id"),
+            }))
         if answer:
             messages.append(
-                AssistantMsg(name="assistant", content=answer, metadata=metadata)
+                AssistantMsg(name="assistant", content=answer, metadata={
+                    **metadata, "api_source_id": item.get("message_id"),
+                })
             )
     return messages
