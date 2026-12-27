@@ -18,6 +18,9 @@ from packages.env import (
     sanitize_no_proxy,
 )
 
+_DEV_ENVIRONMENTS = {"dev", "local", "test"}
+_DEV_INTERNAL_TOKEN = "dev-internal-token"
+
 DEFAULT_CONTEXT_BUDGET = 131072
 DEFAULT_CONTEXT_COMPRESSION_THRESHOLD = 0.9
 # Verified gateway metadata, not the theoretical capability of other routes.
@@ -115,19 +118,29 @@ class Settings:
 
     @property
     def is_dev(self) -> bool:
-        return self.app_env.lower() in {"dev", "local", "test"}
+        return self.app_env.strip().lower() in _DEV_ENVIRONMENTS
 
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     load_dotenv(ROOT / ".env")
     sanitize_no_proxy()
+    app_env = os.getenv("APP_ENV", "dev")
+    token = os.getenv("AGENT_INTERNAL_TOKEN")
+    if app_env.strip().lower() in _DEV_ENVIRONMENTS:
+        if token is None:
+            token = _DEV_INTERNAL_TOKEN
+    elif not token or not token.strip() or token.strip() == _DEV_INTERNAL_TOKEN:
+        raise ValueError(
+            "AGENT_INTERNAL_TOKEN must be set to a non-development value "
+            "outside dev/local/test (check APP_ENV)"
+        )
     return Settings(
         file_workspace_root=os.getenv("FILE_WORKSPACE_ROOT", "").strip(),
         file_workspace_ttl_seconds=max(60, env_int("FILE_WORKSPACE_TTL_SECONDS", 86400)),
         filing_mineru_python=os.getenv("FILING_MINERU_PYTHON", "").strip(),
         filing_mineru_tier=os.getenv("FILING_MINERU_TIER", "flash").strip().lower(),
-        app_env=os.getenv("APP_ENV", "dev"),
+        app_env=app_env,
         log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
         agent_database_url=database_url("AGENT_DATABASE_URL", DEFAULT_AGENT_DATABASE_URL),
         api_service_url=os.getenv("API_SERVICE_URL", "http://127.0.0.1:8000").rstrip("/"),
@@ -185,7 +198,7 @@ def get_settings() -> Settings:
         event_tail_timeout_seconds=env_float("EVENT_TAIL_TIMEOUT_SECONDS", 600.0),
         run_sweep_interval_seconds=max(1.0, env_float("RUN_SWEEP_INTERVAL_SECONDS", 5.0)),
         worker_shutdown_grace_seconds=max(0.0, env_float("WORKER_SHUTDOWN_GRACE_SECONDS", 20.0)),
-        agent_internal_token=os.getenv("AGENT_INTERNAL_TOKEN", "dev-internal-token"),
+        agent_internal_token=token,
         event_retention_chat_hours=max(1, env_int("EVENT_RETENTION_CHAT_HOURS", 24)),
         event_retention_research_hours=max(1, env_int("EVENT_RETENTION_RESEARCH_HOURS", 24)),
         event_purge_interval_seconds=max(1.0, env_float("EVENT_PURGE_INTERVAL_SECONDS", 600.0)),

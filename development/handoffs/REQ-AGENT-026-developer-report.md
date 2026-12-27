@@ -59,3 +59,9 @@ Runtime 输出经校验的 `RunResult`，由应用层交接函数持久化。持
 - **部署**：只修改原 PR 尚未部署的 Agent DB 迁移 `016`（摘要任务游标、新索引及对应回滚）。Runtime、结果事务、API/Agent 拆库、Run Worker fencing 和 SSE 均未改。数据库级停用命令与连接重载说明见架构文档。
 
 - **最终验证**：Windows/PostgreSQL 16.10 全量回归：988 passed, 1 warning in 82.45s (0:01:22)；新建隔离库验证 `016` 安装、回滚、重装及拆库权限检查。已在临时库应用过初版 `016` 的评审环境，请用新测试库复验；已记录的迁移文件不会自动重跑。
+
+## PR #40 补充：生产内部令牌校验
+
+- Agent Service 在加载配置时校验 `AGENT_INTERNAL_TOKEN`。沿用 `dev`、`local`、`test`（未设置 `APP_ENV` 时默认为 `dev`）的开发默认值；其他环境缺少令牌、传入空白或仍使用开发默认令牌时，拒绝启动且不在错误中打印令牌。
+- 部署时显式设置 `APP_ENV=production`，并为 API 与 Agent 配置一致的非开发令牌。本次仅修改 Agent 配置和测试，未改 Outbox、Summary、Memory 或事务实现。
+- 验证：新增配置测试 **23 项通过**；生产模式缺令牌时，Agent API 和 Worker 入口均以退出码 1 明确失败。Windows + 隔离 PostgreSQL 16.10 全量回归：**1011 项通过、1 项警告**；新测试库的迁移与初始化权限检查通过。
