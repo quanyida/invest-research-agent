@@ -179,14 +179,13 @@ def test_receipt_rolls_back_with_local_job_and_is_idempotent(clean_outbox):
 def shared_policy(monkeypatch):
     # Exercise the real RETURNING/current_setting SQL. Inject transaction-local
     # DB settings to avoid changing the test cluster's connection defaults.
-    def set_policy(*, memory=True, summary=True):
+    def set_policy(*, memory=True):
         @contextmanager
         def scope():
             with agent_session_scope() as db:
                 db.execute(text("""
-                    select set_config('app.outbox_memory_enabled', :memory, true),
-                           set_config('app.outbox_summary_enabled', :summary, true)
-                """), {"memory": str(memory).lower(), "summary": str(summary).lower()})
+                    select set_config('app.outbox_memory_enabled', :memory, true)
+                """), {"memory": str(memory).lower()})
                 yield db
         monkeypatch.setattr(outbox, "agent_session_scope", scope)
     return set_policy
@@ -194,8 +193,7 @@ def shared_policy(monkeypatch):
 
 @pg
 @pytest.mark.asyncio
-async def test_memory_http_error_does_not_undo_run_or_replay_summary(clean_outbox, monkeypatch, shared_policy):
-    shared_policy(summary=False)
+async def test_memory_http_error_does_not_undo_run_or_create_summary(clean_outbox, monkeypatch, shared_policy):
     args = seed()
     event = event_row(args["run_id"])
     settings = replace(get_settings(), memory_service_url="http://fixture.invalid",
@@ -209,7 +207,7 @@ async def test_memory_http_error_does_not_undo_run_or_replay_summary(clean_outbo
     monkeypatch.setattr(httpx.AsyncClient, "post", http)
     assert await run_completed.dispatch_one(settings)
     assert run_state(args) == ("done", "private answer")
-    assert outbox.consumed(event, "summary") and not outbox.consumed(event, "memory")
+    assert not outbox.consumed(event, "summary") and not outbox.consumed(event, "memory")
     assert event_row(args["run_id"])["status"] == "retry"
     expire(event, "available_at")
     assert await run_completed.dispatch_one(settings)
@@ -234,7 +232,7 @@ def test_postgres_notifies_after_successful_transaction(clean_outbox):
 @pg
 @pytest.mark.asyncio
 async def test_polling_recovers_without_listener_and_with_two_dispatchers(clean_outbox, monkeypatch, shared_policy):
-    shared_policy(memory=False, summary=False)
+    shared_policy(memory=False)
     settings = replace(get_settings(), memory_service_url="", context_handoff_enabled=False,
                        event_listen_enabled=False)
     monkeypatch.setattr(run_completed, "POLL_SECONDS", 0.03)
@@ -279,11 +277,11 @@ async def test_background_worker_lifecycle():
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("changes", "codes"), [
     ({"memory_service_enabled": False, "context_handoff_enabled": False},
-     "memory:ReplicaDisabled,summary:ReplicaDisabled"),
+     "memory:ReplicaDisabled"),
     ({"memory_service_url": "", "llm_api_key": ""},
-     "memory:Missing_MEMORY_SERVICE_URL,summary:Missing_LLM_API_KEY"),
+     "memory:Missing_MEMORY_SERVICE_URL"),
     ({"memory_service_url": "not-a-url", "agent_internal_token": ""},
-     "memory:Invalid_MEMORY_SERVICE_URL,summary:Missing_AGENT_INTERNAL_TOKEN"),
+     "memory:Invalid_MEMORY_SERVICE_URL"),
 ])
 async def test_bad_replica_does_not_ack_or_exhaust_event(clean_outbox, monkeypatch, changes, codes):
     args = seed()
@@ -291,11 +289,7 @@ async def test_bad_replica_does_not_ack_or_exhaust_event(clean_outbox, monkeypat
     good = replace(get_settings(), memory_service_url="http://fixture.invalid",
                    llm_api_key="fixture", memory_service_enabled=True, context_handoff_enabled=True)
     memory = AsyncMock()
-    summary_job = []
-    async def summary(settings, event):
-        summary_job.append(event["event_id"])
     monkeypatch.setattr(run_completed, "_submit_memory", memory)
-    monkeypatch.setattr(run_completed, "_summary_update", summary)
     bad = replace(good, **changes)
     # Even a bad replica claiming repeatedly must leave a recoverable event.
     for _ in range(outbox.MAX_ATTEMPTS + 1):
@@ -307,24 +301,21 @@ async def test_bad_replica_does_not_ack_or_exhaust_event(clean_outbox, monkeypat
     assert await run_completed.dispatch_one(good)
     assert event_row(args["run_id"])["status"] == "published"
     memory.assert_awaited_once()
-    assert summary_job == [event["event_id"]]
+    assert not outbox.consumed(event, "summary")
 
 
 @pg
 @pytest.mark.asyncio
 async def test_shared_optout_allows_receipts_without_local_config(clean_outbox, monkeypatch, shared_policy):
-    shared_policy(memory=False, summary=False)
+    shared_policy(memory=False)
     args = seed()
     monkeypatch.setattr(run_completed, "_submit_memory", AsyncMock(side_effect=AssertionError))
-    def forbidden(*args):
-        pytest.fail("Disabled Summary must not fetch API history")
-    monkeypatch.setattr(run_completed, "_summary_update", forbidden)
     settings = replace(get_settings(), memory_service_url="", llm_api_key="",
                        memory_service_enabled=False, context_handoff_enabled=False)
     assert await run_completed.dispatch_one(settings)
     event = event_row(args["run_id"])
     assert (event["status"], event["last_error"]) == ("published", None)
-    assert outbox.consumed(event, "memory") and outbox.consumed(event, "summary")
+    assert outbox.consumed(event, "memory") and not outbox.consumed(event, "summary")
 
 
 @pg
@@ -343,7 +334,6 @@ def test_lease_expiry_during_receipt_rolls_back_local_write(clean_outbox):
 @pg
 @pytest.mark.asyncio
 async def test_active_dispatcher_renews_beyond_initial_lease(clean_outbox, monkeypatch, shared_policy):
-    shared_policy(summary=False)
     monkeypatch.setattr(outbox, "LEASE_SECONDS", 1.2)
     args = seed()
     started, release = asyncio.Event(), asyncio.Event()
@@ -372,7 +362,6 @@ async def test_active_dispatcher_renews_beyond_initial_lease(clean_outbox, monke
 async def test_taken_over_delivery_is_cancelled_without_finishing_new_claim(
     clean_outbox, monkeypatch, shared_policy,
 ):
-    shared_policy(summary=False)
     monkeypatch.setattr(outbox, "LEASE_SECONDS", 1.5)
     args = seed()
     started, cancelled = asyncio.Event(), asyncio.Event()

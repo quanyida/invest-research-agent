@@ -42,9 +42,7 @@ def claim() -> dict | None:
             from next_event where e.event_id=next_event.event_id
             returning e.*,
                 coalesce(nullif(current_setting('app.outbox_memory_enabled', true), '')::boolean, true)
-                    as memory_enabled,
-                coalesce(nullif(current_setting('app.outbox_summary_enabled', true), '')::boolean, true)
-                    as summary_enabled
+                    as memory_enabled
         """), {"max": MAX_ATTEMPTS, "lease": LEASE_SECONDS, "token": uuid.uuid4()}).mappings().first()
         return dict(row) if row else None
 

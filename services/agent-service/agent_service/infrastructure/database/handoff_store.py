@@ -1,4 +1,4 @@
-"""Tenant-scoped durable handoff; write it only inside the fenced Outbox receipt."""
+"""Tenant-scoped durable handoff; write it inside a fenced Run transaction."""
 from __future__ import annotations
 
 import hashlib
@@ -62,3 +62,25 @@ def save(db, values, *, version):
             and covered_through_turn <= :covered_through_turn"""
     if db.execute(text(query), params).rowcount != 1:
         raise VersionConflict("handoff changed or would move backwards")
+
+
+def save_for_run(run, values, *, version):
+    # Lock the current attempt so a takeover cannot race the CAS.
+    from agent_service.infrastructure.events.persist import RunFenced
+
+    scope = scope_of(run)
+    if not run.run_id or not run.worker_id or run.attempt is None or scope_of(values) != scope:
+        raise RunFenced("missing or mismatched handoff owner")
+    owned = text("""
+        select 1 from chat_runs where id=:run_id and tenant_id=:tenant_id
+          and user_id=:user_id and conversation_id=:conversation_id
+          and worker_id=:worker_id and attempt=:attempt and status='running'
+          and lease_until > clock_timestamp() for update
+    """)
+    params = {**scope, "run_id": run.run_id, "worker_id": run.worker_id, "attempt": run.attempt}
+    with agent_tenant_scope(scope["tenant_id"], scope["user_id"]) as db:
+        if db.execute(owned, params).scalar() != 1:
+            raise RunFenced("handoff run lease lost")
+        save(db, values, version=version)
+        if db.execute(owned, params).scalar() != 1:
+            raise RunFenced("handoff lease expired during CAS")

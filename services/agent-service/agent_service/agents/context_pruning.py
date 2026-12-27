@@ -69,7 +69,9 @@ class ContextPruningMiddleware(MiddlewareBase):
         self,
         keep_recent_tool_results: int = 4,
         retry_keep_recent_tool_results: int = 1,
+        *, propagate_errors: bool = False,
     ) -> None:
+        self.propagate_errors = propagate_errors
         self.keep_recent_tool_results = max(0, keep_recent_tool_results)
         self.retry_keep_recent_tool_results = max(0, retry_keep_recent_tool_results)
         self.pruned_tool_results = 0
@@ -103,6 +105,8 @@ class ContextPruningMiddleware(MiddlewareBase):
             except Exception as exc:  # pylint: disable=broad-exception-caught
                 self.compression_failed = True
                 self.last_error = str(exc)[:500]
+                if self.propagate_errors:
+                    raise
                 logger.warning(
                     "context compression attempt %d failed: %s",
                     attempt + 1,

@@ -55,6 +55,9 @@ class ChatContext:
     memories: list[str] = field(default_factory=list)
     memory_context: str = ""
     handoff_summary: str = ""
+    handoff_row: dict | None = None
+    handoff_covered: int = 0
+    canonical_history: list[dict] = field(default_factory=list)
     history_source: str = "api"
     history_complete: bool = False
     history_pages: int = 0
@@ -221,17 +224,23 @@ class ChatContextBuilder:
         _early, recent = split_history(turns, size)
         raw = info.get("source_rows") or []
         handoff_summary = ""
+        handoff_row = None
+        handoff_covered = 0
+        canonical_history = []
         if raw and info["history_complete"] and info["history_source"] == "api":
             # Canonical export provides identity even for a regenerated assistant.
             # Do not use adjacency pairing when explicit source rows are available.
             valid = complete_turns(raw)
             recent = valid[-size:]
-            if len(valid) > size and getattr(self.settings, "context_handoff_enabled", True):
+            if valid and getattr(self.settings, "context_handoff_enabled", True):
                 try:
                     row = await asyncio.to_thread(handoff_store.load, handoff_store.scope_of(run))
                     covered = handoff_store.covered_prefix(row, valid)
-                    if covered and covered <= len(valid) - size:
+                    handoff_row, handoff_covered = row, covered
+                    canonical_history = valid
+                    if covered:
                         handoff_summary = row["summary_text"]
+                        recent = valid[covered:][-size:]
                 except Exception as exc:
                     logger.warning("handoff lookup unavailable (%s)", type(exc).__name__)
         memory_context = ""
@@ -244,6 +253,9 @@ class ChatContextBuilder:
         return ChatContext(
             recent_turns=recent,
             handoff_summary=handoff_summary,
+            handoff_row=handoff_row,
+            handoff_covered=handoff_covered,
+            canonical_history=canonical_history,
             profile_text=profile_text,
             memories=list(memories),
             memory_context=memory_context,
