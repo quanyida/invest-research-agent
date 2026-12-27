@@ -30,13 +30,14 @@ from agent_service.agents.context_sources import (
     fetch_memory_context,
     fetch_profile_text,
 )
-from agent_service.agents.conversation_summary import complete_turns
+from agent_service.agents.canonical_turns import complete_turns
 from agent_service.agents.history_window import (
     split_history,
     turns_from_history,
     turns_to_messages,
 )
 from agent_service.clients.history_client import load_history_turns
+from agent_service.infrastructure.database import handoff_store
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +54,7 @@ class ChatContext:
     profile_text: str = ""
     memories: list[str] = field(default_factory=list)
     memory_context: str = ""
+    handoff_summary: str = ""
     history_source: str = "api"
     history_complete: bool = False
     history_pages: int = 0
@@ -218,11 +220,20 @@ class ChatContextBuilder:
         memories: list[str] = []
         _early, recent = split_history(turns, size)
         raw = info.get("source_rows") or []
+        handoff_summary = ""
         if raw and info["history_complete"] and info["history_source"] == "api":
             # Canonical export provides identity even for a regenerated assistant.
             # Do not use adjacency pairing when explicit source rows are available.
             valid = complete_turns(raw)
             recent = valid[-size:]
+            if len(valid) > size and getattr(self.settings, "context_handoff_enabled", True):
+                try:
+                    row = await asyncio.to_thread(handoff_store.load, handoff_store.scope_of(run))
+                    covered = handoff_store.covered_prefix(row, valid)
+                    if covered and covered <= len(valid) - size:
+                        handoff_summary = row["summary_text"]
+                except Exception as exc:
+                    logger.warning("handoff lookup unavailable (%s)", type(exc).__name__)
         memory_context = ""
         if with_memory:
             if getattr(self.settings, "memory_service_url", "") and recent:
@@ -232,6 +243,7 @@ class ChatContextBuilder:
                 memory_context = await self._memory_context(run, question)
         return ChatContext(
             recent_turns=recent,
+            handoff_summary=handoff_summary,
             profile_text=profile_text,
             memories=list(memories),
             memory_context=memory_context,

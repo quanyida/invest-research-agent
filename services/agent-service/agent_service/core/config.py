@@ -100,7 +100,7 @@ class Settings:
     user_profile_cache_ttl_seconds: int
     # 混合推理模型（Qwen3 等）的思考开关：None 表示不干预，交厂商默认。
     llm_enable_thinking: bool | None = None
-    conversation_summary_enabled: bool = True
+    context_handoff_enabled: bool = True
     memory_service_enabled: bool = True
     file_workspace_root: str = ""
     file_workspace_ttl_seconds: int = 86400
@@ -175,7 +175,7 @@ def get_settings() -> Settings:
         agent_engine=os.getenv("AGENT_ENGINE", "agentscope").strip().lower(),
         answer_stream_mode=os.getenv("ANSWER_STREAM_MODE", "verified").strip().lower(),
         history_turns=max(1, env_int("HISTORY_TURNS", 3)),
-        conversation_summary_enabled=env_bool("CONVERSATION_SUMMARY_ENABLED", True),
+        context_handoff_enabled=env_bool("CONTEXT_HANDOFF_ENABLED", True),
         raw_passthrough=env_bool("RAW_PASSTHROUGH", True),
         tool_result_limit=env_int("TOOL_RESULT_LIMIT", 32000),
         tool_timeout_seconds=max(1.0, env_float("TOOL_TIMEOUT_SECONDS", 30.0)),

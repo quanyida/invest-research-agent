@@ -1,4 +1,4 @@
-"""Independent Memory Eval entry points; never mix the two suites' scores."""
+"""Independent Long-term Memory Eval entry point."""
 from argparse import ArgumentParser
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -6,7 +6,7 @@ from pathlib import Path
 import json
 
 from ..__main__ import clean
-from .paths import LONG_TERM, ROOT, SUMMARY
+from .paths import LONG_TERM, ROOT
 
 
 def read(path):
@@ -66,78 +66,20 @@ def legacy_report(out, recordings):
     return result
 
 
-def summary_report(out,collected):
-    from .summary_score import score,summarize
-    out.mkdir()
-    v2=collected.get("protocol")=="conversation-history-v2"
-    if v2:
-        from .history_score import score_v2,summarize_v2
-        rows=score_v2(collected)
-        report=summarize_v2(rows,collected)
-    else:
-        rows=score(collected)
-        report=summarize(rows,collected)
-    report.update(eval="conversation_summary",metadata=collected["metadata"],
-                  fixture_hashes={p.relative_to(SUMMARY).as_posix():sha256(p.read_bytes()).hexdigest()
-                    for p in sorted(SUMMARY.rglob("*.jsonl"))},
-                  total_cases=len(rows))
-    write(out/"report.json",report)
-    write(out/"collection.json",collected)
-    with (out/"cases.jsonl").open("x",encoding="utf-8") as f:
-        for row in rows:
-            f.write(json.dumps(clean(row),default=str,ensure_ascii=False,allow_nan=False)+"\n")
-    t=report["retrieval_micro"]
-    lines=["# Conversation Summary Eval","",
-           f"模式：{report['metadata']['mode']}；真实模型：{report['metadata']['actual_model'] or '未调用'}。",
-           f"共 {len(rows)} 项检查。分段 Precision {t['precision']:.1%} / Recall {t['recall']:.1%} / F1 {t['f1']:.1%}。",
-           "", "| 类别 | 通过 | 失败 | 未知 |","|---|---:|---:|---:|"]
-    for group,c in report["groups"].items():
-        lines.append(f"| {group} | {c.get('pass',0)} | {c.get('fail',0)} | {c.get('unknown',0)} |")
-    if v2:
-        lines += ["", "## V2 Agent Tool Selection", str(report["answer_accuracy"]),
-                  "L2 cohorts are retired (N/A, not passes). See per-case tool traces in cases.jsonl."]
-    else:
-        lines += ["", "## Final A/B Answers", str(report["accuracy"]), "", "## Overview Rebuild"]
-        for version,counts in report["versions"].items():
-            lines.append(f"- Turn {version}: {dict(counts)}")
-    lines += ["","## 失败与未知项",""]
-    for row in rows:
-        if row["status"]!="pass":
-            lines.append(f"- {row['case_id']}：{row['failure_reason']}")
-    (out/"report.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
-    return report
-
-
 def main(argv=None):
     parser=ArgumentParser(description=__doc__)
-    parser.add_argument("--suite",choices=("all","long-term","conversation-summary"),default="all")
-    parser.add_argument("--mode",choices=("mock","live"),default="mock",help="Conversation Summary mode only")
-    parser.add_argument("--out",type=Path,required=True,help="New report directory")
-    parser.add_argument("--pg-bin",type=Path,help="PostgreSQL initdb/pg_ctl directory (otherwise PATH)")
-    parser.add_argument("--env-file",type=Path,help="Read only LLM settings for real model calls")
-    parser.add_argument("--long-term-replay",type=Path,nargs="+",metavar="RECORDINGS")
-    parser.add_argument("--summary-replay",type=Path,help="Rescore a previously captured collection without more calls")
-    parser.add_argument("--strict",action="store_true",help="exit 1 on scored failures in the summary suite")
-    args=parser.parse_args(argv)
-    if args.suite=="long-term" and args.summary_replay:
-        parser.error("--summary-replay requires Conversation Summary")
+    parser.add_argument("--suite", choices=("all", "long-term"), default="all")
+    parser.add_argument("--out", type=Path, required=True, help="New report directory")
+    parser.add_argument("--long-term-replay", type=Path, nargs="+", metavar="RECORDINGS")
+    args = parser.parse_args(argv)
     args.out.mkdir(parents=True,exist_ok=False)
     digest={"generated":datetime.now(timezone.utc),"reports":{}}
     if args.suite in ("all","long-term"):
         legacy_report(args.out/"long-term",args.long_term_replay)
         digest["reports"]["long-term"]="long-term/report.json"
-    failed=False
-    if args.suite in ("all","conversation-summary"):
-        from .summary_collect import collect
-        data=read(args.summary_replay) if args.summary_replay else collect(args.mode,args.pg_bin,args.env_file)
-        report=summary_report(args.out/"conversation-summary",data)
-        digest["reports"]["conversation-summary"]="conversation-summary/report.json"
-        digest["summary_mode"]=report["metadata"]["mode"]
-        failed=any(g.get("fail",0) for g in report["groups"].values())
-        print("Conversation Summary",report["metadata"]["mode"],report["groups"])
     write(args.out/"index.json",digest)
     print(args.out)
-    return int(args.strict and failed)
+    return 0
 
 
 if __name__=="__main__":

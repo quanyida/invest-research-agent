@@ -1,10 +1,9 @@
-"""Private read-only L1/L0 tools, invoked only through the discovered history Skill."""
+"""Private read-only original-message lookup."""
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
-import re
 import time
 import uuid
 from functools import partial
@@ -15,8 +14,7 @@ from agentscope.permission import PermissionBehavior, PermissionDecision
 from agentscope.tool import FunctionTool, ToolChunk, ToolMiddlewareBase
 from jsonschema import Draft202012Validator, ValidationError
 
-from agent_service.agents import conversation_summary as schema
-from agent_service.agents import summary_service
+from agent_service.infrastructure.database.handoff_store import scope_of
 from agent_service.tools.validators import timeout_seconds
 from agent_service.agents.budget import BudgetExceeded
 from agent_service.agents.evidence_collector import ToolOutcome
@@ -72,70 +70,6 @@ def bounded_result(result, *, maximum=MAX_RESULT_BYTES):
     return out
 
 
-def search_segments(settings, run, *, query, stock_codes=None, period=None, limit=4):
-    """Use authoritative L0 fingerprints to reject stale or regenerated L1 rows."""
-    if not query.strip():
-        return envelope("invalid_argument")
-    codes = set()
-    for value in stock_codes or ():
-        parsed = schema._codes(value)
-        if len(parsed) != 1 or not schema._CODE.fullmatch(value.strip()):
-            return envelope("invalid_argument")
-        codes |= parsed
-    if period:
-        period = re.sub(r"^(20[0-9]{2})FY$",r"\1年报",period.strip(),flags=re.I)
-        period = re.sub(r"^(20[0-9]{2})H1$",r"\1中报",period.strip(),flags=re.I)
-    periods = schema.features(period)[1] if period else set()
-    if period is not None and len(periods) != 1:
-        return envelope("invalid_argument")
-    query = " ".join([query, *(stock_codes or ()), period or ""]).strip()
-    scope = summary_service.scope_of(run)
-    source = _client_for(settings).fetch_rows(**scope, exclude_request_id=getattr(run, "request_id", None))
-    if not source.complete:
-        return envelope("service_unavailable")
-    parts = schema.partition(schema.complete_turns(source.rows))
-    with summary_service._tenant(scope) as db:
-        rows = summary_service._segments(db, scope, parts, schema.search_terms(query))
-    q_codes, q_periods, q_terms = schema.features(query)
-    selected = []
-    part_by_id = {p.index:p for p in parts}
-    for row in rows:
-        terms = set(row["search_terms"])
-        if codes and not codes & terms:
-            continue
-        if periods and not periods.issubset(terms):
-            continue
-        entries = row["summary_json"]["items"]
-        if periods:
-            # A segment can mention multiple quarters. Do not return a
-            # different-period financial claim as evidence for the filter.
-            entries = [i for i in entries if schema.features(i["text"])[1] & periods
-                       and not (schema.features(i["text"])[1] - periods)]
-        if codes:
-            entries = [i for i in entries if not schema.features(i["text"])[0]
-                       or bool(schema.features(i["text"])[0] & codes)]
-        if entries:
-            selected.append({**row,"summary_json":{"items":entries}})
-    ranked = schema.rank_segments(query, selected, all_matches=True)
-    hits = []
-    for row in ranked[:limit]:
-        ix = row["segment_index"]
-        turns = part_by_id[ix].turns
-        terms = set(row["search_terms"])
-        entries = sorted(row["summary_json"]["items"], key=lambda i:schema._item_score(query,i),reverse=True)
-        hits.append(dict(segment_id=f"{scope['conversation_id']}:{ix}:{row['version']}", segment_index=ix,
-                         start_turn=row["start_turn"],end_turn=row["end_turn"],
-                         start_at=turns[0]["created_at"],end_at=turns[-1]["created_at"],
-                         source_message_ids=list(dict.fromkeys(m for i in entries for m in i["source_message_ids"])),
-                         items=entries,match=dict(stock_codes=sorted(q_codes & terms),
-                             periods=sorted(q_periods & terms),terms=sorted(q_terms & terms)[:12])))
-    if not hits:
-        return envelope("not_found")
-    limited = len(ranked) > limit
-    return envelope("truncated" if limited else "ok", hits,
-                    truncated=limited,reasons=["limit"] if limited else [])
-
-
 def search_originals(settings, run, *, message_ids=None, query=None, limit=8):
     if not (message_ids or (query and query.strip())):
         return envelope("invalid_argument")
@@ -143,7 +77,7 @@ def search_originals(settings, run, *, message_ids=None, query=None, limit=8):
         ids = [str(uuid.UUID(x)) for x in (message_ids or [])]
     except ValueError:
         return envelope("invalid_argument")
-    return _client_for(settings).search_messages(**summary_service.scope_of(run),
+    return _client_for(settings).search_messages(**scope_of(run),
         message_ids=ids or None,query=query,limit=limit,exclude_request_id=getattr(run,"request_id",None))
 
 
@@ -205,7 +139,7 @@ class Audit(ToolMiddlewareBase):
 
 
 def function(ctx,op):
-    handler = {"search_conversation_history":search_segments,"search_conversation_messages":search_originals}[op["name"]]
+    handler = search_originals
     permitted = op["name"] in ctx.allowed_tools and "read" in ctx.allowed_permissions
     return FunctionTool(partial(execute,ctx,handler),name=op["name"],description=op["description"],
                         input_schema=op["parameters"],is_read_only=True,

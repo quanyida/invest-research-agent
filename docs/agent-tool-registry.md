@@ -6,15 +6,15 @@
 
 | 类别 | 工具名 | 旧入口 → 新实现 | 条件 |
 |---|---|---|---|
-| 会话历史 | `search_conversation_history`、`search_conversation_messages` | conversation-history/http.json → `tools/tool/context/history.py` | 现有 Run 权限，当前会话 |
+| 会话历史 | `search_conversation_messages` | conversation-history/http.json → `tools/tool/context/history.py` | 现有 Run 权限，当前会话 |
 | 私人召回 | `memory_search`、`knowledge_search`、`memory_page`、`session_overview`、`conversation_search`、`conversation_read` | memory-recall/http.json → `tools/tool/http.py` | 原有 Memory/API 地址、身份与权限 |
 | 网页搜索 | `web_search` | web-search/http.json → `tools/tool/http.py` | `WEB_SEARCH_ENABLED=1`；默认关闭 |
 | File Workspace | `download_file`、`grep`、`read_file`、`list_files` | skills/file_workspace.py → `tools/tool/file_workspace/adapter.py` | 原有工作区配置、读取权限及会话范围 |
 | AKShare | `mcp__aktools__search_interfaces`、`mcp__aktools__describe_interface`、`mcp__aktools__get_data` | 原生 `MCPClient → Toolkit(mcps=…)` | 只读 MCP 服务可用，且通过 YAML 白名单 |
 | 工作流 Skill | 无默认内置 Skill；启用时仅有框架的 `Skill` 阅读器 | 根目录扫描 → `tools/skill/` + 显式声明 | `SKILL_CONTEXT_ENABLED` 未关闭 |
-| 已退役 | `read_filing_pdf`、`get_financial_facts` | 不注册 | PDF 解析与旧证据仍兼容 |
+| 已退役 | `read_filing_pdf`、`get_financial_facts`、`search_conversation_history` | 不注册 | PDF 解析与旧证据仍兼容 |
 
-迁移保留 13 个原生工具的名称与模型参数 Schema、原有适配器的输出/审计/证据结构。AKTools 的参数 Schema 直接使用 Server discovery；未新增或修改远端参数。描述为本次主动调整项：File Workspace 说明跨 Run 复用以及先搜再读；历史工具提示只补缺失上下文；AKTools 先找接口、查市场与参数，再取数，公告链接不等于正文。市场、日期范围和返回字段以具体接口说明为准，不在本地静态复制整个 AKShare 目录。
+除下线的分段检索外，现有工具的模型参数 Schema、输出、审计和证据结构保持不变。AKTools 的参数 Schema 直接使用 Server discovery；未新增或修改远端参数。描述为本次主动调整项：File Workspace 说明跨 Run 复用以及先搜再读；历史工具提示只补缺失上下文；AKTools 先找接口、查市场与参数，再取数，公告链接不等于正文。市场、日期范围和返回字段以具体接口说明为准，不在本地静态复制整个 AKShare 目录。
 
 ## 新增原生 Python Tool
 

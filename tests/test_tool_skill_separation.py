@@ -78,7 +78,7 @@ async def test_no_workflows_omits_skill_viewer_but_keeps_fixed_tools(monkeypatch
     system = payload["messages"][0].get_text_content()
     names = {row["function"]["name"] for row in payload["tools"]}
     assert "<agent-skills>" not in system and "Skill" not in names
-    assert {"search_conversation_history", "search_conversation_messages", "memory_search",
+    assert {"search_conversation_messages", "memory_search",
             "web_search"} <= names
     assert system == "BASE"
 

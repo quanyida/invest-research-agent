@@ -66,7 +66,7 @@ def connections(settings):
                    "allow": ["POST /v3/search", "POST /v3/knowledge/search",
                              "POST /v3/knowledge/page", "POST /v3/session/overview"]},
         # These selectors are resolved locally, never sent over HTTP.
-        "conversation_history": {"allow": ["POST /native/segments", "POST /native/messages"]},
+        "conversation_history": {"allow": ["POST /native/messages"]},
         "api": {"url": getattr(settings, "api_service_url", ""),
                 "allow": ["POST /internal/v1/messages/search", "POST /internal/v1/messages/by-ids"]},
     }

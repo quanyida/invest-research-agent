@@ -83,8 +83,7 @@ def native(spec):
         op.pop("execution")
         parse_operations({"version": 1, "operations": [op]})
         if op["service"] == "conversation_history" and (
-            {"search_conversation_history": "/native/segments",
-             "search_conversation_messages": "/native/messages"}.get(op["name"]) != op["path"]
+            {"search_conversation_messages": "/native/messages"}.get(op["name"]) != op["path"]
         ):
             raise ValueError("invalid native history binding")
 

@@ -72,7 +72,7 @@ def test_validation_fails_with_tool_and_reason(edit_registry, mutation, expected
     mutation(cfg)
     with pytest.raises(manifest.RegistryError, match=expected) as exc:
         save().load()
-    assert "tools[search_conversation_history]" in str(exc.value)
+    assert "tools[search_conversation_messages]" in str(exc.value)
 
 
 @pytest.mark.parametrize("text", ["version: [", "version: 1\nversion: 1\n", "!!python/object:subprocess.Popen {}"])

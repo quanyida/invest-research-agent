@@ -102,20 +102,9 @@ process.write / process.search。旧版丢弃原因和 scoring 标签仍可回�
 历史 case 路径可用于定位新文件，不能拿新用例覆盖已有冻结运行目录。
 汇总报告不把三类结果混成一个通过率；会话摘要评测和 Answer Eval 不变。
 
-## Conversation Summary Eval · 标准 JSONL
+## 会话上下文回归
 
-在 agent_eval/cases/memory/conversation_summary 下：
-
-- dialogue.jsonl 是数据夹具，不是用例。每行一轮，含两条有角色和稳定 ID 的消息、时间、
-  request_id 和 run_id。产品采集仍使用原来的 100 轮历史和原始 ID。
-- 根 cases.jsonl 是 26 条 answer_only 问题定义；各题自带原有回答匹配标准。
-- 六个子目录各有 cases.jsonl，分别保存分段、总览、重建、召回、原文回溯、Token 的过程检查。
-  过程用例通过 question_case_id、segment 或 boundary 定位已知素材，不复制问题正文。
-  162 项过程检查与 26 道问题的 A/B 回答准确率独立呈现。
-- 所有用例走同一个 Memory JSONL Loader；答题标准和过程标准分别绑定 summary-answer 和
-  summary-process Rubric。mock_responses.json 仍是按边界索引的模型响应夹具，不是用例。
-- JSON 仍用于评分报告、配置和收集产物；--summary-replay 支持用新版 Case 重评旧 collection.json。
-  不需要导入已经删除的旧 Gold 格式。
+旧分段摘要评测已下线；交接摘要与原文保留使用 `tests/test_handoff.py` 验证。长期记忆评测仍用独立的 Memory 数据集，不改评分口径。
 
 ## REQ-EVAL-012 · 独立评分标准
 
@@ -204,36 +193,13 @@ plugins = {"duration": Collector(lambda row: {"seconds": row["wall_ms"] / 1000})
 await collect(args, collectors=plugins)
 ```
 
-## REQ-AGENT-007 v1.3 · Memory Eval 两个独立子集
-
-```text
-agent_eval/
-├── cases/memory/
-│   ├── long_term/{main,special,trace}/
-│   └── conversation_summary/
-│       ├── segment_quality/    ├── overview_quality/
-│       ├── overview_rebuild/   ├── retrieval/
-│       └── raw_recall/         └── token_efficiency/
-└── memory/                    # 既有 Collector/评估器及两个子集入口
-```
-
-在已安装项目依赖的 Python 环境、仓库根目录执行。摘要执行需本机 PostgreSQL 的 `initdb` 和 `pg_ctl`；如果已加入 PATH 可省略 `--pg-bin`。每次输出目录必须是新的。
+## 长期记忆回归
 
 ```powershell
-$pg = "C:/Program Files/PostgreSQL/16/bin"
-# 一起运行：长期记忆独立报告 + 摘要 Mock 快速回归
-python -m agent_eval.memory --suite all --pg-bin $pg --out .eval_data/memory-all
-# 只跑长期记忆；有既有 V3 采集目录时带上 --long-term-replay <目录>
 python -m agent_eval.memory --suite long-term --out .eval_data/memory-long-term
-# 只跑摘要真实模型（会产生成本）
-python -m agent_eval.memory --suite conversation-summary --mode live --env-file .env --pg-bin $pg --out .eval_data/memory-summary-live
 ```
 
-- 长期记忆 S1–S8 的 45 例 / 49 探针和原始评分未改，主测、Trace 和 T01–T09 原始规范分别归档，旧路径仍可读。`--long-term-replay` 使用原评分器对指定 V3 录制打分（v1/v2），不重新调模型。未指定录制时只生成清单及历史专项证据，不假报重新跑了 T01–T09；新录制沿用下节 V3 采集。历史专项没有统一可执行脚本。没有恢复 LongMemEval-S 或 S01。
-- 摘要复用 PR #17 的合成 100 轮和 26 题，输入、来源和期望单独存放。用临时 PostgreSQL 双库、产品 Worker、内部 API 的 FastAPI TestClient、ChatContextBuilder 和新建 AgentScope 对象；不访问已有开发/生产数据库，性能数字不是上线 RTT。
-- 默认 `--mode mock` 回放冻结的模型 wire 响应并注入一次错误短 ID；不发真实回答请求、不计算真实回答正确率。Mock 使用 tiktoken cl100k_base（首次可能需准备词表）。
-- Live 最终上下文取服务商 usage；L1/L2/Hint/注入原文按同一单消息封装发 1 输出 token 的请求，再减空消息基线。可能额外为数十次短请求，组件计量不相加为最终上下文。缺失计为未知，绝不用字节数代替。
-- `long-term/report.{json,md}` 和 `conversation-summary/report.{json,md}` 分开。摘要另有 `cases.jsonl`（逐项证据、评分和失败原因）及 `collection.json`（原始观测）。`--summary-replay <collection.json>` 只评分，不触发模型或 DB；`--strict` 让摘要存在失败项时返回 1。损坏样本对照检验评分器能识别历史退化，不混入真实模型统计。
+可传 `--long-term-replay` 对已有的 V3 采集结果重新评分。旧会话分段摘要评测已下线，不影响长期记忆的 Main、Special 和 Trace 数据集。
 
 ## REQ-EVAL-013 本地 Memory V3 实测
 
@@ -297,26 +263,3 @@ $d = ".eval_data/REQ-EVAL-015/$([guid]::NewGuid())"
 ```
 
 输出 audit.md、audit.jsonl、summary.json。另选新目录并追加 --diagnose 可对原 8 条 unknown 调用 answer_eval 模型，会产生费用。独立版本 diagnostic-015 核对多行引用，保留全部行号和每个标签的一条有效原文，排除仅含题设数值的编造指控。每题单独保存判决和校验错误。模型仍可能把错期或错字段误标为编造，诊断结果不回填原报告。
-
-
-## Conversation History v2: tool-selection regression
-
-Fresh --suite conversation-summary runs use the 100-turn fixture, real L1
-jobs, a disposable PostgreSQL cluster, the internal API route via TestClient,
-and AgentScope's real Toolkit. --mode live --env-file PATH uses only the
-configured LLM fields; --mode mock scripts tool calls and cannot measure
-model tool initiative or answer accuracy. Neither mode in this suite includes
-the separate long-term Memory Service; use Seeded/Trace for that boundary.
-
-Use --out with a new path for every run. collection.json records tool
-trajectories; cases.jsonl reports expected, actual, result, and measured token
-usage. Evidence presence in a tool response is an observable precondition,
-not proof that the model used the evidence. Tool limits and a duplicate-query
-check are separate from answer grading.
-
-Frozen v1 captures remain replayable with --summary-replay PATH using the
-original Gold and scorer. Fresh v2 marks obsolete L2 and mandatory-injection
-Token checks as N/A, rather than passes. Former L2 factual assertions are
-additionally evaluated against L1 without overwriting their old scores. The
-new token observation measures v2 input/output usage; it is not comparable
-to v1's injected versus uninjected context measurements.

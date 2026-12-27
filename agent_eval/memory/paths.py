@@ -4,7 +4,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "agent_eval/cases/memory"
 LONG_TERM = DATA / "long_term"
-SUMMARY = DATA / "conversation_summary"
 
 
 RUBRICS = {

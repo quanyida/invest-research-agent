@@ -9,13 +9,20 @@ import psycopg
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
-from agent_service.agents import summary_service as summary
+from agent_service.agents import handoff
+from agent_service.agents.canonical_turns import complete_turns
+from agent_service.clients.history_client import _client_for
+from agent_service.infrastructure.database import handoff_store
 from agent_service.agents.memory_service import memory_writer_from_settings
 from agent_service.infrastructure.database.session import agent_tenant_scope
 from agent_service.infrastructure.events import outbox
 
 logger = logging.getLogger(__name__)
 POLL_SECONDS = 2
+
+
+class HistoryNotReady(RuntimeError):
+    pass
 
 
 class ConsumerConfigurationError(RuntimeError):
@@ -36,7 +43,7 @@ def _consumer_is_active(settings, event: dict, name: str) -> bool:
             raise ConsumerConfigurationError("ReplicaDisabled")
         required = (("MEMORY_SERVICE_URL", settings.memory_service_url),)
     else:
-        if not settings.conversation_summary_enabled:
+        if not getattr(settings, "context_handoff_enabled", True):
             raise ConsumerConfigurationError("ReplicaDisabled")
         required = (("LLM_API_KEY", settings.llm_api_key),
                     ("LLM_BASE_URL", settings.llm_base_url),
@@ -58,15 +65,15 @@ def _consumer_is_active(settings, event: dict, name: str) -> bool:
     return True
 
 
-def _summary_job(settings, event: dict):
+def _canonical_projection(settings, event: dict):
     scope = {k: event[k] for k in ("tenant_id", "user_id", "conversation_id")}
-    export = summary._client_for(settings).fetch_rows(**scope)
+    export = _client_for(settings).fetch_rows(**scope)
     if not export.complete:
-        raise summary.NotReady("API pagination incomplete")
-    turns = summary.schema.complete_turns(export.rows)
+        raise HistoryNotReady("API pagination incomplete")
+    turns = complete_turns(export.rows)
     target = next((t for t in turns if t["message_id"] == str(event["message_id"])), None)
     if target is None:
-        raise summary.NotReady("API has not projected the completed turn")
+        raise HistoryNotReady("API has not projected the completed turn")
     if target["request_id"] != str(event["request_id"]):
         # An earlier result may still be displayed during regeneration; a genuinely
         # newer canonical result is handled by its own RunCompleted, not this one.
@@ -79,51 +86,42 @@ def _summary_job(settings, event: dict):
                     "canonical_request": target["request_id"], "completed_at": event["completed_at"]}).scalar()
         if superseded:
             return None
-        raise summary.NotReady("API still has the previous result for this message")
-    parts = summary.schema.partition(turns)
-    if not parts:
-        return None
-    latest = turns[-1]
+        raise HistoryNotReady("API still has the previous result for this message")
+    return turns
 
-    def apply(db) -> None:
-        existing = {r["source_digest"] for r in summary._segments(db, scope, parts)}
-        invalid = summary._invalid_digests(db, scope, str(settings.llm_model))
-        if all(p.fingerprint in existing or p.fingerprint in invalid for p in parts):
-            return
-        params = {**scope, "message_id": latest["message_id"],
-                  "request_id": latest["request_id"], "turn": latest["turn"]}
-        finished = db.execute(text("""
-            select finished_at from chat_runs
-            where tenant_id=:tenant_id and user_id=:user_id and conversation_id=:conversation_id
-                and message_id=:message_id and request_id=:request_id and status='done'
-        """), params).scalar()
-        if finished is None:
-            raise summary.NotReady("latest canonical run not yet visible")
-        # A concurrent consumer can have fetched an older API snapshot. Compare
-        # freshness in SQL, not just whether the two request ids differ.
-        db.execute(text("""
-            insert into conversation_summary_jobs (
-                tenant_id, user_id, conversation_id, target_message_id, target_request_id,
-                target_turn, target_finished_at
-            ) select :tenant_id, :user_id, :conversation_id, :message_id, :request_id,
-                     :turn, :finished_at
-            where not exists (
-                select 1 from outbox_events e
-                join event_consumptions c on c.event_id=e.event_id and c.consumer_name='summary'
-                where e.tenant_id=:tenant_id and e.user_id=:user_id and e.conversation_id=:conversation_id
-                  and e.event_type='RunCompleted'
-                  and (e.turn, e.completed_at, e.request_id) > (:turn, :finished_at, :request_id)
-            )
-            on conflict (tenant_id, user_id, conversation_id) do update
-            set target_message_id=excluded.target_message_id,
-                target_request_id=excluded.target_request_id,
-                target_turn=excluded.target_turn, target_finished_at=excluded.target_finished_at,
-                revision=conversation_summary_jobs.revision+1, attempts=0, available_at=now()
-            where conversation_summary_jobs.target_turn is null
-                or (excluded.target_turn, excluded.target_finished_at, excluded.target_request_id)
-                 > (conversation_summary_jobs.target_turn, conversation_summary_jobs.target_finished_at,
-                    conversation_summary_jobs.target_request_id)
-        """), {**params, "finished_at": finished})
+
+async def _summary_update(settings, event: dict):
+    turns = await asyncio.to_thread(_canonical_projection, settings, event)
+    if not turns:
+        return None
+    scope = handoff_store.scope_of(event)
+    current = await asyncio.to_thread(handoff_store.load, scope)
+    covered = handoff_store.covered_prefix(current, turns)
+    # A stale snapshot cannot shorten the previously committed cursor. If a
+    # genuinely edited prefix is encountered, rebuild from authority (no old text).
+    if current and not covered and turns[-1]["turn"] <= current["covered_through_turn"]:
+        raise HistoryNotReady("history snapshot is older than the durable handoff")
+    draft = await handoff.compact(settings, current["summary_text"] if covered else "", turns[covered:])
+    if draft is None:
+        return None
+    prefix = turns[:covered + draft.covered_count]
+    latest = prefix[-1]
+    if current and latest["turn"] < current["covered_through_turn"]:
+        raise HistoryNotReady("rebuild did not reach the durable cursor")
+    digest = handoff_store.prefix_digest(prefix)
+    # Read API authority again after inference: the consumed prefix may have
+    # changed while the model was running. New suffix messages do not invalidate it.
+    refreshed = await asyncio.to_thread(_canonical_projection, settings, event)
+    if not refreshed or handoff_store.prefix_digest(refreshed[:len(prefix)]) != digest:
+        raise HistoryNotReady("history changed during compaction")
+    version = current["version"] if current else 0
+    params = dict(**scope, summary_text=draft.summary_text,
+                  covered_through_message_id=latest["message_id"],
+                  covered_through_turn=latest["turn"], source_digest=digest,
+                  model=settings.llm_model, token_count=draft.token_count)
+
+    def apply(db):
+        handoff_store.save(db, params, version=version)
     return apply
 
 
@@ -163,7 +161,7 @@ async def _deliver(settings, event: dict) -> tuple[str | None, bool]:
                 if name == "memory":
                     await _submit_memory(settings, event)
                 else:
-                    apply = await asyncio.to_thread(_summary_job, settings, event)
+                    apply = await _summary_update(settings, event)
             if not await asyncio.to_thread(outbox.record_consumption, event, name, apply):
                 raise outbox.LeaseLost
         except outbox.LeaseLost:
@@ -172,7 +170,7 @@ async def _deliver(settings, event: dict) -> tuple[str | None, bool]:
             errors.append(f"{name}:{exc.code}")
             config_errors += 1
             logger.warning("outbox consumer %s configuration for %s (%s)", name, event["event_id"], exc.code)
-        except summary.NotReady as exc:
+        except (HistoryNotReady, handoff_store.VersionConflict) as exc:
             errors.append(f"{name}:NotReady")
             logger.debug("outbox summary not ready for %s (%s)", event["event_id"], exc)
         except Exception as exc:
