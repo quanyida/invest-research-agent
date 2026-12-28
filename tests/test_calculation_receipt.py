@@ -58,6 +58,27 @@ def test_binary_operations(op, answer, unit):
     assert (receipt["output"], receipt["output_unit"]) == (answer, unit)
 
 
+def test_explicit_quarter_over_quarter_is_adjacent_and_replayable():
+    run = uuid4()
+    rows = [fact(run, 1, period="2024Q1", value="15"), fact(run, 2, period="2023Q4", value="10"),
+            fact(run, 3, period="2023Q1", value="12")]
+    index = AtomicInputs(run, rows)
+    receipt = create_receipt(index, "percentage_change", [ref(r) for r in rows[:2]],
+                             comparison="quarter_over_quarter")
+    assert receipt["output"] == "50" and verify_receipt(receipt, index)
+    assert receipt["scope"]["claim_prefix"] == "贵州茅台2024Q1营业收入环比变动为"
+    assert not verify_receipt({k: v for k, v in receipt.items() if k != "comparison"}, index)
+    with pytest.raises(CalculationError, match="not_comparable_quarter"):
+        create_receipt(index, "percentage_change", [ref(rows[0]), ref(rows[2])],
+                       comparison="quarter_over_quarter")
+    ev = rows + [receipt_evidence(run, receipt, 4)]
+    def verify(text):
+        guard = guard_answer(text + "[E1-4]。", ev, verify_numbers=False)
+        return check_claims(guard.claims, ev, mode="raw", tool_audits=[], run_id=run)[0]
+    assert verify("贵州茅台 2024Q1 营业收入环比变动为 **50 %**")["status"] == "recomputed"
+    assert verify("贵州茅台 2024Q1 营业收入环比变动为 5 0 %")["status"] == "unverified"
+
+
 def test_yoy_and_decimal_rounding():
     run = uuid4()
     rows = [fact(run, 1, value="5"), fact(run, 2, period="2023年", value="3")]

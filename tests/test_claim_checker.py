@@ -120,6 +120,17 @@ def test_malformed_raw_decimal_does_not_fail_run():
     assert result["issues"] == [{"code": "no_atomic_facts", "evidence_id": "E3-1"}]
 
 
+def test_citation_suffix_and_spaced_year_keep_strict_scope():
+    ds = [evidence(FACT)]
+    def verify(body):
+        guard = guard_answer(body + "[E3-1]。", ds)
+        return check(ds, guard.claims[0])
+    assert verify("示例甲2024年营业收入为1741.44亿元")["status"] == "unverified"
+    assert verify("贵州茅台 2024 年营业收入为 **1741.44 亿元**，引用编号为 ")["status"] == "sourced"
+    assert verify("贵州茅台 2023 年营业收入为 1741.44 亿元，引用编号为 ")["status"] == "unverified"
+    assert verify("贵州茅台2024年营业收入为1741.44亿元，净利润为12亿元，引用编号为 ")["status"] == "unverified"
+
+
 def test_unreferenced_matching_fact_cannot_rescue_wrong_reference():
     wrong = evidence({**FACT, "fact_id": "E3-2", "period": "2023年"})
     assert check([evidence(FACT), wrong], replace(CLAIM, evidence_ids=["E3-2"]))["status"] == "unverified"

@@ -22,7 +22,7 @@ _METRICS = {
     "资产总计": "资产总计", "总资产": "资产总计",
     "收盘点位": "收盘点位", "收盘价": "收盘价", "总股本": "总股本",
 }
-_PERIOD = r"(?:\d{4}(?:-\d{1,2}-\d{1,2}|年\d{1,2}月\d{1,2}日|年第?[1-4]季度|年(?:度)?|[Qq][1-4]))"
+_PERIOD = r"(?:\d{4}\s*(?:-\s*\d{1,2}\s*-\s*\d{1,2}|年\s*\d{1,2}\s*月\s*\d{1,2}\s*日|年\s*第?\s*[1-4]\s*季度|年(?:度)?|[Qq]\s*[1-4]))"
 _ASSERTION = re.compile(
     rf"(?P<entity>[\w·.\-]{{1,36}}?)\s*[（(]?(?P<period>{_PERIOD})[）)]?\s*的?\s*"
     rf"(?P<metric>{'|'.join(_METRICS)})\s*(?:为|是|[:=]|达(?:到)?)?\s*"
@@ -46,12 +46,24 @@ class ClaimCheck:
     issues: list[dict[str, Any]] = field(default_factory=list)
 
 
+_CITATION_LABEL = re.compile(r"[,，]\s*(?:引用编号为|证据编号为|引用[:：]|证据[:：])\s*$")
+
+
+def _claim_text(claim: Claim) -> str:
+    text = _clean(mask_code(claim.text)).replace("−", "-").replace("**", "").replace("__", "")
+    plain = _CITATION_LABEL.sub("", text) if claim.evidence_ids else text
+    # A trailing label is not a second assertion. The closed numeric grammar
+    # still has to match the entire remaining sentence, with all scope present.
+    return "" if "ambiguous_citation_scope" in claim.issues and plain == text else plain
+
+
+def _calculation_text(text: str) -> str:
+    return re.sub(r"(?<=[\u3400-\u9fff、])\s+(?=[\u3400-\u9fff\d、])|(?<=\d)\s+(?=[\u3400-\u9fff、])",
+                  "", _clean(text))
+
+
 def _extract(claim: Claim) -> NumericClaim | None:
-    if "ambiguous_citation_scope" in claim.issues:
-        return None
-    text = _clean(mask_code(claim.text)).replace("−", "-")
-    text = text.replace("**", "").replace("__", "")
-    match = _ASSERTION.fullmatch(text)
+    match = _ASSERTION.fullmatch(_claim_text(claim))
     if not match:
         return None
     entity, period, metric, value, unit = (
@@ -179,19 +191,22 @@ def _recomputed(claim, refs, scopes):
     if not cited:
         return None
     result = ClaimCheck(claim.claim_id)
-    if "ambiguous_citation_scope" in claim.issues:
+    claim_text = _claim_text(claim)
+    if not claim_text:
         result.issues.append({"code": "ambiguous_calculation_claim"})
         return result
     if invalid := [ref for ref, receipt in cited if receipt is None]:
         result.issues.append({"code": "invalid_calculation_receipt", "evidence_ids": invalid})
         return result
-    text = _clean(mask_code(claim.text)).replace("**", "").replace("__", "").replace("−", "-")
+    text = _calculation_text(claim_text)
     for ref, receipt in cited:
         scope = receipt["scope"]
-        prefix, unit = _clean(scope["claim_prefix"]), _clean(receipt["output_unit"])
-        if not text.startswith(prefix) or not text.endswith(unit):
+        prefix, unit = _calculation_text(scope["claim_prefix"]), _clean(receipt["output_unit"])
+        variants = (prefix, prefix.removesuffix("为") + ":") if prefix.endswith("为") else (prefix,)
+        matched = next((head for head in variants if text.startswith(head)), None)
+        if not matched or not text.endswith(unit):
             continue
-        value = _value(text[len(prefix):-len(unit)])
+        value = _value(text[len(matched):-len(unit)])
         # A wrong amount can still be extracted; only exact replay may pass.
         if value is None:
             continue

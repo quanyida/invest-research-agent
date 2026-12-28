@@ -1,0 +1,13 @@
+{
+  "id": "self-verification",
+  "version": "1",
+  "criteria": [
+    {
+      "id": "self_verification",
+      "evaluator": "self_verification",
+      "target": "claim_checks",
+      "threshold": 100,
+      "required": true
+    }
+  ]
+}

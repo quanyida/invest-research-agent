@@ -68,7 +68,7 @@ def test_calculation_receipt_is_fenced_and_replayed_from_history(clean_outbox):
     from api_service.api.routes.conversations import _evidence_payload
     import json
 
-    for outcome in ("stale", "failed", "done"):
+    for outcome in ("stale", "failed", "tampered", "done"):
         args = seed(persist=False, fence=outcome == "stale")
         run_id = args["run_id"]
         tool = "mcp__aktools__get_data"
@@ -84,6 +84,8 @@ def test_calculation_receipt_is_fenced_and_replayed_from_history(clean_outbox):
             {"evidence_id": "E11-1", "period": "2026-12-25"},
             {"evidence_id": "E11-1", "period": "2026-12-24"},
         ])
+        if outcome == "tampered":
+            receipt["output"] = "999"
         derived = {"id": "E11-2", "seq": 2, "run_id": str(run_id), "tool": "calculate_evidence",
                    "source_tool": "calculate_evidence", "channel": "calculation",
                    "evidence_type": "calculation_receipt", "calculation_receipt": receipt}
@@ -97,7 +99,9 @@ def test_calculation_receipt_is_fenced_and_replayed_from_history(clean_outbox):
         stored = read_evidence_for_messages(args["tenant_id"], args["user_id"], [args["message_id"]])
         declared = [_evidence_payload(row, turn=11) for row in stored]
         receipts = [row for row in declared if row.get("evidence_type") == "calculation_receipt"]
-        if outcome != "done":
+        if outcome == "tampered":
+            assert not receipts and event_row(run_id)["event_type"] == "RunCompleted"
+        elif outcome != "done":
             assert not receipts and event_row(run_id) is None
             if outcome == "stale":
                 assert not stored

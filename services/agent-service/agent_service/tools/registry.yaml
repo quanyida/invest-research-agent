@@ -57,13 +57,17 @@ tools:
   type: tool
   category: calculation
   enabled: true
-  description: 对本轮原子证据执行确定性计算。输入 Evidence ID 和可选 fact_id 或期间，不输入数值；成功后返回可引用的计算凭证与陈述。同比输入顺序为本期、上年同期。
+  description: 对本轮原子证据执行确定性计算。输入 Evidence ID 和可选 fact_id 或期间，不输入数值；成功后返回可引用的计算凭证与陈述。百分比变动输入顺序是本期在前：默认同比；单季度环比请设 comparison=quarter_over_quarter。
   input_schema:
     type: object
     properties:
       operation:
         type: string
         enum: [sum, mean, add, subtract, multiply, divide, percentage_change, weighted_mean]
+      comparison:
+        type: string
+        enum: [quarter_over_quarter]
+        description: 仅 percentage_change 可用；两个输入必须是相邻单季。不传则计算同比。
       inputs:
         type: array
         minItems: 2
