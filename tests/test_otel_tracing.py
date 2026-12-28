@@ -12,7 +12,7 @@ from opentelemetry import trace
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from agent_service.agents import langfuse_tracing as tracing
+from agent_service.agents import otel_tracing as tracing
 from agent_service.agents.agentscope_runtime import AgentScopeRunner
 from tests.test_aktools_mcp import set_server
 
@@ -59,11 +59,11 @@ async def execute(run, model):
 @pytest.fixture
 def captured(monkeypatch):
     exporter = InMemorySpanExporter()
-    provider = tracing._PrivateProvider(tracing.TraceConfig("", "", "", True, True, True, True))
+    provider = tracing._PrivateProvider(tracing.TraceConfig(capture_input=True, capture_output=True, capture_tool_args=True, capture_tool_results=True))
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     monkeypatch.setattr(trace, "get_tracer_provider", lambda: provider)
     monkeypatch.setattr(tracing, "_setup", lambda cfg: True)
-    monkeypatch.setenv("LANGFUSE_ENABLED", "true")
+    monkeypatch.setenv("OBSERVABILITY_ENABLED", "true")
     monkeypatch.setenv("WEB_SEARCH_ENABLED", "false")
     yield exporter
     provider.shutdown()
@@ -81,22 +81,24 @@ async def test_run_tree_has_mcp_native_and_structured_failure(captured, set_serv
     ]))
     spans = captured.get_finished_spans()
     [root] = [s for s in spans if s.parent is None]
-    assert root.attributes["langfuse.trace.metadata.run_id"] == str(run.run_id)
-    assert root.attributes["langfuse.trace.metadata.conversation_id"] == str(run.conversation_id)
-    assert root.attributes["langfuse.trace.metadata.message_id"] == str(run.message_id)
-    assert root.attributes["user.id"] != str(run.user_id)
+    assert root.attributes["invest.run_id"] == str(run.run_id)
+    assert root.attributes["invest.conversation_id"] == str(run.conversation_id)
+    assert root.attributes["invest.message_id"] == str(run.message_id)
+    assert root.attributes["invest.user_id"] != str(run.user_id)
     assert all(s.parent.span_id == root.context.span_id and s.context.trace_id == root.context.trace_id
                and root.start_time <= s.start_time <= s.end_time <= root.end_time
                for s in spans if s is not root)
-    models = [s for s in spans if s.attributes["langfuse.observation.type"] == "generation"]
+    models = [s for s in spans if s.attributes["invest.span_type"] == "generation"]
     assert len(models) == 3
     assert all(s.attributes["invest.token_usage"] == "unavailable" for s in models)
-    tools = {s.name: s for s in spans if s.attributes["langfuse.observation.type"] == "tool"}
+    tools = {s.name: s for s in spans if s.attributes["invest.span_type"] == "tool"}
     assert set(tools) == {"execute_tool mcp__aktools__get_data", "execute_tool calculate_evidence"}
     assert tools["execute_tool calculate_evidence"].status.status_code is trace.StatusCode.ERROR
+    assert tools["execute_tool calculate_evidence"].attributes["invest.tool_kind"] == "local"
     ok = tools["execute_tool mcp__aktools__get_data"]
     assert ok.status.status_code is trace.StatusCode.OK
-    assert json.loads(ok.attributes["langfuse.observation.input"])["symbol"] == "SH603893"
+    assert ok.attributes["invest.tool_kind"] == "mcp"
+    assert json.loads(ok.attributes["invest.tool_args_summary"])["symbol"] == "SH603893"
     assert all(SECRET not in s.to_json() and not s.events for s in spans)
 
 
@@ -112,11 +114,11 @@ async def test_distinct_runs_and_error_and_disabled(captured, monkeypatch):
     roots = [s for s in records if s.parent is None]
     assert len(roots) == 3
     assert len({s.context.trace_id for s in roots}) == 3
-    assert {s.attributes["langfuse.trace.metadata.run_id"] for s in roots} == {
+    assert {s.attributes["invest.run_id"] for s in roots} == {
         str(run.run_id) for run in (first, second, failure)}
     assert sum(s.status.status_code is trace.StatusCode.ERROR for s in records) >= 2
     assert all(SECRET not in s.to_json() for s in records)
-    monkeypatch.setenv("LANGFUSE_ENABLED", "false")
+    monkeypatch.setenv("OBSERVABILITY_ENABLED", "false")
     await execute(new_run(), Script([None]))
     assert captured.get_finished_spans() == records
 
@@ -126,21 +128,21 @@ def test_sanitizer_preserves_real_token_counts_and_drops_all_unknown_fields():
              "gen_ai.usage.output_tokens": 256, "gen_ai.input.messages": SECRET,
              "custom_metadata": SECRET, "gen_ai.tool.definitions": SECRET}
     exporter = InMemorySpanExporter()
-    provider = tracing._PrivateProvider(tracing.TraceConfig("", "", ""))
+    provider = tracing._PrivateProvider(tracing.TraceConfig())
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     with provider.get_tracer("agentscope").start_as_current_span("chat", attributes=attrs):
         pass
     [span] = exporter.get_finished_spans()
-    assert json.loads(span.attributes["langfuse.observation.usage_details"]) == {"input": 1024, "output": 256}
+    assert span.attributes["gen_ai.usage.input_tokens"] == 1024
+    assert span.attributes["gen_ai.usage.output_tokens"] == 256
     assert span.attributes["invest.token_usage"] == "available"
     assert SECRET not in span.to_json()
     provider.shutdown()
 
 
-def test_missing_config_does_not_initialize_telemetry(monkeypatch):
-    monkeypatch.setenv("LANGFUSE_ENABLED", "true")
-    for name in ("BASE_URL", "PUBLIC_KEY", "SECRET_KEY"):
-        monkeypatch.delenv("LANGFUSE_" + name, raising=False)
+def test_remote_config_does_not_initialize_telemetry(monkeypatch):
+    monkeypatch.setenv("OBSERVABILITY_ENABLED", "true")
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://example.com/redirect")
     try:
         assert tracing.tracing_middlewares(new_run()) == []
     finally:
@@ -148,12 +150,11 @@ def test_missing_config_does_not_initialize_telemetry(monkeypatch):
 
 
 
-def test_sdk_sends_clean_protobuf_in_batches():
-    """Real Langfuse SDK and OTel HTTP exporter; loopback sink, no app/backend mock."""
+def test_sdk_sends_clean_protobuf_in_batches(monkeypatch):
+    """Real OTel HTTP exporter; check serialized wire data at a loopback sink."""
     import gzip
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from threading import Event, Thread
-    from langfuse import Langfuse
     from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 
     received = []
@@ -164,7 +165,7 @@ def test_sdk_sends_clean_protobuf_in_batches():
             raw = self.rfile.read(int(self.headers["Content-Length"]))
             if self.headers.get("Content-Encoding") == "gzip":
                 raw = gzip.decompress(raw)
-            received.append((self.path, raw))
+            received.append((self.path, raw, dict(self.headers)))
             self.send_response(200)
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -177,12 +178,14 @@ def test_sdk_sends_clean_protobuf_in_batches():
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         url = f"http://127.0.0.1:{server.server_port}"
-        cfg = tracing.TraceConfig(url, "pk-test-tracing", "sk-test-tracing")
+        cfg = tracing.TraceConfig(url)
+        monkeypatch.setenv("OTEL_EXPORTER_OTLP_HEADERS", "authorization=" + SECRET + ",x-secret=" + SECRET)
+        monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:8")
+        monkeypatch.setenv("NO_PROXY", "")
+        monkeypatch.setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://127.0.0.1:8/v1/traces")
         provider = tracing._PrivateProvider(cfg)
         try:
-            Langfuse(public_key=cfg.public_key, secret_key=cfg.secret_key, base_url=url,
-                     tracer_provider=provider, flush_at=2, flush_interval=5, timeout=2,
-                     should_export_span=tracing._accept_span)
+            provider.add_span_processor(tracing._make_processor(cfg))
             otel = provider.get_tracer("agentscope")
             with otel.start_as_current_span("agent " + SECRET, attributes={
                 "gen_ai.operation.name": "invoke_agent", "gen_ai.agent.name": "fixture",
@@ -195,7 +198,8 @@ def test_sdk_sends_clean_protobuf_in_batches():
                     pass
             assert enqueued.wait(5)
             [request] = received
-            assert request[0] == "/api/public/otel/v1/traces"
+            assert request[0] == "/v1/traces"
+            assert SECRET not in str(request[2]) and "Authorization" not in request[2]
             assert SECRET.encode() not in request[1]
             batch = ExportTraceServiceRequest.FromString(request[1])
             spans = [s for r in batch.resource_spans for scope in r.scope_spans for s in scope.spans]
@@ -218,3 +222,39 @@ async def test_invalid_call_that_never_reaches_acting_is_not_lost(captured):
     assert failure.status.status_code is trace.StatusCode.ERROR
     assert failure.parent is not None
     assert failure.attributes["invest.tool.state"] == "error"
+
+@pytest.mark.parametrize("url", [
+    "http://192.168.0.2:4318", "http://localhost.evil.invalid:4318", "http://localhost:4318/other",
+    "http://someone:secret@127.0.0.1:4318", "http://127.0.0.1:0", "http://[::1]:4318?key=1",
+])
+def test_only_loopback_base_url(url):
+    with pytest.raises(ValueError):
+        tracing._endpoint(tracing.TraceConfig(url))
+
+
+@pytest.mark.asyncio
+async def test_only_curated_question_labels_are_exported(captured):
+    run = new_run()
+    run.question = SECRET + "请分析最近行情及利润和年报"
+    await execute(run, Script([None]))
+    [root] = [s for s in captured.get_finished_spans() if s.parent is None]
+    assert root.attributes["invest.question_label"] == "年报 / 利润 / 行情"
+    assert SECRET not in root.to_json()
+
+
+def test_credential_like_tool_names_and_interfaces_never_reach_queue():
+    token = "sk-" + "4a" * 22
+    exporter = InMemorySpanExporter()
+    provider = tracing._PrivateProvider(tracing.TraceConfig(capture_tool_args=True))
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    tracer = provider.get_tracer("agentscope")
+    for name in (token, "mcp__aktools__get_data"):
+        with tracer.start_as_current_span(token, attributes={
+            "gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": name,
+            "gen_ai.tool.call.arguments": json.dumps({"name": "sk_" + "4a" * 22}),
+        }):
+            pass
+    assert len(exporter.get_finished_spans()) == 2
+    assert all(token not in s.to_json() and token.replace("-", "_") not in s.to_json()
+               for s in exporter.get_finished_spans())
+    provider.shutdown()

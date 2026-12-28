@@ -1,4 +1,4 @@
-"""Process-local AgentScope tracing; only allowlisted span copies reach Langfuse."""
+"""Process-local AgentScope tracing; allowlisted span copies reach the local OTLP queue."""
 
 from __future__ import annotations
 
@@ -10,10 +10,12 @@ import re
 import time
 from contextlib import aclosing
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import lru_cache
 from threading import Lock
 from urllib.parse import urlsplit
+
+from requests import Session
 
 from agentscope.event import ToolResultEndEvent, ToolResultStartEvent
 from agentscope.middleware import MiddlewareBase, TracingMiddleware
@@ -28,8 +30,18 @@ log = logging.getLogger(__name__)
 _ids = ContextVar("invest_trace_ids", default=None)
 _init_lock = Lock()
 _IDENTIFIER = re.compile(r"[A-Za-z0-9_./:-]{1,200}\Z")
+_SECRET_MARKERS = re.compile(
+    r"(?i)(?:bearer|password|passwd|secret|credential|api[_-]?key|authorization|"
+    r"sk[-_]|gh[pousr]_|xox[bpars]-|AKIA|eyJ|[A-Za-z0-9]{28,})"
+)
 _TICKER = re.compile(r"(?i)(?:[A-Z]{2})?[0-9]{5,6}(?:\.[A-Z]{2})?\Z")
 _MAX_INSPECT = 16_384
+_STATE = {"success", "done", "finished", "ok", "running", "pending",
+          "error", "failed", "failure", "cancelled", "interrupted", "denied"}
+_FAILURES = {"error", "failed", "failure", "cancelled", "interrupted", "denied"}
+# A curated label is searchable without storing user-supplied text.
+_QUESTION_TAGS = ("财报", "年报", "季报", "利润", "营收", "资产", "估值", "行情",
+                  "指数", "股票", "分析", "公告", "业务", "行业", "现金流", "新闻", "复盘")
 _SAFE = {
     "gen_ai.operation.name", "gen_ai.agent.name", "gen_ai.tool.name",
     "gen_ai.tool.call.id", "gen_ai.request.model", "gen_ai.provider.name",
@@ -42,9 +54,9 @@ _META = {"conversation_id", "message_id", "run_id", "user_id", "attempt", "mode"
 
 @dataclass(frozen=True)
 class TraceConfig:
-    base_url: str
-    public_key: str = field(repr=False)
-    secret_key: str = field(repr=False)
+    base_url: str = "http://127.0.0.1:4318"
+    service_name: str = "invest-research-agent"
+    protocol: str = "http/protobuf"
     capture_input: bool = False
     capture_output: bool = False
     capture_tool_args: bool = False
@@ -53,12 +65,46 @@ class TraceConfig:
     @classmethod
     def from_env(cls):
         return cls(
-            os.getenv("LANGFUSE_BASE_URL", "").strip().rstrip("/"),
-            os.getenv("LANGFUSE_PUBLIC_KEY", "").strip(),
-            os.getenv("LANGFUSE_SECRET_KEY", "").strip(),
-            *(env_bool("LANGFUSE_CAPTURE_" + name, False) for name in
+            os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", cls.base_url).strip(),
+            os.getenv("OTEL_SERVICE_NAME", cls.service_name).strip(),
+            os.getenv("OTEL_EXPORTER_OTLP_PROTOCOL", cls.protocol).strip(),
+            *(env_bool("OBSERVABILITY_CAPTURE_" + name, False) for name in
               ("INPUT", "OUTPUT", "TOOL_ARGS", "TOOL_RESULTS")),
         )
+
+
+def _endpoint(cfg):
+    url = urlsplit(cfg.base_url)
+    host = {"localhost": "127.0.0.1", "127.0.0.1": "127.0.0.1", "::1": "[::1]"}.get(url.hostname)
+    if (cfg.protocol != "http/protobuf" or not host or url.scheme != "http"
+            or url.username is not None or url.password is not None or url.path not in {"", "/"}
+            or url.query or url.fragment or not _safe_identifier(cfg.service_name)):
+        raise ValueError("Requires local loopback OTLP base URL and http/protobuf")
+    port = url.port if url.port is not None else 80
+    if not port:
+        raise ValueError("Invalid OTLP port")
+    return f"http://{host}:{port}/v1/traces"
+
+
+class _LoopbackSession(Session):
+    def __init__(self):
+        super().__init__()
+        self.trust_env = False  # Never forward traces through a system proxy or attach netrc.
+
+    def request(self, *args, **kwargs):
+        kwargs["allow_redirects"] = False
+        # The SDK can merge OTEL_EXPORTER_OTLP_HEADERS into its session.
+        # Strip them from both places; preserve only standard transport headers.
+        allowed = {"accept", "content-type", "content-encoding", "user-agent"}
+        for headers in (self.headers, kwargs.get("headers") or {}):
+            for key in tuple(headers):
+                if key.lower() not in allowed:
+                    del headers[key]
+        response = super().request(*args, **kwargs)
+        if 300 <= response.status_code < 400:
+            response.status_code = 400  # Do not acknowledge a redirect as a successful export.
+        return response
+
 
 
 def _object(value):
@@ -70,9 +116,13 @@ def _object(value):
     return value if isinstance(value, dict) else {}
 
 
+def _safe_identifier(value):
+    return (isinstance(value, str) and _IDENTIFIER.fullmatch(value) is not None
+            and _SECRET_MARKERS.search(value) is None)
+
+
 def _safe_scalar(value):
-    return ((type(value) is int and value >= 0) or
-            (isinstance(value, str) and _IDENTIFIER.fullmatch(value) is not None))
+    return (type(value) is int and value >= 0) or _safe_identifier(value)
 
 
 def _length(value):
@@ -86,7 +136,7 @@ def _arguments(value, name, capture):
     data = _object(value)
     result["field_count"] = len(data)
     if name == "mcp__aktools__get_data":
-        if isinstance(data.get("name"), str) and re.fullmatch(r"[a-z][a-z0-9_]{0,100}", data["name"]):
+        if _safe_identifier(data.get("name")) and re.fullmatch(r"[a-z][a-z0-9_]{0,100}", data["name"]):
             result["interface"] = data["name"]
         params = _object(data.get("params"))
         if isinstance(params.get("symbol"), str) and _TICKER.fullmatch(params["symbol"]):
@@ -104,41 +154,47 @@ def _clean(span, cfg):
     if getattr(span.instrumentation_scope, "name", None) != "agentscope" or kind is None:
         return None
     attrs = {key: value for key, value in raw.items()
-             if key in _SAFE and _safe_scalar(value)}
-    attrs["langfuse.observation.type"] = kind
+             if key in _SAFE and (_safe_scalar(value) or (
+                 key in {"gen_ai.tool.call.id", "agentscope.agent.reply_id"}
+                 and isinstance(value, str)
+                 and re.fullmatch(r"(?:[a-f0-9]{32}|[a-f0-9-]{36})", value)
+             ))}
+    attrs["invest.span_type"] = kind
     status = span.status
     if kind == "agent":
-        attrs["langfuse.internal.is_app_root"] = True
         for key in _META:
-            value = raw.get("invest." + key)
-            if _safe_scalar(value):
-                attrs["langfuse.trace.metadata." + key] = value
-        if "invest.user_id" in raw:
-            attrs["user.id"] = attrs.get("langfuse.trace.metadata.user_id", "")
-        if "invest.conversation_id" in raw:
-            attrs["session.id"] = attrs.get("langfuse.trace.metadata.conversation_id", "")
+            name = "invest." + key
+            value = raw.get(name)
+            if key == "user_id":
+                if isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value):
+                    attrs[name] = value
+            elif _safe_scalar(value):
+                attrs[name] = value
+        label = raw.get("invest.question_label")
+        if isinstance(label, str):
+            tags = label.split(" / ")
+            if 0 < len(tags) <= 3 and all(tag in _QUESTION_TAGS for tag in tags):
+                attrs["invest.question_label"] = label
     if kind == "generation":
-        if "gen_ai.request.model" in attrs:
-            attrs["langfuse.observation.model.name"] = attrs["gen_ai.request.model"]
-        usage = {k: attrs["gen_ai.usage." + k + "_tokens"] for k in ("input", "output")
-                 if type(attrs.get("gen_ai.usage." + k + "_tokens")) is int}
-        if usage:
-            attrs["langfuse.observation.usage_details"] = json.dumps(usage)
-        usage_status = "available" if len(usage) == 2 else "unavailable"
-        attrs["invest.token_usage"] = usage_status
-        attrs["langfuse.observation.metadata.token_usage_status"] = json.dumps(usage_status)
+        attrs["invest.token_usage"] = (
+            "available" if all("gen_ai.usage." + key + "_tokens" in attrs
+                               and type(attrs["gen_ai.usage." + key + "_tokens"]) is int
+                               for key in ("input", "output")) else "unavailable"
+        )
     if kind == "tool":
-        name = attrs.get("gen_ai.tool.name", "")
+        name = attrs.setdefault("gen_ai.tool.name", "unreported_tool")
+        attrs["invest.tool_kind"] = "mcp" if isinstance(name, str) and name.startswith("mcp__") else "local"
         args = _arguments(raw.get("gen_ai.tool.call.arguments"), name, cfg.capture_tool_args)
         result = {"chars": _length(raw.get("gen_ai.tool.call.result"))}
-        state = attrs.get("invest.tool.state")
-        if cfg.capture_tool_results and state:
-            result["state"] = state
-        attrs["langfuse.observation.input"] = json.dumps(args)
-        attrs["langfuse.observation.output"] = json.dumps(result)
-        if state in {"error", "failed", "failure", "cancelled", "interrupted", "denied"}:
-            status = Status(StatusCode.ERROR)
-            attrs["langfuse.observation.status_message"] = "Tool returned state: " + state
+        state = attrs.pop("invest.tool.state", None)
+        if isinstance(state, str) and state in _STATE:
+            attrs["invest.tool.state"] = state
+            if cfg.capture_tool_results:
+                result["state"] = state
+            if state in _FAILURES:
+                status = Status(StatusCode.ERROR)
+        attrs["invest.tool_args_summary"] = json.dumps(args)
+        attrs["invest.tool_result_summary"] = json.dumps(result)
     else:
         for direction, detailed in (("input", cfg.capture_input), ("output", cfg.capture_output)):
             value = raw.get("gen_ai." + direction + "_messages")
@@ -150,17 +206,14 @@ def _clean(span, cfg):
                         summary["message_count"] = len(parsed)
                 except (ValueError, RecursionError):
                     pass
-            attrs["langfuse.observation." + direction] = json.dumps(summary)
+            attrs["invest." + direction + "_summary"] = json.dumps(summary)
     if status.status_code is StatusCode.ERROR:
-        # OTel exceptions contain unsanitized messages and stacktraces. Export
-        # only the class, never the description or the actual exception event.
+        # Keep an exception's class, not arbitrary messages or a stack trace.
         for event in span.events:
             error = (event.attributes or {}).get("exception.type")
-            if event.name == "exception" and _safe_scalar(error):
+            if event.name == "exception" and isinstance(error, str) and _safe_scalar(error):
                 attrs["error.type"] = error
-                attrs.setdefault("langfuse.observation.status_message", "Exception: " + error)
                 break
-        attrs["langfuse.observation.level"] = "ERROR"
         status = Status(StatusCode.ERROR)
 
     suffix = attrs.get({"agent": "gen_ai.agent.name", "generation": "gen_ai.request.model",
@@ -189,7 +242,7 @@ class _PrivacyBoundary(SpanProcessor):
             if clean is not None:
                 self._downstream.on_end(clean)
         except Exception:
-            log.warning("Langfuse span dropped at privacy boundary")
+            log.warning("OTLP span dropped at privacy boundary")
 
     def shutdown(self):
         return self._downstream.shutdown()
@@ -201,58 +254,48 @@ class _PrivacyBoundary(SpanProcessor):
 class _PrivateProvider(TracerProvider):
     def __init__(self, config):
         self._trace_config = config
-        self.has_processor = False
         # Do not attach environment-supplied OTel resource attributes.
         from opentelemetry.sdk.resources import Resource
-        super().__init__(resource=Resource({"service.name": "invest-agent"}))
+        super().__init__(resource=Resource({"service.name": config.service_name}))
 
     def add_span_processor(self, span_processor):
         super().add_span_processor(_PrivacyBoundary(span_processor, self._trace_config))
-        self.has_processor = True
 
 
-def _accept_span(span):
-    return getattr(span.instrumentation_scope, "name", None) == "agentscope"
+def _make_processor(cfg):
+    from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+    from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+    # Avoid inheriting environment credentials, custom headers, or proxy routing.
+    from opentelemetry.exporter.otlp.proto.http import Compression
+    exporter = OTLPSpanExporter(endpoint=_endpoint(cfg), timeout=3, headers={"Accept": "application/x-protobuf"},
+                                compression=Compression.NoCompression, session=_LoopbackSession(),
+                                max_request_size=1024 * 1024)
+    return BatchSpanProcessor(exporter, max_queue_size=1024, max_export_batch_size=128,
+                              schedule_delay_millis=2000)
 
 
 @lru_cache(maxsize=1)
 def _setup(cfg):
     provider = None
     try:
-        url = urlsplit(cfg.base_url)
-        if (url.scheme not in {"http", "https"} or not url.hostname or url.username is not None
-                or url.password is not None or url.query or url.fragment or
-                not cfg.public_key or not cfg.secret_key):
-            log.warning("Langfuse disabled: configure explicit self-hosted URL and project keys")
-            return None
         if not isinstance(trace.get_tracer_provider(), ProxyTracerProvider):
-            log.warning("Langfuse disabled: existing global OTel provider cannot enforce privacy")
+            log.warning("OTLP tracing disabled: existing global OTel provider cannot enforce privacy")
             return None
-        from langfuse import Langfuse
-
         provider = _PrivateProvider(cfg)
-        client = Langfuse(
-            public_key=cfg.public_key, secret_key=cfg.secret_key, base_url=cfg.base_url,
-            tracer_provider=provider, should_export_span=_accept_span,
-            timeout=3, flush_at=128, flush_interval=2, sample_rate=1, debug=False,
-            otel_compression="none",
-        )
-        if not provider.has_processor:
-            provider.shutdown()
-            log.warning("Langfuse disabled: SDK tracing was not enabled")
-            return None
+        provider.add_span_processor(_make_processor(cfg))
         trace.set_tracer_provider(provider)
         if trace.get_tracer_provider() is not provider:
             provider.shutdown()
             return None
-        return client
+        return provider
     except Exception as error:
         if provider is not None:
             try:
                 provider.shutdown()
             except Exception:
                 pass
-        log.warning("Langfuse disabled: setup failed (%s)", type(error).__name__)
+        log.warning("OTLP tracing disabled: setup failed (%s)", type(error).__name__)
         return None
 
 
@@ -264,6 +307,11 @@ class _RunTracing(TracingMiddleware):
             if value is not None:
                 self.ids["invest." + key] = str(value)
         self.ids["invest.mode"] = str(getattr(run, "run_type", "chat"))
+        question = getattr(run, "question", "")
+        if isinstance(question, str):
+            tags = [tag for tag in _QUESTION_TAGS if tag in question[:4096]][:3]
+            if tags:
+                self.ids["invest.question_label"] = " / ".join(tags)
         if getattr(run, "user_id", None) is not None:
             scoped = f"{getattr(run, 'tenant_id', '')}:{run.user_id}"
             self.ids["invest.user_id"] = hashlib.sha256(scoped.encode()).hexdigest()
@@ -328,8 +376,8 @@ class _ToolState(MiddlewareBase):
 
 
 def tracing_middlewares(run):
-    if not env_bool("LANGFUSE_ENABLED", False):
+    if not env_bool("OBSERVABILITY_ENABLED", False):
         return []
     with _init_lock:
-        client = _setup(TraceConfig.from_env())
-    return [_RunTracing(run), _ToolState()] if client is not None else []
+        provider = _setup(TraceConfig.from_env())
+    return [_RunTracing(run), _ToolState()] if provider is not None else []

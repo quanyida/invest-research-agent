@@ -11,7 +11,7 @@ from agentscope.agent import ContextConfig, ReActConfig
 from agentscope.credential import OpenAICredential
 from agentscope.event import ReplyEndEvent, ToolResultEndEvent
 
-from agent_service.agents.langfuse_tracing import tracing_middlewares
+from agent_service.agents.otel_tracing import tracing_middlewares
 from agentscope.message import AssistantMsg, Msg, UserMsg
 from agentscope.model import OpenAIChatModel
 from agentscope.state import AgentState

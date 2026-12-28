@@ -1,0 +1,60 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { category, elapsed, outcome, tokenInfo } from '../trace'
+import type { Span } from '../types'
+
+const props = defineProps<{span:Span | null}>()
+const attrs = computed(() => props.span?.attributes || {})
+const kind = computed(() => props.span ? category(props.span) : '')
+const token = computed(() => props.span ? tokenInfo(props.span) : null)
+const show = (value:unknown) => value === undefined || value === null || value === '' ? '—' : String(value)
+function summary(key:string) {
+  const value = attrs.value[key]
+  if (!value) return 'unavailable'
+  if (typeof value === 'string') {
+    try { return JSON.stringify(JSON.parse(value),null,2) } catch { return value }
+  }
+  return JSON.stringify(value,null,2)
+}
+const asJson = (value:unknown) => JSON.stringify(value,null,2)
+</script>
+<template>
+  <section class="panel span-detail">
+    <header class="section-head"><div><h2>Span 详情</h2><p>{{ span ? span.span_name : '选择时间瀑布中的一项' }}</p></div>
+      <el-tag v-if="span" :type="outcome(span.status).tone">{{ outcome(span.status).label }}</el-tag>
+    </header>
+    <div v-if="span" class="detail-content">
+      <dl class="definition-grid">
+        <dt>Span Name</dt><dd>{{ span.span_name }}</dd>
+        <dt>Span ID</dt><dd><code>{{ span.span_id }}</code></dd>
+        <dt>Parent Span ID</dt><dd><code>{{ span.parent_span_id || '—' }}</code></dd>
+        <dt>Span Kind / 类型</dt><dd>{{ show(span.span_kind) }} / {{ kind }}</dd>
+        <dt>Start Time</dt><dd><time :datetime="span.start_time">{{ span.start_time }}</time></dd>
+        <dt>End Time</dt><dd><time :datetime="span.end_time">{{ span.end_time }}</time></dd>
+        <dt>Duration</dt><dd>{{ elapsed(span.duration_ms) }}</dd>
+        <dt>Status</dt><dd>{{ outcome(span.status).label }} <code>{{ span.status }}</code></dd>
+      </dl>
+      <div v-if="kind === 'LLM' && token" class="inspector-group">
+        <h3>模型与 Token</h3>
+        <dl class="definition-grid">
+          <dt>模型名称</dt><dd>{{ show(attrs['gen_ai.request.model']) }}</dd>
+          <dt>输入 Token</dt><dd>{{ token.input }}</dd>
+          <dt>输出 Token</dt><dd>{{ token.output }}</dd>
+          <dt>Token Usage</dt><dd><code>{{ token.status }}</code></dd>
+        </dl>
+      </div>
+      <div v-if="kind === 'MCP' || kind === 'Local'" class="inspector-group">
+        <h3>工具调用 · {{ kind }}</h3>
+        <dl class="definition-grid">
+          <dt>完整名称</dt><dd><code>{{ attrs['gen_ai.tool.name'] || span.span_name }}</code></dd>
+          <dt>执行状态</dt><dd>{{ attrs['invest.tool.state'] || outcome(span.status).label }}</dd>
+          <dt>执行耗时</dt><dd>{{ elapsed(span.duration_ms) }}</dd>
+        </dl>
+        <h4>脱敏参数摘要</h4><pre>{{ summary('invest.tool_args_summary') }}</pre>
+        <h4>脱敏结果摘要</h4><pre>{{ summary('invest.tool_result_summary') }}</pre>
+      </div>
+      <details class="inspector-group"><summary>Attributes · {{ Object.keys(attrs).length }}</summary><pre>{{ asJson(attrs) }}</pre></details>
+      <details class="inspector-group"><summary>Events · {{ span.events.length }}</summary><pre>{{ asJson(span.events) }}</pre></details>
+    </div>
+  </section>
+</template>
