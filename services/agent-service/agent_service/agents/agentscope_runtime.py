@@ -10,6 +10,8 @@ from typing import Any, AsyncIterator, Awaitable, Callable
 from agentscope.agent import ContextConfig, ReActConfig
 from agentscope.credential import OpenAICredential
 from agentscope.event import ReplyEndEvent, ToolResultEndEvent
+
+from agent_service.agents.langfuse_tracing import tracing_middlewares
 from agentscope.message import AssistantMsg, Msg, UserMsg
 from agentscope.model import OpenAIChatModel
 from agentscope.state import AgentState
@@ -334,7 +336,7 @@ class AgentScopeRunner:
         else:
             model = self._model()
             summary = history_info.get("handoff_summary") or ""
-            chain = []
+            chain = tracing_middlewares(run)
             if profile_middleware is not None:
                 chain.append(profile_middleware)
             delivery = TurnDeliveryMiddleware(ctx)
