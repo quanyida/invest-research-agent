@@ -6,6 +6,7 @@ import json
 import logging
 import re
 import time
+from datetime import datetime, timezone
 
 from agentscope.event import ToolResultEndEvent
 from agentscope.message import TextBlock, ToolResultState
@@ -15,6 +16,7 @@ from jsonschema import Draft202012Validator, ValidationError
 from agent_service.agents.budget import BudgetExceeded
 from agent_service.agents.evidence_collector import ToolOutcome
 from agent_service.tools.validators import timeout_seconds
+from packages.source_meta.presentation import structured_presentation
 
 logger = logging.getLogger(__name__)
 _SECRET_KEY = re.compile(
@@ -134,7 +136,18 @@ class MCPGovernance(ToolMiddlewareBase):
                 "source_title": "AKTools / " + data["name"], "empty_result": not rows,
                 "source_provider": "AKTools", "source_interface": data["name"],
                 "source_snapshot_sha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(),
+                # Persist the actual MCP response separately from the bounded model text.
+                **({"source_raw_json": raw} if rows else {}),
             }
+            try:
+                if rows:
+                    evidence["presentation"] = structured_presentation(
+                        raw, title=data["name"], provider="AKShare", interface=data["name"],
+                        fetched_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    )
+            except Exception:
+                # A display failure does not change the tool state, raw payload or citations.
+                logger.warning("AKTools evidence presentation unavailable")
         record = self.ctx.collector.add_outcome(
             name, _audit_args(args), ToolOutcome(
                 "ok", evidence, None, int((time.monotonic() - started) * 1000), False, "",

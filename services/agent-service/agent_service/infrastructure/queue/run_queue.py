@@ -583,7 +583,7 @@ def read_evidence_for_messages(
             text(
                 "select id, message_id, seq, tool, server, upstream_tool, args,"
                 "       args_hash, query_text, period_end, data_as_of, as_of_label,"
-                "       fetched_at, payload, facts, raw_excerpt, truncated,"
+                "       fetched_at, payload - 'source_raw_json' as payload, facts, raw_excerpt, truncated,"
                 "       parse_quality, channel, source_title, source_url,"
                 "       source_publisher, source_published_at"
                 "  from evidence"

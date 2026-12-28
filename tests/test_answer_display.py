@@ -153,6 +153,50 @@ def test_browser_sources_and_markdown(monkeypatch):
         assert "交易所行情" in popup.inner_text() and "接口返回的收盘数据" in popup.inner_text()
         assert not first.get_by_text("不公开的内容").count()
         assert not first.get_by_text("不得激活的旧版 API").count()
+        typed = dict(channel="web", source_kind="web", source_identity_version=1, source_id="SRC1-T",
+                     source_type="api", citation_id="E5-1", source_document_title="公开市场数据",
+                     raw_excerpt='{"sensitive_fixture_marker":"raw should not show"}',
+                     presentation={"type":"table","title":"指数日线","provider":"测试来源","interface":"index_hist",
+                                   "fetched_at":"2026-01-01T00:00:00Z",
+                                   "columns":[{"key":"date","label":"交易日"},{"key":"close","label":"收盘"}],
+                                   "rows":[["2026-01-01","123.45"],["2026-01-02",None]],"total_rows":100,
+                                   "returned_rows":10,"displayed_rows":2,"total_columns":8,"truncated":True})
+        legacy = dict(typed, citation_id="E5-2", source_id="SRC1-OLD",
+                      source_title="AKTools / old", raw_excerpt='{"rows":[{"secret_fixture":"old JSON"}]}')
+        legacy.pop("presentation")
+        for row in (first, second):
+            # Same serialized fields render identically on live and restored answer surfaces.
+            render(row, "地图数据[E5-1]，历史[E5-2]。", json.loads(json.dumps([typed, legacy])))
+            row.locator(".citation-pill").first.click()
+            popup = row.locator(".source-popup:popover-open")
+            table = popup.locator(".evidence-table-scroll")
+            assert table.locator("th").all_text_contents() == ["交易日", "收盘"]
+            assert table.locator("td").all_text_contents() == ["2026-01-01","123.45","2026-01-02","—"]
+            for label in ("提供方：测试来源","接口：index_hist","获取时间：2026-01-01",
+                          "本次返回 10 行","来源共 100 行","展示 2 / 8 列","预览已截断"):
+                assert label in popup.inner_text()
+            assert "sensitive_fixture_marker" not in row.inner_text()
+            row.locator(".citation-pill").nth(1).click()
+            assert "历史接口结果没有保存表格预览" in row.locator(".source-popup:popover-open").inner_text()
+            assert "secret_fixture" not in row.inner_text()
+            row.locator(".answer-sources summary").first.click()
+            assert row.locator(".answer-sources table td").all_text_contents() == ["2026-01-01","123.45","2026-01-02","—"]
+        extra = [dict(typed, citation_id=f"E6-{i}", source_id="SRC1-X"+str(i), presentation=p) for i,p in enumerate((
+            {"type":"article","text":"文章正文片段"}, {"type":"document","text":"文档原文"},
+            {"type":"text","text":"普通文本"}, {"type":"json","json":'{ "仅展示": "<img src=x>" }'},
+        ),1)]
+        render(first, "[E6-1][E6-2][E6-3][E6-4]", extra)
+        assert first.locator(".source-segment p").all_text_contents() == ["文章正文片段","文档原文","普通文本"]
+        assert first.locator(".source-segment pre").text_content() == '{ "仅展示": "<img src=x>" }'
+        assert not first.locator("img").count()
+        render(first, "[E7-1]", [dict(WEB[0], citation_id="E7-1",
+            presentation={"type":"article","text":"整个检索对象"},
+            source_items=[{"url":"https://example.org/a","snippet":"第一条网页"},
+                          {"url":"https://example.org/b","snippet":"第二条网页"}])])
+        first.locator(".citation-pill").click()
+        assert first.locator(".source-popup:popover-open .evidence-content p").all_text_contents() == [
+            "第一条网页", "第二条网页"
+        ]
         check_stream(page)
         browser.close()
 

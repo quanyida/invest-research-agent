@@ -385,4 +385,15 @@ a { color: inherit; text-decoration: none; }
 .source-row small, .source-row span { margin-left: 8px; font-size: 11px; }
 .source-row span { display: inline-block; }
 .source-row .cited { color: var(--positive); }
+
+.evidence-metadata { display:flex; flex-wrap:wrap; gap:4px 12px; margin:6px 0; color:var(--muted); }
+.evidence-metadata > span { margin-left:0; font-size:11px; }
+.evidence-content { min-width:0; max-width:100%; margin:5px 0 9px; }
+.evidence-content p { font:13px/1.65 var(--sans); white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0; }
+.evidence-content pre, .evidence-table-scroll { overflow:auto; max-width:100%; max-height:240px; border:1px solid var(--rule); border-radius:6px; }
+.evidence-content pre { margin:6px 0; padding:6px; }
+.evidence-table-scroll table { border-collapse:collapse; width:max-content; min-width:100%; margin:0; }
+.evidence-table-scroll th, .evidence-table-scroll td { padding:4px 7px; border-bottom:1px solid var(--rule); white-space:nowrap; text-align:left; font-size:12px; }
+.evidence-table-scroll th { position:sticky; top:0; background:var(--surface); }
+.evidence-table-note { margin-top:4px; font-size:11px; color:var(--muted); }
 .answer-sources button { padding: 4px 0; background: none; border: none; color: var(--chart); font-size: 12px; }

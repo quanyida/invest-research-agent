@@ -200,3 +200,9 @@ API Service 的 /internal/v1/messages/search 与 /internal/v1/messages/by-ids �
 `citation_id` / Evidence ID 指向原有证据片段；`source_identity_version: 1` 配合 `source_id` 只表示归属，不代表独立信源或结论已核验。`source_type` 为 `file / web / api`，另有 `source_document_title / source_document_url`；文件携带 `file_sha256 / file_version / file_location`，API 携带 provider、interface、query/snapshot SHA-256，不生成伪链接。原始 `source_url` 仍可保留页码。新字段经 SSE 和 Evidence JSONB 历史返回；无版本标识的历史记录仍按既有 URL 行为显示，无回填或迁移。
 
 Run 内同来源、同 locator、同原始内容复用先出现的 Evidence ID，不改变后续调用审计；仅有相似文本、不同位置、不同版本或不同来源均不合并。保留既有 Fact/Receipt 行为与 publisher 独立来源统计。
+
+### Evidence 的展示协议（REQ-AGENT-035）
+
+`presentation` 可选，仅用于参考资料和引用弹窗，类型为 `article / document / table / text / json`。表格含 `columns: [{key,label}]`、`rows: (string|null)[][]` 与 `total_rows / returned_rows / displayed_rows / total_columns / truncated`。预览保存 JSON 数字原始字符，不做单位推断或换算。宽表可滚动。
+
+AKTools 预览在原始 MCP 返回仍在内存时生成。同一预览随 Evidence SSE 和历史 JSONB 传递；失败降级，旧证据不回填。完整 MCP 返回单独保存在本轮 Evidence JSONB 的 `source_raw_json`，不会随 SSE 或历史列表发送。它不是全量上游数据的承诺，因为请求可能分页。模型文本原限长与引用、核验、计算输入规则保持不变。
