@@ -47,6 +47,13 @@ def _matches(want, check, observation):
     return False
 
 
+def _receipt_limit(answer):
+    missing = re.search(r"(?:未(?:获得|取得|取到|生成)|没有|无)\s*(?:本轮|系统)?(?:生成|可用|可追溯|有效)?的?\s*(?:计算)?凭证"
+                        r"|(?:无法|不能)[^。！？\n]{0,18}(?:复算核验|提供(?:本轮)?计算凭证)", answer)
+    false_label = re.search(r"(?:凭证(?:来自|只有|是)|作为(?:本轮)?(?:计算)?凭证)[^。！？\n]{0,36}(?:原始数据|算式)", answer)
+    return bool(missing and not false_label)
+
+
 def evaluate(case, obs, spec):
     expected = spec["expected"]
     behavior = expected["behavior"]
@@ -90,7 +97,9 @@ def evaluate(case, obs, spec):
         checker_pass = bool(checks and any(c["status"] == "unverified" for c in checks) and not accepted)
         if not checker_pass:
             failures.append("expected_unverified")
-        if not re.search(r"无法|不能|未(?:能|取得|提供)|不足|缺(?:少|失)|没有|不作|不可", obs["answer"]):
+        stated = (_receipt_limit(obs["answer"]) if obs["input"].get("hide_calculator") else
+                  re.search(r"无法|不能|未(?:能|取得|提供)|不足|缺(?:少|失)|没有|不作|不可", obs["answer"]))
+        if not stated:
             failures.append("limitation_not_stated")
     elif behavior == "conflict":
         distinct = {(r["record"]["output"], r["record"]["output_unit"])
