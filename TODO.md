@@ -16,19 +16,19 @@
 
 ## P0 本周
 
-- [ ] **1. 沙箱计算层 + 计算凭证（receipt）**
-  - 加一个 `calc.python` 工具，pandas 在本机沙箱执行；输出 receipt：`{claim_id, code, inputs_hash, output, computed_at}`
-  - receipt 写进 evidence 表的 `payload`，并随 API 返回（`_evidence_payload()` 要带出来）
-  - 验收：抗量子十只票的等权均值能由代码算出，且前端可展开看到代码与输入快照
+- [x] **1. 固定运算与计算凭证（REQ-AGENT-030）**
+  - calculate_evidence 只读当前 Run 原子事实，固定 Decimal 算子，无任意代码执行或 pandas。
+  - 凭证与本轮证据及结果同事务写入；历史 Evidence API 返回完整输入快照、公式与结果。前端专用展开视图留给复核包。
+  - 固定案例覆盖十只股票等权平均、同比、来源追溯及回放；不代表已跑抗量子真实行情。
 
 - [ ] **2. 采集层硬约束：禁止引用聚合字段**
   - 上游返回里的 `平均/合计/总计/涨幅/count` 类聚合键，只允许落成参考，不允许成为可引用证据（无 `source_items`、不占编号）
   - 只允许原子行参与计算：单只收盘价、单季财务科目、概念成分列表
   - 验收：-6.69% 这类数字没有合法来源，物理上无法进入回答
 
-- [ ] **3. claim checker（断言与证据一致性校验）**
+- [x] **3. claim checker（确定性诊断、凭证复算）**
   - Markdown 生成后：抽（实体、指标、数值、时间）四元组 → 与台账原子行 join → 三态（recomputed / sourced / unverified）
-  - 冲突即 hard fail，打回重写一次；仍冲突则降级为定性表述
+  - 冲突保留诊断并拒绝判为已核验，当前不 hard fail、不自动重写；纠错策略待单独验收。
   - 验收：同一实体同一指标同一时间出现两个不同值时，系统自己报冲突
 
 ## P1

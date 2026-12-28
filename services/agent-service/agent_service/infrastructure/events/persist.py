@@ -75,6 +75,10 @@ def _evidence_row(
         payload=json_safe(
             {
                 "mode": "raw_passthrough" if raw_text else "parsed",
+                **({"run_id": evidence["run_id"], "source_tool": evidence.get("source_tool")}
+                   if evidence.get("run_id") else {}),
+                **({"evidence_type": "calculation_receipt", "calculation_receipt": evidence["calculation_receipt"]}
+                   if evidence.get("evidence_type") == "calculation_receipt" and evidence.get("calculation_receipt") else {}),
                 "sections": evidence.get("sections") or [],
                 "cached": bool(evidence.get("cached")),
                 "parse_quality": evidence.get("parse_quality"),
@@ -190,6 +194,16 @@ def persist_turn(
         "total_tokens": token_prompt + token_completion,
     }
 
+    # Do not persist a successful-looking receipt on terminal failure or
+    # without its input evidence in this transaction.
+    originals = {e.get("citation_id") or e.get("id") for e in evidences
+                 if e.get("evidence_type") != "calculation_receipt" and run_id
+                 and e.get("run_id") == str(run_id)}
+    evidences = [e for e in evidences if e.get("evidence_type") != "calculation_receipt" or (
+        run_terminal_status(status) == "done" and run_id and e.get("run_id") == str(run_id)
+        and (receipt := e.get("calculation_receipt")) and receipt.get("run_id") == str(run_id)
+        and (refs := receipt.get("input_evidence_ids")) and all(ref in originals for ref in refs)
+    )]
     with tenant_scope(tenant_id, user_id) as db:
         # 重试会为同一 message 重新落一轮证据，而 evidence 的唯一约束是
         # (message_id, seq)，新证据的 seq 从 1 重新递增。若不先清掉上一轮
@@ -203,9 +217,21 @@ def persist_turn(
                 ),
                 {"tenant_id": str(tenant_id), "message_id": str(message_id)},
             )
+        audited = {item.get("step"): item for item in tool_audits}
         for evidence in evidences:
             row = _evidence_row(tenant_id, user_id, message_id, evidence)
             row.payload["request_id"] = str(request_id)
+            audit = audited.get(evidence.get("seq"), {})
+            args = audit.get("args") or {}
+            params = args.get("params")
+            if (row.payload.get("run_id") and evidence.get("raw_text")
+                    and evidence.get("source_tool") == audit.get("tool") == "mcp__aktools__get_data"
+                    and audit.get("status") == "ok" and args.get("name") == "index_zh_daily_sina"
+                    and isinstance(params, dict) and isinstance(params.get("symbol"), str)):
+                # Keep only the public symbol and interface needed to replay this atom.
+                row.payload["calculation_atomic_lineage"] = {
+                    "name": args["name"], "params": {"symbol": params["symbol"]},
+                }
             db.add(row)
 
         for audit in tool_audits:

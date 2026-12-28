@@ -136,6 +136,12 @@ def _evidence_payload(row: Any, turn: int | None = None) -> dict:
         "source_items": payload.get("source_items") or [],
         "results_count": payload.get("results_count"),
     }
+    if payload.get("run_id"):
+        evidence_payload.update(run_id=payload["run_id"], source_tool=payload.get("source_tool"))
+        if isinstance(payload.get("calculation_atomic_lineage"), dict):
+            evidence_payload["calculation_atomic_lineage"] = payload["calculation_atomic_lineage"]
+    if payload.get("evidence_type") == "calculation_receipt" and isinstance(payload.get("calculation_receipt"), dict):
+        evidence_payload.update(evidence_type="calculation_receipt", calculation_receipt=payload["calculation_receipt"])
     return apply_source_naming(evidence_payload)
 
 def _message_payload(row: Message, evidence: list[Any]) -> dict:

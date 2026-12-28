@@ -1,0 +1,186 @@
+from copy import deepcopy
+from dataclasses import replace
+from uuid import uuid4
+
+import pytest
+
+from agent_service.agents.answer_guard import guard_answer
+from agent_service.agents.calculation_receipt import (
+    AtomicInputs, CalculationError, KIND, TOOL, create_receipt, verify_receipt,
+)
+from agent_service.agents.claim_checker import check_claims
+from packages.citations import build_citation_support
+
+
+def fact(run, seq, *, entity="贵州茅台", period="2024年", metric="营业收入", value="20", unit="亿元", **extra):
+    return {
+        "id": f"E1-{seq}", "seq": seq, "run_id": str(run), "source_title": f"示例公告 {seq}",
+        "source_tool": "data", "source_url": f"https://example.com/report/{seq}",
+        "facts": [{"fact_id": f"E1-{seq + 20}", "entity": entity, "period": period,
+                   "metric": metric, "value": value, "unit": unit, **extra}],
+    }
+
+
+def ref(row):
+    return {"evidence_id": row["id"], "fact_id": row["facts"][0]["fact_id"]}
+
+
+def receipt_evidence(run, receipt, seq=3):
+    return {"id": f"E1-{seq}", "seq": seq, "run_id": str(run), "source_tool": TOOL, "evidence_type": KIND,
+            "source_title": "非原始凭证", "calculation_receipt": receipt, "facts": []}
+
+
+def test_equal_and_weighted_mean_sum_ten_stocks():
+    run = uuid4()
+    rows = [fact(run, i, entity=f"示例股{i}", value=str(i)) for i in range(1, 11)]
+    index = AtomicInputs(run, rows)
+    refs = [ref(row) for row in rows]
+    mean = create_receipt(index, "mean", refs)
+    assert mean["output"] == "5.5" and mean["output_unit"] == "亿元"
+    assert create_receipt(index, "sum", refs)["output"] == "55"
+    weighted = create_receipt(index, "weighted_mean", refs, [str(i) for i in range(1, 11)])
+    assert weighted["output"] == "7"
+    assert weighted["input_evidence_ids"] == [r["id"] for r in rows]
+    assert weighted["input_fact_ids"] == [r["facts"][0]["fact_id"] for r in rows]
+    assert weighted["inputs"][-1]["source"]["source_url"].endswith("/10")
+    assert verify_receipt(weighted, index)
+    assert mean["receipt_id"] != weighted["receipt_id"]
+
+
+@pytest.mark.parametrize(("op", "answer", "unit"), [
+    ("add", "22", "亿元"), ("subtract", "18", "亿元"), ("multiply", "40", "亿元×亿元"),
+    ("divide", "10", "倍"),
+])
+def test_binary_operations(op, answer, unit):
+    run = uuid4()
+    rows = [fact(run, 1), fact(run, 2, metric="净利润", value="2")]
+    receipt = create_receipt(AtomicInputs(run, rows), op, [ref(r) for r in rows])
+    assert (receipt["output"], receipt["output_unit"]) == (answer, unit)
+
+
+def test_yoy_and_decimal_rounding():
+    run = uuid4()
+    rows = [fact(run, 1, value="5"), fact(run, 2, period="2023年", value="3")]
+    index = AtomicInputs(run, rows)
+    receipt = create_receipt(index, "percentage_change", [ref(r) for r in rows])
+    assert receipt["output"] == "66.66666667" and receipt["output_unit"] == "%"
+    assert receipt["rounding"] == "ROUND_HALF_EVEN" and receipt["scale"] == 8
+    rows = [fact(run, 1, value="1.234567885"), fact(run, 2, value="1", metric="净利润")]
+    assert create_receipt(AtomicInputs(run, rows), "divide", [ref(r) for r in rows])["output"] == "1.23456788"
+
+
+@pytest.mark.parametrize(("op", "fields", "code"), [
+    ("add", {"entity": "其他公司"}, "mixed_entity"),
+    ("add", {"period": "2023年"}, "mixed_periods"),
+    ("add", {"unit": "美元"}, "mixed_units"),
+    ("add", {"scope": "母公司"}, "mixed_scope"),
+    ("add", {"metric": "板块平均涨幅"}, "atomic_input"),
+    ("add", {"metric": "average_close"}, "atomic_input"),
+    ("add", {"is_aggregate": True}, "atomic_input"),
+    ("add", {"derived_from": ["E1-8"]}, "atomic_input"),
+    ("divide", {"value": "0"}, "division_by_zero"),
+    ("percentage_change", {"period": "2022年"}, "not_comparable_year_over_year"),
+])
+def test_reject_incompatible_and_nonatomic(op, fields, code):
+    run = uuid4()
+    rows = [fact(run, 1), fact(run, 2, **({"metric": "净利润"} | fields))]
+    with pytest.raises(CalculationError, match=code):
+        create_receipt(AtomicInputs(run, rows), op, [ref(r) for r in rows])
+
+
+def test_run_and_reference_provenance():
+    run = uuid4()
+    a, b = fact(run, 1), fact(uuid4(), 2, metric="净利润")
+    with pytest.raises(CalculationError, match="atomic_input"):
+        create_receipt(AtomicInputs(run, [a, b]), "add", [ref(a), ref(b)])
+    b["run_id"] = str(run)
+    with pytest.raises(CalculationError, match="atomic_input"):
+        create_receipt(AtomicInputs(run, [a, b]), "add", [ref(a), {**ref(b), "fact_id": "E1-90"}])
+    idx = AtomicInputs(run, [a, b])
+    receipt = create_receipt(idx, "add", [ref(a), ref(b)])
+    assert not verify_receipt(receipt, AtomicInputs(uuid4(), [a, b]))
+    assert not verify_receipt(receipt, AtomicInputs(run, [a]))
+    newer = uuid4()
+    same_refs = [{**row, "run_id": str(newer)} for row in (a, b)]
+    assert not verify_receipt({**receipt, "run_id": str(newer)}, AtomicInputs(newer, same_refs))
+
+
+@pytest.mark.parametrize("field", ["inputs", "expression", "output", "input_hash", "scope", "tool_version"])
+def test_tampered_receipt_is_rejected(field):
+    run = uuid4()
+    rows = [fact(run, 1), fact(run, 2, metric="净利润")]
+    idx = AtomicInputs(run, rows)
+    receipt = create_receipt(idx, "add", [ref(r) for r in rows])
+    assert verify_receipt(receipt, idx)
+    forged = deepcopy(receipt)
+    if field == "inputs":
+        forged["inputs"][0]["value"] = "123"
+    else:
+        forged[field] = "invalid"
+    assert not verify_receipt(forged, idx)
+
+
+def test_claim_recomputed_is_independent_of_binding_and_requires_scope_and_proof():
+    run = uuid4()
+    rows = [fact(run, 1, value="30"), fact(run, 2, period="2023年", value="20")]
+    receipt = create_receipt(AtomicInputs(run, rows), "percentage_change", [ref(r) for r in rows])
+    rows.append(receipt_evidence(run, receipt))
+    text = "贵州茅台2024年营业收入同比变动为50%"
+    guard = guard_answer(text + "[E1-3]。", rows, verify_numbers=False)
+    check = lambda claims, es=rows: check_claims(claims, es, mode="raw", tool_audits=[], run_id=run)[0]
+    assert guard.claims[0].verification_status == "linked"
+    assert check(guard.claims)["status"] == "recomputed"
+    assert build_citation_support(guard.answer, rows)[0]["independent_sources"] == 0
+    for bad in (text.replace("50%", "49%"), text.replace("2024", "2025"), text.replace("%", "个百分点")):
+        assert check([replace(guard.claims[0], text=bad)])["status"] == "unverified"
+    assert check([replace(guard.claims[0], evidence_ids=["E1-1"])])["issues"][0]["code"] == "calculation_receipt_missing"
+    # A contradictory original value blocks replay even if not separately cited.
+    assert check(guard.claims, rows + [fact(run, 4, value="310000", unit="万元")])["issues"][0]["code"] == "invalid_calculation_receipt"
+    assert check(guard.claims, rows + [fact(run, 4, value="300000", unit="万元")])["status"] == "recomputed"
+
+
+@pytest.mark.asyncio
+async def test_structured_receipt_uses_native_fact_namespace_and_failed_tool_keeps_no_receipt():
+    from types import SimpleNamespace
+
+    from agentscope.message import ToolResultState
+    from agent_service.agents.evidence_collector import EvidenceCollector, ToolOutcome
+    from agent_service.tools.tool.calculation import calculate
+
+    run = uuid4()
+    collector = EvidenceCollector(1, run)
+    ctx = SimpleNamespace(run=SimpleNamespace(run_id=run), collector=collector,
+                          settings=SimpleNamespace(raw_passthrough=False))
+    for n, (metric, value) in enumerate([("营业收入", "20"), ("净利润", "0")], start=1):
+        row = fact(run, n, metric=metric, value=value)
+        collector.add_outcome("test_data", {"metric": metric},
+                              ToolOutcome("ok", row, None, 0, False, "", []), channel="ifind")
+    refs = [ref(row) for row in collector.public_evidences()]
+    failed = await calculate(ctx, "divide", refs)
+    assert failed.state == ToolResultState.ERROR and "division_by_zero" in failed.content[0].text
+    assert len(collector.public_evidences()) == 2
+    added = await calculate(ctx, "add", refs)
+    ds = collector.public_evidences()
+    receipt, marker = ds[-1]["calculation_receipt"], ds[-1]["facts"][0]
+    assert marker["is_atomic"] is False and marker["fact_id"] != ds[-1]["id"]
+    text = receipt["scope"]["claim_prefix"] + "20亿元" + f"[{marker['fact_id']}]。"
+    assert text in added.content[0].text
+    guarded = guard_answer(text, ds)
+    assert guarded.verify.mode == "fact" and guarded.claims[0].verification_status == "linked"
+    [result] = check_claims(guarded.claims, ds, mode="fact", tool_audits=collector.audits(), run_id=run)
+    assert result["status"] == "recomputed"
+    with pytest.raises(CalculationError, match="atomic_input"):
+        create_receipt(AtomicInputs(run, ds), "add", [refs[0], ref(ds[-1])])
+
+
+def test_conflicting_receipts_for_same_scope_never_pick_one():
+    run = uuid4()
+    rows = [fact(run, 1, entity="甲", value="10"), fact(run, 2, entity="乙", value="30")]
+    idx = AtomicInputs(run, rows)
+    a = create_receipt(idx, "weighted_mean", [ref(r) for r in rows], ["1", "1"])
+    b = create_receipt(idx, "weighted_mean", [ref(r) for r in rows], ["1", "3"])
+    rows += [receipt_evidence(run, a), receipt_evidence(run, b, 4)]
+    guard = guard_answer("甲、乙2024年营业收入加权平均为20亿元[E1-3]。", rows, verify_numbers=False)
+    [result] = check_claims(guard.claims, rows, mode="raw", tool_audits=[], run_id=run)
+    assert result["status"] == "unverified"
+    assert result["issues"][0]["code"] == "conflicting_calculations"

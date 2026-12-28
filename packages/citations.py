@@ -170,13 +170,14 @@ def build_citation_support(
         cited = [by_citation[citation_id] for citation_id in ids if citation_id in by_citation]
         if not cited:
             continue
-        count = _independent_source_count(cited)
+        original = [e for e in cited if e.get("evidence_type") != "calculation_receipt"]
+        count = _independent_source_count(original)
         groups.append(
             {
                 "citations": ids,
                 "independent_sources": count,
                 "single_source": count == 1,
-                "sources": _source_groups(cited),
+                "sources": _source_groups(original),
             }
         )
     return groups

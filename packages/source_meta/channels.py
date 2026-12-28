@@ -39,6 +39,7 @@ CHANNELS: dict[str, ChannelSpec] = {
         kind="search",
         kind_label="网页搜索结果",
     ),
+    "calculation": ChannelSpec("calculation", "计算凭证", "derived", "非原始数据"),
     "unknown": ChannelSpec(
         key="unknown",
         label="未知来源",
