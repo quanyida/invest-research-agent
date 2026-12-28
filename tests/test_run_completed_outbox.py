@@ -92,9 +92,11 @@ def test_exact_evidence_reuse_persists_one_fragment_and_both_tool_audits(clean_o
     assert history["citation_id"] == "E11-1" and history["file_location"]["page"] == 10
     with agent_tenant_scope(args["tenant_id"], args["user_id"]) as db:
         steps = db.execute(text(
-            "select step, tool, latency_ms from tool_calls where request_id=:request order by step"
+            "select step, tool, latency_ms, parent_id is null as primary_call "
+            "from tool_calls where request_id=:request order by step, primary_call desc"
         ), {"request": args["request_id"]}).all()
-    assert steps == [(1, "grep", 10), (2, "read_file", 20)]
+    assert steps == [(1, "grep", 10, True), (1, "grep", 0, False),
+                     (2, "read_file", 20, True), (2, "read_file", 0, False)]
 
 
 @pg
