@@ -53,6 +53,56 @@ tools:
   avoid_cases:
   - 当前消息已有答案
   - 当期行情核验
+- name: calculate_evidence
+  type: tool
+  category: calculation
+  enabled: true
+  description: 对本轮原子证据执行确定性计算。输入 Evidence ID 和可选 fact_id 或期间，不输入数值；成功后返回可引用的计算凭证与陈述。同比输入顺序为本期、上年同期。
+  input_schema:
+    type: object
+    properties:
+      operation:
+        type: string
+        enum: [sum, mean, add, subtract, multiply, divide, percentage_change, weighted_mean]
+      inputs:
+        type: array
+        minItems: 2
+        maxItems: 32
+        items:
+          type: object
+          properties:
+            evidence_id:
+              type: string
+              maxLength: 30
+              pattern: '^E[0-9]+-[0-9]+$'
+            fact_id:
+              type: string
+              maxLength: 30
+              pattern: '^E[0-9]+-[0-9]+$'
+            period:
+              type: string
+              maxLength: 20
+          required: [evidence_id]
+          additionalProperties: false
+      weights:
+        type: array
+        minItems: 2
+        maxItems: 32
+        items:
+          type: string
+          maxLength: 40
+          pattern: '^[0-9]+(\.[0-9]+)?$'
+    required: [operation, inputs]
+    additionalProperties: false
+  implementation:
+    module: agent_service.tools.tool.calculation
+    function: calculate
+  exposure:
+    llm: true
+    internal: false
+  execution:
+    timeout_seconds: settings.tool_timeout_seconds
+    retry: 0
 - name: memory_search
   type: tool
   category: memory-recall

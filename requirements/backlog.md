@@ -54,6 +54,7 @@
 | REQ-AGENT-019 | 通用文件工作区和可追溯检索 | AGENT | P1 | DEV_DONE | [文档](active/REQ-AGENT-019.md) |
 | REQ-AGENT-020 | 下线旧财报读取工具 | AGENT | P1 | DEV_DONE | [文档](active/REQ-AGENT-020.md) |
 | REQ-AGENT-021 | File Workspace 原生 grep 对照 | AGENT | P1 | DEV_DONE | [文档](active/REQ-AGENT-021.md) |
+| REQ-AGENT-030 | 可追溯计算凭证 | AGENT | P0 | DEV_DONE | [规格](active/REQ-AGENT-030.md) |
 | REQ-AGENT-029 | 确定性 Claim Checker | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-029.md) |
 | REQ-AGENT-028 | Claim–Evidence 绑定（第一阶段） | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-028.md) |
 | REQ-AGENT-026 | Agent Runtime 与 RunCompleted Outbox | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-026.md) |

@@ -451,3 +451,71 @@ async def test_claim_checker_replays_actual_aktools_row_shape(set_server, monkey
     assert no["status"] == "unverified" and no["issues"][0]["fields"] == ["period"]
     sse = next(data for name, data in events if name == "verify")
     assert sse["claim_checks"] == verify["claim_checks"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("committed", [False, True])
+async def test_run_can_calculate_from_mcp_evidence_then_replay(set_server, monkeypatch, committed):
+    data = {"name": "index_zh_daily_sina", "rows": [
+        {"date": "2026-12-24T00:00:00.000", "close": 3583.724},
+        {"date": "2026-12-25T00:00:00.000", "close": 3557.737},
+    ]}
+
+    async def rows(**_):
+        return SimpleNamespace(content=[TextContent(type="text", text=json.dumps(data))],
+                               structured_content=None, is_error=False)
+
+    monkeypatch.setattr(set_server[2], "call", rows)
+    monkeypatch.setenv("WEB_SEARCH_ENABLED", "false")
+    final = "上证指数2026-12-25较2026-12-24收盘点位差额为-25.987点[E1-2]。"
+
+    class Scripted:
+        model = "test"
+        stream = False
+        context_size = 100_000
+        formatter = SimpleNamespace(supported_input_media_types=set())
+        calls = 0
+
+        async def count_tokens(self, messages, tools=None):
+            return 100
+
+        async def __call__(self, messages, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                name, args = "mcp__aktools__get_data", {"name": data["name"], "params": {"symbol": "sh000001"}}
+            elif self.calls == 2:
+                name, args = "calculate_evidence", {"operation": "subtract", "inputs": [
+                    {"evidence_id": "E1-1", "period": "2026-12-25"},
+                    {"evidence_id": "E1-1", "period": "2026-12-24"},
+                ]}
+            else:
+                return ChatResponse(content=[TextBlock(text=final)], is_last=True)
+            return ChatResponse(content=[ToolCallBlock(
+                id=f"step{self.calls}", name=name, input=json.dumps(args),
+            )], is_last=True)
+
+    runner = AgentScopeRunner()
+    runner.settings = replace(runner.settings, memory_service_url="", user_profile_enabled=False, raw_passthrough=True)
+    monkeypatch.setattr(runner, "_model", Scripted)
+    delivered = []
+
+    async def persist(result):
+        delivered.append(result)
+        return committed
+
+    run = SimpleNamespace(question="核对上证指数两天的差额", conversation_id="c", message_id="m",
+                          request_id="r", run_id=uuid4(), run_type="chat")
+    chat = SimpleNamespace(scope_messages=lambda: [], history_source="api",
+                           history_complete=True, history_pages=0, recent_turns=[])
+    ctx = build_run_context(run, runner.settings)
+    receipt_events = []
+    async for name, payload in runner.stream(run, ctx=ctx, chat=chat, deliver_result=persist):
+        if name == "evidence" and payload["evidence"].get("evidence_type") == "calculation_receipt":
+            assert delivered and committed
+            receipt_events.append(payload["evidence"])
+    [result] = delivered
+    [claim] = result.meta["verify"]["claim_checks"]
+    assert claim["status"] == "recomputed" and claim["matched_evidence_ids"] == ["E1-2"]
+    assert result.answer == final and len(receipt_events) == int(committed)
+    receipt = result.evidences[1]["calculation_receipt"]
+    assert receipt["input_evidence_ids"] == ["E1-1"] and receipt["output"] == "-25.987"

@@ -50,9 +50,12 @@ async def test_real_agent_wire_matches_pre_migration_schemas(tmp_path, monkeypat
                   toolkit=await ToolLoader().toolkit(ctx))
     wire = await agent._prepare_model_input()
     schemas = {row["function"]["name"]: row["function"]["parameters"] for row in wire["tools"]}
+    calculation = schemas.pop("calculate_evidence")
+    assert calculation["required"] == ["operation", "inputs"]
+    assert calculation["additionalProperties"] is False
     assert schemas == json.loads(FIXTURE.read_text("utf8"))
     assert wire["messages"][0].get_text_content() == "BASE"
-    assert set(ctx.allowed_tools) == schemas.keys()
+    assert set(ctx.allowed_tools) == schemas.keys() | {"calculate_evidence"}
 
 
 @pytest.mark.parametrize(("mutation", "expected"), [

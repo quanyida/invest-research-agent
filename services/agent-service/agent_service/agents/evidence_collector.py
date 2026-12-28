@@ -364,8 +364,9 @@ def _safe(value: Any, limit: int = 260) -> str:
 class EvidenceCollector:
     """Turn-scoped evidence, observation and audit collector."""
 
-    def __init__(self, turn: int) -> None:
+    def __init__(self, turn: int, run_id: Any = None) -> None:
         self.turn = max(1, int(turn))
+        self.run_id = str(run_id) if run_id is not None else None
         self.records: list[ToolRecord] = []
         self._by_key: dict[tuple[str, str], ToolRecord] = {}
         self.errors: list[str] = []
@@ -472,6 +473,8 @@ class EvidenceCollector:
                     evidence.setdefault("source_name", display_name)
                 self._rewrite_facts(evidence)
                 evidence["source_tool"] = tool
+                if self.run_id:
+                    evidence["run_id"] = self.run_id
             record = ToolRecord(
                 seq=seq,
                 tool=tool,

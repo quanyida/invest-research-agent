@@ -96,7 +96,7 @@ def build_run_context(
         turn=turn,
         allowed_tools=[],
         budget=budget,
-        collector=EvidenceCollector(turn=turn),
+        collector=EvidenceCollector(turn=turn, run_id=getattr(run, "run_id", None)),
         allowed_skills=[],
         skill_paths=[],
         allowed_permissions=tuple(

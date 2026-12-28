@@ -175,7 +175,7 @@ async def test_toolkit_pdf_workflow_cross_run_citations_and_legacy_reuse(tmp_pat
     first.allowed_tools = [tool.name for tool in registered]
     toolkit = await ToolLoader().toolkit(first)
     schema_names = {s["function"]["name"] for s in await toolkit.get_tool_schemas()}
-    assert schema_names == {"download_file", "grep", "read_file", "list_files"}
+    assert schema_names == {"download_file", "grep", "read_file", "list_files", "calculate_evidence"}
     detail = ("http://www.cninfo.com.cn/new/disclosure/detail?stockCode=900948"
               "&announcementId=1212731480&orgId=gssh0900948&announcementTime=2022-03-30")
     def named(ctx, name):
@@ -261,5 +261,6 @@ async def test_runtime_does_not_advertise_retired_filing_tool(tmp_path, monkeypa
     ctx.operations.clear()
     toolkit = await ToolLoader().toolkit(ctx)
     names = {t["function"]["name"] for t in await toolkit.get_tool_schemas()}
-    assert names == ({"download_file", "grep", "read_file", "list_files"} if enabled else set())
+    expected = {"calculate_evidence"} | ({"download_file", "grep", "read_file", "list_files"} if enabled else set())
+    assert names == expected
     assert "read_filing_pdf" not in names

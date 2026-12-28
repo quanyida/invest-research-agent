@@ -61,6 +61,55 @@ def run_state(args):
         """), {"r": args["run_id"]}).one()
 
 
+@pg
+def test_calculation_receipt_is_fenced_and_replayed_from_history(clean_outbox):
+    from agent_service.agents.calculation_receipt import AtomicInputs, create_receipt, verify_receipt
+    from agent_service.infrastructure.queue.run_queue import read_evidence_for_messages
+    from api_service.api.routes.conversations import _evidence_payload
+    import json
+
+    for outcome in ("stale", "failed", "done"):
+        args = seed(persist=False, fence=outcome == "stale")
+        run_id = args["run_id"]
+        tool = "mcp__aktools__get_data"
+        payload = {"name": "index_zh_daily_sina", "rows": [
+            {"date": "2026-12-24T00:00:00.000", "close": 3583.724},
+            {"date": "2026-12-25T00:00:00.000", "close": 3557.737},
+        ]}
+        audits = [{"step": 1, "tool": tool, "status": "ok",
+                   "args": {"name": payload["name"], "params": {"symbol": "sh000001"}}}]
+        raw = {"id": "E11-1", "seq": 1, "tool": tool, "source_tool": tool, "run_id": str(run_id),
+               "source_title": "AKTools 指数日线", "channel": "web", "raw_text": json.dumps(payload)}
+        receipt = create_receipt(AtomicInputs(run_id, [raw], audits), "subtract", [
+            {"evidence_id": "E11-1", "period": "2026-12-25"},
+            {"evidence_id": "E11-1", "period": "2026-12-24"},
+        ])
+        derived = {"id": "E11-2", "seq": 2, "run_id": str(run_id), "tool": "calculate_evidence",
+                   "source_tool": "calculate_evidence", "channel": "calculation",
+                   "evidence_type": "calculation_receipt", "calculation_receipt": receipt}
+        args.update(evidences=[raw, derived], tool_audits=audits, status="failed" if outcome == "failed" else "done")
+        if outcome == "stale":
+            with pytest.raises(RunFenced):
+                persist_turn(**args)
+        else:
+            assert persist_turn(**args)
+
+        stored = read_evidence_for_messages(args["tenant_id"], args["user_id"], [args["message_id"]])
+        declared = [_evidence_payload(row, turn=11) for row in stored]
+        receipts = [row for row in declared if row.get("evidence_type") == "calculation_receipt"]
+        if outcome != "done":
+            assert not receipts and event_row(run_id) is None
+            if outcome == "stale":
+                assert not stored
+        else:
+            [returned] = receipts
+            assert returned["citation_id"] == "E11-2"
+            assert returned["calculation_receipt"] == receipt and receipt["output"] == "-25.987"
+            assert verify_receipt(returned["calculation_receipt"], AtomicInputs(run_id, declared))
+            assert event_row(run_id)["event_type"] == "RunCompleted"
+            assert read_evidence_for_messages(uuid.uuid4(), uuid.uuid4(), [args["message_id"]]) == []
+
+
 def expire(event, col):
     # Only test-owned, validated columns are used here.
     assert col in ("lease_until", "available_at")

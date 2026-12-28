@@ -27,6 +27,7 @@ from agent_service.agents.profile_context import UserProfileMiddleware
 from agent_service.agents.chat_context import ChatContextBuilder
 from agent_service.clients.history_client import load_history_turns
 from agent_service.agents.claim_checker import check_claims
+from agent_service.agents.evidence_collector import public_evidence_payload
 from agent_service.agents.answer_guard import guard_answer, verify_payload
 from agent_service.agents.context import build_agent_system_prompt, unsupported_answer
 from agent_service.agents.profiles import profile_of
@@ -421,7 +422,9 @@ class AgentScopeRunner:
         llm_audits = list(bridge.llm_audits)
         usage = {**ctx.budget.snapshot(), **bridge.usage()}
         verdict = verify_payload(final_verify, final_answer, evidences, claims=claims)
-        verdict["claim_checks"] = check_claims(claims, evidences, mode=final_verify.mode, tool_audits=tool_audits)
+        verdict["claim_checks"] = check_claims(
+            claims, evidences, mode=final_verify.mode, tool_audits=tool_audits, run_id=run.run_id,
+        )
         verdict.update(answer_quality=quality, quality_issues=issues, repaired=repaired)
         final_progress = progress.finish(final_answer, verdict)
         if final_progress:
@@ -469,6 +472,10 @@ class AgentScopeRunner:
             usage=usage, elapsed_ms=int(ctx.budget.elapsed_ms()),
         )
         run_finalized = await deliver_result(result) if deliver_result is not None else False
+        if run_finalized and status == "done":
+            for evidence in evidences:
+                if evidence.get("evidence_type") == "calculation_receipt":
+                    yield ("evidence", {"evidence": public_evidence_payload(evidence)})
 
         logger.info(
             "chat_metrics run=%s engine=agentscope route=agent_loop status=%s "
