@@ -10,6 +10,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from packages.source_meta.source_registry import apply_source_naming
+from packages.source_meta.presentation import evidence_presentation
 from packages.source_meta.source_identity import evidence_key, identify_source
 
 @dataclass
@@ -337,6 +338,8 @@ def public_evidence_payload(evidence: dict[str, Any], fact_limit: int = 80) -> d
     payload.setdefault("source_kind", payload["channel_kind"])
     payload.setdefault("source_kind_label", payload["channel_kind_label"])
 
+    if preview := evidence_presentation(evidence):
+        payload["presentation"] = preview
     facts = list(payload.get("facts") or [])
     payload["facts_total"] = len(facts)
     payload["facts"] = facts[:fact_limit]
@@ -347,6 +350,7 @@ def public_evidence_payload(evidence: dict[str, Any], fact_limit: int = 80) -> d
     raw_excerpt = str(payload.get("raw_excerpt") or "")
     payload["raw_excerpt"] = (raw_excerpt or raw_text)[:1200]
     payload.pop("raw_text", None)
+    payload.pop("source_raw_json", None)
 
     source_items = payload.get("source_items")
     if not isinstance(source_items, list):

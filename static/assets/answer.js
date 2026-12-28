@@ -101,12 +101,16 @@
         source.date ||= String(item.published_at || e.source_published_at || "").replace(/^(\d{4}-\d\d-\d\d)T.*$/, "$1");
         const id = e.citation_id || e.id;
         const excerpt = item.snippet || e.raw_excerpt || "";
+        const presentation = e.presentation?.type === "article" && item.snippet
+          ? {...e.presentation, title: item.title || e.presentation.title, text: item.snippet}
+          : e.presentation;
+        const legacyApi = e.source_type === "api" || /^AKTools\s*\//i.test(String(e.source_title || ""));
         let segment = source;
         if (versioned && /^E\d+-\d+$/.test(id)) {
           const segmentKey = id + "\n" + (url?.href || "");
           if (!source.segments.has(segmentKey)) {
             source.segments.set(segmentKey, {
-              source, id, url: url || documentURL, excerpt, location: segmentLocation(e.file_location),
+              source, id, url: url || documentURL, excerpt, presentation, legacyApi, location: segmentLocation(e.file_location),
             });
           }
           segment = source.segments.get(segmentKey);
@@ -114,7 +118,7 @@
         for (const ref of [id, ...(e.facts || []).map(f => f.fact_id)]) {
           if (!/^E\d+-\d+$/.test(ref)) continue;
           if (!ids.has(ref)) ids.set(ref, new Map());
-          ids.get(ref).set(segment, excerpt);
+          ids.get(ref).set(segment, {excerpt, presentation, legacyApi});
         }
       }
     }
@@ -159,17 +163,78 @@
     return row;
   }
 
+  function evidenceContent(p, excerpt, legacyApi) {
+    p = p && typeof p === "object" ? p : {};
+    const panel = document.createElement("div");
+    panel.className = "evidence-content";
+    const meta = document.createElement("div");
+    meta.className = "evidence-metadata";
+    for (const [label, value] of [["提供方", p.provider], ["接口", p.interface], ["获取时间", p.fetched_at]]) {
+      if (typeof value !== "string" || !value) continue;
+      const span = document.createElement("span");
+      span.textContent = label + "：" + value;
+      meta.append(span);
+    }
+    if (meta.children.length) panel.append(meta);
+    if (p.type === "table" && Array.isArray(p.columns) && p.columns.length && Array.isArray(p.rows)) {
+      const viewport = document.createElement("div");
+      viewport.className = "evidence-table-scroll";
+      viewport.tabIndex = 0;
+      viewport.setAttribute("role", "region");
+      viewport.setAttribute("aria-label", "证据数据表（可横向滚动）");
+      const table = document.createElement("table");
+      const headers = table.createTHead().insertRow();
+      for (const column of p.columns) {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = column.label || column.key;
+        headers.append(th);
+      }
+      const rows = table.createTBody();
+      for (const record of p.rows) if (Array.isArray(record)) {
+        const row = rows.insertRow();
+        p.columns.forEach((_, i) => { row.insertCell().textContent = record[i] == null ? "—" : String(record[i]); });
+      }
+      viewport.append(table);
+      panel.append(viewport);
+      const note = document.createElement("div");
+      note.className = "evidence-table-note";
+      const counts = ["展示 " + rows.rows.length + " 行"];
+      if (Number.isInteger(p.returned_rows)) counts.push("本次返回 " + p.returned_rows + " 行");
+      if (Number.isInteger(p.total_rows)) counts.push("来源共 " + p.total_rows + " 行");
+      if (p.total_columns > p.columns.length) counts.push("展示 " + p.columns.length + " / " + p.total_columns + " 列");
+      note.textContent = counts.join(" · ") + (p.truncated ? "（预览已截断）" : "");
+      panel.append(note);
+    } else if (p.type === "json" && typeof p.json === "string" && p.json) {
+      const pre = document.createElement("pre");
+      pre.textContent = p.json;
+      panel.append(pre);
+      if (p.truncated) {
+        const note = document.createElement("div");
+        note.className = "evidence-table-note";
+        note.textContent = "预览已截断";
+        panel.append(note);
+      }
+    } else {
+      const text = typeof p.text === "string" ? p.text : String(excerpt || "");
+      if (text) {
+        const preview = document.createElement("p");
+        preview.textContent = legacyApi && !p.type && /^\s*[\[{]/.test(text) ? "历史接口结果没有保存表格预览。"
+          : p.type || text.length <= 260 ? text : text.slice(0, 260) + "…";
+        panel.append(preview);
+      }
+    }
+    return panel;
+  }
+
   function evidenceSegment(segment) {
-    const {id, url, excerpt, location} = segment;
+    const {id, url, excerpt, location, presentation, legacyApi} = segment;
     const row = document.createElement("div");
     row.className = "source-segment";
     const label = [id, location].filter(Boolean).join(" · ");
     row.append(url ? link(url, label) : label);
-    if (excerpt) {
-      const p = document.createElement("p");
-      p.textContent = String(excerpt).length > 260 ? String(excerpt).slice(0, 260) + "…" : excerpt;
-      row.append(p);
-    }
+    if (presentation?.title) row.append(" · " + presentation.title);
+    row.append(evidenceContent(presentation, excerpt, legacyApi));
     return row;
   }
 
@@ -184,16 +249,12 @@
       popup.popover = "auto";
       popup.className = "source-popup";
       const shown = new Set();
-      for (const [entry, snippet] of entries) {
+      for (const [entry, preview] of entries) {
         const source = entry.source || entry;
         if (!shown.has(source)) popup.append(sourceLink(source));
         shown.add(source);
         if (entry.source) popup.append(evidenceSegment(entry));
-        else if (snippet) {
-          const p = document.createElement("p");
-          p.textContent = String(snippet).length > 260 ? String(snippet).slice(0, 260) + "…" : snippet;
-          popup.append(p);
-        }
+        else popup.append(evidenceContent(preview.presentation, preview.excerpt, preview.legacyApi));
       }
       popup.addEventListener("toggle", () => {
         if (!popup.matches(":popover-open")) popup.remove();

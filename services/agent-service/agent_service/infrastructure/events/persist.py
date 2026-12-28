@@ -15,6 +15,7 @@ from agent_service.infrastructure.database.session import agent_tenant_scope as 
 from agent_service.infrastructure.database.models import Evidence, LlmCall, ToolCall
 from packages.source_meta.channels import resolve_channel
 from packages.source_meta.source_identity import SOURCE_FIELDS
+from packages.source_meta.presentation import evidence_presentation
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +60,7 @@ def _evidence_row(
     period_end = evidence.get("period_end")
     data_as_of = evidence.get("data_as_of")
     raw_text = str(evidence.get("raw_text") or "")
+    preview = evidence_presentation(evidence)
     return Evidence(
         id=uuid.uuid4(),
         tenant_id=tenant_id,
@@ -82,6 +84,9 @@ def _evidence_row(
                    if evidence.get("run_id") else {}),
                 **({"evidence_type": "calculation_receipt", "calculation_receipt": evidence["calculation_receipt"]}
                    if evidence.get("evidence_type") == "calculation_receipt" and evidence.get("calculation_receipt") else {}),
+                **({"presentation": preview} if preview else {}),
+                **({"source_raw_json": evidence["source_raw_json"]}
+                   if isinstance(evidence.get("source_raw_json"), str) else {}),
                 "sections": evidence.get("sections") or [],
                 "cached": bool(evidence.get("cached")),
                 "parse_quality": evidence.get("parse_quality"),

@@ -62,6 +62,42 @@ def run_state(args):
 
 
 @pg
+def test_presentation_and_full_mcp_response_are_saved_separately(clean_outbox):
+    import json
+    import time
+    from types import SimpleNamespace
+    from agent_service.agents.evidence_collector import EvidenceCollector, public_evidence_payload
+    from agent_service.infrastructure.queue.run_queue import read_evidence_for_messages
+    from agent_service.tools.mcp.middleware import MCPGovernance
+    from api_service.api.routes.conversations import _evidence_payload
+
+    args = seed(persist=False)
+    scope = tuple(args[key] for key in ("tenant_id", "user_id", "conversation_id"))
+    c = EvidenceCollector(11, args["run_id"], source_scope=scope)
+    raw = json.dumps({"name": "demo", "total_rows": 100, "rows": [
+        {"label": f"row-{i}", "value": "x" * 75} for i in range(100)
+    ]})
+    MCPGovernance(SimpleNamespace(collector=c))._result(
+        "mcp__aktools__get_data", {"server": "aktools", "tool": "get_data", "result_policy": "aktools"},
+        {"name": "demo"}, raw, 1400, time.monotonic())
+    args.update(evidences=c.public_evidences(), tool_audits=c.audits())
+    assert persist_turn(**args)
+    with agent_tenant_scope(args["tenant_id"], args["user_id"]) as db:
+        archived = db.execute(text(
+            "select payload->>'source_raw_json' from evidence where message_id=:m"
+        ), {"m": args["message_id"]}).scalar_one()
+    assert archived == raw and len(json.loads(archived)["rows"]) == 100
+    saved, = read_evidence_for_messages(args["tenant_id"], args["user_id"], [args["message_id"]])
+    live = public_evidence_payload(args["evidences"][0])
+    history = _evidence_payload(saved, turn=11)
+    assert "source_raw_json" not in saved["payload"] and "source_raw_json" not in live
+    assert live["presentation"] == history["presentation"]
+    assert history["citation_id"] == "E11-1"
+    assert history["presentation"]["displayed_rows"] == 20
+    assert history["presentation"]["truncated"] and live["presentation"]["total_rows"] == 100
+
+
+@pg
 def test_exact_evidence_reuse_persists_one_fragment_and_both_tool_audits(clean_outbox):
     from agent_service.agents.evidence_collector import EvidenceCollector, ToolOutcome
     from agent_service.infrastructure.queue.run_queue import read_evidence_for_messages

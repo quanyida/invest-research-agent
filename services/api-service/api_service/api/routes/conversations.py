@@ -138,6 +138,8 @@ def _evidence_payload(row: Any, turn: int | None = None) -> dict:
         "results_count": payload.get("results_count"),
     }
     evidence_payload.update({key: payload[key] for key in SOURCE_FIELDS if key in payload})
+    if isinstance(payload.get("presentation"), dict):
+        evidence_payload["presentation"] = payload["presentation"]
     if payload.get("run_id"):
         evidence_payload.update(run_id=payload["run_id"], source_tool=payload.get("source_tool"))
         if isinstance(payload.get("calculation_atomic_lineage"), dict):
