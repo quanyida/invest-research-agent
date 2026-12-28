@@ -252,9 +252,10 @@ if (all(trace,"a").length !== 2 || !all(trace,"a").every(a=>a.href==="https://ex
   throw Error("expected correct official-source links only");
 }
 const claims = [{claim_id:"C001",text:"营业收入增长",evidence_ids:["E1-1"],verification_status:"linked",issues:[]}];
-event("verify", {passed:true,removed_citations:0,claims});
+const claim_checks = [{claim_id:"C001",status:"unverified",matched_evidence_ids:[],issues:[]}];
+event("verify", {passed:true,removed_citations:0,claims,claim_checks});
 event("done", {status:"done",answer:"营业收入增长[E1-1]。"});
-if (current.meta.verify.claims[0].claim_id !== "C001" || textOf(view.textNode) !== "营业收入增长[E1-1]。") {
+if (current.meta.verify.claims[0].claim_id !== "C001" || current.meta.verify.claim_checks[0].status !== "unverified" || textOf(view.textNode) !== "营业收入增长[E1-1]。") {
   throw Error("claim metadata must not change answer rendering");
 }
 const historical = makeView();

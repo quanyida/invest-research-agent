@@ -387,3 +387,67 @@ async def test_run_two_aktools_queries_keep_pairs_and_one_original_question(set_
     assert len(missing) == int(partial)
     if outcome == "upstream_error":
         assert missing == ["沪深300日线"]
+
+
+@pytest.mark.asyncio
+async def test_claim_checker_replays_actual_aktools_row_shape(set_server, monkeypatch):
+    # Selected date/close fields from a two-row official AKTools response
+    # captured locally on 2026-12-28. No upstream or model network at test time.
+    data = {"name": "index_zh_daily_sina", "rows": [
+        {"date": "2026-12-24T00:00:00.000", "close": 3583.724},
+        {"date": "2026-12-25T00:00:00.000", "close": 3557.737},
+    ]}
+
+    async def official_fixture(**_):
+        return SimpleNamespace(content=[TextContent(type="text", text=json.dumps(data))],
+                               structured_content=None, is_error=False)
+
+    monkeypatch.setattr(set_server[2], "call", official_fixture)
+    monkeypatch.setenv("WEB_SEARCH_ENABLED", "false")
+    answer = "上证指数2026-12-25收盘点位为3557.737点[E1-1]。上证指数2025-12-25收盘点位为3557.737点[E1-1]。"
+
+    class ScriptedModel:
+        model = "test"
+        stream = False
+        context_size = 100_000
+        formatter = SimpleNamespace(supported_input_media_types=set())
+        calls = 0
+
+        async def count_tokens(self, messages, tools=None):
+            return 100
+
+        async def __call__(self, messages, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                return ChatResponse(content=[ToolCallBlock(
+                    id="price", name="mcp__aktools__get_data",
+                    input=json.dumps({"name": data["name"], "params": {"symbol": "sh000001"}}),
+                )], is_last=True)
+            return ChatResponse(content=[TextBlock(text=answer)], is_last=True)
+
+    runner = AgentScopeRunner()
+    runner.settings = replace(runner.settings, memory_service_url="", user_profile_enabled=False)
+    monkeypatch.setattr(runner, "_model", ScriptedModel)
+    delivered = []
+
+    async def persist(result):
+        delivered.append(result)
+        return False
+
+    run = SimpleNamespace(question="帮我核对上证指数收盘点位", conversation_id="c", message_id="m",
+                          request_id="r", run_id="claim-check", run_type="chat")
+    chat = SimpleNamespace(scope_messages=lambda: [], history_source="api",
+                           history_complete=True, history_pages=0, recent_turns=[])
+    ctx = build_run_context(run, runner.settings)
+    events = [event async for event in runner.stream(run, ctx=ctx, chat=chat, deliver_result=persist)]
+    [result] = delivered
+    assert result.answer == events[-1][1]["answer"] == answer
+    assert result.evidences[0]["id"] == "E1-1" and not result.evidences[0]["facts"]
+    verify = result.meta["verify"]
+    assert [c["verification_status"] for c in verify["claims"]] == ["linked", "linked"]
+    yes, no = verify["claim_checks"]
+    assert yes["status"] == "sourced" and yes["matched_evidence_ids"] == ["E1-1"]
+    assert yes["issues"] == []
+    assert no["status"] == "unverified" and no["issues"][0]["fields"] == ["period"]
+    sse = next(data for name, data in events if name == "verify")
+    assert sse["claim_checks"] == verify["claim_checks"]
