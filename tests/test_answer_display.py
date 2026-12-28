@@ -115,6 +115,44 @@ def test_browser_sources_and_markdown(monkeypatch):
         assert first.locator(".source-popup a").count() == 2
         render(first, "概念解释", [])
         assert not first.locator(".answer-sources, .citation-pill").count()
+        pdf = dict(channel="web", source_identity_version=1, source_id="SRC1-1", source_type="file",
+                   source_document_title="年度报告", source_document_url="https://example.org/report.pdf")
+        grouped = [
+            dict(pdf, citation_id="E4-1", source_url="https://example.org/report.pdf#page=6",
+                 file_location={"page": 6}, raw_excerpt="第六页的证据"),
+            dict(pdf, citation_id="E4-2", source_url="https://example.org/report.pdf#page=8",
+                 file_location={"page": 8}, raw_excerpt="第八页的证据"),
+            dict(channel="web", source_kind="api", source_identity_version=1, source_id="SRC1-2",
+                 source_type="api", citation_id="E4-3", source_document_title="交易所行情",
+                 raw_excerpt="接口返回的收盘数据"),
+            dict(pdf, channel="memory", source_id="SRC1-4", citation_id="E4-4", raw_excerpt="不公开的内容"),
+            dict(pdf, source_id="SRC1-5", citation_id="E4-5", error_code="NOT_FOUND"),
+            dict(channel="web", source_kind="api", citation_id="E4-6",
+                 source_url="https://legacy-api.example.org", source_title="不得激活的旧版 API"),
+        ]
+        render(first, "两段不同证据[E4-1][E4-2] 和接口值[E4-3]。", grouped)
+        assert first.locator(".answer-sources > strong").inner_text() == "参考来源 · 2"
+        assert first.locator(".answer-sources .source-row").count() == 2
+        assert first.locator(".citation-pill").all_inner_texts() == ["1", "1", "2"]
+        source = first.locator(".answer-sources .source-row").first
+        assert source.locator(":scope > a").get_attribute("href") == "https://example.org/report.pdf"
+        source.locator("summary").click()
+        segments = source.locator(".source-segment")
+        assert segments.count() == 2
+        assert segments.locator("a").all_text_contents() == ["E4-1 · PDF 第 6 页", "E4-2 · PDF 第 8 页"]
+        assert segments.locator("a").evaluate_all("xs => xs.map(a => a.hash)") == ["#page=6", "#page=8"]
+        assert segments.locator("p").all_text_contents() == ["第六页的证据", "第八页的证据"]
+        first.locator(".citation-pill").nth(1).click()
+        popup = first.locator(".source-popup:popover-open")
+        assert popup.locator(".source-segment").count() == 1
+        assert popup.locator(".source-segment a").get_attribute("href").endswith("#page=8")
+        assert "第八页的证据" in popup.inner_text() and "第六页的证据" not in popup.inner_text()
+        first.locator(".citation-pill").nth(2).click()
+        popup = first.locator(".source-popup:popover-open")
+        assert popup.locator("a").count() == 0
+        assert "交易所行情" in popup.inner_text() and "接口返回的收盘数据" in popup.inner_text()
+        assert not first.get_by_text("不公开的内容").count()
+        assert not first.get_by_text("不得激活的旧版 API").count()
         check_stream(page)
         browser.close()
 

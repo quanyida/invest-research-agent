@@ -85,7 +85,10 @@ async def call(ctx, spec, /, **args):
     fields = dict(channel="web", source_type="tool", tool_id=name,
                   source_kind="web", source_kind_label="文件原文")
     # Queries and signed URLs are intentionally not copied into run audit arguments.
-    audit = {"file_id": args.get("file_id")}
+    audit = {key: args[key] for key in (
+        "file_id", "location", "offset", "limit", "context_chars", "case_sensitive", "max_results",
+    ) if key in args}
+    audit.setdefault("file_id", None)
     try:
         ctx.budget.take_tool()
         if not Draft202012Validator(spec["input_schema"]).is_valid(args):
@@ -113,13 +116,16 @@ async def call(ctx, spec, /, **args):
             if not row["excerpt"].strip():
                 continue
             title, url = _links(row)
-            evidence = {"source_url": url, "source_title": title, "raw_excerpt": row["excerpt"][:1200],
+            evidence = {"source_url": url, "source_title": title,
+                        "source_document_url": row["source_url"], "source_document_title": row["filename"],
+                        "raw_text": row["excerpt"], "raw_excerpt": row["excerpt"][:1200],
+                        "_file_reference": row["file_id"],
                         "file_sha256": row["sha256"], "file_version": row["version"], "file_location": row["location"]}
             record = ctx.collector.add_outcome(name, audit, ToolOutcome(
-                "ok", evidence, None, elapsed, False, "", ["file_workspace"], row["excerpt"][:1200],
+                "ok", evidence, None, elapsed, False, "", ["file_workspace"], None,
             ), **fields)
             row["evidence_id"] = (record.evidence or {}).get("id")
-        if not rows:
+        if not any(row.get("evidence_id") for row in rows):
             ctx.collector.add_outcome(name, audit, ToolOutcome(
                 "ok", None, None, elapsed, bool(result.get("cached")), "", ["file_workspace"], None,
             ), **fields)

@@ -10,6 +10,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from packages.source_meta.source_registry import apply_source_naming
+from packages.source_meta.source_identity import evidence_key, identify_source
 
 @dataclass
 class ToolOutcome:
@@ -49,6 +50,7 @@ class ToolRecord:
     source_kind_label: str = "未知来源"
     split_group: str = ""
     is_primary: bool = True
+    evidence_reused: bool = False
 
 def args_hash(args: dict[str, Any]) -> str:
     raw = json.dumps(args, ensure_ascii=False, sort_keys=True, default=str)
@@ -364,13 +366,15 @@ def _safe(value: Any, limit: int = 260) -> str:
 class EvidenceCollector:
     """Turn-scoped evidence, observation and audit collector."""
 
-    def __init__(self, turn: int, run_id: Any = None) -> None:
+    def __init__(self, turn: int, run_id: Any = None, *, source_scope: tuple = ()) -> None:
         self.turn = max(1, int(turn))
         self.run_id = str(run_id) if run_id is not None else None
         self.records: list[ToolRecord] = []
         self._by_key: dict[tuple[str, str], ToolRecord] = {}
         self.errors: list[str] = []
         self._fact_seq = 0
+        self._source_scope = tuple(map(str, source_scope)) if len(source_scope) == 3 and all(source_scope) else None
+        self._exact_evidences: dict[tuple, dict[str, Any]] = {}
 
     def lookup(self, tool: str, key: str) -> ToolRecord | None:
         record = self._by_key.get((tool, key))
@@ -403,7 +407,7 @@ class EvidenceCollector:
             outcome_raw = str(base.get("raw_text") or "").strip()
 
         # 业务层失败（HTTP 成功但载荷里 status_code 是负数）不能落成可引用证据。
-        if outcome_raw and outcome.status == "ok":
+        if outcome_raw and outcome.status == "ok" and tool not in {"grep", "read_file"}:
             failure = _payload_error(outcome_raw)
             if failure:
                 return self.add_error(
@@ -423,7 +427,7 @@ class EvidenceCollector:
         web_items: list[dict[str, str]] = []
         web_total = 0
         web_empty = False
-        if channel == "web" and outcome_raw:
+        if channel == "web" and outcome_raw and tool not in {"grep", "read_file"}:
             web_items, web_total, web_empty = _web_source_items(outcome_raw)
 
         if outcome_raw:
@@ -455,14 +459,22 @@ class EvidenceCollector:
             base["source_kind_label"] = source_kind_label
             if display_name:
                 base.setdefault("source_name", display_name)
-            evidence_list = list(_split_evidence(base) or [base])
+            split = [] if tool in {"grep", "read_file"} else _split_evidence(base)
+            evidence_list = list(split or [base])
 
         group = f"{tool}:{key}:{len(self.records) + 1}"
         records: list[ToolRecord] = []
         for index, evidence in enumerate(evidence_list):
             seq = len(self.records) + 1
-            # 空结果不占编号：台账里看不到它，正文也就不会出现跳号的引用。
-            if evidence is not None and not evidence.get("empty_result"):
+            reused = False
+            exact_key = None
+            if evidence is not None and not evidence.get("empty_result") and outcome.status == "ok":
+                locator = identify_source(evidence, tool, channel, args, self._source_scope)
+                exact_key = evidence_key(evidence, locator)
+                if exact_key is not None and exact_key in self._exact_evidences:
+                    evidence = self._exact_evidences[exact_key]
+                    reused = True
+            if evidence is not None and not reused and not evidence.get("empty_result"):
                 evidence["seq"] = seq
                 evidence["id"] = f"E{self.turn}-{seq}"
                 evidence["citation_id"] = evidence["id"]
@@ -475,6 +487,8 @@ class EvidenceCollector:
                 evidence["source_tool"] = tool
                 if self.run_id:
                     evidence["run_id"] = self.run_id
+                if exact_key is not None:
+                    self._exact_evidences[exact_key] = evidence
             record = ToolRecord(
                 seq=seq,
                 tool=tool,
@@ -500,6 +514,7 @@ class EvidenceCollector:
                 source_kind_label=source_kind_label,
                 split_group=group if len(evidence_list) > 1 else "",
                 is_primary=index == 0,
+                evidence_reused=reused,
             )
             record.observation = self._observation(record)
             self.records.append(record)
@@ -650,12 +665,18 @@ class EvidenceCollector:
         """
 
         result: list[dict[str, Any]] = []
+        seen = set()
         for record in (self.records if records is None else records):
             if record.evidence is None:
                 continue
             # 空结果只用于告诉模型“未取到”，不构成可展示、可引用的证据。
             if record.evidence.get("empty_result"):
                 continue
+            eid = record.evidence.get("id")
+            if eid and eid in seen:
+                continue
+            if eid:
+                seen.add(eid)
             evidence = copy.deepcopy(record.evidence)
             evidence["channel"] = str(evidence.get("channel") or record.channel or "unknown")
             evidence = apply_source_naming(evidence)

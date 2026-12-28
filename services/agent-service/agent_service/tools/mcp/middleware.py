@@ -1,6 +1,7 @@
 """Run governance around AgentScope's native MCP execution, without tool wrappers."""
 from contextlib import aclosing
 import asyncio
+import hashlib
 import json
 import logging
 import re
@@ -129,7 +130,11 @@ class MCPGovernance(ToolMiddlewareBase):
             rows = data["rows"]
             if not isinstance(rows, list) or data["name"] != args.get("name"):
                 raise ValueError("Unexpected AKTools result")
-            evidence = {"source_title": "AKTools / " + data["name"], "empty_result": not rows}
+            evidence = {
+                "source_title": "AKTools / " + data["name"], "empty_result": not rows,
+                "source_provider": "AKTools", "source_interface": data["name"],
+                "source_snapshot_sha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(),
+            }
         record = self.ctx.collector.add_outcome(
             name, _audit_args(args), ToolOutcome(
                 "ok", evidence, None, int((time.monotonic() - started) * 1000), False, "",

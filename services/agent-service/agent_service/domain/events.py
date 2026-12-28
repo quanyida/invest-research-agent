@@ -95,7 +95,8 @@ class EventBridge:
             )
         ]
         for item in records:
-            if item.evidence is not None and item.evidence.get("evidence_type") != "calculation_receipt":
+            if (item.evidence is not None and not getattr(item, "evidence_reused", False)
+                    and item.evidence.get("evidence_type") != "calculation_receipt"):
                 out.append(("evidence", {"evidence": _public_evidence(item)}))
         out.append(
             (
@@ -166,7 +167,8 @@ class EventBridge:
             records = self.collector.drain()
             if records:
                 for record in records:
-                    if (record.evidence is not None and not record.evidence.get("empty_result")
+                    if (record.evidence is not None and not getattr(record, "evidence_reused", False)
+                            and not record.evidence.get("empty_result")
                             and record.evidence.get("evidence_type") != "calculation_receipt"):
                         out.append(("evidence", {"evidence": _public_evidence(record)}))
                 for record in records:

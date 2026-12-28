@@ -189,6 +189,7 @@ def test_research_progress_renders_live_and_historical_snapshots_without_traces(
     )
     answer = (ROOT / "static/assets/answer.js").read_text(encoding="utf-8")
     evidence = "function webURL" + _between(answer, "function webURL", "function markdown")
+    evidence += "function versionedSource" + _between(answer, "function versionedSource", "function sourceIndex")
     evidence += "window.researchEvidenceLinks" + _between(
         answer, "window.researchEvidenceLinks", "function sourceLink"
     )
