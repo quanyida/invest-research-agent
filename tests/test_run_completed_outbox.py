@@ -62,6 +62,44 @@ def run_state(args):
 
 
 @pg
+def test_exact_evidence_reuse_persists_one_fragment_and_both_tool_audits(clean_outbox):
+    from agent_service.agents.evidence_collector import EvidenceCollector, ToolOutcome
+    from agent_service.infrastructure.queue.run_queue import read_evidence_for_messages
+    from api_service.api.routes.conversations import _evidence_payload
+
+    args = seed(persist=False)
+    collector = EvidenceCollector(11, args["run_id"], source_scope=tuple(
+        args[key] for key in ("tenant_id", "user_id", "conversation_id")
+    ))
+    fragment = {
+        "source_document_url": "https://example.org/report.pdf",
+        "source_url": "https://example.org/report.pdf#page=10",
+        "source_document_title": "Report.pdf", "source_title": "Report.pdf, page 10",
+        "file_sha256": "a" * 64, "file_version": 1,
+        "file_location": {"page": 10, "section": 10}, "raw_text": "Exact same fragment",
+    }
+    for tool, ms in (("grep", 10), ("read_file", 20)):
+        collector.add_outcome(tool, {"file_id": "fixture"}, ToolOutcome(
+            "ok", fragment, None, ms, False, "", ["file_workspace"],
+        ), channel="web")
+    args.update(answer="原文在第十页[E11-1]。", evidences=collector.public_evidences(),
+                tool_audits=collector.audits())
+    assert persist_turn(**args)
+    historical = read_evidence_for_messages(args["tenant_id"], args["user_id"], [args["message_id"]])
+    row, = historical
+    history = _evidence_payload(row, 11)
+    assert history["source_id"] == args["evidences"][0]["source_id"]
+    assert history["citation_id"] == "E11-1" and history["file_location"]["page"] == 10
+    with agent_tenant_scope(args["tenant_id"], args["user_id"]) as db:
+        steps = db.execute(text(
+            "select step, tool, latency_ms, parent_id is null as primary_call "
+            "from tool_calls where request_id=:request order by step, primary_call desc"
+        ), {"request": args["request_id"]}).all()
+    assert steps == [(1, "grep", 10, True), (1, "grep", 0, False),
+                     (2, "read_file", 20, True), (2, "read_file", 0, False)]
+
+
+@pg
 def test_calculation_receipt_is_fenced_and_replayed_from_history(clean_outbox):
     from agent_service.agents.calculation_receipt import AtomicInputs, create_receipt, verify_receipt
     from agent_service.infrastructure.queue.run_queue import read_evidence_for_messages

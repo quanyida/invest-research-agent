@@ -54,27 +54,71 @@
     return template.content;
   }
 
+  function versionedSource(e) {
+    return e.source_identity_version === 1 && typeof e.source_id === "string" && e.source_id &&
+      ["file", "web", "api"].includes(e.source_type);
+  }
+
+  function publicEvidence(e, versioned) {
+    if (["memory", "internal"].includes(e.source_kind) || ["memory", "internal"].includes(e.channel)) return false;
+    if (e.empty_result || e.error_code || (e.status && !["ok", "success"].includes(e.status))) return false;
+    if (versioned && e.source_type === "api") return true;
+    return e.channel === "web" && e.source_kind !== "api";
+  }
+
+  function sourceTitle(value, fallback = "") {
+    const title = String(value || fallback);
+    return /^AKTools\s*\//i.test(title) ? "公开市场数据" : title;
+  }
+
+  function segmentLocation(location) {
+    if (!location || typeof location !== "object") return "";
+    if (location.page) return "PDF 第 " + location.page + " 页";
+    if (location.slide) return "幻灯片 " + location.slide;
+    if (location.sheet) return [location.sheet, location.cells].filter(Boolean).join(" · ");
+    if (location.paragraph) return "段落 " + location.paragraph;
+    if (location.line) return "第 " + location.line + (location.end_line && location.end_line !== location.line
+      ? "–" + location.end_line : "") + " 行";
+    return "";
+  }
+
   function sourceIndex(evidence) {
-    const urls = new Map(), ids = new Map();
+    const sources = new Map(), ids = new Map();
     for (const e of evidence) {
-      if (e.channel !== "web" || ["memory", "api", "internal"].includes(e.source_kind)) continue;
-      if (e.empty_result || e.error_code || (e.status && !["ok", "success"].includes(e.status))) continue;
+      const versioned = versionedSource(e);
+      if (!publicEvidence(e, versioned)) continue;
       for (const item of e.source_items?.length ? e.source_items : [{}]) {
         const url = webURL(item.url || e.source_url);
-        if (!url) continue;
-        if (!urls.has(url.href)) urls.set(url.href, { url });
-        const source = urls.get(url.href);
-        source.title ||= item.title || e.source_title;
+        const documentURL = versioned && e.source_type === "file" ? webURL(e.source_document_url) : null;
+        if (!url && !documentURL && !(versioned && ["api", "file"].includes(e.source_type))) continue;
+        const key = versioned ? "source:" + e.source_id : "url:" + url.href;
+        if (!sources.has(key)) sources.set(key, {key, url: documentURL || url, segments: new Map()});
+        const source = sources.get(key);
+        source.url ||= documentURL || url;
+        source.title ||= versioned
+          ? sourceTitle(e.source_document_title || item.title || e.source_title)
+          : item.title || e.source_title;
         source.date ||= String(item.published_at || e.source_published_at || "").replace(/^(\d{4}-\d\d-\d\d)T.*$/, "$1");
+        const id = e.citation_id || e.id;
         const excerpt = item.snippet || e.raw_excerpt || "";
-        for (const id of [e.citation_id || e.id, ...(e.facts || []).map(f => f.fact_id)]) {
-          if (!/^E\d+-\d+$/.test(id)) continue;
-          if (!ids.has(id)) ids.set(id, new Map());
-          ids.get(id).set(source, excerpt);
+        let segment = source;
+        if (versioned && /^E\d+-\d+$/.test(id)) {
+          const segmentKey = id + "\n" + (url?.href || "");
+          if (!source.segments.has(segmentKey)) {
+            source.segments.set(segmentKey, {
+              source, id, url: url || documentURL, excerpt, location: segmentLocation(e.file_location),
+            });
+          }
+          segment = source.segments.get(segmentKey);
+        }
+        for (const ref of [id, ...(e.facts || []).map(f => f.fact_id)]) {
+          if (!/^E\d+-\d+$/.test(ref)) continue;
+          if (!ids.has(ref)) ids.set(ref, new Map());
+          ids.get(ref).set(segment, excerpt);
         }
       }
     }
-    return { urls, ids };
+    return { sources, ids };
   }
 
   // Research stages resolve only existing, citation-safe evidence; never parse upstream HTML.
@@ -82,19 +126,18 @@
     const links = [];
     const seen = new Set();
     for (const e of evidence) {
-      if ((e.citation_id || e.id) !== ref || e.channel !== "web" ||
-          ["memory", "api", "internal"].includes(e.source_kind) || e.empty_result ||
-          e.error_code || (e.status && !["ok", "success"].includes(e.status))) continue;
+      const versioned = versionedSource(e);
+      if ((e.citation_id || e.id) !== ref || !publicEvidence(e, versioned)) continue;
       for (const item of e.source_items?.length ? e.source_items : [{}]) {
         const url = webURL(item.url || e.source_url);
-        const rawTitle = String(item.title || e.source_title || url?.hostname || "已取得的资料");
-        const title = /^AKTools\s*\//i.test(rawTitle) ? "公开市场数据" : rawTitle;
+        const title = sourceTitle(item.title || e.source_document_title || e.source_title, url?.hostname || "已取得的资料");
         const page = url?.hash.match(/^#page=([1-9]\d*)$/)?.[1];
         const key = url?.href || title;
         if (seen.has(key)) continue;
         seen.add(key);
         const date = String(item.published_at || e.source_published_at || "").match(/^\d{4}-\d\d-\d\d/)?.[0];
-        const label = [title, page && !title.includes("第 " + page + " 页") ? "第 " + page + " 页" : "", date, ref].filter(Boolean).join(" · ");
+        const location = versioned ? segmentLocation(e.file_location) : "";
+        const label = [title, location || (page && !title.includes("第 " + page + " 页") ? "第 " + page + " 页" : ""), date, ref].filter(Boolean).join(" · ");
         if (url) links.push(link(url, label));
         else {
           const span = document.createElement("span");
@@ -110,8 +153,23 @@
     const row = document.createElement("div");
     row.className = "source-row";
     const meta = document.createElement("small");
-    meta.textContent = [source.url.hostname, source.date].filter(Boolean).join(" · ");
-    row.append(source.number + ". ", link(source.url, source.title || source.url.hostname), meta);
+    meta.textContent = [source.url?.hostname, source.date].filter(Boolean).join(" · ");
+    const title = source.title || source.url?.hostname || "已取得的资料";
+    row.append(source.number + ". ", source.url ? link(source.url, title) : title, meta);
+    return row;
+  }
+
+  function evidenceSegment(segment) {
+    const {id, url, excerpt, location} = segment;
+    const row = document.createElement("div");
+    row.className = "source-segment";
+    const label = [id, location].filter(Boolean).join(" · ");
+    row.append(url ? link(url, label) : label);
+    if (excerpt) {
+      const p = document.createElement("p");
+      p.textContent = String(excerpt).length > 260 ? String(excerpt).slice(0, 260) + "…" : excerpt;
+      row.append(p);
+    }
     return row;
   }
 
@@ -119,15 +177,19 @@
     const button = document.createElement("button");
     button.type = "button";
     button.className = "citation-pill";
-    button.textContent = [...entries.keys()].map(s => s.number).join(", ");
+    button.textContent = [...new Set([...entries.keys()].map(s => (s.source || s).number))].join(", ");
     button.setAttribute("aria-label", "查看来源 " + button.textContent);
     button.onclick = () => {
       const popup = document.createElement("div");
       popup.popover = "auto";
       popup.className = "source-popup";
-      for (const [source, snippet] of entries) {
-        popup.append(sourceLink(source));
-        if (snippet) {
+      const shown = new Set();
+      for (const [entry, snippet] of entries) {
+        const source = entry.source || entry;
+        if (!shown.has(source)) popup.append(sourceLink(source));
+        shown.add(source);
+        if (entry.source) popup.append(evidenceSegment(entry));
+        else if (snippet) {
           const p = document.createElement("p");
           p.textContent = String(snippet).length > 260 ? String(snippet).slice(0, 260) + "…" : snippet;
           popup.append(p);
@@ -161,7 +223,8 @@
         parts.push(node.data.slice(last, match.index));
         const entries = index.ids.get(match[1]);
         if (entries) {
-          for (const source of entries.keys()) {
+          for (const entry of entries.keys()) {
+            const source = entry.source || entry;
             ordered.add(source);
             source.number ||= ordered.size;
             source.cited = true;
@@ -172,7 +235,7 @@
       }
       if (last) node.replaceWith(...parts, node.data.slice(last));
     }
-    for (const source of index.urls.values()) {
+    for (const source of index.sources.values()) {
       if (!ordered.has(source)) {
         ordered.add(source);
         source.number = ordered.size;
@@ -184,6 +247,8 @@
   function renderSources(body, sources) {
     const old = body.querySelector(".answer-sources");
     const expanded = old?.querySelector("button")?.getAttribute("aria-expanded") === "true";
+    const openGroups = new Set([...old?.querySelectorAll(".source-segments[open]") || []]
+      .map(node => node.dataset.sourceGroup));
     old?.remove();
     if (!sources.length) return;
     const section = document.createElement("section");
@@ -197,6 +262,17 @@
       label.textContent = source.cited ? "正文已引用" : "检索参考";
       if (source.cited) label.className = "cited";
       row.append(label);
+      if (source.segments.size) {
+        const details = document.createElement("details");
+        details.className = "source-segments";
+        details.dataset.sourceGroup = source.key;
+        details.open = openGroups.has(source.key);
+        const summary = document.createElement("summary");
+        summary.textContent = "证据片段 · " + source.segments.size;
+        details.append(summary);
+        for (const segment of source.segments.values()) details.append(evidenceSegment(segment));
+        row.append(details);
+      }
       section.append(row);
       return row;
     });

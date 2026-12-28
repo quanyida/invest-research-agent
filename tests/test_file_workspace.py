@@ -190,6 +190,13 @@ async def test_toolkit_pdf_workflow_cross_run_citations_and_legacy_reuse(tmp_pat
     assert "18,216,907.71" in answer["excerpt"] and answer["location"]["page"] == 2
     citations = second.collector.public_evidences()
     assert any(c["source_url"] == OFFICIAL + "#page=2" and c["file_sha256"] == doc["sha256"] for c in citations)
+    assert len({c["source_id"] for c in citations}) == 1
+    assert citations[0]["source_document_url"] == OFFICIAL
+    assert citations[0]["source_document_title"] == doc["filename"]
+    assert all(c["file_location"]["page"] == 2 for c in citations)
+    again = json.loads((await named(second, "grep").call(query="Lease liability", file_id=doc["file_id"])).content[0].text)
+    assert again["hits"][0]["evidence_id"] == hits["hits"][0]["evidence_id"]
+    assert len(second.collector.public_evidences()) == len(citations)
     legacy = await filing_pdf.functions(second)[0].call(url=OFFICIAL, page=2)
     assert "18,216,907.71" in legacy.content[0].text
     assert calls == [OFFICIAL]

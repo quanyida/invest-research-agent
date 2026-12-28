@@ -194,3 +194,9 @@ Memory Service 在 8765 接收 POST JSON，均由服务端注入 user_id、tenan
 | /v3/session/overview | 当前 conversation_id | topics、last_conclusion、knowledge_pages、可用的会话统计与标的、stock_mention_scan_complete |
 
 API Service 的 /internal/v1/messages/search 与 /internal/v1/messages/by-ids 仍使用 x-internal-token、x-tenant-id、x-user-id。默认仅搜索当前会话，明确 scope=all 仅移除会话范围，不解除用户与租户约束。
+
+### Source 归属与 Evidence 引用（REQ-AGENT-034）
+
+`citation_id` / Evidence ID 指向原有证据片段；`source_identity_version: 1` 配合 `source_id` 只表示归属，不代表独立信源或结论已核验。`source_type` 为 `file / web / api`，另有 `source_document_title / source_document_url`；文件携带 `file_sha256 / file_version / file_location`，API 携带 provider、interface、query/snapshot SHA-256，不生成伪链接。原始 `source_url` 仍可保留页码。新字段经 SSE 和 Evidence JSONB 历史返回；无版本标识的历史记录仍按既有 URL 行为显示，无回填或迁移。
+
+Run 内同来源、同 locator、同原始内容复用先出现的 Evidence ID，不改变后续调用审计；仅有相似文本、不同位置、不同版本或不同来源均不合并。保留既有 Fact/Receipt 行为与 publisher 独立来源统计。

@@ -14,6 +14,7 @@ from api_service.api.dependencies import check_origin, require_principal
 from api_service.infrastructure.database.session import api_tenant_scope as tenant_scope
 from api_service.infrastructure.database.models import Conversation, Message
 from packages.source_meta.channels import resolve_channel
+from packages.source_meta.source_identity import SOURCE_FIELDS
 from packages.source_meta.source_registry import apply_source_naming
 
 logger = logging.getLogger(__name__)
@@ -136,6 +137,7 @@ def _evidence_payload(row: Any, turn: int | None = None) -> dict:
         "source_items": payload.get("source_items") or [],
         "results_count": payload.get("results_count"),
     }
+    evidence_payload.update({key: payload[key] for key in SOURCE_FIELDS if key in payload})
     if payload.get("run_id"):
         evidence_payload.update(run_id=payload["run_id"], source_tool=payload.get("source_tool"))
         if isinstance(payload.get("calculation_atomic_lineage"), dict):
