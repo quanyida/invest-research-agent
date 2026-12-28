@@ -138,7 +138,7 @@ def _grain(period):
     return "quarter" if "Q" in period else "year" if period.endswith("年") else "day"
 
 
-def _target(operation, inputs):
+def _target(operation, inputs, comparison):
     left, right = inputs[:2]
     entity, metric, period, unit = (left[k] for k in ("entity", "metric", "period", "unit"))
     if any(item["scope"] != left["scope"] for item in inputs):
@@ -159,9 +159,15 @@ def _target(operation, inputs):
         if len(inputs) != 2 or right["entity"] != entity:
             raise CalculationError("invalid_pair_or_mixed_entity")
         if operation == "percentage_change":
-            if (right["metric"] != metric or _grain(period) not in ("year", "quarter")
-                    or period[4:] != right["period"][4:]
-                    or int(period[:4]) - int(right["period"][:4]) != 1):
+            previous = right["period"]
+            if comparison == "quarter_over_quarter":
+                if (_grain(period) != "quarter" or _grain(previous) != "quarter"
+                        or right["metric"] != metric
+                        or (int(period[:4]) - int(previous[:4])) * 4 + int(period[-1]) - int(previous[-1]) != 1):
+                    raise CalculationError("not_comparable_quarter_over_quarter")
+                label = "环比变动"
+            elif (right["metric"] != metric or _grain(period) not in ("year", "quarter")
+                  or period[4:] != previous[4:] or int(period[:4]) - int(previous[:4]) != 1):
                 raise CalculationError("not_comparable_year_over_year")
             if unit in {"%", "bp", "个百分点", "倍"}:
                 raise CalculationError("unsupported_growth_unit")
@@ -217,17 +223,21 @@ def _calculate(operation, values, weights):
         return decimal_text(out.quantize(QUANTUM)), normalized_weights
 
 
-def compute(index, operation, refs, weights=None):
+def compute(index, operation, refs, weights=None, comparison=None):
     if not isinstance(operation, str) or operation not in _OPERATIONS:
         raise CalculationError("invalid_operation")
+    if comparison is not None and (operation != "percentage_change" or comparison != "quarter_over_quarter"):
+        raise CalculationError("invalid_comparison")
     inputs = index.resolve(refs)
-    scope = _target(operation, inputs)
+    scope = _target(operation, inputs, comparison)
     try:
         output, weights = _calculate(operation, [Decimal(i["value"]) for i in inputs], weights)
     except DecimalException as exc:
         raise CalculationError("decimal_limit") from exc
     spec = {"run_id": index.run_id, "operation": operation, "tool_version": VERSION, "inputs": inputs, "weights": weights,
             "precision": PRECISION, "rounding": ROUND_HALF_EVEN, "scale": SCALE}
+    if comparison is not None:
+        spec["comparison"] = comparison
     canonical = json.dumps(spec, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return {
         **spec, "expression": _OPERATIONS[operation][1], "scope": scope,
@@ -238,8 +248,8 @@ def compute(index, operation, refs, weights=None):
     }
 
 
-def create_receipt(index, operation, refs, weights=None):
-    return {**compute(index, operation, refs, weights), "receipt_id": str(uuid4()),
+def create_receipt(index, operation, refs, weights=None, comparison=None):
+    return {**compute(index, operation, refs, weights, comparison), "receipt_id": str(uuid4()),
             "computed_at": datetime.now(timezone.utc).isoformat()}
 
 
@@ -254,7 +264,7 @@ def verify_receipt(receipt, index):
         refs = [{"evidence_id": item["evidence_id"],
                  **({"fact_id": item["fact_id"]} if item["fact_id"] else {"period": item["period"]})}
                 for item in items]
-        result = compute(index, receipt["operation"], refs, receipt["weights"])
+        result = compute(index, receipt["operation"], refs, receipt["weights"], receipt.get("comparison"))
         receipt_id = UUID(receipt["receipt_id"])
         time = datetime.fromisoformat(receipt["computed_at"])
         if receipt_id.version != 4 or time.utcoffset() != timezone.utc.utcoffset(time):
