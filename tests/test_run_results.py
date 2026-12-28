@@ -190,8 +190,9 @@ def test_claim_metadata_serializes_with_run_evidence(monkeypatch):
     monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
     claim = dict(claim_id="C001", text="Revenue rose", evidence_ids=["E1-1"],
                  verification_status="linked", issues=[])
-    _persist(fake, meta={"verify": {"claims": [claim]}},
+    check = dict(claim_id="C001", status="sourced", matched_evidence_ids=["E1-1"], issues=[])
+    _persist(fake, meta={"verify": {"claims": [claim], "claim_checks": [check]}},
              evidences=[{"id": "E1-1", "seq": 1, "tool": "aktools"}])
     params = _result_params(fake)
-    assert json.loads(params["meta"])["verify"]["claims"] == [claim]
+    assert json.loads(params["meta"])["verify"] == {"claims": [claim], "claim_checks": [check]}
     assert _evidence_payload(fake.added[0], turn=1)["citation_id"] == claim["evidence_ids"][0]
