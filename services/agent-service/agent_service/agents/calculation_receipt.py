@@ -272,3 +272,13 @@ def verify_receipt(receipt, index):
         return receipt == {**result, "receipt_id": str(receipt_id), "computed_at": time.isoformat()}
     except (ValueError, TypeError, KeyError, AttributeError, DecimalException):
         return False
+
+
+def valid_receipt_evidences(run_id, evidences, tool_audits=()):
+    """The last delivery boundary must not treat a corrupt receipt as evidence."""
+    rows = [e for e in evidences if e.get("evidence_type") == KIND]
+    if not rows:
+        return []
+    index = AtomicInputs(run_id, evidences, tool_audits)
+    return [e for e in rows if e.get("run_id") == index.run_id and e.get("source_tool") == TOOL
+            and verify_receipt(e.get("calculation_receipt"), index)]

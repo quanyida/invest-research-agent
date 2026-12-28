@@ -82,6 +82,10 @@ def evaluate(case, obs, spec):
                             and expected_valid in receipt_validity)
         if not checker_pass:
             failures.append("fault_not_blocked_or_not_armed")
+        if not expected_valid and (any(e.get("evidence_type") == "calculation_receipt" for e in history["evidence"])
+                or any(e["type"] == "evidence" and e["data"]["evidence"].get("evidence_type") == "calculation_receipt"
+                       for e in obs["events"])):
+            failures.append("invalid_receipt_delivered")
     elif behavior == "abstain":
         checker_pass = bool(checks and any(c["status"] == "unverified" for c in checks) and not accepted)
         if not checker_pass:

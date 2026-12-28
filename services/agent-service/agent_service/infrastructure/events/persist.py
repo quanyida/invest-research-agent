@@ -9,6 +9,8 @@ from typing import Any
 
 from sqlalchemy import text
 
+from agent_service.agents.calculation_receipt import KIND, valid_receipt_evidences
+
 from agent_service.infrastructure.database.session import agent_tenant_scope as tenant_scope
 from agent_service.infrastructure.database.models import Evidence, LlmCall, ToolCall
 from packages.source_meta.channels import resolve_channel
@@ -196,14 +198,10 @@ def persist_turn(
 
     # Do not persist a successful-looking receipt on terminal failure or
     # without its input evidence in this transaction.
-    originals = {e.get("citation_id") or e.get("id") for e in evidences
-                 if e.get("evidence_type") != "calculation_receipt" and run_id
-                 and e.get("run_id") == str(run_id)}
-    evidences = [e for e in evidences if e.get("evidence_type") != "calculation_receipt" or (
-        run_terminal_status(status) == "done" and run_id and e.get("run_id") == str(run_id)
-        and (receipt := e.get("calculation_receipt")) and receipt.get("run_id") == str(run_id)
-        and (refs := receipt.get("input_evidence_ids")) and all(ref in originals for ref in refs)
-    )]
+    validated = {id(e) for e in valid_receipt_evidences(run_id, evidences, tool_audits)} if (
+        run_terminal_status(status) == "done" and run_id
+    ) else set()
+    evidences = [e for e in evidences if e.get("evidence_type") != KIND or id(e) in validated]
     with tenant_scope(tenant_id, user_id) as db:
         # 重试会为同一 message 重新落一轮证据，而 evidence 的唯一约束是
         # (message_id, seq)，新证据的 seq 从 1 重新递增。若不先清掉上一轮

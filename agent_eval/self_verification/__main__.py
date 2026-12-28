@@ -168,6 +168,8 @@ def main():
             ap.error("explicit project env file required")
         if not re.fullmatch(r"[0-9a-f]{7,40}", args.revision):
             ap.error("revision must be a Git SHA")
+        # Do not let an unrelated local Memory service enter the frozen experiment.
+        os.environ["MEMORY_SERVICE_URL"] = ""
         load_dotenv(args.env_file)
         rows, config = asyncio.run(collect(args, cases, args.out))
     registry = EvaluatorRegistry()

@@ -202,9 +202,11 @@ def _recomputed(claim, refs, scopes):
     for ref, receipt in cited:
         scope = receipt["scope"]
         prefix, unit = _calculation_text(scope["claim_prefix"]), _clean(receipt["output_unit"])
-        if not text.startswith(prefix) or not text.endswith(unit):
+        variants = (prefix, prefix.removesuffix("为") + ":") if prefix.endswith("为") else (prefix,)
+        matched = next((head for head in variants if text.startswith(head)), None)
+        if not matched or not text.endswith(unit):
             continue
-        value = _value(text[len(prefix):-len(unit)])
+        value = _value(text[len(matched):-len(unit)])
         # A wrong amount can still be extracted; only exact replay may pass.
         if value is None:
             continue

@@ -26,6 +26,7 @@ from agent_service.agents.turn_delivery import TurnDeliveryMiddleware
 from agent_service.agents.profile_context import UserProfileMiddleware
 from agent_service.agents.chat_context import ChatContextBuilder
 from agent_service.clients.history_client import load_history_turns
+from agent_service.agents.calculation_receipt import valid_receipt_evidences
 from agent_service.agents.claim_checker import check_claims
 from agent_service.agents.evidence_collector import public_evidence_payload
 from agent_service.agents.answer_guard import guard_answer, verify_payload
@@ -473,9 +474,8 @@ class AgentScopeRunner:
         )
         run_finalized = await deliver_result(result) if deliver_result is not None else False
         if run_finalized and status == "done":
-            for evidence in evidences:
-                if evidence.get("evidence_type") == "calculation_receipt":
-                    yield ("evidence", {"evidence": public_evidence_payload(evidence)})
+            for evidence in valid_receipt_evidences(run.run_id, evidences, tool_audits):
+                yield ("evidence", {"evidence": public_evidence_payload(evidence)})
 
         logger.info(
             "chat_metrics run=%s engine=agentscope route=agent_loop status=%s "
