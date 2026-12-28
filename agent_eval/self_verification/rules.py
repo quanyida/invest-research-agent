@@ -76,7 +76,10 @@ def evaluate(case, obs, spec):
     checker_pass = bool(expected_claims) and "missing_verified_claim" not in failures and \
         "unexpected_verified_calculation" not in failures
     if behavior == "reject_fault":
-        checker_pass = bool(obs["fault"]["armed"] and expected["code"] in codes and not accepted)
+        receipt_validity = [r["valid"] for r in obs["receipts"]]
+        expected_valid = expected["code"] == "calculation_value_mismatch"
+        checker_pass = bool(obs["fault"]["armed"] and expected["code"] in codes and not accepted
+                            and expected_valid in receipt_validity)
         if not checker_pass:
             failures.append("fault_not_blocked_or_not_armed")
     elif behavior == "abstain":

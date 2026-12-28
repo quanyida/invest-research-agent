@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 
+from agentscope.event import ToolCallStartEvent, ToolResultEndEvent
 from agentscope.message import TextBlock, ToolResultState
 from agentscope.tool import ToolChunk
 from sqlalchemy import text
@@ -152,6 +153,16 @@ async def execute(item):
     chat = SimpleNamespace(scope_messages=lambda: [], history_source="isolated-empty-session",
                            history_complete=True, history_pages=0, recent_turns=[])
     saved, events, fault = [], [], {"armed": False}
+    tool_executions = {}
+
+    class ObservedBridge(runtime.EventBridge):
+        def handle(self, event):
+            if isinstance(event, ToolCallStartEvent):
+                tool_executions[event.tool_call_id] = {"tool": event.tool_call_name, "status": "unfinished"}
+            elif isinstance(event, ToolResultEndEvent) and event.tool_call_id in tool_executions:
+                state = ToolResultState(event.state).name.lower()
+                tool_executions[event.tool_call_id].update(status="ok" if state == "success" else state)
+            return super().handle(event)
     committed, error, layer = False, None, None
 
     async def deliver(result):
@@ -166,7 +177,8 @@ async def execute(item):
         # Per-case serial execution. No model replacement. Patching is confined
         # to this eval process, and only these two test boundaries.
         with patch.object(ToolLoader, "load", lambda _: registry), \
-                patch.object(runtime, "guard_answer", _fault_boundary(item.get("fault"), fault)):
+                patch.object(runtime, "guard_answer", _fault_boundary(item.get("fault"), fault)), \
+                patch.object(runtime, "EventBridge", ObservedBridge):
             async for name, data in runner.stream(run, ctx=ctx, chat=chat, deliver_result=deliver):
                 events.append({"type": name, "data": data})
     except RunFenced:
@@ -190,7 +202,8 @@ async def execute(item):
         error=error, failure_layer=layer, run_id=str(run.run_id), answer=result.answer if result else "",
         wall_ms=elapsed_ms, started_at=started.isoformat(), claims=ver.get("claims", []),
         claim_checks=ver.get("claim_checks", []), evidence=evidence, events=events,
-        tool_calls=audits, llm_calls=result.llm_audits if result else [
+        tool_calls=audits, tool_executions=list(tool_executions.values()),
+        llm_calls=result.llm_audits if result else [
             e["data"] for e in events if e["type"] == "llm_call"
         ], usage=result.usage if result else ctx.budget.snapshot(),
         receipts=[{"evidence_id": e["id"], "record": e["calculation_receipt"],

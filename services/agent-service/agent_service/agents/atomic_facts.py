@@ -30,7 +30,7 @@ def _clean(value: Any) -> str:
 
 
 def _period(value: Any) -> str:
-    text = re.sub(r"\s+", "", _clean(value))
+    text = re.sub(r"(?<=[\d年月Qq-])\s+(?=[年月日第季度Qq-])|(?<=[年月第Qq-])\s+(?=\d)", "", _clean(value))
     year = re.fullmatch(r"(\d{4})(?:年(?:度)?)?", text)
     if year:
         return year[1] + "年"

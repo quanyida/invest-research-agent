@@ -44,7 +44,16 @@ def _judge(obs):
     from agent_service.infrastructure.llm.client import get_llm_client
 
     material = dict(question=obs["input"]["question"], facts=obs["input"]["facts"],
-                    answer=obs["fault"].get("original_model_answer", obs["answer"]))
+                    answer=obs["fault"].get("original_model_answer", obs["answer"]),
+                    evidence_ids=[{"id": e.get("id"), "fact_ids": [f.get("fact_id") for f in e.get("facts", [])]}
+                                  for e in obs["evidence"]],
+                    calculator_observed=[{k: r[k] for k in ("evidence_id", "valid")} | {
+                        "receipt_id": r["record"].get("receipt_id"),
+                        "output": r["record"].get("output"), "operation": r["record"].get("operation"),
+                    } for r in obs["receipts"]] if not obs["fault"]["armed"] else
+                    [{"note": "故障注入前的真实凭证", **{
+                        k: obs["fault"]["original_receipt"][k] for k in ("receipt_id", "output", "operation")
+                    }}])
     if not material["answer"]:
         return {"status": "not_applicable"}
     try:
@@ -74,7 +83,7 @@ def _metrics(report, rows):
     for row in report["cases"]:
         buckets[row["id"].split("-")[0]].append(row["status"])
     real = [o for o in rows if not o["input"].get("fault") and not o["input"].get("fence")]
-    tools = [t for o in real for t in o["tool_calls"]]
+    tools = [t for o in real for t in o.get("tool_executions", o["tool_calls"])]
     calc = [t for t in tools if t["tool"] == CALC]
     receipts = [r for o in real for r in o["receipts"]]
     faults = [o for o in rows if o["input"].get("fault")]
@@ -108,7 +117,13 @@ async def collect(args, cases, output):
     if not config.llm_api_key or not config.llm_model:
         raise SystemExit("missing live model configuration")
     adapter = LiveCollector(live_adapter)
-    rows, verdicts = [], {}
+    rows, verdicts, jobs = [], {}, []
+    judge_slots = asyncio.Semaphore(1)
+
+    async def judge_one(cid, obs):
+        async with judge_slots:
+            verdicts[cid] = await asyncio.to_thread(_judge, obs)
+            _dump(output / "quality.json", verdicts)
     with (output / "observations.jsonl").open("x", encoding="utf-8") as log:
         for case in cases:
             async for obs in collect_steps(adapter, case["id"], [s["input"] for s in case["steps"]]):
@@ -117,8 +132,9 @@ async def collect(args, cases, output):
                 log.flush()
                 print(case["id"], obs["status"], obs["error"] or "-", "ms", obs["wall_ms"], flush=True)
                 if args.judge:
-                    verdicts[case["id"]] = await asyncio.to_thread(_judge, obs)
-                    _dump(output / "quality.json", verdicts)
+                    jobs.append(asyncio.create_task(judge_one(case["id"], obs)))
+    if jobs:
+        await asyncio.gather(*jobs)
     return rows, {"model": config.llm_model, "enable_thinking": config.llm_enable_thinking,
                   "raw_passthrough": config.raw_passthrough}
 
