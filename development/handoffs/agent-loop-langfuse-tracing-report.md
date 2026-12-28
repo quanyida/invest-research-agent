@@ -76,3 +76,22 @@ Windows + 隔离 PostgreSQL 16 全量：**1,104 通过**，1 条已有 Starlette
 ## 覆盖边界
 
 只覆盖进入 AgentScope Reply 的 Chat/Research。未进入 Reply 的快速响应、静态或 unsupported 回复、API 入队、数据库、Worker claim/lease、Memory Service、Toolkit 构建和 restore/observe 作为独立阶段、以及模型 SDK 内部 HTTP 重试均不单独建 Span；Generation 指 AgentScope 的模型调用边界，不等于每次底层 HTTP 尝试。没有跨进程 Trace Context 传播。不主张关闭模式的性能数值，关闭分支只读取开关且不会安装 tracing middleware。
+
+## 最后一轮验收复测：2026-12-28（Windows）
+
+仅更新本报告；测试基线为 `a69da1cb71cefd4a3e2d566e8a0f676549917d79`。没有修改 Agent Loop、工具或业务表，也没有合并、切换本地 main 或部署投研服务。
+
+| 验收项 | 结果 |
+|---|---|
+| 自托管 Langfuse 持久化和真实页面 | **阻塞，未通过验收。** 本地健康端点没有达到 HTTP 200；未完成 Project 认证、独立 API 回读、页面层级/Token 验证或截图。没有把 OTLP 接收端当作服务端。 |
+| Tavily 成功调用 | **阻塞，未通过验收。** 用项目当前配置直接调用官方 `POST /search`，返回 HTTP 432 且内容指向使用额度限制；用真实 Agent 再次执行 1 次，审计也记录 `HTTP_432`。没有换提供商、替换凭据、降低断言或反复重试。 |
+| Tavily 失败追踪 | **通过。** 真实 `execute_tool web_search` 是 Reply 的子 Span，OTLP 状态 ERROR（2），耗时 1,866.3 ms。输入/输出只有字符长度，没有请求参数正文、搜索词或凭据。 |
+| 默认脱敏、并发与故障降级 | **通过实际 OTLP 复测。** 两个 Agent 进程共 8 棵独立树、43 个去重 Span、24 次实际 HTTP 投递尝试（含故障注入重试）。每树单根，逐一核对 Parent Span ID。扫描实际 protobuf：未发现 LLM/Tavily/AKTools 凭据、用户测试标记、搜索测试语句、原始模型消息、工具参数/结果字段或异常堆栈。关开关后真实模型正常回答、0 Span；本地 OTLP 返回 503 后真实模型仍正常回答。 |
+| 完整回归 | **1,104 通过**，Windows + 隔离 PostgreSQL 16，210.89 s。1 条原有 Starlette 弃用告警；测试库已停止。 |
+
+### 本机自托管阻塞与尝试
+
+1. 确认 WSL 2 和 Docker 29.1.3 可用。现有 Docker 的上游代理不可达；Docker Hub Registry 和鉴权主机从 Windows 直接连接也超时。
+2. 按官方 Compose 建立临时验收项目、生成本地专用 Project 凭据、对齐 MinIO/S3 测试凭据，端口仅发布在回环地址。使用单独 Docker socket、数据目录和 Compose 项目，不改常驻代理配置。
+3. 验证 GCR 镜像和 dockerproxy.net 返回相同 Langfuse manifest digest。前者能开始拉取，但关键几百 MB 大层仅前进少量数据；对同一个 4 MiB 层片段测到 GCR 约 103 KiB/s、第二镜像约 75 KiB/s，未解决等待时间。未创建可用容器，已停止本次临时 Docker 重试。没有生成任何替代截图。
+4. 下一次验收需要本机可用的高速镜像/已导入镜像，或现成可访问的**自托管** Langfuse Project。Tavily 需要现有额度恢复或提供有余额的项目凭据，之后才能补真实成功 Span。参见 [Tavily 官方额度错误说明](https://docs.tavily.com/documentation/platform/managing-organizations)。
