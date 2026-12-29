@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time as clock_time, timezone
 from decimal import Decimal
 from hashlib import sha256
 import importlib
@@ -52,7 +52,7 @@ def plain(value):
         return {str(k): plain(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [plain(v) for v in value]
-    if isinstance(value, (datetime, date)):
+    if isinstance(value, (datetime, date, clock_time)):
         return value.isoformat()
     if isinstance(value, Decimal):
         return format(value, "f") if value.is_finite() else None

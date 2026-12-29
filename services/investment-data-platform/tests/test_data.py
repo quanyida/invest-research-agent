@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, time
 from decimal import Decimal
 import json
 from types import SimpleNamespace
@@ -111,3 +111,8 @@ def test_history_uses_longer_ttl_and_preserves_original_fields(fixture):
     assert result["data"]["type"] == "time_series"
     assert "date" in result["data"]["columns"]
     assert result["meta"]["cache"]["ttl_seconds"] > svc.get_data("stock_probe", {})["meta"]["cache"]["ttl_seconds"]
+
+def test_intraday_time_keeps_local_clock_without_inventing_timezone():
+    df = pd.DataFrame({"time": pd.to_datetime(["2026-12-29 09:30:01", None]).time})
+    result = normalize(df)
+    assert result["rows"] == [{"time": time(9, 30, 1).isoformat()}, {"time": None}]
