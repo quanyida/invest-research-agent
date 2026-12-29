@@ -1,6 +1,7 @@
 import json
 from copy import deepcopy
 from pathlib import Path
+from shutil import copytree
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -21,6 +22,7 @@ FIXTURE = Path(__file__).parent / "fixtures/tool_schemas_cd2e066.json"
 @pytest.fixture
 def edit_registry(tmp_path, monkeypatch):
     cfg = yaml.safe_load(manifest.REGISTRY.read_text("utf8"))
+    copytree(manifest.REGISTRY.parent / "skill", tmp_path / "skill")
     path = tmp_path / "registry.yaml"
     monkeypatch.setattr(manifest, "REGISTRY", path)
 

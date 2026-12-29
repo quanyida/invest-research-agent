@@ -140,7 +140,7 @@ class ToolLoader:
         clients = []
         for spec in self.load().servers.values():
             enabled_env = spec.get("enabled_env")
-            if (not spec["enabled"] or (enabled_env and not manifest.env_bool(enabled_env, True))
+            if (not spec["enabled"] or (enabled_env and not manifest.env_bool(enabled_env, spec.get("enabled_env_default", True)))
                     or not spec["exposure"]["llm"]):
                 continue
             exposed = {f"mcp__{spec['name']}__{tool['name']}": tool

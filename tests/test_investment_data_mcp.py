@@ -1,0 +1,176 @@
+import json
+from datetime import datetime, timezone
+
+import pytest
+from agentscope.agent import Agent
+from agentscope.credential import OpenAICredential
+from agentscope.model import OpenAIChatModel
+from agentscope.mcp import MCPClient
+from agentscope.tool import MCPTool
+from mcp.types import TextContent, Tool, ToolAnnotations
+from types import SimpleNamespace
+
+from agent_service.tools.loader import ToolLoader
+
+from agent_service.agents.run_context import build_run_context
+
+
+def ctx_for():
+    return build_run_context(
+        SimpleNamespace(run_type="chat"),
+        SimpleNamespace(tool_allowed_permissions=("read",), tool_max_calls_per_run=8),
+    )
+
+
+async def agent_for(ctx):
+    return Agent(
+        name="probe", system_prompt="BASE",
+        model=OpenAIChatModel(credential=OpenAICredential(api_key="test"), model="test"),
+        toolkit=await ToolLoader().toolkit(ctx),
+    )
+
+
+SERVER = "investment_data"
+TOOL_PARAMETERS = {
+    "search_interfaces": ["query", "limit"], "describe_interface": ["name"],
+    "get_data": ["name", "params", "offset", "max_rows", "cache_mode"],
+    "search_research_reports": ["symbol"], "search_disclosures": ["params"],
+    "download_document": ["reference_id"], "grep_document": ["document_id", "query", "limit"],
+    "read_document": ["document_id", "start", "end", "char_offset"],
+}
+NAMES = {"mcp__investment_data__" + name for name in TOOL_PARAMETERS}
+
+
+def envelope(data, *, interface, source=None, status="valid"):
+    return {
+        "meta": {"provider": "AKShare", "interface": interface, "cache": {"hit": False},
+                 "retrieved_at": datetime.now(timezone.utc).isoformat()},
+        "data": data,
+        "quality": {"status": status, "warnings": []},
+        "source": {"provider": "AKShare", "interface": interface} | (source or {}),
+    }
+
+
+@pytest.fixture
+def platform(monkeypatch):
+    monkeypatch.delenv("AKTOOLS_MCP_URL", raising=False)
+    monkeypatch.setenv("INVESTMENT_DATA_MCP_URL", "http://127.0.0.1:8080/mcp")
+    monkeypatch.delenv("INVESTMENT_DATA_MCP_ENABLED", raising=False)
+    calls = []
+    payloads = {}
+
+    class Client:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def list_tools(self, **kwargs):
+            calls.append("discover")
+            return SimpleNamespace(tools=[
+                Tool(name=name, description=name,
+                     inputSchema={"type": "object", "properties": {prop: {} for prop in props}},
+                     annotations=ToolAnnotations(readOnlyHint=True))
+                for name, props in (TOOL_PARAMETERS | {"unadvertised_tool": []}).items()
+            ])
+
+        async def call_tool(self, name, *, arguments, **kwargs):
+            calls.append(name)
+            return SimpleNamespace(
+                content=[TextContent(type="text", text=json.dumps(payloads[name], ensure_ascii=False))],
+                structured_content=None, is_error=False,
+            )
+
+    def sdk(mcp):
+        assert mcp.is_stateful is False
+        assert mcp.enable_tools == list(TOOL_PARAMETERS)
+        return Client()
+
+    monkeypatch.setattr(MCPClient, "_create_sdk_client", sdk)
+    return calls, payloads
+
+
+@pytest.mark.asyncio
+async def test_platform_is_explicitly_opt_in(platform, monkeypatch):
+    calls, _ = platform
+    for enabled in (None, "false"):
+        if enabled is not None:
+            monkeypatch.setenv("INVESTMENT_DATA_MCP_ENABLED", enabled)
+        ctx = ctx_for()
+        toolkit = await ToolLoader().toolkit(ctx)
+        assert NAMES.isdisjoint(row["function"]["name"] for row in await toolkit.get_tool_schemas())
+        assert not ctx.skill_paths
+    assert not calls
+
+
+@pytest.mark.asyncio
+async def test_platform_native_tools_and_skills(platform, monkeypatch):
+    monkeypatch.setenv("INVESTMENT_DATA_MCP_ENABLED", "true")
+    ctx = ctx_for()
+    agent = await agent_for(ctx)
+    wire = await agent._prepare_model_input()
+    system = wire["messages"][0].get_text_content()
+    schemas = {row["function"]["name"]: row["function"]["parameters"] for row in wire["tools"]}
+    assert NAMES == {name for name in schemas if name.startswith("mcp__investment_data__")}
+    assert "Skill" in schemas
+    assert set(schemas["mcp__investment_data__get_data"]["properties"]) == set(TOOL_PARAMETERS["get_data"])
+    assert isinstance(await agent.toolkit.get_tool("mcp__investment_data__get_data"), MCPTool)
+    for skill, marker in (
+        ("financial-data-workflow", "null 或空结果不是零"),
+        ("research-document-workflow", "发现列表、下载成功、定位片段"),
+    ):
+        assert skill in system and marker not in system
+        path = next(p for p in ToolLoader().load().skills.values() if p[0]["name"] == skill)[1]
+        import frontmatter
+        doc = frontmatter.load(path / "SKILL.md")
+        assert doc["license"] == "MIT" and doc["metadata"]["version"] == "1.0.0"
+        assert doc["compatibility"]
+        result = await agent.toolkit.builtin_skill_viewer.tool.call(skill, agent.state)
+        assert marker in result.content[0].text
+
+
+@pytest.mark.asyncio
+async def test_platform_results_feed_existing_evidence_collector(platform, monkeypatch):
+    from agentscope.message import ToolCallBlock, ToolResultState
+
+    monkeypatch.setenv("INVESTMENT_DATA_MCP_ENABLED", "true")
+    _, payloads = platform
+    payloads["get_data"] = envelope({"type": "table", "columns": ["净利润"], "rows": [{"净利润": 42}]},
+                                    interface="stock_fixture")
+    payloads["read_document"] = envelope(
+        {"type": "document_excerpt", "document_id": "doc_01", "next_position": 3, "sections": [
+            {"text": "第一条原文", "page": 1, "locator": "page:1"},
+            {"text": "第二条原文", "page": 2, "locator": "page:2"},
+        ]},
+        interface="read_document", source={"title": "年报", "url": "https://example.com/report.pdf",
+                                          "file_sha256": "c" * 64, "file_version": 1},
+    )
+    payloads["grep_document"] = {"matches": [{"page": 1, "snippet": "原文"}]}
+    ctx = ctx_for()
+    agent = await agent_for(ctx)
+
+    async def call(action, **args):
+        name = f"mcp__investment_data__{action}"
+        request = ToolCallBlock(id=f"call_{action}", name=name, input=json.dumps(args))
+        return [part async for part in agent.toolkit.call_tool(request, agent.state)][-1]
+
+    report = await call("read_document", document_id="doc_01")
+    structured = await call("get_data", name="stock_fixture")
+    await call("grep_document", document_id="doc_01", query="原文")
+    assert report.state == structured.state == ToolResultState.SUCCESS
+    first, second, table, grep = [r.evidence for r in ctx.collector.records]
+    assert first["file_location"] == {"page": 1}
+    assert second["file_location"] == {"page": 2}
+    assert first["source_url"] == "https://example.com/report.pdf#page=1"
+    assert first["id"] != second["id"]
+    assert first["id"] in report.content[0].text and second["id"] in report.content[0].text
+    assert table["source_interface"] == "stock_fixture" and table["source_raw_json"]
+    assert table["id"] in structured.content[0].text
+    assert grep is None
+    payloads["get_data"] = envelope({
+        "type": "document_reference", "references": [{"title": "披露文件", "reference_id": "fixture_ref"}],
+    }, interface="stock_fixture")
+    ref = await call("get_data", name="stock_fixture")
+    assert ref.state == ToolResultState.SUCCESS and "fixture_ref" in ref.content[0].text
+    assert ctx.collector.records[-1].evidence is None
