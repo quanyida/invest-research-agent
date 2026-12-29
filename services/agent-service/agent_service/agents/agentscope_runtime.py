@@ -329,6 +329,7 @@ class AgentScopeRunner:
 
         persistence = None
         dynamic_audit = None
+        selection_diagnostics = None
         if ctx.plan.unsupported:
             final_answer = unsupported_answer(ctx.plan.note)
             final_verify = VerifyResult(passed=True)
@@ -350,9 +351,11 @@ class AgentScopeRunner:
             chain.extend([context_middleware, persistence, time_budget, delivery, probe])
             toolkit = await ToolLoader().toolkit(ctx)
             if len(toolkit.tool_groups) > 1:
+                from agent_service.tools.akshare.diagnostics import SelectionDiagnostics
                 from agent_service.tools.akshare.toolkit import ToolSchemaAudit, preactivate
 
                 dynamic_audit = ToolSchemaAudit(toolkit.tool_groups)
+                selection_diagnostics = SelectionDiagnostics(toolkit.tool_groups)
                 chain.append(dynamic_audit)
             mcp_governance = MCPGovernance(ctx)
             agent = Agent(
@@ -385,9 +388,10 @@ class AgentScopeRunner:
                         finished_reason = _reason_value(item.finished_reason)
                     delivery.trace_tool_event(item)
                     mcp_governance.observe(agent, item)
-                    if (dynamic_audit is not None
-                            and getattr(item, "tool_call_name", None) == "reset_tools"):
-                        dynamic_audit.activation_calls += 1
+                    if selection_diagnostics is not None:
+                        selection_diagnostics.observe(item, agent.state.tool_context.activated_groups)
+                        if getattr(item, "tool_call_name", None) == "reset_tools":
+                            dynamic_audit.activation_calls += 1
                     progress_changed = False
                     for event, data in bridge.handle(item):
                         if event in {"tool_start", "tool_end"}:
@@ -442,6 +446,7 @@ class AgentScopeRunner:
                 "initial_groups": dynamic_audit.initial_groups,
                 "native_group_reset_calls": dynamic_audit.activation_calls,
                 "model_requests": dynamic_audit.rounds,
+                **selection_diagnostics.summary(ctx.collector.records, final_verify.cited_fact_ids),
             }
         usage = {**ctx.budget.snapshot(), **bridge.usage()}
         verdict = verify_payload(final_verify, final_answer, evidences, claims=claims)

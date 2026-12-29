@@ -10,9 +10,11 @@ from agentscope.credential import OpenAICredential
 from agentscope.mcp import MCPClient
 from agentscope.message import TextBlock, ToolCallBlock, ToolResultState
 from agentscope.model import ChatResponse, OpenAIChatModel
+from agentscope.tool import MCPTool
 from mcp.types import TextContent, Tool, ToolAnnotations
 
 from agent_service.tools.loader import ToolLoader
+from agent_service.tools.akshare.toolkit import FALLBACK_GROUP
 from tests.test_investment_data_mcp import TOOL_PARAMETERS, ctx_for, envelope
 from tests.test_otel_tracing import execute, new_run
 
@@ -68,8 +70,17 @@ def bridge(monkeypatch):
 
         async def call_tool(self, name, *, arguments, **kwargs):
             calls.append((name, arguments))
-            payload = envelope({"type": "table", "columns": ["value"], "rows": [{"value": 42}]},
-                               interface=arguments["name"])
+            if name == "read_document":
+                payload = envelope(
+                    {"type": "document_excerpt", "document_id": "doc_01", "next_position": 2,
+                     "sections": [{"text": "第一页原文", "page": 1, "locator": "page:1"}]},
+                    interface="read_document",
+                    source={"title": "年报", "url": "https://example.com/report.pdf",
+                            "file_sha256": "c" * 64, "file_version": 1},
+                )
+            else:
+                payload = envelope({"type": "table", "columns": ["value"], "rows": [{"value": 42}]},
+                                   interface=arguments["name"])
             return SimpleNamespace(content=[TextContent(type="text", text=json.dumps(payload))],
                                    structured_content=None, is_error=False)
 
@@ -120,8 +131,16 @@ async def test_native_reply_loop_refreshes_wire_schemas_and_retains_both_groups(
     assert FINANCE in only_fin and QUOTE not in only_fin
     assert only_fin == after_fin and both == after_quote
     assert {QUOTE, FINANCE} <= both
-    assert "mcp__investment_data__get_data" in before
-    assert "mcp__investment_data__read_document" in before
+    assert all("mcp__investment_data__get_data" not in wire for wire in model.wire_names)
+    assert {
+        "mcp__investment_data__search_interfaces",
+        "mcp__investment_data__describe_interface",
+        "mcp__investment_data__search_research_reports",
+        "mcp__investment_data__search_disclosures",
+        "mcp__investment_data__download_document",
+        "mcp__investment_data__grep_document",
+        "mcp__investment_data__read_document",
+    } <= before
     assert [arguments["name"] for name, arguments in bridge if name == "get_data"] == [FINANCE, QUOTE]
 
 
@@ -180,6 +199,48 @@ async def test_native_direct_execution_feeds_same_evidence_governance(bridge, na
     [record] = ctx.collector.records
     assert record.evidence and record.evidence["source_interface"] == name
     assert record.evidence["id"] in result.content[0].text and ctx.budget.tools_used == 1
+
+
+@pytest.mark.asyncio
+async def test_generic_query_requires_explicit_fallback_and_produces_native_evidence(bridge):
+    ctx, agent = await make_agent()
+    _, other_agent = await make_agent()
+    generic = "mcp__investment_data__get_data"
+    quote = group_of(agent, QUOTE)
+    assert group_of(agent, generic) == FALLBACK_GROUP
+    assert isinstance(await agent.toolkit.get_tool(generic), MCPTool)
+    arguments = {"name": QUOTE, "params": {"symbol": "600519"}, "offset": 40}
+    refused = await invoke(agent, generic, arguments)
+    assert refused.state == ToolResultState.ERROR
+    assert "ToolGroupInactiveError" in refused.content[0].text and not bridge
+
+    assert (await invoke(agent, "reset_tools", {quote: True})).state == ToolResultState.SUCCESS
+    assert QUOTE in await active_wire(agent) and generic not in await active_wire(agent)
+    activated = await invoke(agent, "reset_tools", {quote: True, FALLBACK_GROUP: True})
+    assert activated.state == ToolResultState.SUCCESS
+    assert {QUOTE, generic} <= await active_wire(agent)
+    assert generic not in await active_wire(other_agent)
+    result = await invoke(agent, generic, arguments)
+    assert result.state == ToolResultState.SUCCESS
+    assert bridge == [("get_data", arguments)]
+    [record] = ctx.collector.records
+    assert record.evidence and record.evidence["source_interface"] == QUOTE
+    assert record.evidence["id"] in result.content[0].text
+    assert (await invoke(agent, "reset_tools", {quote: True})).state == ToolResultState.SUCCESS
+    assert QUOTE in await active_wire(agent) and generic not in await active_wire(agent)
+
+
+@pytest.mark.asyncio
+async def test_document_read_remains_native_and_produces_evidence_without_reset(bridge):
+    ctx, agent = await make_agent()
+    read = "mcp__investment_data__read_document"
+    assert isinstance(await agent.toolkit.get_tool(read), MCPTool)
+    assert read in await active_wire(agent)
+    result = await invoke(agent, read, {"document_id": "doc_01"})
+    assert result.state == ToolResultState.SUCCESS
+    assert bridge == [("read_document", {"document_id": "doc_01"})]
+    [record] = ctx.collector.records
+    assert record.evidence["id"] in result.content[0].text
 
 
 @pytest.mark.asyncio

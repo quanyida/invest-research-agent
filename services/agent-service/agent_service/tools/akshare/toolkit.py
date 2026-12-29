@@ -26,6 +26,42 @@ _RULES = (
 )
 _MAX_PREACTIVATED_GROUPS = 2
 _MAX_DYNAMIC_SCHEMAS = 96
+FALLBACK_GROUP = "investment_data_fallback"
+_PLATFORM_PREFIX = "mcp__investment_data__"
+_PLATFORM_QUERY = _PLATFORM_PREFIX + "get_data"
+_DISCOVERY_HELP = {
+    _PLATFORM_PREFIX + "search_interfaces": (
+        "仅在无法从当前独立工具或工具组确定接口时查目录；已看到适用接口时直接使用独立工具。"
+    ),
+    _PLATFORM_PREFIX + "describe_interface": (
+        "仅在独立工具 Schema 不足以确认参数或字段口径时补查；不是已知接口的取数前置步骤。"
+    ),
+}
+_FALLBACK_HELP = (
+    "仅用于独立工具无法覆盖的接口或参数、翻页、按要求刷新或绕开缓存。"
+    "已有适用独立工具时优先直接调用，不要把通用入口用于重复取数或重试同一上游故障。"
+)
+
+
+async def split_platform_exposure(clients):
+    """Keep native transport/governance but move the generic query out of basic."""
+    platform = next(client for client in clients if client.name == "investment_data")
+    # RegistryMCPClient returns the same per-run catalog (no second network
+    # discovery). MCPTool carries its own stateless client factory and policy.
+    discovered = await platform.list_tools()
+    query = next(tool for tool in discovered if tool.name == _PLATFORM_QUERY)
+    basic = [tool for tool in discovered if tool is not query]
+    for tool in basic:
+        if suffix := _DISCOVERY_HELP.get(tool.name):
+            tool.description += "\n" + suffix
+    query.description += "\n" + _FALLBACK_HELP
+    fallback = ToolGroup(
+        name=FALLBACK_GROUP,
+        description="金融数据中台通用取数兼容回退；默认不激活。",
+        instructions=_FALLBACK_HELP,
+        tools=[query],
+    )
+    return [client for client in clients if client is not platform], basic, fallback
 
 
 def select_groups(question):
@@ -40,7 +76,7 @@ def select_groups(question):
 class DynamicSchemaLimit(ToolMiddlewareBase):
     """Protect model payload size without changing native reset semantics."""
     def __init__(self, groups):
-        self.sizes = {group.name: len(group.tools) for group in groups}
+        self.sizes = {group.name: len(group.tools) for group in groups if group.name in GROUP_DESCRIPTIONS}
 
     async def on_tool_call(self, tool, input_kwargs, next_handler):
         selected = sum(size for name, size in self.sizes.items()
@@ -64,6 +100,7 @@ def configure_reset_tool(toolkit, groups):
     reset.description += (
         f" 每轮最多激活 {_MAX_DYNAMIC_SCHEMAS} 个独立金融工具。"
         "切组和使用新工具分轮；保留仍需要的组。"
+        f" {FALLBACK_GROUP} 仅在独立工具无法满足需求时主动开启。"
     )
     # AgentScope 2.0.12 Toolkit constructs this native Meta Tool internally.
     reset._middlewares.append(DynamicSchemaLimit(groups))
@@ -80,7 +117,7 @@ async def build_tool_groups(ctx, clients, governance):
     if platform is None:
         return []
     query = next((tool for tool in await platform.list_tools()
-                  if tool.name == "mcp__investment_data__get_data"), None)
+                  if tool.name == _PLATFORM_QUERY), None)
     if query is None:
         return []
     policy = ctx.mcp_policies[query.name]
@@ -131,7 +168,7 @@ def preactivate(agent, question):
 class ToolSchemaAudit(MiddlewareBase):
     """Counts outbound schemas only; token size is a clearly labeled estimate."""
     def __init__(self, agent_groups):
-        self.names = {tool.name for group in agent_groups if group.name != "basic" for tool in group.tools}
+        self.names = {tool.name for group in agent_groups if group.name in GROUP_DESCRIPTIONS for tool in group.tools}
         self.rounds = []
         self.initial_groups = []
         self.activation_calls = 0
