@@ -157,20 +157,24 @@ def test_cache_expires_and_cached_lookup_does_not_hide_file_loss(tmp_path, monke
     (200, {"Content-Encoding": "gzip"}, b"A", "DOCUMENT_DOWNLOAD_FAILED"),
 ])
 def test_stream_checks_redirect_encoding_and_max_size(tmp_path, monkeypatch, status, headers, content, code):
+    from contextlib import contextmanager
+    from email.message import Message
     from app import documents
-    import httpx
 
     service = DocumentService(tmp_path, max_bytes=100)
     seen = []
-    def handle(request):
-        seen.append(str(request.url))
-        return httpx.Response(status, headers=headers,
-                              stream=httpx.ByteStream(content))
 
-    monkeypatch.setattr(documents, "_check_public_host", lambda host: None)
-    client = httpx.Client
-    monkeypatch.setattr(documents.httpx, "Client",
-                        lambda **options: client(transport=httpx.MockTransport(handle), **options))
+    @contextmanager
+    def open_response(url, _deadline):
+        seen.append(url)
+        with BytesIO(content) as response:
+            response.status = status
+            response.headers = Message()
+            for key, value in headers.items():
+                response.headers.add_header(key, value)
+            yield response
+
+    monkeypatch.setattr(documents, "open_pinned_https", open_response)
     ref = register(service)
     with pytest.raises(DocumentError) as exc:
         service.download(ref)

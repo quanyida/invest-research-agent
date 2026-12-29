@@ -213,6 +213,171 @@ def return_type(annotation):
     }.get((annotation or "").split("[", 1)[0], "unknown")
 
 
+# This shortlist was checked against chronology in the pinned docs and source.
+HISTORICAL_BOARD = {
+    "stock_board_concept_index_ths", "stock_board_industry_index_ths",
+    "stock_board_concept_hist_em", "stock_board_industry_hist_em",
+}
+INTRADAY_BOARD = {"stock_board_concept_hist_min_em", "stock_board_industry_hist_min_em"}
+HISTORICAL_FLOW = {
+    "stock_hsgt_hist_em", "stock_fund_flow_individual_hist_em", "stock_fund_flow_market_em",
+    "stock_fund_flow_sector_hist_em", "stock_fund_flow_concept_hist_em", "stock_margin_sse",
+}
+MINUTE_VARIANTS = INTRADAY_BOARD | {"stock_zh_a_hist_min_em", "stock_hk_hist_min_em"}
+TIME_SERIES = {"historical_quote", "intraday_quote", "historical_board", "intraday_board",
+               "historical_flow", "intraday_flow"}
+DATE_FIELDS = {"date", "datetime", "trade_date", "time", "day", "ticktime", "日期", "时间", "日期时间", "成交时间", "成交日期", "信用交易日期"}
+PROSPECTUS = {
+    "stock_ipo_declare_em": 84,
+    "stock_register_all_em": 82, "stock_register_kcb": 172, "stock_register_cyb": 262,
+    "stock_register_bj": 352, "stock_register_sh": 442, "stock_register_sz": 532,
+}
+CNINFO_ATTACHMENTS = {"stock_zh_a_disclosure_report_cninfo", "stock_zh_a_disclosure_relation_cninfo"}
+ANNOUNCEMENT_PAGES = {"stock_notice_report", "stock_individual_notice_report"}
+SPECIAL_VARIANT_VALUES = {
+    "stock_hk_hist_em": ("adjust", {"默认文档": [""], "前复权": ["qfq"], "后复权": ["hfq"]}),
+    "stock_hk_hist_sina": ("adjust", {"历史行情数据（后复权": ["hfq"], "历史行情数据（未复权": [""],
+                                     "后复权因子": ["hfq-factor"]}),
+    "stock_us_hist_sina": ("adjust", {"历史数据": ["", "qfq"], "前复权因子": ["qfq-factor"]}),
+    "stock_market_pe_lg": ("symbol", {"上证，深证，创业板": ["上证", "深证", "创业板"], "科创版": ["科创版"]}),
+    "stock_xgsglb_em": ("symbol", {"其他（除北交所外": ["全部股票", "沪市主板", "科创板", "深市主板", "创业板"],
+                                    "北交所": ["北交所"]}),
+}
+
+
+def semantics(name, doc_file, titles, description, responses):
+    temporal_fields = list(dict.fromkeys(p["name"] for p in responses if p["name"].lower() in DATE_FIELDS))
+    text = " / ".join(titles[1:]) + " " + description
+    if name in HISTORICAL_BOARD:
+        return "historical_board", "historical_quote", temporal_fields, "reviewed_board_index_daily_series"
+    if name in INTRADAY_BOARD:
+        return "intraday_board", "intraday_quote", temporal_fields, "reviewed_board_index_minute_series"
+    if name in HISTORICAL_FLOW:
+        return "historical_flow", "historical_flow", temporal_fields, "reviewed_dated_market_or_security_flow_series"
+    if name == "stock_hsgt_fund_min_em":
+        return "intraday_flow", "capital_flow", temporal_fields, "reviewed_minute_flow_series"
+    if name == "stock_hsgt_sh_hk_spot_em":
+        return "realtime_quote", "realtime_quote", [], "reviewed_cross_market_quote_snapshot"
+    if doc_file == "stock_quote.md" and temporal_fields:
+        if re.search("日内分时|分时数据|分笔数据|盘前数据", text):
+            return "intraday_quote", "intraday_quote", temporal_fields, "quote_chapter_and_intraday_axis"
+        if "历史行情数据" in text:
+            return "historical_quote", "historical_quote", temporal_fields, "quote_chapter_and_historical_axis"
+    if doc_file == "stock_quote.md" and (
+        re.search("实时行情|行情报价|盘口异动|涨停板行情", text) or re.search(r"_spot_", name)
+    ):
+        return "realtime_quote", "realtime_quote", [], "quote_chapter_snapshot_not_a_series"
+    if doc_file == "stock_board.md" and (name == "stock_sector_spot" or "实时行情" in text):
+        return "realtime_board", "realtime_quote", [], "board_chapter_snapshot_not_a_series"
+    if doc_file == "stock_quote.md" and re.search("财务指标|成长性比较|成长性对比|杜邦分析比较", text):
+        return "financial_reference", "financial_statement", [], "financial_metrics_in_quote_chapter"
+    if doc_file == "stock_quote.md" and re.search("个股信息|证券资料|公司资料|股票字典|代码与名称", text):
+        return "company_reference", "company_reference", [], "reference_lookup_in_quote_chapter"
+    categories = {
+        "stock_finance.md": ("financial_statement", "financial_statement"),
+        "stock_flow.md": ("capital_flow", "capital_flow"),
+        "stock_holder.md": ("shareholder", "shareholder"),
+        "stock_issue.md": ("issuance", "company_reference"),
+        "stock_board.md": ("board_reference", "default"),
+        "stock_quote.md": ("market_reference", "default"),
+        "stock_research.md": ("research_reference", "default"),
+        "stock_valuation.md": ("valuation", "default"),
+        "stock_other.md": ("company_reference", "company_reference"),
+    }
+    category, policy = categories.get(doc_file, ("unknown", "default"))
+    return category, policy, [], "stock_document_category_fallback"
+
+
+def variant_selector(name, label, calls):
+    if name in MINUTE_VARIANTS:
+        if label.startswith("1分钟"):
+            return {"period": ["1"]}, "pinned_period_branch_and_output_heading"
+        if label == "其他":
+            return {"period": ["5", "15", "30", "60"]}, "pinned_period_branch_and_output_heading"
+    if name in SPECIAL_VARIANT_VALUES:
+        key, variants = SPECIAL_VARIANT_VALUES[name]
+        if label in variants:
+            return {key: variants[label]}, "pinned_documented_parameter_options"
+
+    def normalized(text):
+        return re.sub(r"\s+", "", text).casefold()
+
+    matching = {
+        key: val for case in calls if normalized(case["variant"] or "") == normalized(label)
+        for key, val in case["params"].items()
+        if isinstance(val, str) and normalized(val) == normalized(label)
+    }
+    # Do not infer selectors from example symbols or dates.
+    if len(matching) == 1:
+        key, value = next(iter(matching.items()))
+        return {key: [value]}, "pinned_variant_example_literal"
+    return None, "pinned_output_heading_only"
+
+
+def output_contract(name, responses, calls):
+    groups = {}
+    for field in responses:
+        groups.setdefault(field["variant"], [])
+        if field["name"] not in groups[field["variant"]]:
+            groups[field["variant"]].append(field["name"])
+    if not groups:
+        return {"mode": "dynamic", "fields": [], "variants": [], "partial": True,
+                "evidence": "no_complete_pinned_output_table; inspect_returned_columns"}
+    variants = []
+    for label, fields in groups.items():
+        label = label or "默认文档"
+        selector, evidence = variant_selector(name, label, calls)
+        variants.append({"label": label, "fields": fields, "selector": selector, "evidence": evidence})
+    factor_values = []
+    if name in {"stock_zh_a_hist_sina", "stock_zh_b_hist_sina", "stock_zh_kcb_hist_sina", "stock_hk_hist_sina"}:
+        factor_values = ["qfq-factor", "hfq-factor"]
+    known_factors = {value for item in variants for value in (item["selector"] or {}).get("adjust", [])
+                     if isinstance(value, str) and value.endswith("-factor")}
+    unknown_factors = [value for value in factor_values if value not in known_factors]
+    if unknown_factors:
+        if len(variants) == 1 and variants[0]["selector"] is None:
+            variants[0]["selector"] = {"adjust": ["", "qfq", "hfq"]}
+            variants[0]["evidence"] = "pinned_adjust_parameter_ohlc_branch"
+        variants.append({"label": "未完整列出的复权因子", "fields": [], "selector": {"adjust": unknown_factors},
+                         "partial": True, "evidence": "pinned_adjust_factor_branch_schema_varies"})
+    if len(variants) == 1 and variants[0]["selector"] is None:
+        return {"mode": "explicit", "fields": variants[0]["fields"], "variants": [],
+                "partial": False, "evidence": "pinned_output_parameter_table"}
+    common = [value for value in variants[0]["fields"] if all(value in v["fields"] for v in variants[1:])]
+    return {"mode": "variant", "fields": common, "variants": variants,
+            "partial": bool(unknown_factors) or any(v["selector"] is None for v in variants),
+            "evidence": "pinned_output_parameter_tables_by_variant"}
+
+
+def file_contract(name, responses, source_rel, source_line, upstream_formats):
+    fields = {p["name"] for p in responses}
+
+    def link(field, kind, evidence, line=None):
+        return {"field": field, "kind": kind, "source_file": source_rel,
+                "source_line": line or source_line, "evidence": evidence}
+
+    if name in PROSPECTUS:
+        return [link("招股说明书", "direct_pdf", "pinned_function_formats_eastmoney_H2_PDF_URL", PROSPECTUS[name])]
+    if name == "stock_research_report_em":
+        return [link("报告PDF链接", "direct_pdf", "pinned_infoCode_derived_eastmoney_H3_PDF_URL", 72)]
+    if name in CNINFO_ATTACHMENTS:
+        return [link("公告链接", "attachment_url", "pinned_CNINFO_formatter_expands_provider_attachment_path")]
+    if name in ANNOUNCEMENT_PAGES:
+        return [link("网址", "landing_page", "pinned_notice_formatter_builds_EastMoney_web_notice_URL")]
+    if name == "stock_zh_kcb_report_em":
+        return [link("公告代码", "identifier_only", "pinned_function_returns_art_code_without_download_URL", 82)]
+    direct = [link(p["name"], "document_url_unresolved", "pinned_document_declares_document_link")
+              for p in responses if DOC_FIELD.search(p["name"] + " " + (p["description"] or ""))]
+    if direct:
+        return list({entry["field"]: entry for entry in direct}.values())
+    ordinary_links = {"新闻链接", "公司网址", "链接", "网址", "url"} & fields
+    if ordinary_links:
+        return [link(field, "web_url", "published_web_URL_field_not_a_verified_download") for field in sorted(ordinary_links)]
+    return [link(None, "internal_file_input", f"pinned_source_reads_{kind}_not_a_returned_resource")
+            for kind in upstream_formats]
+
+
+
 def build(root: Path):
     exports = official_exports(root)
     files = []
@@ -286,7 +451,6 @@ def build(root: Path):
                 example = None
                 example_origin = None
                 status_notes.append("No safe and complete literal example or default invocation; requires a reviewed case.")
-            document_fields = [p["name"] for p in responses if DOC_FIELD.search(p["name"] + " " + (p["description"] or ""))]
             if fields.get("数据来源") is None and not fields.get("目标地址"):
                 status_notes.append("Official chapter does not declare a target/source URL.")
             if fields.get("描述") is None:
@@ -315,7 +479,28 @@ def build(root: Path):
             url_match = re.search(r"https?://[^\s<>）)]+", fields.get("目标地址", ""))
             resolved = signature.get("implementation_path") if signature else None
             source_rel = resolved or (source_file.relative_to(root).as_posix() if source_file else None)
+            upstream_formats = signature["upstream_format_signals"] if signature else []
+            file_returns = file_contract(name, responses, source_rel, source_line, upstream_formats)
+            document_fields = [link["field"] for link in file_returns if link["kind"] in
+                               {"direct_pdf", "attachment_url", "document_url_unresolved"}]
+            doc_url = f"{ORIGIN}/blob/{PIN}/docs/data/stock/{path.name}#L{line}"
+            source_url = f"{ORIGIN}/blob/{PIN}/{source_rel}#L{source_line}" if source_rel and source_line else None
+            data_category, cache_policy, temporal_fields, category_evidence = semantics(
+                name, path.name, titles, fields.get("描述") or "", responses
+            )
+            raw_type = return_type(annotation)
+            if raw_type == "scalar":
+                raw_type = "unknown"
+            contract = output_contract(name, responses, calls)
             interfaces.append({
+                "data_category": data_category, "response_type": raw_type, "cache_policy": cache_policy,
+                "normalized_type": "time_series" if data_category in TIME_SERIES and raw_type == "table" else None,
+                "temporal_fields": temporal_fields, "field_contract": contract,
+                "metadata_provenance": {"official_doc": doc_url, "pinned_source": source_url,
+                                        "classification_basis": category_evidence,
+                                        "field_contract_basis": contract["evidence"],
+                                        "raw_response_basis": "pinned_source_return_annotation" if annotation else "unknown"},
+                "file_returns": file_returns,
                 "name": name, "category": path.stem.removeprefix("stock_"), "doc_file": path.name,
                 "line": line, "sections": titles, "description": fields.get("描述") or (titles[-1] if titles else name),
                 "source_url": url_match.group().rstrip("。，；") if url_match else None,
@@ -323,8 +508,8 @@ def build(root: Path):
                 "limits": fields.get("限量"), "parameters": params, "documented_parameters": list(doc_params.values()),
                 "response_fields": responses, "return_type": return_type(annotation), "return_annotation": annotation,
                 "document_fields": document_fields, "document_semantics": "explicit_document_fields" if document_fields else "not_declared",
-                "upstream_format_signals": signature["upstream_format_signals"] if signature else [],
-                "file_related": bool(document_fields or (signature and signature["upstream_format_signals"])),
+                "upstream_format_signals": upstream_formats,
+                "file_related": bool(document_fields or upstream_formats),
                 "platform_tool": "get_data" if status == "source_verified" else None,
                 "example_params": example, "example_origin": example_origin, "example_calls": calls,
                 "data_example": sample, "callable": status == "source_verified", "implementation_status": status, "status": status,
@@ -348,6 +533,10 @@ def render(catalog):
         "- 本表的源码核验不是上游服务验证。真实调用测试由每个接口独立记录；本台账生成器不调用任何数据接口。",
         "- 完整参数、已知默认值、是否必填、输出字段/类型、数据示例、约束、文档和源码引用见"
         " [机器可读目录](../app/providers/catalog.json)。文档未声明的字段不猜测。",
+        "- 逐接口登记数据类别、来源原始类型、缓存策略、字段契约及固定文档和源码定位。"
+        "只有确认有时间轴的数据才标记为 time_series；市场快照或列表不会只因含日期而成为时序。",
+        "- 字段契约为 explicit、variant 或 dynamic。由明确参数选定已知变体，否则匹配任一完整已知变体。"
+        "资料不足的分支保留为部分契约，不用未知字段做强断言。",
         "- 源码包含 read_excel/read_csv 等格式处理，只表示上游输入信号；并不意味着接口返回可下载的文档。",
         "- AKShare 官方文档及样例的 MIT 声明见 [AKShare 许可证](inventory-AKSHARE-LICENSE.txt)。", "",
         "## 文件清单", "",
@@ -360,17 +549,28 @@ def render(catalog):
                   f"{PIN}/docs/data/stock/stock_other.md#L962)）是离线代码格式转换函数；"
                   "原文明确不属于数据接口，因此不纳入 392 个数据接口的分母。", "",
                   "## 接口清单", "",
-                  "| 接口（固定文档行） | 上游源码 | 参数 | 返回 / 字段数 | 文档字段 | 平台映射 | 真实用例状态 |",
-                  "|---|---|---|---|---|---|---|"])
+                  "| 接口（固定文档行） | 上游源码 | 参数 | 数据类别 | 原始／标准化返回 | 缓存策略 | 字段契约／字段数 | 文档字段 | 平台映射 |",
+                  "|---|---|---|---|---|---|---|---|---|"])
     for r in rows:
         doc_url = f"{ORIGIN}/blob/{PIN}/docs/data/stock/{r['doc_file']}#L{r['line']}"
         upstream = f"[源码]({ORIGIN}/blob/{PIN}/{r['source_file']}#L{r['source_line']})" if r["source_line"] else "未确认"
         params = "、".join(p["name"].replace("|", " / ") for p in r["parameters"]) or "—"
         doc_fields = "、".join(p.replace("|", " / ") for p in r["document_fields"]) or "—"
         mapping = r["platform_tool"] or r["implementation_status"]
-        lines.append(f"| [\x60{r['name']}\x60]({doc_url}) | {upstream} | {params} | "
-                     f"{r['return_type']} / {len(r['response_fields'])} | {doc_fields} | "
-                     f"\x60{mapping}\x60 | {r['live_status']} |")
+        fields_count = len({field["name"] for field in r["response_fields"]})
+        lines.append(f"| [{r['name']}]({doc_url}) | {upstream} | {params} | "
+                     f"{r['data_category']} | {r['response_type']} / {r['normalized_type'] or r['response_type']} | "
+                     f"{r['cache_policy']} | {r['field_contract']['mode']} / {fields_count} | {doc_fields} | "
+                     f"{mapping} |")
+    lines.extend(["", "## 文件输出分类（源码复核）", "",
+                  "直接 PDF 和明确附件是文件线索；公告落地页、普通网页与仅有公告编码不当作可直接下载文件。",
+                  "内部读取 Excel 后返回普通数据表的接口也不冒充返回文件。巨潮附件具体格式需下载后查验。", "",
+                  "| 接口 | 字段 | 分类 | 固定源码依据 |", "|---|---|---|---|"])
+    for item in rows:
+        for file in item["file_returns"]:
+            src = f"{ORIGIN}/blob/{PIN}/{file['source_file']}#L{file['source_line']}"
+            lines.append(f"| {item['name']} | {file['field'] or '—'} | "
+                         f"{file['kind']} | [{file['evidence']}]({src}) |")
     dynamic = [r for r in rows if not r["response_fields"]]
     if dynamic:
         lines.extend(["", "## 官方文档未完整枚举输出列的接口", ""])

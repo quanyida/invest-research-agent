@@ -16,4 +16,4 @@ MCP 使用 `http://127.0.0.1:8093/mcp`（stateless Streamable HTTP）。部署�
 - [MCP Tool API 和 Envelope](docs/api-reference.md)
 - [官方接口清单](docs/akshare-stock-api-inventory.md)
 
-安全边界：接口只在固定目录查找；禁止传凭据、文件路径和任意 URL；文件下载只接受发现阶段产生的可信引用 ID。缓存及原始文档按查询保存，不预采集，也不是交易或行情数据库。
+安全边界：接口只在固定目录查找；禁止传凭据、文件路径和任意 URL；文件下载只接受发现阶段产生的可信引用 ID；只支持 PDF 和 XLSX（不支持 .xls）。本地磁盘占用与维护见 [文档存储维护](docs/document-lifecycle.md)。缓存及原始文档按查询保存，不预采集，也不是交易或行情数据库。

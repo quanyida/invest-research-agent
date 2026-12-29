@@ -5,17 +5,17 @@ Agent Toolkit / Skill -> loopback MCP
   -> Catalog (pinned Doc + source schema)
   -> AKShare callable -> normalize -> SQLite TTL cache -> bounded response
   -> approved document link -> reference_id -> validated download
-       -> raw file (SHA-256 dedup) + SQLite metadata -> PDF / Excel parser
+       -> raw file (SHA-256 dedup) + SQLite metadata -> PDF / XLSX parser
        -> locator grep -> attributed read -> Agent's existing Evidence middleware
 ```
 
 ## 结构化缓存
 
-键为 provider、官方函数、固定目录提交和排序后的有效参数（包括可确定默认值）；分页参数不纳入，先存完整标准化结果再切片。SQLite 使用 WAL，过期项不读，写入时清理；同进程同键加锁。实时行情 60 秒，资金流 120 秒，指定的历史行情 1800 秒，财务 3600 秒，其他默认 600 秒。读取异常可以回源；响应区分命中、空数据及错误。没有 Redis 或跨进程缓存协调，不多 Worker 部署。
+键包括 provider、官方函数、固定目录提交、接口分类/契约和排序后的有效参数（包括可确定默认值）；分页参数不纳入，先存完整标准化结果再切片。SQLite 使用 WAL，过期项不读，写入时清理；同进程同键加锁。接口级 cache_policy 决定时长：实时行情 30 秒，分钟行情 60 秒，当期资金流 120 秒，历史行情和历史资金流 1800 秒，财报与股东资料 3600 秒，公司资料 1800 秒，无法确认时默认 600 秒。字段或类型契约有异常的结果不写缓存。读取异常可以回源；没有 Redis 或跨进程缓存协调，不多 Worker 部署。
 
 ## 文件存储
 
-发现接口将官方返回的文档记录映射为本地引用。下载服务只接受内部引用 ID，执行 URL 验证、类型与大小校验和内容哈希。原文件、解析状态、版本和来源分别保存，不能因解析失败撤销原件。搜索用于定位；读取用于取得带页码或 Sheet/行号的正文，证据登记仍由 Agent 负责。
+发现接口将官方返回的文档记录映射为本地引用。下载服务只接受内部引用 ID，执行 URL 验证、类型与大小校验和内容哈希。DNS 解析一次，只拨已校验的数字公网地址，并核对实际 TCP 对端；TLS SNI、证书验证和 HTTP Host 仍使用原域名，不走代理、不跟随重定向。原文件、解析状态、版本和来源分别保存，不能因解析失败撤销原件。搜索用于定位；读取用于取得带页码或 Sheet/行号的正文，证据登记仍由 Agent 负责。保留所有可能被历史证据引用的版本；磁盘统计和保守清理见[文档存储维护](document-lifecycle.md)。
 
 ## 时限
 

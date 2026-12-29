@@ -83,16 +83,24 @@ def execute_case(service, name, case):
         rows = page.get("total_rows") if "rows" in data else None
         if "rows" in data and (not isinstance(rows, int) or (quality == "empty") != (rows == 0)):
             raise ValueError("Inconsistent row count")
-        actual_fields = set(map(str, data.get("columns", [])))
-        reference = {f["name"] for f in case["response_fields"]}
+        contract = envelope["quality"]["contract"]
+        if contract["expected_type"] != case["response_type"]:
+            raise ValueError("Runtime and pinned catalog return types disagree")
         out.update(
             status="empty" if quality == "empty" else "nonempty",
             output_type=data["type"],
             total_rows=rows,
-            column_count=len(actual_fields),
-            documented_field_count=len(reference),
-            documented_field_overlap=len(actual_fields & reference),
+            column_count=len(data.get("columns", [])),
+            envelope_status="pass",
+            expected_response_type=contract["expected_type"],
+            observed_response_type=contract["actual_type"],
+            type_contract_status=contract["type_status"],
+            field_contract_mode=contract["field_mode"],
+            field_contract_status=contract["field_status"],
         )
+        for key in ("documented_field_count", "documented_field_overlap", "missing_documented_field_count"):
+            if key in contract:
+                out[key] = contract[key]
     except DataError as exc:
         error_code = exc.code if re.fullmatch(r"[A-Z_]{1,50}", exc.code) else "DATA_ERROR"
         error_type = re.fullmatch(r"AKShare query failed \(([a-zA-Z_]\w{0,50})\)", exc.detail)

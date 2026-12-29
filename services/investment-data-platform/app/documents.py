@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import hashlib
-import ipaddress
+import http.client
 import json
 import logging
-import os
 import re
-import socket
 import sqlite3
 import threading
 import time
@@ -20,7 +18,9 @@ from pathlib import Path
 from uuid import uuid4
 from urllib.parse import urlsplit, urlunsplit
 
-import httpx
+from app.download import UnsafeAddress, open_pinned_https
+
+from .document_storage import publish_staged, regular_stat, stored_file_matches
 
 log = logging.getLogger(__name__)
 
@@ -52,15 +52,6 @@ def _sha(*values: str) -> str:
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
-
-
-def _check_public_host(host: str) -> None:
-    try:
-        addresses = {item[4][0] for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}
-        if not addresses or any(not ipaddress.ip_address(address).is_global for address in addresses):
-            raise DocumentError("DOCUMENT_HOST_DENIED", "文件来源没有公开地址。")
-    except socket.gaierror as exc:
-        raise DocumentError("DOCUMENT_DOWNLOAD_FAILED", "无法解析文件来源。") from exc
 
 
 def _format(path: Path) -> str:
@@ -225,35 +216,41 @@ class DocumentService:
             raise DocumentError("DOCUMENT_INVALID_ID", "文件标识无效。")
 
     def _fetch(self, url: str, target: Path):
-        host = urlsplit(url).hostname
-        _check_public_host(host)
+        # Treat metadata as input too: always reapply the allowlist at the trust boundary.
+        url = self._url(url)
         digest = hashlib.sha256()
         size = 0
         deadline = time.monotonic() + 45
         try:
-            with httpx.Client(follow_redirects=False, trust_env=False, timeout=15.0) as client:
-                with client.stream("GET", url, headers={"Accept-Encoding": "identity",
-                                                        "User-Agent": "investment-data-platform/1"}) as response:
-                    response.raise_for_status()
-                    if response.headers.get("Content-Encoding", "identity").lower() != "identity":
-                        raise DocumentError("DOCUMENT_DOWNLOAD_FAILED", "文件来源使用不支持的编码。")
-                    length = response.headers.get("Content-Length")
-                    if length and length.isdecimal() and int(length) > self.max_bytes:
-                        raise DocumentError("DOCUMENT_TOO_LARGE", "文件大小超过限制。")
-                    with target.open("xb") as file:
-                        for chunk in response.iter_raw(64 * 1024):
-                            if time.monotonic() > deadline:
-                                raise DocumentError("DOCUMENT_DOWNLOAD_FAILED", "文件下载超时。")
-                            size += len(chunk)
-                            if size > self.max_bytes:
-                                raise DocumentError("DOCUMENT_TOO_LARGE", "文件大小超过限制。")
-                            file.write(chunk)
-                            digest.update(chunk)
-                    if length and length.isdecimal() and int(length) != size:
-                        raise DocumentError("DOCUMENT_CORRUPT", "文件实际大小与响应不一致。")
+            with open_pinned_https(url, deadline) as response:
+                if not 200 <= response.status < 300:
+                    raise DocumentError("DOCUMENT_DOWNLOAD_FAILED", "文件来源返回了非成功状态。")
+                if response.headers.get("Content-Encoding", "identity").lower() != "identity":
+                    raise DocumentError("DOCUMENT_DOWNLOAD_FAILED", "文件来源使用了不支持的编码。")
+                length = response.headers.get("Content-Length")
+                if length and length.isdecimal() and int(length) > self.max_bytes:
+                    raise DocumentError("DOCUMENT_TOO_LARGE", "文件大小超过限制。")
+                with target.open("xb") as file:
+                    while True:
+                        if time.monotonic() > deadline:
+                            raise DocumentError("DOCUMENT_DOWNLOAD_FAILED", "文件下载超时。")
+                        chunk = response.read1(64 * 1024)
+                        if time.monotonic() > deadline:
+                            raise DocumentError("DOCUMENT_DOWNLOAD_FAILED", "文件下载超时。")
+                        if not chunk:
+                            break
+                        size += len(chunk)
+                        if size > self.max_bytes:
+                            raise DocumentError("DOCUMENT_TOO_LARGE", "文件大小超过限制。")
+                        file.write(chunk)
+                        digest.update(chunk)
+                if length and length.isdecimal() and int(length) != size:
+                    raise DocumentError("DOCUMENT_CORRUPT", "文件实际大小与响应不一致。")
             if not size:
                 raise DocumentError("DOCUMENT_EMPTY", "来源返回了空文件。")
-        except (httpx.HTTPError, OSError) as exc:
+        except UnsafeAddress as exc:
+            raise DocumentError("DOCUMENT_HOST_DENIED", "文件来源没有通过公网地址校验。") from exc
+        except (http.client.HTTPException, OSError) as exc:
             raise DocumentError("DOCUMENT_DOWNLOAD_FAILED", "文件来源请求失败。") from exc
         return digest.hexdigest(), size
 
@@ -273,10 +270,10 @@ class DocumentService:
                 log.warning("document parse yielded no text (%s)", kind)
                 return "no_text", "DOCUMENT_NO_TEXT"
             output = self.sections / f"{sha}-{PARSER_VERSION}.json"
-            temporary = output.with_name(uuid4().hex + ".tmp")
+            temporary = output.with_name(f"parse-stage-{uuid4().hex}.tmp")
             try:
                 temporary.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
-                os.replace(temporary, output)
+                publish_staged(temporary, output)
             finally:
                 temporary.unlink(missing_ok=True)
             return "parsed", None
@@ -286,6 +283,32 @@ class DocumentService:
         except Exception as exc:
             log.warning("document parse failed (%s): %s", kind, type(exc).__name__)
             return "failed", "DOCUMENT_PARSE_FAILED"
+
+    def _parsed_path(self, sha: str, version: str) -> Path:
+        return self.sections / f"{sha}-{version}.json"
+
+    def _persist_parse(self, db, path, sha, kind, size) -> None:
+        status, error = self._parse(path, sha, kind)
+        db.execute("""
+            INSERT INTO blobs VALUES(?,?,?,?,?,?)
+            ON CONFLICT(sha) DO UPDATE SET parser_version=excluded.parser_version,
+            parse_status=excluded.parse_status, parse_error=excluded.parse_error
+        """, (sha, kind, size, PARSER_VERSION, status, error))
+
+    def _repair_missing_parse(self, document: dict, *, force=False) -> None:
+        sha, kind = document["file_sha256"], document["format"]
+        with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            blob = db.execute("SELECT * FROM blobs WHERE sha=?", (sha,)).fetchone()
+            if blob is None or blob["parse_status"] != "parsed":
+                return
+            output = self._parsed_path(sha, blob["parser_version"])
+            if not force and regular_stat(output) is not None:
+                return
+            original = self.files / f"{sha}.{kind}"
+            if not stored_file_matches(original, blob["size"], sha):
+                raise DocumentError("DOCUMENT_STORAGE_INCONSISTENT", "原文件缺失或内容校验失败。")
+            self._persist_parse(db, original, sha, kind, blob["size"])
 
     def download(self, reference_id: str, *, refresh: bool = False) -> dict:
         self._validate_id(reference_id, "ref_")
@@ -300,28 +323,31 @@ class DocumentService:
                 if 0 <= age.total_seconds() < self.ttl_seconds:
                     cached = self._get(ref["latest"])
                     cached_path = self.files / f"{cached['file_sha256']}.{cached['format']}"
-                    if cached_path.is_file() and cached_path.stat().st_size == cached["size_bytes"]:
+                    if stored_file_matches(cached_path, cached["size_bytes"], cached["file_sha256"]):
+                        if (cached["parse_status"] == "parsed" and regular_stat(
+                                self._parsed_path(cached["file_sha256"], cached["parser_version"])) is None):
+                            self._repair_missing_parse(cached)
+                            cached = self._get(ref["latest"])
                         log.info("document cache hit for %s", reference_id)
                         return cached | {"cache_hit": True}
             started = time.monotonic()
-            target = self.files / f"{uuid4().hex}.tmp"
+            target = self.files / f"download-stage-{uuid4().hex}.tmp"
             try:
                 sha, size = self._fetch(self._url(metadata["url"]), target)
+                if not stored_file_matches(target, size, sha):
+                    raise DocumentError("DOCUMENT_CORRUPT", "下载内容与校验值不一致。")
                 kind = _format(target)
                 document_id = "doc_" + _sha(reference_id, sha)
                 path = self.files / f"{sha}.{kind}"
                 with self._db() as db:
                     db.execute("BEGIN IMMEDIATE")
                     blob = db.execute("SELECT * FROM blobs WHERE sha=?", (sha,)).fetchone()
-                    if not path.exists():
-                        os.replace(target, path)
-                    if blob is None or blob["parser_version"] != PARSER_VERSION:
-                        status, error = self._parse(path, sha, kind)
-                        db.execute("""
-                            INSERT INTO blobs VALUES(?,?,?,?,?,?)
-                            ON CONFLICT(sha) DO UPDATE SET parser_version=excluded.parser_version,
-                            parse_status=excluded.parse_status, parse_error=excluded.parse_error
-                        """, (sha, kind, size, PARSER_VERSION, status, error))
+                    if not stored_file_matches(path, size, sha):
+                        publish_staged(target, path)
+                    if (blob is None or blob["parser_version"] != PARSER_VERSION
+                            or (blob["parse_status"] == "parsed" and regular_stat(
+                                self._parsed_path(sha, blob["parser_version"])) is None)):
+                        self._persist_parse(db, path, sha, kind, size)
                     version = db.execute("SELECT coalesce(max(file_version),0)+1 FROM docs WHERE reference_id=?",
                                          (reference_id,)).fetchone()[0]
                     timestamp = _now()
@@ -362,12 +388,27 @@ class DocumentService:
         meta = self._get(document_id)
         if meta["parse_status"] != "parsed":
             raise DocumentError(meta["parse_error"], "原文件已保存，但没有可读取的解析文本。")
+        def read_rows(info):
+            path = self._parsed_path(info["file_sha256"], info["parser_version"])
+            if regular_stat(path) is None:
+                raise FileNotFoundError(path)
+            values = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(values, list) or not all(isinstance(row, dict) and
+                    type(row.get("position")) is int and isinstance(row.get("body"), str) for row in values):
+                raise ValueError("invalid parsed data")
+            return values
+
         try:
-            rows = json.loads((self.sections / f"{meta['file_sha256']}-{meta['parser_version']}.json")
-                              .read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            raise DocumentError("DOCUMENT_PARSE_UNAVAILABLE", "本地解析内容不可读取。") from exc
-        return meta, rows
+            return meta, read_rows(meta)
+        except (OSError, ValueError):
+            self._repair_missing_parse(meta, force=True)
+            meta = self._get(document_id)
+            if meta["parse_status"] != "parsed":
+                raise DocumentError(meta["parse_error"], "原文件已保存，但无法重新解析。")
+            try:
+                return meta, read_rows(meta)
+            except (OSError, ValueError) as exc:
+                raise DocumentError("DOCUMENT_PARSE_UNAVAILABLE", "本地解析内容不可读取。") from exc
 
     def grep(self, document_id: str, query: str, limit: int = 20) -> dict:
         if not isinstance(query, str) or not query.strip() or len(query) > 250:

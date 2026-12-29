@@ -17,9 +17,9 @@ STATUSES = ("nonempty", "empty", "error", "blocked", "timeout", "not_run")
 SAFE_WORD = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,78}$")
 SAFE_TS = re.compile(r"^[0-9TZ:+. -]{10,40}$")
 SAFE_HASH = re.compile(r"^[0-9a-f]{64}$")
-NUM_FIELDS = ("column_count", "documented_field_count", "documented_field_overlap", "total_rows", "duration_ms")
+NUM_FIELDS = ("column_count", "documented_field_count", "documented_field_overlap", "missing_documented_field_count", "total_rows", "duration_ms")
 LABELS = {
-    "nonempty": "非空通过", "empty": "空结果", "error": "失败",
+    "nonempty": "非空响应", "empty": "空结果", "error": "失败",
     "blocked": "受阻", "timeout": "超时", "not_run": "未运行",
 }
 
@@ -54,7 +54,9 @@ def scrub(row, interfaces, commit, known_digests, *, stage):
     }
     if SAFE_TS.fullmatch(row.get("started_at", "")):
         out["started_at"] = row["started_at"]
-    for field in ("output_type", "error_code", "upstream_type", "error_type"):
+    for field in ("output_type", "error_code", "upstream_type", "error_type", "envelope_status",
+                  "expected_response_type", "observed_response_type", "type_contract_status",
+                  "field_contract_mode", "field_contract_status"):
         val = row.get(field)
         if isinstance(val, str) and SAFE_WORD.fullmatch(val):
             out[field] = val
@@ -134,6 +136,21 @@ def render(catalog, results):
         f"- 非空且通过 Envelope、实际接口、缓存绕过与分页结构校验：{outcomes['nonempty']}/{attempted}"
         + (f"（{outcomes['nonempty'] / attempted:.1%}）。" if attempted else "（无运行，不计算比率）。"),
     ]
+    attempts_with_contract = [a for r in results for a in r["attempts"][-1:] if "envelope_status" in a]
+    if attempts_with_contract:
+        types = Counter(a.get("type_contract_status") for a in attempts_with_contract)
+        fields = Counter(a.get("field_contract_status") for a in attempts_with_contract)
+        full_match = sum(a.get("type_contract_status") == "match" and a.get("field_contract_status") == "match"
+                         for a in attempts_with_contract)
+        flagged = sum(a.get("type_contract_status") == "mismatch" or a.get("field_contract_status") == "mismatch"
+                      for a in attempts_with_contract)
+        lines.extend([
+            f"- 通过通用 Envelope 的接口：{len(attempts_with_contract)}（包含空结果）。",
+            "- 实际类型对照：" + "，".join(f"{k} {v}" for k, v in sorted(types.items())) + "。",
+            "- 文档字段对照：" + "，".join(f"{k} {v}" for k, v in sorted(fields.items())) + "。",
+            f"- 类型和明确字段均匹配：{full_match}；有类型或字段契约警告：{flagged}。动态字段、未声明类型和无列空结果不推断匹配。",
+            "- 每个不匹配项的已声明字段数、命中数和缺失数见脱敏证据。这些是结构变化提示，不代表财务数字错误。",
+        ])
     if any(len(result["attempts"]) > 1 for result in results):
         lines.append("- 首轮结果（保留原始状态）：" + "，".join(f"{LABELS[s]} {first_pass[s]}" for s in STATUSES) + "。")
     if started:
@@ -193,8 +210,8 @@ def main():
     args.add_argument("--equivalent-catalog", type=Path, action="append", default=[])
     args.add_argument("--results", type=Path, action="append", required=True)
     args.add_argument("--legacy-results", type=Path)
-    args.add_argument("--report", type=Path, default=REPORT)
-    args.add_argument("--evidence", type=Path, default=EVIDENCE)
+    args.add_argument("--report", type=Path, required=True)
+    args.add_argument("--evidence", type=Path, required=True)
     opts = args.parse_args()
     catalog, digest = read_catalog(opts.catalog)
     results = aggregate(catalog, digest, opts.equivalent_catalog, opts.results, opts.legacy_results)

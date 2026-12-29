@@ -14,7 +14,7 @@ from app.data import AKShareProvider, Cache, Catalog, DataError, DataService, no
 def fixture(tmp_path):
     p = tmp_path / "catalog.json"
     p.write_text(json.dumps({"commit": "pinned", "files": ["stock_quote.md"], "interfaces": [
-        {"name": name, "doc_file": "stock_quote.md", "description": "fixture"}
+        {"name": name, "doc_file": "stock_quote.md", "description": "fixture", "cache_policy": "realtime_quote"}
         for name in ("stock_probe", "stock_alternative", "stock_empty", "stock_error")]}, ensure_ascii=False), "utf8")
     calls = []
     def read(symbol: str = "600519"):
@@ -105,6 +105,8 @@ def test_history_uses_longer_ttl_and_preserves_original_fields(fixture):
     svc, _, _ = fixture
     svc.catalog.entries["stock_zh_a_hist"] = {
         "name": "stock_zh_a_hist", "doc_file": "stock_quote.md", "description": "historical fixture",
+        "data_category": "historical_quote", "response_type": "table", "normalized_type": "time_series",
+        "cache_policy": "historical_quote",
     }
     svc.provider._module.stock_zh_a_hist = svc.provider._module.stock_probe
     result = svc.get_data("stock_zh_a_hist", {})

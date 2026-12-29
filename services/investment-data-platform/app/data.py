@@ -20,12 +20,18 @@ from uuid import uuid4
 import pandas as pd
 from requests.exceptions import ConnectionError as ProviderConnectionError, Timeout as ProviderTimeout
 
+from app.data_contract import assess, warnings_for
+
 LOG = logging.getLogger(__name__)
 IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]+$")
 MAX_PAYLOAD_BYTES = 64 * 1024 * 1024
 MAX_PREVIEW_BYTES = 256 * 1024
-TIME_SERIES = frozenset({"stock_zh_a_hist", "stock_zh_a_daily", "stock_zh_a_hist_min_em", "stock_zh_a_hist_pre_min_em", "stock_hk_hist", "stock_us_hist"})
-TTL = {"quote": 60, "flow": 120, "historical": 1800, "finance": 3600, "other": 600, "default": 600}
+TTL = {
+    "realtime_quote": 30, "intraday_quote": 60, "historical_quote": 1800,
+    "financial_statement": 3600, "capital_flow": 120, "historical_flow": 1800,
+    "shareholder": 3600, "company_reference": 1800, "default": 600,
+}
+CACHE_ENVELOPE_VERSION = 2
 SECRET_PARAM = re.compile(r"token|password|secret|api.?key|credential|cookie|header", re.I)
 
 
@@ -212,10 +218,11 @@ class DataService:
     def _result(self, name, params, cache_mode):
         entry = self.catalog.get(name)
         fn, values, identity = self.provider.prepare(entry, params)
-        key = sha256(dumps(["akshare", self.catalog.commit, name, identity]).encode()).hexdigest()
-        ttl = TTL.get(entry["doc_file"].removeprefix("stock_").removesuffix(".md"), TTL["default"])
-        if name in TIME_SERIES and name not in {"stock_zh_a_hist_min_em", "stock_zh_a_hist_pre_min_em"}:
-            ttl = TTL["historical"]
+        policy = entry.get("cache_policy", "default")
+        ttl = TTL.get(policy, TTL["default"])
+        contract_identity = [entry.get(k) for k in ("data_category", "response_type", "normalized_type", "cache_policy", "field_contract")]
+        key = sha256(dumps(["akshare", self.catalog.commit, CACHE_ENVELOPE_VERSION,
+                            name, identity, contract_identity]).encode()).hexdigest()
 
         def invoke():
             for attempt in range(2):
@@ -233,7 +240,9 @@ class DataService:
                         continue
                     LOG.warning("provider_failure interface=%s error_type=%s", name, type(exc).__name__)
                     raise DataError("UPSTREAM_FAILURE", f"AKShare query failed ({type(exc).__name__})") from None
-            return {"data": normalize(result, return_type="time_series" if name in TIME_SERIES else None),
+            return {"data": normalize(result, return_type="time_series"
+                                      if entry.get("normalized_type") == "time_series" else None),
+                    "contract": assess(entry, result, identity),
                     "retrieved_at": utc_now()}
 
         warnings = []
@@ -250,7 +259,7 @@ class DataService:
                 payload = invoke()
                 candidate = payload["data"]
                 is_empty = candidate.get("rows", candidate.get("value")) in ([], {}, None, "")
-                if not is_empty and cache_mode != "bypass":
+                if not is_empty and cache_mode != "bypass" and not warnings_for(payload["contract"]):
                     try:
                         self.cache.put(key, self.clock(), ttl, payload)
                     except sqlite3.Error:
@@ -292,8 +301,12 @@ class DataService:
                          "request_id": uuid4().hex, "retrieved_at": result["retrieved_at"],
                          "duration_ms": round((time.monotonic() - start) * 1000, 2),
                          "documentation_commit": self.catalog.commit,
-                         "cache": {"hit": hit, "ttl_seconds": ttl, "mode": cache_mode}},
-                "data": data, "quality": {"status": "empty" if empty else "valid", "warnings": warnings},
+                         "data_category": entry.get("data_category", "unknown"),
+                         "cache": {"hit": hit, "ttl_seconds": ttl, "mode": cache_mode,
+                                   "policy": entry.get("cache_policy", "default")}},
+                "data": data, "quality": {"status": "empty" if empty else "valid",
+                                           "warnings": warnings + warnings_for(result["contract"]),
+                                           "contract": result["contract"]},
                 "source": {"provider": "akshare", "interface": name, "source_url": entry.get("source_url"),
                            "documented_fields": entry.get("response_fields", []),
                            "reporting_scope": "unknown", "currency": "unknown", "unit": "unknown"}}
