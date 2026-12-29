@@ -11,9 +11,18 @@ SOURCE_FIELDS = (
     "source_identity_version", "source_type", "source_document_title",
     "source_document_url", "source_provider", "source_interface",
     "source_query_sha256", "source_snapshot_sha256",
-    "file_sha256", "file_version", "file_location",
+    "file_sha256", "file_version", "file_location", "document_id",
 )
 _FILE_TOOLS = {"grep", "read_file"}
+
+
+def document_display_fields(evidence):
+    """Expose only the governed document identifier, never a Workspace path."""
+    reference = evidence.get("_file_reference")
+    if (evidence.get("channel") == "mcp" and evidence.get("source_interface") == "read_document"
+            and isinstance(reference, str) and re.fullmatch(r"doc_[a-f0-9]{64}", reference)):
+        return {"document_id": reference}
+    return {}
 
 
 def digest(value):

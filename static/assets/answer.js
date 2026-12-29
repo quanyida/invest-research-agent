@@ -59,11 +59,48 @@
       ["file", "web", "api"].includes(e.source_type);
   }
 
-  function publicEvidence(e, versioned) {
+  function validRef(value) {
+    return typeof value === "string" && /^E\d+-\d+$/.test(value);
+  }
+
+  function documentSource(e, versioned) {
+    const location = e.file_location;
+    const located = location && typeof location === "object" && !Array.isArray(location) &&
+      Boolean(segmentLocation(location));
+    const documentId = e.document_id || e._file_reference;
+    const hasDocumentId = typeof documentId === "string" && /^doc_[a-f0-9]{64}$/.test(documentId);
+    const integrity = typeof e.file_sha256 === "string" && /^[a-f0-9]{64}$/i.test(e.file_sha256) &&
+      Number.isInteger(e.file_version) && e.file_version > 0;
+    const governed = e.channel === "mcp" && e.source_interface === "read_document";
+    const url = webURL(e.source_document_url) || webURL(e.source_url);
+    if (!(versioned && e.source_type === "file") &&
+        !(governed && (located || e.presentation?.type === "document") &&
+          (url || hasDocumentId))) return null;
+    if (url) url.hash = "";
+    // Legacy rows have no source ID. Do not collapse sources with unknown versions
+    // on URL alone. A governed document ID is content-versioned by the platform.
+    const origin = url?.href || (hasDocumentId && documentId);
+    const identity = integrity ? [origin, e.file_sha256.toLowerCase(), e.file_version]
+      : hasDocumentId ? [origin, documentId] : [origin, e.citation_id || e.id];
+    const key = versioned ? "source:" + e.source_id : JSON.stringify(["document", ...identity]);
+    if (!url && !located) return null;
+    const page = location?.page;
+    const target = url && Number.isInteger(page) && page > 0 ? new URL(url.href) : null;
+    if (target) target.hash = "page=" + page;
+    return {key, url, target: target || webURL(e.source_url) || url, location: segmentLocation(location)};
+  }
+
+  function platformTable(e) {
+    return e.channel === "mcp" && e.source_kind === "structured" &&
+      String(e.source_provider || "").toLowerCase() === "akshare" &&
+      /^[a-z][a-z0-9_]{1,127}$/.test(e.source_interface || "") && e.presentation?.type === "table";
+  }
+
+  function publicEvidence(e, versioned, file = documentSource(e, versioned), table = platformTable(e)) {
     if (["memory", "internal"].includes(e.source_kind) || ["memory", "internal"].includes(e.channel)) return false;
     if (e.empty_result || e.error_code || (e.status && !["ok", "success"].includes(e.status))) return false;
-    if (versioned && e.source_type === "api") return true;
-    return e.channel === "web" && e.source_kind !== "api";
+    return Boolean(file || table || (versioned && e.source_type === "api") ||
+      (e.channel === "web" && e.source_kind !== "api"));
   }
 
   function sourceTitle(value, fallback = "") {
@@ -75,7 +112,7 @@
     if (!location || typeof location !== "object") return "";
     if (location.page) return "PDF 第 " + location.page + " 页";
     if (location.slide) return "幻灯片 " + location.slide;
-    if (location.sheet) return [location.sheet, location.cells].filter(Boolean).join(" · ");
+    if (location.sheet) return [location.sheet, location.cells || location.range].filter(Boolean).join(" · ");
     if (location.paragraph) return "段落 " + location.paragraph;
     if (location.line) return "第 " + location.line + (location.end_line && location.end_line !== location.line
       ? "–" + location.end_line : "") + " 行";
@@ -85,44 +122,47 @@
   function sourceIndex(evidence) {
     const sources = new Map(), ids = new Map();
     for (const e of evidence) {
+      if (!e || typeof e !== "object") continue;
+      const id = e.citation_id || e.id;
+      if (!validRef(id)) continue;
       const versioned = versionedSource(e);
-      if (!publicEvidence(e, versioned)) continue;
-      for (const item of e.source_items?.length ? e.source_items : [{}]) {
-        const url = webURL(item.url || e.source_url);
-        const documentURL = versioned && e.source_type === "file" ? webURL(e.source_document_url) : null;
-        if (!url && !documentURL && !(versioned && ["api", "file"].includes(e.source_type))) continue;
-        const key = versioned ? "source:" + e.source_id : "url:" + url.href;
-        if (!sources.has(key)) sources.set(key, {key, url: documentURL || url, segments: new Map()});
+      const file = documentSource(e, versioned), table = platformTable(e);
+      if (!publicEvidence(e, versioned, file, table)) continue;
+      const items = Array.isArray(e.source_items) && e.source_items.length ? e.source_items : [{}];
+      for (const item of items) {
+        if (!item || typeof item !== "object") continue;
+        const url = file?.target || webURL(item.url || e.source_url);
+        if (!url && !file && !table && !(versioned && e.source_type === "api")) continue;
+        const key = file?.key || (versioned ? "source:" + e.source_id
+          : table ? "investment-data:" + id : "url:" + url.href);
+        if (!sources.has(key)) sources.set(key, {
+          key, url: file ? file.url : url, segments: new Map(), used: new Set(),
+        });
         const source = sources.get(key);
-        source.url ||= documentURL || url;
-        source.title ||= versioned
-          ? sourceTitle(e.source_document_title || item.title || e.source_title)
-          : item.title || e.source_title;
+        source.url ||= file ? file.url : url;
+        source.title ||= sourceTitle(e.source_document_title || item.title || e.source_title,
+          e.source_name || e.source_provider);
         source.date ||= String(item.published_at || e.source_published_at || "").replace(/^(\d{4}-\d\d-\d\d)T.*$/, "$1");
-        const id = e.citation_id || e.id;
         const excerpt = item.snippet || e.raw_excerpt || "";
         const presentation = e.presentation?.type === "article" && item.snippet
           ? {...e.presentation, title: item.title || e.presentation.title, text: item.snippet}
           : e.presentation;
         const legacyApi = e.source_type === "api" || /^AKTools\s*\//i.test(String(e.source_title || ""));
-        let segment = source;
-        if (versioned && /^E\d+-\d+$/.test(id)) {
-          const segmentKey = id + "\n" + (url?.href || "");
-          if (!source.segments.has(segmentKey)) {
-            source.segments.set(segmentKey, {
-              source, id, url: url || documentURL, excerpt, presentation, legacyApi, location: segmentLocation(e.file_location),
-            });
-          }
-          segment = source.segments.get(segmentKey);
+        const segmentKey = id + "\n" + (url?.href || "");
+        if (!source.segments.has(segmentKey)) {
+          source.segments.set(segmentKey, {
+            source, id, url, excerpt, presentation, legacyApi, detail: Boolean(file || versioned || table), location: file?.location || "",
+          });
         }
-        for (const ref of [id, ...(e.facts || []).map(f => f.fact_id)]) {
-          if (!/^E\d+-\d+$/.test(ref)) continue;
+        const segment = source.segments.get(segmentKey);
+        for (const ref of [id, ...(Array.isArray(e.facts) ? e.facts.map(f => f?.fact_id) : [])]) {
+          if (!validRef(ref)) continue;
           if (!ids.has(ref)) ids.set(ref, new Map());
           ids.get(ref).set(segment, {excerpt, presentation, legacyApi});
         }
       }
     }
-    return { sources, ids };
+    return {ids};
   }
 
   // Research stages resolve only existing, citation-safe evidence; never parse upstream HTML.
@@ -130,17 +170,19 @@
     const links = [];
     const seen = new Set();
     for (const e of evidence) {
+      if (!e || typeof e !== "object") continue;
       const versioned = versionedSource(e);
-      if ((e.citation_id || e.id) !== ref || !publicEvidence(e, versioned)) continue;
+      const file = documentSource(e, versioned);
+      if ((e.citation_id || e.id) !== ref || !publicEvidence(e, versioned, file)) continue;
       for (const item of e.source_items?.length ? e.source_items : [{}]) {
-        const url = webURL(item.url || e.source_url);
+        const url = file?.target || webURL(item.url || e.source_url);
         const title = sourceTitle(item.title || e.source_document_title || e.source_title, url?.hostname || "已取得的资料");
         const page = url?.hash.match(/^#page=([1-9]\d*)$/)?.[1];
         const key = url?.href || title;
         if (seen.has(key)) continue;
         seen.add(key);
         const date = String(item.published_at || e.source_published_at || "").match(/^\d{4}-\d\d-\d\d/)?.[0];
-        const location = versioned ? segmentLocation(e.file_location) : "";
+        const location = file?.location || "";
         const label = [title, location || (page && !title.includes("第 " + page + " 页") ? "第 " + page + " 页" : ""), date, ref].filter(Boolean).join(" · ");
         if (url) links.push(link(url, label));
         else {
@@ -250,10 +292,10 @@
       popup.className = "source-popup";
       const shown = new Set();
       for (const [entry, preview] of entries) {
-        const source = entry.source || entry;
+        const source = entry.source;
         if (!shown.has(source)) popup.append(sourceLink(source));
         shown.add(source);
-        if (entry.source) popup.append(evidenceSegment(entry));
+        if (entry.detail) popup.append(evidenceSegment(entry));
         else popup.append(evidenceContent(preview.presentation, preview.excerpt, preview.legacyApi));
       }
       popup.addEventListener("toggle", () => {
@@ -285,22 +327,16 @@
         const entries = index.ids.get(match[1]);
         if (entries) {
           for (const entry of entries.keys()) {
-            const source = entry.source || entry;
+            const source = entry.source;
             ordered.add(source);
             source.number ||= ordered.size;
-            source.cited = true;
+            source.used.add(entry);
           }
           parts.push(pill(entries));
         }
         last = match.index + match[0].length;
       }
       if (last) node.replaceWith(...parts, node.data.slice(last));
-    }
-    for (const source of index.sources.values()) {
-      if (!ordered.has(source)) {
-        ordered.add(source);
-        source.number = ordered.size;
-      }
     }
     return [...ordered];
   }
@@ -320,18 +356,19 @@
     const rows = sources.map(source => {
       const row = sourceLink(source);
       const label = document.createElement("span");
-      label.textContent = source.cited ? "正文已引用" : "检索参考";
-      if (source.cited) label.className = "cited";
+      label.textContent = "正文已引用";
+      label.className = "cited";
       row.append(label);
-      if (source.segments.size) {
+      const usedSegments = [...source.used].filter(segment => segment.detail);
+      if (usedSegments.length) {
         const details = document.createElement("details");
         details.className = "source-segments";
         details.dataset.sourceGroup = source.key;
         details.open = openGroups.has(source.key);
         const summary = document.createElement("summary");
-        summary.textContent = "证据片段 · " + source.segments.size;
+        summary.textContent = "证据片段 · " + usedSegments.length;
         details.append(summary);
-        for (const segment of source.segments.values()) details.append(evidenceSegment(segment));
+        for (const segment of usedSegments) details.append(evidenceSegment(segment));
         row.append(details);
       }
       section.append(row);

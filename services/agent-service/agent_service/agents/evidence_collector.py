@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 from packages.source_meta.source_registry import apply_source_naming
 from packages.source_meta.presentation import evidence_presentation
-from packages.source_meta.source_identity import evidence_key, identify_source
+from packages.source_meta.source_identity import document_display_fields, evidence_key, identify_source
 
 @dataclass
 class ToolOutcome:
@@ -335,6 +335,7 @@ def _split_evidence(evidence: dict[str, Any]) -> list[dict[str, Any]]:
 def public_evidence_payload(evidence: dict[str, Any], fact_limit: int = 80) -> dict[str, Any]:
     """Evidence shape for SSE/history. Full raw_text stays out of the event log."""
     payload = apply_source_naming(dict(evidence or {}))
+    payload.update(document_display_fields(evidence))
     payload.setdefault("source_kind", payload["channel_kind"])
     payload.setdefault("source_kind_label", payload["channel_kind_label"])
 
