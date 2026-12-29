@@ -109,7 +109,7 @@ def aggregate(catalog, digest, additional, result_paths, legacy):
     return results
 
 
-def render(catalog, results):
+def render(catalog, results, evidence_name="live-interface-test-results.jsonl"):
     rows = catalog["interfaces"]
     outcomes = Counter(row["status"] for row in results)
     total = len(rows)
@@ -164,7 +164,7 @@ def render(catalog, results):
         "- 使用 AKShare 固定源码和项目实际 DataService，官方示例或源码默认参数，绕过缓存，仅验证一行预览。"
         " 空返回、上游异常、环境受阻和绝对超时分别统计，不冒充成功。",
         "- 本报告只记录接口名、状态、类型、行列数量、耗时、错误分类。"
-        " [逐接口证据](live-interface-test-results.jsonl) 不包含真实响应、查询参数、账户资料或密钥。",
+        f" [逐接口证据]({evidence_name}) 不包含真实响应、查询参数、账户资料或密钥。",
         "- [本地覆盖台账](akshare-stock-api-inventory.md) 的 392 个独立离线合约用例用于签名和路由核验；"
         "离线通过不计入真实通过率。",
         "", "## 按官方文档汇总", "",
@@ -190,7 +190,7 @@ def render(catalog, results):
         "", "## 复现", "",
         "\x60\x60\x60powershell",
         "python scripts/run_live_inventory.py --source <解压后的固定官方源码> --workers 3 --timeout 22 --report <结果JSONL>",
-        "python scripts/summarize_live_inventory.py --results <结果JSONL>",
+        "python scripts/summarize_live_inventory.py --results <结果JSONL> --report <新报告.md> --evidence <新脱敏记录.jsonl>",
         "\x60\x60\x60",
         "",
         "续跑加 \x60--resume\x60；只对本机环境受阻的接口再次验收时，"
@@ -217,7 +217,7 @@ def main():
     results = aggregate(catalog, digest, opts.equivalent_catalog, opts.results, opts.legacy_results)
     for output in (opts.report, opts.evidence):
         output.parent.mkdir(parents=True, exist_ok=True)
-    opts.report.write_text(render(catalog, results), encoding="utf-8", newline="\n")
+    opts.report.write_text(render(catalog, results, opts.evidence.name), encoding="utf-8", newline="\n")
     opts.evidence.write_text("\n".join(json.dumps(row, ensure_ascii=False, sort_keys=True) for row in results) + "\n",
                              encoding="utf-8", newline="\n")
     print(dict(sorted(Counter(r["status"] for r in results).items())))

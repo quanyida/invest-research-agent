@@ -314,9 +314,16 @@ def variant_selector(name, label, calls):
     return None, "pinned_output_heading_only"
 
 
+def omitted_column(name):
+    return bool(re.fullmatch(r"[.．。…]+", name.strip()))
+
+
 def output_contract(name, responses, calls):
+    has_omitted = any(omitted_column(field["name"]) for field in responses)
     groups = {}
     for field in responses:
+        if omitted_column(field["name"]):
+            continue
         groups.setdefault(field["variant"], [])
         if field["name"] not in groups[field["variant"]]:
             groups[field["variant"]].append(field["name"])
@@ -341,11 +348,23 @@ def output_contract(name, responses, calls):
         variants.append({"label": "未完整列出的复权因子", "fields": [], "selector": {"adjust": unknown_factors},
                          "partial": True, "evidence": "pinned_adjust_factor_branch_schema_varies"})
     if len(variants) == 1 and variants[0]["selector"] is None:
+        if name == "stock_financial_report_sina" and has_omitted:
+            # The lone documented sample is the balance sheet. Other reports have
+            # dynamic item names, while the source constructs the report-date axis.
+            return {"mode": "variant", "fields": ["报告日"], "partial": True,
+                    "evidence": "pinned_report_examples_and_source_report_date",
+                    "variants": [
+                        {"label": "资产负债表", "selector": {"indicator": ["资产负债表"]},
+                         "fields": variants[0]["fields"], "evidence": "pinned_balance_sheet_output_example"},
+                        {"label": "利润表/现金流量表", "selector": {"indicator": ["利润表", "现金流量表"]},
+                         "fields": ["报告日"], "evidence": "pinned_dynamic_report_items_and_source_report_date"},
+                    ]}
         return {"mode": "explicit", "fields": variants[0]["fields"], "variants": [],
-                "partial": False, "evidence": "pinned_output_parameter_table"}
+                "partial": has_omitted,
+                "evidence": "pinned_output_named_subset" if has_omitted else "pinned_output_parameter_table"}
     common = [value for value in variants[0]["fields"] if all(value in v["fields"] for v in variants[1:])]
     return {"mode": "variant", "fields": common, "variants": variants,
-            "partial": bool(unknown_factors) or any(v["selector"] is None for v in variants),
+            "partial": has_omitted or bool(unknown_factors) or any(v["selector"] is None for v in variants),
             "evidence": "pinned_output_parameter_tables_by_variant"}
 
 
@@ -506,7 +525,7 @@ def build(root: Path):
                 "source_url": url_match.group().rstrip("。，；") if url_match else None,
                 "source": fields.get("数据来源") or None, "target_address": fields.get("目标地址"),
                 "limits": fields.get("限量"), "parameters": params, "documented_parameters": list(doc_params.values()),
-                "response_fields": responses, "return_type": return_type(annotation), "return_annotation": annotation,
+                "response_fields": [f for f in responses if not omitted_column(f["name"])], "return_type": return_type(annotation), "return_annotation": annotation,
                 "document_fields": document_fields, "document_semantics": "explicit_document_fields" if document_fields else "not_declared",
                 "upstream_format_signals": upstream_formats,
                 "file_related": bool(document_fields or upstream_formats),

@@ -11868,23 +11868,48 @@
       "normalized_type": null,
       "temporal_fields": [],
       "field_contract": {
-        "mode": "explicit",
+        "mode": "variant",
         "fields": [
-          "报告日",
-          "流动资产",
-          "...",
-          "类型",
-          "更新日期"
+          "报告日"
         ],
-        "variants": [],
-        "partial": false,
-        "evidence": "pinned_output_parameter_table"
+        "partial": true,
+        "evidence": "pinned_report_examples_and_source_report_date",
+        "variants": [
+          {
+            "label": "资产负债表",
+            "selector": {
+              "indicator": [
+                "资产负债表"
+              ]
+            },
+            "fields": [
+              "报告日",
+              "流动资产",
+              "类型",
+              "更新日期"
+            ],
+            "evidence": "pinned_balance_sheet_output_example"
+          },
+          {
+            "label": "利润表/现金流量表",
+            "selector": {
+              "indicator": [
+                "利润表",
+                "现金流量表"
+              ]
+            },
+            "fields": [
+              "报告日"
+            ],
+            "evidence": "pinned_dynamic_report_items_and_source_report_date"
+          }
+        ]
       },
       "metadata_provenance": {
         "official_doc": "https://github.com/akfamily/akshare/blob/ab8af016925ab9aa0b02f366ac706e775cfa61b2/docs/data/stock/stock_finance.md#L1600",
         "pinned_source": "https://github.com/akfamily/akshare/blob/ab8af016925ab9aa0b02f366ac706e775cfa61b2/akshare/stock/issue/stock_finance_sina.py#L25",
         "classification_basis": "stock_document_category_fallback",
-        "field_contract_basis": "pinned_output_parameter_table",
+        "field_contract_basis": "pinned_report_examples_and_source_report_date",
         "raw_response_basis": "pinned_source_return_annotation"
       },
       "file_returns": [],
@@ -11950,12 +11975,6 @@
         {
           "name": "流动资产",
           "type": "object",
-          "description": "-",
-          "variant": null
-        },
-        {
-          "name": "...",
-          "type": "str",
           "description": "-",
           "variant": null
         },
@@ -14335,18 +14354,17 @@
           "YSZKZZTS",
           "TOAZZL",
           "CHZZL",
-          "YSZKZZL",
-          "..."
+          "YSZKZZL"
         ],
         "variants": [],
-        "partial": false,
-        "evidence": "pinned_output_parameter_table"
+        "partial": true,
+        "evidence": "pinned_output_named_subset"
       },
       "metadata_provenance": {
         "official_doc": "https://github.com/akfamily/akshare/blob/ab8af016925ab9aa0b02f366ac706e775cfa61b2/docs/data/stock/stock_finance.md#L2726",
         "pinned_source": "https://github.com/akfamily/akshare/blob/ab8af016925ab9aa0b02f366ac706e775cfa61b2/akshare/stock/issue/stock_finance_sina.py#L181",
         "classification_basis": "stock_document_category_fallback",
-        "field_contract_basis": "pinned_output_parameter_table",
+        "field_contract_basis": "pinned_output_named_subset",
         "raw_response_basis": "pinned_source_return_annotation"
       },
       "file_returns": [],
@@ -14665,12 +14683,6 @@
           "name": "YSZKZZL",
           "type": "float64",
           "description": "应收账款周转率（次）",
-          "variant": null
-        },
-        {
-          "name": "...",
-          "type": "...",
-          "description": "...",
           "variant": null
         }
       ],
