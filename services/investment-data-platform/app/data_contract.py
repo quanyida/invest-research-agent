@@ -27,43 +27,62 @@ def actual_fields(value, actual):
     return None
 
 
+def _field_check(required, fields):
+    if fields is None:
+        return "not_applicable", None
+    if not fields:
+        return "empty_without_schema", 0
+    overlap = len(required & fields)
+    return ("match" if overlap == len(required) else "mismatch"), overlap
+
+
+def _put_field_counts(report, required, overlap, prefix=""):
+    if overlap is not None:
+        report.update({
+            prefix + "documented_field_count": len(required),
+            prefix + "documented_field_overlap": overlap,
+            prefix + "missing_documented_field_count": len(required) - overlap,
+        })
+
+
 def assess(entry, raw, arguments=None):
     actual = observed_type(raw)
     expected = entry.get("response_type", "unknown")
-    field_contract = entry.get("field_contract") or {"mode": "dynamic"}
-    mode = field_contract.get("mode", "dynamic")
+    contract = entry.get("field_contract") or {"mode": "dynamic"}
+    mode = contract.get("mode", "dynamic")
     fields = actual_fields(raw, actual)
     type_status = "unknown" if expected == "unknown" else "match" if expected == actual else "mismatch"
-    candidates = []
-    if mode == "explicit":
-        candidates = [("explicit", set(field_contract.get("fields", [])))]
-    elif mode == "variant":
-        variants = field_contract["variants"]
-        matching = [
-            variant for variant in variants if variant.get("selector") and
-            all(key in (arguments or {}) and arguments[key] in values
-                for key, values in variant["selector"].items())
-        ]
-        candidates = [(v["label"], set(v["fields"])) for v in (matching or variants)]
-    candidates = [(label, required) for label, required in candidates if required]
-
     report = {
         "expected_type": expected, "actual_type": actual, "type_status": type_status,
         "field_mode": mode, "field_status": "dynamic",
     }
-    if candidates and fields is None:
-        report["field_status"] = "not_applicable"
-    elif candidates:
-        label, required = min(candidates, key=lambda item: (len(item[1] - fields), -len(item[1]), item[0]))
-        overlap = len(required & fields)
-        # An upstream typed empty frame without a schema cannot prove or disprove output columns.
-        empty_without_schema = not fields and ((actual == "table" and raw.empty) or (actual == "object" and not raw))
-        report.update(
-            field_status="empty_without_schema" if empty_without_schema else
-                         "match" if required <= fields else "mismatch",
-            field_variant=label, documented_field_count=len(required),
-            documented_field_overlap=overlap, missing_documented_field_count=len(required) - overlap,
-        )
+
+    required = set(contract.get("fields", []))
+    if mode == "variant":
+        arguments = arguments or {}
+        matching = [
+            variant for variant in contract["variants"] if variant.get("selector") and
+            all(key in arguments and arguments[key] in values
+                for key, values in variant["selector"].items())
+        ]
+        if len(matching) != 1 or not matching[0]["fields"]:
+            # Neither the presence nor absence of response columns proves which
+            # request branch the provider selected. Only check documented common fields.
+            report["field_status"] = "unresolved_variant"
+            if required:
+                report["common_field_status"], overlap = _field_check(required, fields)
+                _put_field_counts(report, required, overlap, prefix="common_")
+            else:
+                report["common_field_status"] = "not_declared"
+            return report
+        required = set(matching[0]["fields"])
+        report["field_variant"] = matching[0]["label"]
+    elif mode != "explicit":
+        return report
+
+    if required:
+        report["field_status"], overlap = _field_check(required, fields)
+        _put_field_counts(report, required, overlap)
     return report
 
 
@@ -75,4 +94,8 @@ def warnings_for(report):
         warnings.append("RETURN_FIELDS_CONTRACT_MISMATCH")
     if report["field_status"] == "empty_without_schema":
         warnings.append("RETURN_FIELDS_UNVERIFIABLE_EMPTY")
+    if report["field_status"] == "unresolved_variant":
+        warnings.append("RETURN_VARIANT_UNRESOLVED")
+        if report.get("common_field_status") == "mismatch":
+            warnings.append("RETURN_COMMON_FIELDS_CONTRACT_MISMATCH")
     return warnings

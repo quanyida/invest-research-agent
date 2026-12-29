@@ -130,7 +130,22 @@ def test_interface_specific_return_contract_offline(row, catalog_service):
         assert check["expected_type"] == expected
         assert check["type_status"] == ("unknown" if expected == "unknown" else "match")
         assert check["field_mode"] == contract["mode"]
-        if names and check["actual_type"] in {"table", "object"}:
+        if contract["mode"] == "variant":
+            from app.data_contract import assess
+
+            # Independently exercise every catalog variant with no selector evidence.
+            unresolved = assess(row, raw, {})
+            assert unresolved["field_status"] == "unresolved_variant"
+            effective = actual_signature.bind(**call_params)
+            effective.apply_defaults()
+            selected = [v for v in contract["variants"] if v.get("selector")
+                        and all(k in effective.arguments and effective.arguments[k] in values
+                                for k, values in v["selector"].items())]
+            should_resolve = len(selected) == 1 and bool(selected[0]["fields"])
+            assert check["field_status"] == ("match" if should_resolve else "unresolved_variant")
+            if not should_resolve and contract["fields"]:
+                assert check["common_field_status"] in {"match", "mismatch"}
+        elif names and check["actual_type"] in {"table", "object"}:
             assert check["field_status"] == "match"
             assert check["documented_field_overlap"] == check["documented_field_count"] > 0
         elif not names:

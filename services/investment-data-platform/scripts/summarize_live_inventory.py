@@ -17,7 +17,8 @@ STATUSES = ("nonempty", "empty", "error", "blocked", "timeout", "not_run")
 SAFE_WORD = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,78}$")
 SAFE_TS = re.compile(r"^[0-9TZ:+. -]{10,40}$")
 SAFE_HASH = re.compile(r"^[0-9a-f]{64}$")
-NUM_FIELDS = ("column_count", "documented_field_count", "documented_field_overlap", "missing_documented_field_count", "total_rows", "duration_ms")
+NUM_FIELDS = ("column_count", "documented_field_count", "documented_field_overlap", "missing_documented_field_count", "common_documented_field_count",
+              "common_documented_field_overlap", "common_missing_documented_field_count", "total_rows", "duration_ms")
 LABELS = {
     "nonempty": "非空响应", "empty": "空结果", "error": "失败",
     "blocked": "受阻", "timeout": "超时", "not_run": "未运行",
@@ -56,7 +57,7 @@ def scrub(row, interfaces, commit, known_digests, *, stage):
         out["started_at"] = row["started_at"]
     for field in ("output_type", "error_code", "upstream_type", "error_type", "envelope_status",
                   "expected_response_type", "observed_response_type", "type_contract_status",
-                  "field_contract_mode", "field_contract_status"):
+                  "field_contract_mode", "field_contract_status", "common_field_status"):
         val = row.get(field)
         if isinstance(val, str) and SAFE_WORD.fullmatch(val):
             out[field] = val
@@ -142,13 +143,15 @@ def render(catalog, results, evidence_name="live-interface-test-results.jsonl"):
         fields = Counter(a.get("field_contract_status") for a in attempts_with_contract)
         full_match = sum(a.get("type_contract_status") == "match" and a.get("field_contract_status") == "match"
                          for a in attempts_with_contract)
-        flagged = sum(a.get("type_contract_status") == "mismatch" or a.get("field_contract_status") == "mismatch"
+        flagged = sum(a.get("type_contract_status") == "mismatch" or a.get("field_contract_status") == "mismatch" or a.get("common_field_status") == "mismatch"
                       for a in attempts_with_contract)
         lines.extend([
             f"- 通过通用 Envelope 的接口：{len(attempts_with_contract)}（包含空结果）。",
             "- 实际类型对照：" + "，".join(f"{k} {v}" for k, v in sorted(types.items())) + "。",
             "- 文档字段对照：" + "，".join(f"{k} {v}" for k, v in sorted(fields.items())) + "。",
-            f"- 类型和明确字段均匹配：{full_match}；有类型或字段契约警告：{flagged}。动态字段、未声明类型和无列空结果不推断匹配。",
+            f"- 类型和明确字段均匹配：{full_match}；类型、选定字段或公共字段不匹配：{flagged}。",
+            f"- 无法确定或没有文档化字段的变体：{fields['unresolved_variant']}；不计入字段通过数。",
+            "- 未能确定变体时，仅单独检查公共字段，结果不升级为变体匹配。动态字段及无列空结果也不推断通过。",
             "- 每个不匹配项的已声明字段数、命中数和缺失数见脱敏证据。这些是结构变化提示，不代表财务数字错误。",
         ])
     if any(len(result["attempts"]) > 1 for result in results):

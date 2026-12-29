@@ -97,8 +97,12 @@ def execute_case(service, name, case):
             type_contract_status=contract["type_status"],
             field_contract_mode=contract["field_mode"],
             field_contract_status=contract["field_status"],
+            common_field_status=contract.get("common_field_status"),
         )
-        for key in ("documented_field_count", "documented_field_overlap", "missing_documented_field_count"):
+        for key in (
+            "documented_field_count", "documented_field_overlap", "missing_documented_field_count",
+            "common_documented_field_count", "common_documented_field_overlap", "common_missing_documented_field_count",
+        ):
             if key in contract:
                 out[key] = contract[key]
     except DataError as exc:

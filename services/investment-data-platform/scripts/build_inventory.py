@@ -245,50 +245,193 @@ SPECIAL_VARIANT_VALUES = {
 }
 
 
-def semantics(name, doc_file, titles, description, responses):
-    temporal_fields = list(dict.fromkeys(p["name"] for p in responses if p["name"].lower() in DATE_FIELDS))
-    text = " / ".join(titles[1:]) + " " + description
+
+# Fixed set verified during the earlier review; an isolated date field is not evidence
+# that a cross-sectional dataset is a single-symbol time series.
+HISTORICAL_STOCK = {
+    "stock_zh_a_hist_em", "stock_zh_a_hist_sina", "stock_zh_a_hist_tx", "stock_zh_a_cdr_hist_sina",
+    "stock_zh_b_hist_sina", "stock_zh_kcb_hist_sina", "stock_zh_ah_daily_tx", "stock_us_hist_em",
+    "stock_us_hist_sina", "stock_hk_hist_em", "stock_hk_hist_sina",
+}
+INTRADAY_STOCK = {
+    "stock_zh_a_hist_min_sina", "stock_zh_a_hist_min_em", "stock_intraday_em", "stock_intraday_sina",
+    "stock_zh_a_tick_tx", "stock_zh_a_hist_pre_min_em", "stock_zh_b_hist_min_sina",
+    "stock_us_hist_min_em", "stock_hk_hist_min_em",
+}
+EXPLICIT_BOARD_QUOTE = {
+    "stock_sector_spot", "stock_sector_detail", "stock_classify_sina", "stock_board_concept_name_em",
+    "stock_board_concept_spot_em", "stock_board_concept_cons_em", "stock_board_industry_summary_ths",
+    "stock_board_industry_info_ths", "stock_board_industry_name_em", "stock_board_industry_spot_em",
+    "stock_board_industry_cons_em",
+}
+EXPLICIT_STOCK_QUOTE = {
+    "stock_zh_a_spot_em", "stock_sh_a_spot_em", "stock_sz_a_spot_em", "stock_bj_a_spot_em",
+    "stock_new_a_spot_em", "stock_cy_a_spot_em", "stock_kc_a_spot_em", "stock_zh_a_spot_sina",
+    "stock_zh_a_spot_tx", "stock_individual_spot_xq", "stock_zh_b_spot_em", "stock_zh_b_spot_sina",
+    "stock_zh_kcb_spot_sina", "stock_zh_ah_spot_em", "stock_zh_ah_spot_tx", "stock_us_spot_em",
+    "stock_us_spot_sina", "stock_us_pink_spot_em", "stock_us_famous_spot_em", "stock_hk_spot_em",
+    "stock_hk_main_board_spot_em", "stock_hk_spot_sina", "stock_hk_famous_spot_em", "stock_bid_ask_em",
+    "stock_hsgt_sh_hk_spot_em",
+}
+DISCLOSURE_OR_SCHEDULE = CNINFO_ATTACHMENTS | ANNOUNCEMENT_PAGES | {
+    "stock_zh_kcb_report_em", "stock_calendar_report_baidu", "stock_yysj_em", "stock_report_disclosure",
+}
+COMPANY_LOOKUPS = {
+    "stock_zyjs_ths", "stock_profile_cninfo", "stock_individual_info_em", "stock_individual_basic_info_xq",
+    "stock_individual_basic_info_us_xq", "stock_individual_basic_info_hk_xq", "stock_zh_ah_name_tx",
+    "stock_us_name_sina", "stock_hk_security_profile_em", "stock_hk_company_profile_em",
+    "stock_board_concept_name_ths", "stock_board_industry_name_ths", "stock_board_concept_info_ths",
+    "stock_info_a_code_name", "stock_info_sh_name_code", "stock_info_sz_name_code", "stock_info_bj_name_code",
+    "stock_info_change_name", "stock_info_sz_change_name", "stock_industry_change_cninfo",
+}
+STATEMENT_PATTERNS = r"资产负债表|利润表|现金流量表|三大报表|业绩报表"
+FINANCIAL_METRICS = r"主营构成|商誉|财务指标|关键指标|主要指标|杜邦分析比较|成长性比[较对]|成长性对比|业绩快报|财务分析|券商业绩月报"
+CASH_FLOW_CUES = r"资金流向|资金流排名|个股资金流|概念资金流|行业资金流|板块资金流|主力净流入|融资融券|两融账户"
+SHAREHOLDER_CUES = r"股东|持股变动|持股集中度|高管持股|机构持股|股权质押|股票质押比例|控股股东|股本变动|股本结构|持仓|港通持股|大股东|增减持|限售.*解禁|解禁批次|一致行动人|内部交易"
+DIVIDEND_CUES = r"分红|派息|股利|除权除息"
+ISSUE_CUES = r"IPO|上市首日|新股发行|发行申购|新股申购|新股中签|新股过会|招股|首发申请|配股|增发|发行审核|注册制审核|上市相关"
+MARKET_EVENT_CUES = (r"龙虎榜|营业部排行|大宗交易|机构席位|大单追踪|盘口异动|板块异动|涨停股池|跌停股池|"
+                     r"炸板股池|强势股池|次新股池|监控交易|风险警示板|停复牌|暂停/终止上市|终止/暂停上市|两网及退市")
+VALUATION_CUES = r"估值|市盈率|市净率|股息率|股债利差|巴菲特指标|破净股"
+NEWS_CUES = r"新闻资讯|财经快讯|财经早餐|财经直播|财联社.{0,3}电报|股票新闻|个股新闻|快讯|财新数据通"
+REFERENCE_CUES = (r"公司概况|公司简介|公司资料|证券资料|股票信息|名称与代码|代码与名称|上市公司列表|"
+                  r"证券列表|股票字典|行业分类|名称代码|证券名称变更")
+FINANCE_FUTURE_CUES = r"预测|预告|减值预期|业绩预期|目标价"
+RANK_CUES = r"热度|人气榜|热搜|热门关键词|千股千评|控盘|历史评分|参与意愿|用户关注指数|关注排行榜|讨论排行榜|涨跌投票"
+
+
+def semantics(name, titles, description, responses, file_returns):
+    # Never use a doc filename or ancestor chapter. Own heading and description
+    # describe the endpoint, and returned fields provide further independent checks.
+    title = titles[-1] if titles else ""
+    text = title + " " + description
+    names = list(dict.fromkeys(f["name"] for f in responses if not omitted_column(f["name"])))
+    schema = " ".join(names)
+    temporal = [field for field in names if field.lower() in DATE_FIELDS]
+
+    def classify(category, policy, rule, cue=None, field_cue=None, *, axis=False):
+        matched = list(dict.fromkeys(m.group() for m in re.finditer(cue, text, re.I))) if cue else []
+        fields = [f for f in names if re.search(field_cue, f, re.I)] if field_cue else []
+        return category, policy, temporal if axis else [], rule, {
+            "endpoint_heading": title,
+            "description_terms": matched,
+            "output_fields": list(dict.fromkeys(fields + (temporal if axis else [])))[:12],
+            "policy_basis": "conservative_default_policy_judgment" if policy == "default"
+                            else "policy_judgment_from_verified_endpoint_payload",
+            "documented_timing_notes": list(dict.fromkeys(re.findall(
+                r"(?:更新频率为[^；。;]{1,20}|按[日周月季年]频(?:率)?更新|按周公布|每个自然周只提供最后一个交易日的数据|"
+                r"(?:延迟|延时)\s*\d+\s*(?:分钟|秒))", description
+            ))),
+        }
+
     if name in HISTORICAL_BOARD:
-        return "historical_board", "historical_quote", temporal_fields, "reviewed_board_index_daily_series"
+        return classify("historical_board", "historical_quote", "reviewed_board_index_daily_series",
+                        r"板块指数|日频|指数", r"日期|开盘|收盘", axis=True)
     if name in INTRADAY_BOARD:
-        return "intraday_board", "intraday_quote", temporal_fields, "reviewed_board_index_minute_series"
+        return classify("intraday_board", "intraday_quote", "reviewed_board_index_minute_series",
+                        r"分时|分钟|指数", r"时间|开盘|收盘", axis=True)
     if name in HISTORICAL_FLOW:
-        return "historical_flow", "historical_flow", temporal_fields, "reviewed_dated_market_or_security_flow_series"
+        return classify("historical_flow", "historical_flow", "reviewed_dated_market_or_security_flow_series",
+                        r"历史|资金流|融资融券", r"日期|净流入|融资", axis=True)
     if name == "stock_hsgt_fund_min_em":
-        return "intraday_flow", "capital_flow", temporal_fields, "reviewed_minute_flow_series"
-    if name == "stock_hsgt_sh_hk_spot_em":
-        return "realtime_quote", "realtime_quote", [], "reviewed_cross_market_quote_snapshot"
-    if doc_file == "stock_quote.md" and temporal_fields:
-        if re.search("日内分时|分时数据|分笔数据|盘前数据", text):
-            return "intraday_quote", "intraday_quote", temporal_fields, "quote_chapter_and_intraday_axis"
-        if "历史行情数据" in text:
-            return "historical_quote", "historical_quote", temporal_fields, "quote_chapter_and_historical_axis"
-    if doc_file == "stock_quote.md" and (
-        re.search("实时行情|行情报价|盘口异动|涨停板行情", text) or re.search(r"_spot_", name)
+        return classify("intraday_flow", "capital_flow", "reviewed_minute_flow_series",
+                        r"分时|资金", r"时间|资金", axis=True)
+    if name in HISTORICAL_STOCK:
+        return classify("historical_quote", "historical_quote", "reviewed_stock_history_series",
+                        r"历史行情|日频|周线|月线", r"日期|date|开盘|收盘|close", axis=True)
+    if name in INTRADAY_STOCK:
+        return classify("intraday_quote", "intraday_quote", "reviewed_stock_minute_or_tick_series",
+                        r"分时|分笔|盘前|日内", r"时间|day|ticktime|开盘|收盘|price", axis=True)
+
+    if name in DISCLOSURE_OR_SCHEDULE or any(link["kind"] == "attachment_url" for link in file_returns):
+        return classify("disclosure_reference", "default", "endpoint_disclosure_listing_or_calendar",
+                        r"公告|披露|调研|财报发行", r"公告|披露|预约|财报")
+    if name in PROSPECTUS or re.search(ISSUE_CUES, text, re.I):
+        return classify("issuance", "default", "endpoint_issuance_or_listing_event",
+                        ISSUE_CUES, r"发行|上市|申购|招股|配股|企业|证券")
+    if name in EXPLICIT_STOCK_QUOTE:
+        return classify("realtime_quote", "realtime_quote", "reviewed_single_quote_or_current_market_snapshot",
+                        r"实时行情|行情报价|延迟|行情中心", r"最新价|价格|涨跌|成交|item|value|trade|price")
+    if name in EXPLICIT_BOARD_QUOTE:
+        return classify("realtime_board", "realtime_quote", "reviewed_current_board_or_constituent_quote_payload",
+                        r"行情|实时|成[分份]股|概念板块|行业板块|今开|昨收",
+                        r"最新价|平均价格|涨跌|成交|item|value|trade")
+    if re.search(STATEMENT_PATTERNS, text) and not re.search(r"披露|(?:百度.*估值)|财报发行", text):
+        return classify("financial_statement", "financial_statement", "endpoint_published_accounting_statement",
+                        STATEMENT_PATTERNS, r"报告|资产|现金流|利润|report")
+    if re.search(FINANCE_FUTURE_CUES, text):
+        return classify("financial_forecast", "default", "endpoint_expectation_not_a_filed_statement",
+                        FINANCE_FUTURE_CUES, r"预测|预告|目标价|预期|评级")
+    if re.search(DIVIDEND_CUES, text):
+        return classify("dividend_reference", "default", "endpoint_dividend_or_distribution",
+                        DIVIDEND_CUES, r"股息|分红|分配|派息|除权")
+    if re.search(SHAREHOLDER_CUES, text) and (
+        re.search(r"持股|股东|持仓|股本|出质|变动人|变动股数|实际控制人|解禁|股份|质押|一致行动人", schema)
+        or re.search(r"港通持股|股权质押|实际控制人|股本结构", text)
     ):
-        return "realtime_quote", "realtime_quote", [], "quote_chapter_snapshot_not_a_series"
-    if doc_file == "stock_board.md" and (name == "stock_sector_spot" or "实时行情" in text):
-        return "realtime_board", "realtime_quote", [], "board_chapter_snapshot_not_a_series"
-    if doc_file == "stock_quote.md" and re.search("财务指标|成长性比较|成长性对比|杜邦分析比较", text):
-        return "financial_reference", "financial_statement", [], "financial_metrics_in_quote_chapter"
-    if doc_file == "stock_quote.md" and re.search("个股信息|证券资料|公司资料|股票字典|代码与名称", text):
-        return "company_reference", "company_reference", [], "reference_lookup_in_quote_chapter"
-    categories = {
-        "stock_finance.md": ("financial_statement", "financial_statement"),
-        "stock_flow.md": ("capital_flow", "capital_flow"),
-        "stock_holder.md": ("shareholder", "shareholder"),
-        "stock_issue.md": ("issuance", "company_reference"),
-        "stock_board.md": ("board_reference", "default"),
-        "stock_quote.md": ("market_reference", "default"),
-        "stock_research.md": ("research_reference", "default"),
-        "stock_valuation.md": ("valuation", "default"),
-        "stock_other.md": ("company_reference", "company_reference"),
-    }
-    category, policy = categories.get(doc_file, ("unknown", "default"))
-    return category, policy, [], "stock_document_category_fallback"
+        return classify("shareholder", "shareholder", "endpoint_ownership_data_and_equity_fields",
+                        SHAREHOLDER_CUES, r"持股|股东|持仓|股本|出质|变动人|变动股数|实际控制人|解禁|股份|质押|一致行动人")
+    if re.search(CASH_FLOW_CUES, text) and re.search(
+        r"资金|净流|净额|净占|买入|卖出|(?:融资|融券)(?:余额|余量|买入|卖出)|担保比例", schema
+    ):
+        return classify("capital_flow", "capital_flow", "endpoint_liquidity_topic_and_monetary_fields",
+                        CASH_FLOW_CUES, r"资金|净流|净额|净占|买入|卖出|融资|融券")
+    if name in {"stock_zh_scale_comparison_em", "stock_hk_scale_comparison_em", "stock_zh_ab_comparison_em"}:
+        return classify("market_statistics", "default", "endpoint_relative_price_or_market_cap_comparison",
+                        r"比价|公司规模|规模对比", r"市值|最新价|比价|排名")
+    if name in {"stock_hk_ggt_components_em", "stock_margin_ratio_pa", "stock_margin_underlying_info_bse"}:
+        return classify("market_reference", "default", "endpoint_eligibility_or_membership_reference",
+                        r"港股通成[分份]股|标的证券名单|标的证券信息|保证金", r"代码|简称|保证金|证券")
+    if re.search(VALUATION_CUES, text) and not re.search(r"股利", text):
+        return classify("valuation", "default", "endpoint_valuation_metric",
+                        VALUATION_CUES, r"日期|市盈|市净|股息|利差|value|[pP][eEbB]|估值")
+    if re.search(FINANCIAL_METRICS, text):
+        return classify("financial_reference", "default", "endpoint_financial_metrics_not_a_statement",
+                        FINANCIAL_METRICS, r"报告|利润|主营|商誉|指标|每股|增长|现金|report")
+    if name in COMPANY_LOOKUPS or re.search(REFERENCE_CUES, text) and re.search(
+        r"股票代码|证券代码|股票名称|公司名称|行业|类别|证券简称|^item\s|symbol", schema
+    ):
+        return classify("company_reference", "company_reference", "endpoint_company_or_security_reference",
+                        REFERENCE_CUES, r"代码|公司|名称|证券|行业|类别|item|value|symbol")
+    if re.search(NEWS_CUES, text):
+        return classify("news_reference", "default", "endpoint_news_or_bulletin_content",
+                        NEWS_CUES, r"标题|内容|时间|链接|url|摘要")
+    if name == "stock_research_report_em" or re.search(r"研报|研究报告|分析师|机构推荐|股票评级|投资评级|机构调研", text):
+        return classify("research_reference", "default", "endpoint_research_or_analyst_material",
+                        r"研报|研究报告|分析师|机构推荐|股票评级|投资评级|机构调研",
+                        r"研报|报告|评级|机构|分析师|调入")
+    if re.search(MARKET_EVENT_CUES, text):
+        return classify("market_events", "default", "endpoint_market_event_or_cross_section",
+                        MARKET_EVENT_CUES, r"交易|买入|成交|价格|价|涨跌|上榜|日期|时间")
+    if re.search(RANK_CUES, text):
+        return classify("market_attention", "default", "endpoint_attention_not_a_quote",
+                        RANK_CUES, r"热度|关注|排名|机构参与度|评分|参与意愿")
+    if re.search(r"ESG评级|ESG评分", text) or re.search(r"ESG评分|ESG评级", schema):
+        return classify("esg_reference", "default", "endpoint_esg_ratings",
+                        r"ESG评级|ESG评分", r"ESG|社会责任|环境")
+    if re.search(r"交换汇率|参考汇率|结算汇率|结算汇兑", text):
+        return classify("exchange_rate_reference", "default", "endpoint_settlement_or_reference_fx",
+                        r"参考汇率|结算汇率|结算汇兑", r"汇率|汇兑|货币")
+    if re.search(r"互动易|上证e互动|提问与回答", text):
+        return classify("investor_relations", "default", "endpoint_investor_questions_and_answers",
+                        r"互动易|上证e互动|提问与回答", r"问题|回答|日期|公司简称")
+    if re.search(r"公司治理|公司诉讼|对外担保|重大合同|股票回购", text):
+        return classify("corporate_event", "default", "endpoint_corporate_event_records",
+                        r"公司治理|公司诉讼|对外担保|重大合同|股票回购", r"公告|担保|诉讼|主体|回购|签署")
+    if re.search(r"技术选股|创新高和新低的股票数量|筹码分布|赚钱效应|股票账户统计|大盘拥挤度|证券类别统计|地区交易排序|股票行业成交|成交概况|股票数据总貌", text):
+        return classify("market_statistics", "default", "endpoint_screen_or_aggregate_statistics",
+                        r"技术选股|创新高和新低的股票数量|筹码分布|赚钱效应|股票账户统计|大盘拥挤度|证券类别统计|地区交易排序|股票行业成交|成交概况|股票数据总貌",
+                        r"统计|数量|成交|价格|价|涨跌|名称|date|congestion")
+    return classify("unknown", "default", "endpoint_evidence_insufficient_for_specific_category_or_cache")
+
 
 
 def variant_selector(name, label, calls):
+    ths_branch_lines = {"stock_fund_flow_individual_ths": "93-99", "stock_fund_flow_concept_ths": "212-218",
+                        "stock_fund_flow_industry_ths": "343-349"}
+    if name in ths_branch_lines and label == "3日、5日、10日和20日":
+        return ({"symbol": ["3日排行", "5日排行", "10日排行", "20日排行"]},
+                f"pinned_akshare/stock/flow/stock_fund_flow.py:{ths_branch_lines[name]}")
     if name in MINUTE_VARIANTS:
         if label.startswith("1分钟"):
             return {"period": ["1"]}, "pinned_period_branch_and_output_heading"
@@ -504,8 +647,8 @@ def build(root: Path):
                                {"direct_pdf", "attachment_url", "document_url_unresolved"}]
             doc_url = f"{ORIGIN}/blob/{PIN}/docs/data/stock/{path.name}#L{line}"
             source_url = f"{ORIGIN}/blob/{PIN}/{source_rel}#L{source_line}" if source_rel and source_line else None
-            data_category, cache_policy, temporal_fields, category_evidence = semantics(
-                name, path.name, titles, fields.get("描述") or "", responses
+            data_category, cache_policy, temporal_fields, category_evidence, match_evidence = semantics(
+                name, titles, fields.get("描述") or "", responses, file_returns
             )
             raw_type = return_type(annotation)
             if raw_type == "scalar":
@@ -517,6 +660,7 @@ def build(root: Path):
                 "temporal_fields": temporal_fields, "field_contract": contract,
                 "metadata_provenance": {"official_doc": doc_url, "pinned_source": source_url,
                                         "classification_basis": category_evidence,
+                                        "classification_evidence": match_evidence,
                                         "field_contract_basis": contract["evidence"],
                                         "raw_response_basis": "pinned_source_return_annotation" if annotation else "unknown"},
                 "file_returns": file_returns,
@@ -554,6 +698,9 @@ def render(catalog):
         " [机器可读目录](../app/providers/catalog.json)。文档未声明的字段不猜测。",
         "- 逐接口登记数据类别、来源原始类型、缓存策略、字段契约及固定文档和源码定位。"
         "只有确认有时间轴的数据才标记为 time_series；市场快照或列表不会只因含日期而成为时序。",
+        "- 分类仅使用接口自己的小节标题、描述、字段或已复核的源码行为，不使用目录文件名和上级章节推断。"
+        "每条记录附具体证据；信息不足按 unknown/default。TTL 是按核实的接口用途选择的保守策略，不是上游实测更新频率；明确披露的频率或延迟单独记录。",
+
         "- 字段契约为 explicit、variant 或 dynamic。由明确参数选定已知变体，否则匹配任一完整已知变体。"
         "资料不足的分支保留为部分契约，不用未知字段做强断言。",
         "- 源码包含 read_excel/read_csv 等格式处理，只表示上游输入信号；并不意味着接口返回可下载的文档。",
@@ -581,6 +728,11 @@ def render(catalog):
                      f"{r['data_category']} | {r['response_type']} / {r['normalized_type'] or r['response_type']} | "
                      f"{r['cache_policy']} | {r['field_contract']['mode']} / {fields_count} | {doc_fields} | "
                      f"{mapping} |")
+    unknown = [r["name"] for r in rows if r["data_category"] == "unknown"]
+    lines.extend(["", "## 分类复核", "",
+                  f"- 信息不足、保留 unknown/default：{len(unknown)} 个。",
+                  "- 每个接口在机器可读目录独立保留命中的文档词、字段、来源位置及缓存策略依据。",
+                  "- 以下接口未强行分类：" + ("、".join(unknown) if unknown else "无"), ""])
     lines.extend(["", "## 文件输出分类（源码复核）", "",
                   "直接 PDF 和明确附件是文件线索；公告落地页、普通网页与仅有公告编码不当作可直接下载文件。",
                   "内部读取 Excel 后返回普通数据表的接口也不冒充返回文件。巨潮附件具体格式需下载后查验。", "",

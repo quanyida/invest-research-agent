@@ -13,7 +13,7 @@
 
 `get_data` 返回 `{meta, data, quality, source}`。meta 含接口、请求、缓存、获取时间和耗时；data 保留原字段，DataFrame 有 columns/rows，Series 附独立索引，列表保留列表，对象保留值。时间日期用 ISO，缺值用 null，Decimal 用无精度损失的字符串。不把未知单位、币种、报告期或口径推断为确定值。
 
-`meta.data_category` 与 `meta.cache.policy` 分别描述数据语义与 TTL 策略。类型和字段检查独立于通用 Envelope：`quality.contract` 给出目录预期的原始类型、实际类型、可比较字段数、命中数和缺失数。明确的字段集合要求所有文档字段存在，允许额外字段；有确切入参选择器时比对对应变体，否则在已文档化变体中比较。动态列不给出伪造的通过结果；没有列结构的空表不会误记为契约通过。不匹配在 `quality.warnings` 标记，也不会写入缓存。
+`meta.data_category` 与 `meta.cache.policy` 分别描述数据语义与 TTL 策略。类型和字段检查独立于通用 Envelope：`quality.contract` 给出目录预期的原始类型、实际类型、可比较字段数、命中数和缺失数。明确的字段集合要求所有文档字段存在，允许额外字段；只有明确且唯一命中有文档字段的选择器时才验证该变体。缺少选择条件、没有命中、命中多个或选定分支未枚举字段时，标记 unresolved_variant；如有公共字段则独立校验，不计为字段契约通过。动态列不给出伪造的通过结果；没有列结构的空表不会误记为契约通过。不匹配在 `quality.warnings` 标记，也不会写入缓存。
 
 分页统计在 `data.page`，包含 total_rows、offset、returned_rows、truncated。显示截断不等于缓存截断。行太大不可返回时有明确错误，不静默截断单元格。
 

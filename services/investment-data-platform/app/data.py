@@ -31,7 +31,7 @@ TTL = {
     "financial_statement": 3600, "capital_flow": 120, "historical_flow": 1800,
     "shareholder": 3600, "company_reference": 1800, "default": 600,
 }
-CACHE_ENVELOPE_VERSION = 2
+CACHE_ENVELOPE_VERSION = 3
 SECRET_PARAM = re.compile(r"token|password|secret|api.?key|credential|cookie|header", re.I)
 
 

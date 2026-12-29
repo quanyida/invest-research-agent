@@ -6,7 +6,9 @@ import http.client
 import ipaddress
 import socket
 import ssl
+import threading
 import time
+from queue import Empty, Queue
 from urllib.parse import urlsplit
 
 import certifi
@@ -36,8 +38,47 @@ def _public_address(host):
     ) and (mapped is None or _public_address(str(mapped)))
 
 
-def _resolve(host):
-    answers = socket.getaddrinfo(host, 443, family=socket.AF_UNSPEC, type=socket.SOCK_STREAM)
+# getaddrinfo cannot be cancelled portably. Bound abandoned lookups and never
+# join an OS resolver that is still blocked during interpreter shutdown.
+_DNS_SLOTS = threading.BoundedSemaphore(4)
+
+
+def _dns_time_left(deadline):
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError("Document DNS resolution timed out")
+    return remaining
+
+
+def _resolve(host, deadline):
+    _dns_time_left(deadline)
+    slots = _DNS_SLOTS
+    if not slots.acquire(blocking=False):
+        raise TimeoutError("Document DNS resolver is busy")
+    result = Queue(maxsize=1)
+
+    def lookup():
+        try:
+            answers = socket.getaddrinfo(host, 443, family=socket.AF_UNSPEC, type=socket.SOCK_STREAM)
+            result.put_nowait((answers, None))
+        except Exception as exc:
+            result.put_nowait((None, exc))
+        finally:
+            slots.release()
+
+    try:
+        threading.Thread(target=lookup, name="document-dns", daemon=True).start()
+    except BaseException:
+        slots.release()
+        raise
+
+    try:
+        answers, error = result.get(timeout=_dns_time_left(deadline))
+    except Empty:
+        raise TimeoutError("Document DNS resolution timed out") from None
+    _dns_time_left(deadline)
+    if error is not None:
+        raise error
     approved = []
     for family, kind, protocol, _, addr in answers:
         if (family not in (socket.AF_INET, socket.AF_INET6) or addr[1] != 443
@@ -94,7 +135,7 @@ def open_pinned_https(url, deadline):
     parsed = urlsplit(url)
     if parsed.scheme != "https" or not parsed.hostname or parsed.port not in (None, 443):
         raise UnsafeAddress("Invalid HTTPS origin")
-    connection = _PinnedHTTPSConnection(parsed.hostname, _resolve(parsed.hostname), deadline)
+    connection = _PinnedHTTPSConnection(parsed.hostname, _resolve(parsed.hostname, deadline), deadline)
     try:
         path = parsed.path or "/"
         if parsed.query:

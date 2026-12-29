@@ -41,7 +41,33 @@ def test_parameter_selectors_prevent_same_field_subset_from_passing_wrong_varian
     data = pd.DataFrame({"日期": ["2026-01-05"]})
     assert assess(entry, data, {"period": "daily"})["field_status"] == "match"
     assert assess(entry, data, {"period": "minute"})["field_status"] == "mismatch"
-    assert assess(entry, data)["field_status"] == "match"
+    assert assess(entry, data)["field_status"] == "unresolved_variant"
+    assert assess(entry, data, {"period": "invalid"})["field_status"] == "unresolved_variant"
+
+
+def test_unresolved_variant_checks_common_fields_without_upgrading_to_match():
+    entry = {"field_contract": {"mode": "variant", "fields": ["代码"], "variants": [
+        {"label": "optional-a", "fields": ["代码", "A"], "selector": None},
+        {"label": "expected-b", "fields": ["代码", "B"], "selector": {"market": ["B"]}},
+    ]}}
+    data = pd.DataFrame({"代码": ["000001"], "A": [1]})
+    good = assess(entry, data)
+    assert good["field_status"] == "unresolved_variant" and good["common_field_status"] == "match"
+    assert good["common_documented_field_overlap"] == 1 and "documented_field_overlap" not in good
+    assert warnings_for(good) == ["RETURN_VARIANT_UNRESOLVED"]
+    missing = assess(entry, pd.DataFrame({"A": [1]}))
+    assert missing["field_status"] == "unresolved_variant" and missing["common_field_status"] == "mismatch"
+    assert "RETURN_COMMON_FIELDS_CONTRACT_MISMATCH" in warnings_for(missing)
+    assert assess(entry, data, {"market": "B"})["field_status"] == "mismatch"
+    entry["field_contract"]["variants"].append({"label": "overlap", "fields": ["A"], "selector": {"market": ["B"]}})
+    assert assess(entry, data, {"market": "B"})["field_status"] == "unresolved_variant"
+
+
+def test_known_variant_without_documented_fields_stays_unresolved():
+    entry = {"field_contract": {"mode": "variant", "variants": [
+        {"label": "known", "selector": {"period": ["daily"]}, "fields": []},
+    ]}}
+    assert assess(entry, pd.DataFrame({"收盘": [1]}), {"period": "daily"})["field_status"] == "unresolved_variant"
 
 
 def test_contract_mismatch_warns_and_is_not_cached(tmp_path):
