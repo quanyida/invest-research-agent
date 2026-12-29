@@ -25,7 +25,7 @@ IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]+$")
 MAX_PAYLOAD_BYTES = 64 * 1024 * 1024
 MAX_PREVIEW_BYTES = 256 * 1024
 TIME_SERIES = frozenset({"stock_zh_a_hist", "stock_zh_a_daily", "stock_zh_a_hist_min_em", "stock_zh_a_hist_pre_min_em", "stock_hk_hist", "stock_us_hist"})
-TTL = {"quote": 60, "flow": 120, "finance": 3600, "other": 600, "default": 600}
+TTL = {"quote": 60, "flow": 120, "historical": 1800, "finance": 3600, "other": 600, "default": 600}
 SECRET_PARAM = re.compile(r"token|password|secret|api.?key|credential|cookie|header", re.I)
 
 
@@ -214,6 +214,8 @@ class DataService:
         fn, values, identity = self.provider.prepare(entry, params)
         key = sha256(dumps(["akshare", self.catalog.commit, name, identity]).encode()).hexdigest()
         ttl = TTL.get(entry["doc_file"].removeprefix("stock_").removesuffix(".md"), TTL["default"])
+        if name in TIME_SERIES and name not in {"stock_zh_a_hist_min_em", "stock_zh_a_hist_pre_min_em"}:
+            ttl = TTL["historical"]
 
         def invoke():
             for attempt in range(2):

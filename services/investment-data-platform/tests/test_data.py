@@ -86,3 +86,28 @@ def test_series_object_index_and_nulls():
     assert series["rows"] == [None, 0] and series["index"]["values"] == ["a", "b"]
     assert normalize({"rows": [None, pd.NaT]})["value"] == {"rows": [None, None]}
     assert normalize([["a", Decimal("0.000000000000001")]])["rows"] == [["a", "0.000000000000001"]]
+
+def test_single_retry_for_socket_failure(fixture):
+    from requests.exceptions import ConnectionError
+    svc, calls, _ = fixture
+    def transient(symbol: str = "600519"):
+        calls.append(symbol)
+        if len(calls) < 2:
+            raise ConnectionError("private provider details")
+        return [{"value": 7}]
+    svc.provider._module.stock_probe = transient
+    result = svc.get_data("stock_probe", {})
+    assert result["data"]["rows"] == [{"value": 7}]
+    assert len(calls) == 2
+
+
+def test_history_uses_longer_ttl_and_preserves_original_fields(fixture):
+    svc, _, _ = fixture
+    svc.catalog.entries["stock_zh_a_hist"] = {
+        "name": "stock_zh_a_hist", "doc_file": "stock_quote.md", "description": "historical fixture",
+    }
+    svc.provider._module.stock_zh_a_hist = svc.provider._module.stock_probe
+    result = svc.get_data("stock_zh_a_hist", {})
+    assert result["data"]["type"] == "time_series"
+    assert "date" in result["data"]["columns"]
+    assert result["meta"]["cache"]["ttl_seconds"] > svc.get_data("stock_probe", {})["meta"]["cache"]["ttl_seconds"]
