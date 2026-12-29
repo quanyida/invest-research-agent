@@ -1,0 +1,18 @@
+[project]
+name = "investment-data-platform"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+  "akshare @ git+https://github.com/akfamily/akshare.git@ab8af016925ab9aa0b02f366ac706e775cfa61b2",
+  "mcp==2.3.0",
+  "uvicorn>=0.35,<1",
+  "httpx>=0.27,<1",
+  "pypdf>=6,<7",
+  "openpyxl>=3.1,<4",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<9"]
+
+[tool.uv]
+package = false

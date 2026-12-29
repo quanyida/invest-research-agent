@@ -636,7 +636,15 @@ tools:
   availability: agent_service.tools.tool.file_workspace.adapter:available
   binding: native
   workflow: 同一会话跨 Run 优先 list_files 复用
-skills: []
+skills:
+- name: financial-data-workflow
+  path: financial-data-workflow
+  enabled: true
+  enabled_env: INVESTMENT_DATA_MCP_ENABLED
+- name: research-document-workflow
+  path: research-document-workflow
+  enabled: true
+  enabled_env: INVESTMENT_DATA_MCP_ENABLED
 mcp:
 - name: aktools
   enabled: true
@@ -661,3 +669,29 @@ mcp:
     description_suffix: 调用前确认标的市场、参数格式、时间范围与返回字段。
   - name: get_data
     description_suffix: 按接口真实参数取数；校对市场、期间与字段。返回公告链接时，还需读取原文；空表不是已核实。
+- name: investment_data
+  enabled: true
+  is_stateful: false
+  result_policy: investment_data
+  enabled_env: INVESTMENT_DATA_MCP_ENABLED
+  enabled_env_default: false
+  url_env: INVESTMENT_DATA_MCP_URL
+  token_env: INVESTMENT_DATA_MCP_TOKEN
+  discovery_timeout_seconds: 5
+  transport: http_mcp
+  public_research: true
+  exposure:
+    llm: true
+    internal: false
+  execution:
+    timeout_seconds: settings.tool_timeout_seconds
+    retry: 0
+  tools:
+  - name: search_interfaces
+  - name: describe_interface
+  - name: get_data
+  - name: search_research_reports
+  - name: search_disclosures
+  - name: download_document
+  - name: grep_document
+  - name: read_document

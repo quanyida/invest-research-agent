@@ -13,3 +13,5 @@ for path in (
     value = str(path)
     if value not in sys.path:
         sys.path.insert(0, value)
+# The standalone service uses its own pinned provider and test environment.
+collect_ignore = ["services/investment-data-platform/tests"]
