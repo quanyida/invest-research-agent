@@ -32,7 +32,10 @@ def test_search_offline_covers_catalog_and_filters_other_interfaces(official, en
     assert "futures_zh_daily_sina" in set(official.search("futures_zh_daily_sina")["接口名"])
     allowed, rejected = official_registry()
     assert set(allowed) | set(rejected) == set(entries)
-    assert discover("futures_zh_daily_sina", allowed, official.search, 0) == ([], 0)
+    # Even if the official ranker returns an outside interface at rank 1,
+    # candidate construction cannot bypass the independent-tool allowlist.
+    outside = official.search("futures_zh_daily_sina", limit=1)
+    assert discover("foreign catalog result", allowed, lambda *a, **kw: outside, 4) == ([], 0)
 
 
 def test_contract_drift_refuses_registration(official, entries):
@@ -64,6 +67,8 @@ def test_selector_respects_allowlist_and_limit(official):
     allowed, _ = official_registry()
     names, candidates = discover("贵州茅台 利润表，现金流量表，以及A股 历史 日线行情", allowed, lookup, 6)
     assert 0 < len(names) <= min(6, candidates)
+    limited, seen = discover("A股 历史日线行情", allowed, lookup, 1)
+    assert len(limited) == 1 < seen
     assert len(names) == len(set(names))
     assert set(names) <= set(allowed)
     assert {"stock_quote", "stock_financial_statement"} <= {allowed[n].group for n in names}

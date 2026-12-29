@@ -254,6 +254,9 @@ def summarize(args):
         facts = [f for row in rows for f in row.get("facts", [])]
         audited = [a for row in rows for a in row.get("audits", [])]
         n = sum(len(c["want"]) for c in expectations)
+        by_id = {row["id"]: row for row in rows}
+        targets = [(target["name"], by_id[c["id"]].get("rounds") or [])
+                   for c in expectations if c["id"] in by_id for target in c["want"]]
         stats = {
             "cases": len(rows), "facts_expected": n,
             "status": dict(Counter(row.get("status") for row in rows)),
@@ -269,7 +272,10 @@ def summarize(args):
             "cite_complete": sum(f["cited_with_value"] for f in facts),
             "strict_answer_eval": sum(f["value_correct"] and f["cited_with_value"] for f in facts),
             "answer_eval_numeric_score": 100*sum(f["value_correct"] for f in facts)/n if n else None,
-            "interface_offered": sum(f.get("interface_offered", False) for f in facts),
+            "interface_offered": sum(any(name in r.get("tool_names", []) for r in wire)
+                                     for name, wire in targets),
+            "interface_offered_on_first_request": sum(bool(wire and name in wire[0].get("tool_names", []))
+                                                      for name, wire in targets),
             "tool_schema_bytes": mean(
                 [{"value": sum(x["schema_bytes"] for x in r["rounds"])}
                  for r in rows if r.get("rounds") and all("schema_bytes" in x for x in r["rounds"])], "value"),

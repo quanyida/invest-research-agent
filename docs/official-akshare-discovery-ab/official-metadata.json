@@ -1,0 +1,3725 @@
+{
+  "akshare_version": "1.21.1",
+  "catalog_size": 392,
+  "exact_search": 392,
+  "metadata": 392,
+  "verified": 386,
+  "output_names_and_types_documented": 377,
+  "refusals_by_reason": {
+    "parameter_type": 6
+  },
+  "search_columns": [
+    "接口名",
+    "类目",
+    "描述",
+    "有无文档",
+    "匹配分"
+  ],
+  "search_example": [
+    {
+      "接口名": "stock_zh_a_hist_em",
+      "类目": "stock",
+      "描述": "东方财富-沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+      "有无文档": true,
+      "匹配分": 19.0
+    },
+    {
+      "接口名": "stock_zh_a_hist_sina",
+      "类目": "stock",
+      "描述": "新浪财经-沪深京 A 股及 ETF/LOF 的数据，历史数据按日频率更新；注意其中的 **sh689009** 为 CDR，请 通过 **ak.stock_zh_a_cdr_hist_sina** 接口获取；period 可选日线、周线、月线",
+      "有无文档": true,
+      "匹配分": 19.0
+    },
+    {
+      "接口名": "stock_zh_a_gbjg_em",
+      "类目": "stock",
+      "描述": "东方财富-A股数据-股本结构",
+      "有无文档": true,
+      "匹配分": 17.0
+    },
+    {
+      "接口名": "stock_zh_a_spot_em",
+      "类目": "stock",
+      "描述": "东方财富网-沪深京 A 股-实时行情数据",
+      "有无文档": true,
+      "匹配分": 15.0
+    },
+    {
+      "接口名": "stock_zh_a_spot_tx",
+      "类目": "stock",
+      "描述": "腾讯证券-沪深京 A 股的实时行情数据",
+      "有无文档": true,
+      "匹配分": 15.0
+    }
+  ],
+  "interface_info_example": {
+    "alternatives": [
+      "stock_zh_a_hist_sina",
+      "stock_zh_a_hist_tx"
+    ],
+    "category": "stock",
+    "desc": "东方财富-沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+    "documented": true,
+    "example": "import akshare as ak\n\nstock_zh_a_hist_em_df = ak.stock_zh_a_hist_em(symbol=\"000001\", period=\"daily\", start_date=\"20170301\", end_date='20240528', adjust=\"\")\nprint(stock_zh_a_hist_em_df)",
+    "limit_desc": "单次返回指定沪深京 A 股上市公司、指定周期和指定日期间的历史行情日频率数据",
+    "module": "akshare.stock.quote.stock_hist_em",
+    "name": "stock_zh_a_hist_em",
+    "outputs": [
+      {
+        "desc": "交易日",
+        "name": "日期",
+        "type": "object"
+      },
+      {
+        "desc": "不带市场标识的股票代码",
+        "name": "股票代码",
+        "type": "str"
+      },
+      {
+        "desc": "开盘价",
+        "name": "开盘",
+        "type": "float64"
+      },
+      {
+        "desc": "收盘价",
+        "name": "收盘",
+        "type": "float64"
+      },
+      {
+        "desc": "最高价",
+        "name": "最高",
+        "type": "float64"
+      },
+      {
+        "desc": "最低价",
+        "name": "最低",
+        "type": "float64"
+      },
+      {
+        "desc": "注意单位：手",
+        "name": "成交量",
+        "type": "int64"
+      },
+      {
+        "desc": "注意单位：元",
+        "name": "成交额",
+        "type": "float64"
+      },
+      {
+        "desc": "注意单位：%",
+        "name": "振幅",
+        "type": "float64"
+      },
+      {
+        "desc": "注意单位：%",
+        "name": "涨跌幅",
+        "type": "float64"
+      },
+      {
+        "desc": "注意单位：元",
+        "name": "涨跌额",
+        "type": "float64"
+      },
+      {
+        "desc": "注意单位：%",
+        "name": "换手率",
+        "type": "float64"
+      }
+    ],
+    "params": [
+      {
+        "desc": "symbol='603777'；股票代码可以在 **ak.stock_zh_a_spot_em()** 中获取",
+        "name": "symbol",
+        "type": "str"
+      },
+      {
+        "desc": "period='daily'; choice of {'daily', 'weekly', 'monthly'}",
+        "name": "period",
+        "type": "str"
+      },
+      {
+        "desc": "start_date='20210301'；开始查询的日期",
+        "name": "start_date",
+        "type": "str"
+      },
+      {
+        "desc": "end_date='20210616'；结束查询的日期",
+        "name": "end_date",
+        "type": "str"
+      },
+      {
+        "desc": "默认返回不复权的数据；qfq: 返回前复权后的数据；hfq: 返回后复权后的数据",
+        "name": "adjust",
+        "type": "str"
+      }
+    ],
+    "rate_limit": "eastmoney_push2",
+    "url": "https://quote.eastmoney.com/concept/sh603777.html?from=classic(示例)"
+  },
+  "interfaces": [
+    {
+      "name": "stock_comment_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_comment_detail_zlkp_jgcyd_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_comment_detail_zhpj_lspf_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_comment_detail_scrd_focus_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_comment_detail_scrd_desire_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_sector_spot",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_sector_detail",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_classify_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": false,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_concept_index_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_concept_info_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_concept_name_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_concept_summary_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_concept_name_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_concept_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_concept_cons_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_concept_hist_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_concept_hist_min_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_industry_summary_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_industry_info_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_industry_name_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_industry_index_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_industry_name_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_industry_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_industry_cons_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_industry_hist_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_industry_hist_min_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hot_follow_xq",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hot_tweet_xq",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hot_deal_xq",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hot_rank_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hot_up_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_hot_rank_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hot_rank_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_hot_rank_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_irm_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_irm_ans_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_sns_sseinfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hot_rank_detail_realtime_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_hot_rank_detail_realtime_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hot_keyword_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_inner_trade_xq",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hot_rank_latest_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_hot_rank_latest_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hot_search_baidu",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hot_rank_relate_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_board_change_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zyjs_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zygc_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_sy_profile_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_sy_yq_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_sy_jz_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_sy_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_sy_hy_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_calendar_report_baidu",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_yjbb_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_yjkb_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_yjyg_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_yysj_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_report_disclosure",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_disclosure_report_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_disclosure_relation_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_industry_category_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_industry_change_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_share_change_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_allotment_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_profile_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_ipo_summary_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zcfz_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zcfz_bj_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lrb_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_xjll_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_financial_report_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_balance_sheet_by_report_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": false,
+      "type_differences": []
+    },
+    {
+      "name": "stock_balance_sheet_by_yearly_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": false,
+      "type_differences": []
+    },
+    {
+      "name": "stock_profit_sheet_by_report_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": false,
+      "type_differences": []
+    },
+    {
+      "name": "stock_profit_sheet_by_yearly_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": false,
+      "type_differences": []
+    },
+    {
+      "name": "stock_profit_sheet_by_quarterly_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": false,
+      "type_differences": []
+    },
+    {
+      "name": "stock_cash_flow_sheet_by_report_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": false,
+      "type_differences": []
+    },
+    {
+      "name": "stock_cash_flow_sheet_by_yearly_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": false,
+      "type_differences": []
+    },
+    {
+      "name": "stock_cash_flow_sheet_by_quarterly_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": false,
+      "type_differences": []
+    },
+    {
+      "name": "stock_balance_sheet_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_profit_sheet_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_cash_flow_sheet_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_balance_sheet_by_report_delisted_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": false,
+      "type_differences": []
+    },
+    {
+      "name": "stock_profit_sheet_by_report_delisted_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": false,
+      "type_differences": []
+    },
+    {
+      "name": "stock_cash_flow_sheet_by_report_delisted_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": false,
+      "type_differences": []
+    },
+    {
+      "name": "stock_financial_hk_report_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_financial_us_report_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_financial_abstract",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_financial_key_indicator_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_financial_analysis_indicator_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_financial_analysis_indicator",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_financial_hk_analysis_indicator_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_financial_us_analysis_indicator_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_gbjg_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_account_statistics_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hsgt_fund_flow_summary_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_sgt_settlement_exchange_rate_szse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_sgt_settlement_exchange_rate_sse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_sgt_reference_exchange_rate_szse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_sgt_reference_exchange_rate_sse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_ggt_components_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hsgt_fund_min_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hsgt_stock_statistics_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hsgt_institution_statistics_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hsgt_sh_hk_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hsgt_hist_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hsgt_individual_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hsgt_individual_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fund_flow_individual_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fund_flow_concept_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fund_flow_industry_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fund_flow_big_deal_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fund_flow_individual_hist_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fund_flow_individual_rank_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fund_flow_market_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fund_flow_sector_rank_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fund_flow_main_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fund_flow_sector_summary_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fund_flow_sector_hist_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fund_flow_concept_hist_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_cyq_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lhb_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lhb_stock_detail_date_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lhb_stock_statistic_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lhb_jgmmtj_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lhb_jgstatistic_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lhb_hyyyb_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lhb_yyb_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lhb_yybph_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lhb_traderstatistic_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lhb_stock_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lh_yyb_most",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lh_yyb_capital",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lh_yyb_control",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lhb_detail_daily_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lhb_ggtj_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lhb_yytj_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lhb_jgzz_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_lhb_jgmx_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_dzjy_sctj",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_dzjy_mrmx",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": false,
+      "reason": "parameter_type",
+      "output_names_and_types_documented": true,
+      "type_differences": [
+        {
+          "parameter": "end_date",
+          "official": "sr",
+          "catalog": "str"
+        }
+      ]
+    },
+    {
+      "name": "stock_dzjy_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_dzjy_mrtj",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": false,
+      "reason": "parameter_type",
+      "output_names_and_types_documented": true,
+      "type_differences": [
+        {
+          "parameter": "end_date",
+          "official": "sr",
+          "catalog": "str"
+        }
+      ]
+    },
+    {
+      "name": "stock_dzjy_hygtj",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_dzjy_hyyybtj",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_dzjy_yybph",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_margin_ratio_pa",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_margin_account_info",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_margin_sse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_margin_detail_sse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_margin_szse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_margin_detail_szse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_margin_underlying_info_szse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_margin_bse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_margin_detail_bse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_margin_underlying_info_bse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_margin_sse_js",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_margin_szse_js",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_jgdy_tj_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_jgdy_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gpzy_profile_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gpzy_pledge_ratio_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gpzy_pledge_ratio_chinaclear",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gpzy_pledge_ratio_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gpzy_individual_pledge_ratio_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gpzy_distribute_statistics_company_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gpzy_distribute_statistics_bank_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gpzy_industry_data_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_ggcg_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gddh_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gdfx_free_top_10_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gdfx_top_10_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gdfx_free_holding_change_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gdfx_holding_change_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_management_change_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_shareholder_change_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gdfx_free_holding_analyse_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gdfx_holding_analyse_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gdfx_free_holding_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gdfx_holding_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gdfx_free_holding_statistics_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gdfx_holding_statistics_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gdfx_free_holding_teamwork_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gdfx_holding_teamwork_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_gdhs",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_gdhs_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_circulate_stock_holder",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fund_stock_holder",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_main_stock_holder",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_institute_hold",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_institute_hold_detail",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_report_fund_hold",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_report_fund_hold_detail",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_yzxdr_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_gsrl_gsdt_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_tfp_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_calendar_suspend_baidu",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_calendar_dividend_baidu",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_dxsyl_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_xgsglb_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_ipo_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_ipo_hk_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fhps_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fhps_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_fhps_detail_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_fhpx_detail_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_history_dividend",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_history_dividend_detail",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_dividend_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_ipo_info",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_ipo_review_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_ipo_tutor_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_add_stock",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_restricted_release_queue_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_restricted_release_summary_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_restricted_release_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_restricted_release_queue_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_restricted_release_stockholder_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_info_a_code_name",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_info_sh_name_code",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_info_sz_name_code",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_info_bj_name_code",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_info_sz_delist",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_info_sh_delist",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_info_change_name",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_info_sz_change_name",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_ipo_declare_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_register_all_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_register_kcb",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_register_cyb",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_register_sh",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_register_sz",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_register_bj",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_register_db",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_qbzf_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_pg_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_repurchase_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_rank_cxg_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_rank_cxd_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_rank_lxsz_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_rank_lxxd_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_rank_cxfl_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_rank_cxsl_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_rank_xstp_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_rank_xxtp_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_rank_ljqs_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_rank_ljqd_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_rank_xzjp_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_esg_msci_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_esg_rft_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_esg_zd_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_esg_hz_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_summary_sse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_summary_szse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_area_summary_szse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_sector_summary_szse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_deal_daily_sse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_individual_info_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_individual_basic_info_xq",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": false,
+      "reason": "parameter_type",
+      "output_names_and_types_documented": true,
+      "type_differences": [
+        {
+          "parameter": "token",
+          "official": "str",
+          "catalog": "Optional[str]"
+        }
+      ]
+    },
+    {
+      "name": "stock_bid_ask_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_sh_a_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_sz_a_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_bj_a_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_new_a_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_cy_a_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_kc_a_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_ab_comparison_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_spot_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_spot_tx",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_individual_spot_xq",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": false,
+      "reason": "parameter_type",
+      "output_names_and_types_documented": true,
+      "type_differences": [
+        {
+          "parameter": "token",
+          "official": "str",
+          "catalog": "Optional[str]"
+        }
+      ]
+    },
+    {
+      "name": "stock_zh_a_hist_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_hist_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_hist_tx",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_hist_min_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_hist_min_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_intraday_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_intraday_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_tick_tx",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_hist_pre_min_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_growth_comparison_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_valuation_comparison_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_dupont_comparison_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_scale_comparison_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_cdr_hist_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_b_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_b_spot_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_b_hist_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_b_hist_min_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_new",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_st_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_new_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_xgsr_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_ipo_benefit_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_a_stop_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_kcb_spot_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_kcb_hist_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_kcb_report_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_ah_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_ah_spot_tx",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_ah_daily_tx",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_ah_name_tx",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_us_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_us_spot_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": false,
+      "type_differences": []
+    },
+    {
+      "name": "stock_us_name_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_us_hist_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_individual_basic_info_us_xq",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": false,
+      "reason": "parameter_type",
+      "output_names_and_types_documented": true,
+      "type_differences": [
+        {
+          "parameter": "token",
+          "official": "str",
+          "catalog": "Optional[str]"
+        }
+      ]
+    },
+    {
+      "name": "stock_us_hist_min_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_us_hist_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_us_pink_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_us_famous_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_main_board_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_spot_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_individual_basic_info_hk_xq",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": false,
+      "reason": "parameter_type",
+      "output_names_and_types_documented": true,
+      "type_differences": [
+        {
+          "parameter": "token",
+          "official": "str",
+          "catalog": "Optional[str]"
+        }
+      ]
+    },
+    {
+      "name": "stock_hk_hist_min_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_hist_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_hist_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_famous_spot_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_security_profile_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_company_profile_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_financial_indicator_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_dividend_payout_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_growth_comparison_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_valuation_comparison_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_scale_comparison_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_changes_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zt_pool_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zt_pool_previous_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zt_pool_strong_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zt_pool_sub_new_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zt_pool_zbgc_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zt_pool_dtgc_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_analyst_rank_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_analyst_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_news_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_news_main_cx",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zdhtmx_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_research_report_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_notice_report",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_individual_notice_report",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_institute_recommend",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": false,
+      "type_differences": []
+    },
+    {
+      "name": "stock_institute_recommend_detail",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_rating_forecast_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_industry_clf_hist_sw",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_industry_pe_ratio_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_new_gh_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_new_ipo_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_share_hold_change_sse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_share_hold_change_szse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_share_hold_change_bse",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hold_num_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_share_change_all_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hold_control_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hold_management_detail_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hold_management_detail_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hold_management_person_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_cg_guarantee_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_cg_lawsuit_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_cg_equity_mortgage_cninfo",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_target_price_js",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_qsjy_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_profit_forecast_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_profit_forecast_et",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_profit_forecast_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_news_cjzc_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_news_global_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_news_global_sina",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_news_global_futu",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_news_global_ths",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_news_global_cls",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_a_gxl_lg",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_gxl_lg",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_a_congestion_lg",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_ebs_lg",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_buffett_index_lg",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_a_ttm_lyr",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_a_all_pb",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_market_pe_lg",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_index_pe_lg",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_market_pb_lg",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_index_pb_lg",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_valuation_baidu",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_value_em",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_zh_vote_baidu",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_indicator_eniu",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": false,
+      "type_differences": []
+    },
+    {
+      "name": "stock_hk_valuation_baidu",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_us_valuation_baidu",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_a_high_low_statistics",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_a_below_net_asset_statistics",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    },
+    {
+      "name": "stock_market_activity_legu",
+      "exact_search": true,
+      "metadata": true,
+      "eligible": true,
+      "reason": null,
+      "output_names_and_types_documented": true,
+      "type_differences": []
+    }
+  ]
+}
