@@ -54,7 +54,7 @@
 | REQ-AGENT-019 | 通用文件工作区和可追溯检索 | AGENT | P1 | DEV_DONE | [文档](active/REQ-AGENT-019.md) |
 | REQ-AGENT-020 | 下线旧财报读取工具 | AGENT | P1 | DEV_DONE | [文档](active/REQ-AGENT-020.md) |
 | REQ-AGENT-021 | File Workspace 原生 grep 对照 | AGENT | P1 | DEV_DONE | [文档](active/REQ-AGENT-021.md) |
-| REQ-AGENT-037 | 投研金融数据中台 MVP | AGENT | P1 | DEVELOPING | [规格](active/REQ-AGENT-037.md) |
+| REQ-AGENT-037 | 投研金融数据中台 MVP | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-037.md) |
 | REQ-AGENT-035 | Evidence 参考资料展示协议 | AGENT | P0 | DEV_DONE | [规格](active/REQ-AGENT-035.md) |
 | REQ-AGENT-034 | Source 归属与 Evidence 精确去重 | AGENT | P0 | DEV_DONE | [规格](active/REQ-AGENT-034.md) |
 | REQ-AGENT-032 | Failure Analyzer 离线失败归因 | AGENT | P0 | DEV_DONE | [规格](active/REQ-AGENT-032.md) |
