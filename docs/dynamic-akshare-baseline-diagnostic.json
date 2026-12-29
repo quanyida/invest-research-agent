@@ -1,0 +1,1220 @@
+{
+  "commit": "6c0d645ca8638ac0eaebf040aa022237c1efa389",
+  "scenario": "Tencent historical 2006-03-23 PE; actual DeepSeek AgentScope diagnostic rerun",
+  "rounds": [
+    {
+      "active_groups": [
+        "stock_valuation"
+      ],
+      "schema_count": 31,
+      "dynamic_schema_count": 19,
+      "schema_tokens_estimated": 4664,
+      "estimate_method": "serialized_schema_utf8_bytes_div_4",
+      "schema_sha256": "782c55d6bfe3737dbf626861c11259244b8c2b17b07e3f9602289afda78adee8",
+      "provider_input_tokens": 5777,
+      "provider_output_tokens": 627
+    },
+    {
+      "active_groups": [
+        "stock_valuation"
+      ],
+      "schema_count": 31,
+      "dynamic_schema_count": 19,
+      "schema_tokens_estimated": 4664,
+      "estimate_method": "serialized_schema_utf8_bytes_div_4",
+      "schema_sha256": "782c55d6bfe3737dbf626861c11259244b8c2b17b07e3f9602289afda78adee8",
+      "provider_input_tokens": 8213,
+      "provider_output_tokens": 371
+    },
+    {
+      "active_groups": [
+        "stock_valuation"
+      ],
+      "schema_count": 31,
+      "dynamic_schema_count": 19,
+      "schema_tokens_estimated": 4664,
+      "estimate_method": "serialized_schema_utf8_bytes_div_4",
+      "schema_sha256": "782c55d6bfe3737dbf626861c11259244b8c2b17b07e3f9602289afda78adee8",
+      "provider_input_tokens": 9890,
+      "provider_output_tokens": 331
+    },
+    {
+      "active_groups": [
+        "stock_valuation"
+      ],
+      "schema_count": 31,
+      "dynamic_schema_count": 19,
+      "schema_tokens_estimated": 4664,
+      "estimate_method": "serialized_schema_utf8_bytes_div_4",
+      "schema_sha256": "782c55d6bfe3737dbf626861c11259244b8c2b17b07e3f9602289afda78adee8",
+      "provider_input_tokens": 11499,
+      "provider_output_tokens": 446
+    },
+    {
+      "active_groups": [
+        "stock_valuation"
+      ],
+      "schema_count": 31,
+      "dynamic_schema_count": 19,
+      "schema_tokens_estimated": 4664,
+      "estimate_method": "serialized_schema_utf8_bytes_div_4",
+      "schema_sha256": "782c55d6bfe3737dbf626861c11259244b8c2b17b07e3f9602289afda78adee8",
+      "provider_input_tokens": 11773,
+      "provider_output_tokens": 293
+    },
+    {
+      "active_groups": [
+        "stock_valuation"
+      ],
+      "schema_count": 31,
+      "dynamic_schema_count": 19,
+      "schema_tokens_estimated": 4664,
+      "estimate_method": "serialized_schema_utf8_bytes_div_4",
+      "schema_sha256": "782c55d6bfe3737dbf626861c11259244b8c2b17b07e3f9602289afda78adee8",
+      "provider_input_tokens": 11910,
+      "provider_output_tokens": 375
+    },
+    {
+      "active_groups": [
+        "stock_valuation"
+      ],
+      "schema_count": 31,
+      "dynamic_schema_count": 19,
+      "schema_tokens_estimated": 4664,
+      "estimate_method": "serialized_schema_utf8_bytes_div_4",
+      "schema_sha256": "782c55d6bfe3737dbf626861c11259244b8c2b17b07e3f9602289afda78adee8",
+      "provider_input_tokens": 12038,
+      "provider_output_tokens": 968
+    }
+  ],
+  "unique_schema_sets": {
+    "782c55d6bfe3737dbf626861c11259244b8c2b17b07e3f9602289afda78adee8": [
+      {
+        "type": "function",
+        "function": {
+          "name": "Skill",
+          "description": "Retrieve a skill within the conversation. When users asks you to perform tasks, check if any of the available skills match. Skills provide specialized capabilities and domain knowledge.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "skill": {
+                "type": "string",
+                "description": "The exact name of the skill to view. "
+              }
+            },
+            "required": [
+              "skill"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "reset_tools",
+          "description": "This tool allows you to reset your equipped tools based on your current task requirements. These tools are organized into different groups, and you can activate/deactivate them by specifying the boolean values for each group in the input.\n\n**Important: The input booleans are the final state of their corresponding tool groups, not incremental changes.** Any group not explicitly set to True will be deactivated, regardless of its previous state.\n\n**Best practice**: Actively manage your tool groups——activate only what you need for the current task, and promptly deactivate groups as soon as they are no longer needed to conserve context space.\n\nThis tool will return the usage instructions for the activated tool groups, which you **MUST pay attention to and follow**. You can also reuse this tool to re-check the instructions. 每轮最多激活 96 个独立金融工具。切组和使用新工具分轮；保留仍需要的组。",
+          "parameters": {
+            "properties": {
+              "stock_quote": {
+                "default": false,
+                "description": "个股和指数的实时、分钟及历史行情、价格与成交量。（45 个工具）",
+                "type": "boolean"
+              },
+              "stock_financial_statement": {
+                "default": false,
+                "description": "利润表、资产负债表、现金流量表、报告期业绩及相关报表。（22 个工具）",
+                "type": "boolean"
+              },
+              "stock_financial_indicator": {
+                "default": false,
+                "description": "财务比率、财务分析、业绩预测和分红数据。（32 个工具）",
+                "type": "boolean"
+              },
+              "stock_valuation": {
+                "default": false,
+                "description": "个股或指数估值，含市盈率、市净率、市值与股息率。（19 个工具）",
+                "type": "boolean"
+              },
+              "stock_flow": {
+                "default": false,
+                "description": "个股和板块的实时或历史资金流、沪深港通资金。（24 个工具）",
+                "type": "boolean"
+              },
+              "stock_holder": {
+                "default": false,
+                "description": "股东、持股变动、股东人数及机构持仓。（56 个工具）",
+                "type": "boolean"
+              },
+              "stock_board": {
+                "default": false,
+                "description": "行业、概念、板块清单及实时、分钟或历史行情。（17 个工具）",
+                "type": "boolean"
+              },
+              "stock_announcement": {
+                "default": false,
+                "description": "公告、披露及报告时间；仅返回线索时需用文档工具查原文。（8 个工具）",
+                "type": "boolean"
+              },
+              "stock_research": {
+                "default": false,
+                "description": "研究报告、机构评级、分析师数据与研报线索。（7 个工具）",
+                "type": "boolean"
+              },
+              "stock_company": {
+                "default": false,
+                "description": "公司资料、主营业务、企业事件、投资者关系和 ESG。（33 个工具）",
+                "type": "boolean"
+              },
+              "stock_market_events": {
+                "default": false,
+                "description": "市场异动、龙虎榜、融资融券、大宗交易、市场热度与关注度。（61 个工具）",
+                "type": "boolean"
+              },
+              "stock_market_statistics": {
+                "default": false,
+                "description": "市场统计、交易所参考数据和汇率。（31 个工具）",
+                "type": "boolean"
+              },
+              "stock_issuance": {
+                "default": false,
+                "description": "IPO、新股申购与发行、上市、再融资和配售。（25 个工具）",
+                "type": "boolean"
+              },
+              "stock_other": {
+                "default": false,
+                "description": "新闻参考及暂未明确分类的接口，请按接口说明确认用途。（12 个工具）",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "search_conversation_messages",
+          "description": "在当前会话按来源消息 UUID 或关键词回读 L0；用于原话、准确数值或归属。须提供 message_ids 或 query。\nUse for: 本轮上下文未包含、但问题依赖较早对话\nAvoid for: 当前消息已有答案; 当期行情核验",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "message_ids": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36
+                }
+              },
+              "query": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16,
+                "default": 8
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "calculate_evidence",
+          "description": "对本轮原子证据执行确定性计算。输入 Evidence ID 和可选 fact_id 或期间，不输入数值；成功后返回可引用的计算凭证与陈述。百分比变动输入顺序是本期在前：默认同比；单季度环比请设 comparison=quarter_over_quarter。",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "sum",
+                  "mean",
+                  "add",
+                  "subtract",
+                  "multiply",
+                  "divide",
+                  "percentage_change",
+                  "weighted_mean"
+                ]
+              },
+              "comparison": {
+                "type": "string",
+                "enum": [
+                  "quarter_over_quarter"
+                ],
+                "description": "仅 percentage_change 可用；两个输入必须是相邻单季。不传则计算同比。"
+              },
+              "inputs": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 32,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "evidence_id": {
+                      "type": "string",
+                      "maxLength": 30,
+                      "pattern": "^E[0-9]+-[0-9]+$"
+                    },
+                    "fact_id": {
+                      "type": "string",
+                      "maxLength": 30,
+                      "pattern": "^E[0-9]+-[0-9]+$"
+                    },
+                    "period": {
+                      "type": "string",
+                      "maxLength": 20
+                    }
+                  },
+                  "required": [
+                    "evidence_id"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "weights": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 32,
+                "items": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "pattern": "^[0-9]+(\\.[0-9]+)?$"
+                }
+              }
+            },
+            "required": [
+              "operation",
+              "inputs"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "mcp__investment_data__search_interfaces",
+          "description": "Search the complete pinned AKShare stock catalog by interface or keyword.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "default": "",
+                "maxLength": 250,
+                "type": "string"
+              },
+              "limit": {
+                "default": 20,
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": []
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "mcp__investment_data__describe_interface",
+          "description": "Describe one exact interface: source, documented parameters, defaults and return fields.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "maxLength": 250,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "mcp__investment_data__get_data",
+          "description": "Call a single allowlisted official interface; describe its parameters first. Page without truncating the cache.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "maxLength": 250,
+                "minLength": 1,
+                "type": "string"
+              },
+              "params": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "offset": {
+                "default": 0,
+                "maximum": 10000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "max_rows": {
+                "default": 40,
+                "maximum": 500,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "cache_mode": {
+                "default": "normal",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "params"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "mcp__investment_data__search_research_reports",
+          "description": "Find Eastmoney individual-stock research reports. Returns reference_id values for download.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "maxLength": 250,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "symbol"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "mcp__investment_data__search_disclosures",
+          "description": "Find CNInfo disclosure files. Use stock_zh_a_disclosure_report_cninfo's documented params.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "params": {
+                "additionalProperties": true,
+                "type": "object"
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "mcp__investment_data__download_document",
+          "description": "Download a registered trusted reference_id. Returns document_id and parse status; never accepts arbitrary URLs.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "maxLength": 250,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "reference_id"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "mcp__investment_data__grep_document",
+          "description": "Search parsed text by keyword; use the matched locators with read_document.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "document_id": {
+                "maxLength": 250,
+                "minLength": 1,
+                "type": "string"
+              },
+              "query": {
+                "maxLength": 250,
+                "minLength": 1,
+                "type": "string"
+              },
+              "limit": {
+                "default": 20,
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "document_id",
+              "query"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "mcp__investment_data__read_document",
+          "description": "Read a bounded range of located document sections, preserving original page or sheet and row.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "document_id": {
+                "maxLength": 250,
+                "minLength": 1,
+                "type": "string"
+              },
+              "start": {
+                "default": 1,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "end": {
+                "anyOf": [
+                  {
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "char_offset": {
+                "default": 0,
+                "maximum": 10000000,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "document_id"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_zh_valuation_comparison_em",
+          "description": "东方财富-行情中心-同行比较-估值比较。范围：单次返回全部数据",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "default": "SZ000895",
+                "description": "symbol=\"SZ000895\""
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_hk_valuation_comparison_em",
+          "description": "东方财富-港股-行业对比-估值对比。范围：单次返回全部数据",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "default": "03900",
+                "description": "symbol=\"03900\""
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_industry_pe_ratio_cninfo",
+          "description": "巨潮资讯-数据中心-行业分析-行业市盈率。范围：单次获取指定 symbol 在指定交易日的所有数据；只能获取近期的数据",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "default": "证监会行业分类",
+                "description": "symbol=\"证监会行业分类\"; choice of {\"证监会行业分类\", \"国证行业分类\"}",
+                "enum": [
+                  "证监会行业分类",
+                  "国证行业分类"
+                ]
+              },
+              "date": {
+                "type": "string",
+                "default": "20261113",
+                "description": "date=\"20210910\"；交易日"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_a_gxl_lg",
+          "description": "乐咕乐股-股息率-A 股股息率。范围：单次获取指定 symbol 的所有历史数据",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "default": "上证A股",
+                "description": "symbol=\"上证A股\"; choice of {\"上证A股\", \"深证A股\", \"创业板\", \"科创板\"}",
+                "enum": [
+                  "上证A股",
+                  "深证A股",
+                  "创业板",
+                  "科创板"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_hk_gxl_lg",
+          "description": "乐咕乐股-股息率-恒生指数股息率。范围：单次获取所有月度历史数据",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_ebs_lg",
+          "description": "乐咕乐股-股债利差；沪深 300 的股债利差及其近 30 个月（2.5 年）的均线。上游自 2026 年 12 月起不再返回均线，均线由本接口按乐咕乐股网页的算法计算：取当日往前 30 个月（含边界日）至当日的股债利差求算术平均，保留 6 位小数，不足 30 个月时用已有的数据求平均。范围：单次所有历史数据",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_buffett_index_lg",
+          "description": "乐估乐股-底部研究-巴菲特指标。范围：单次获取所有历史数据",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_a_ttm_lyr",
+          "description": "乐咕乐股-A 股等权重市盈率与中位数市盈率。范围：单次返回所有数据",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_a_all_pb",
+          "description": "乐咕乐股-A 股等权重与中位数市净率。范围：单次返回所有数据",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_market_pe_lg",
+          "description": "乐咕乐股-主板市盈率。范围：单次获取指定 symbol 的所有数据",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "default": "深证",
+                "description": "symbol=\"上证\"; choice of {\"上证\", \"深证\", \"创业板\", \"科创版\"}",
+                "enum": [
+                  "上证",
+                  "深证",
+                  "创业板",
+                  "科创版"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_index_pe_lg",
+          "description": "乐咕乐股-指数市盈率。范围：单次获取指定 symbol 的所有数据",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "default": "沪深300",
+                "description": "symbol=\"上证50\"; choice of {\"上证50\", \"沪深300\", \"上证380\", \"创业板50\", \"中证500\", \"上证180\", \"深证红利\", \"深证100\", \"中证1000\", \"上证红利\", \"中证100\", \"中证800\"}",
+                "enum": [
+                  "上证50",
+                  "沪深300",
+                  "上证380",
+                  "创业板50",
+                  "中证500",
+                  "上证180",
+                  "深证红利",
+                  "深证100",
+                  "中证1000",
+                  "上证红利",
+                  "中证100",
+                  "中证800"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_market_pb_lg",
+          "description": "乐咕乐股-主板市净率。范围：单次获取指定 symbol 的所有数据",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "default": "上证",
+                "description": "symbol=\"上证\"; choice of {\"上证\", \"深证\", \"创业板\", \"科创版\"}",
+                "enum": [
+                  "上证",
+                  "深证",
+                  "创业板",
+                  "科创版"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_index_pb_lg",
+          "description": "乐咕乐股-指数市净率。范围：单次获取指定 symbol 的所有数据",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "default": "上证50",
+                "description": "symbol=\"上证50\"; choice of {\"上证50\", \"沪深300\", \"上证380\", \"创业板50\", \"中证500\", \"上证180\", \"深证红利\", \"深证100\", \"中证1000\", \"上证红利\", \"中证100\", \"中证800\"}",
+                "enum": [
+                  "上证50",
+                  "沪深300",
+                  "上证380",
+                  "创业板50",
+                  "中证500",
+                  "上证180",
+                  "深证红利",
+                  "深证100",
+                  "中证1000",
+                  "上证红利",
+                  "中证100",
+                  "中证800"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_zh_valuation_baidu",
+          "description": "百度股市通-A 股-财务报表-估值数据。范围：单次获取指定 symbol 和 indicator 的所有历史数据",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "default": "002044",
+                "description": "symbol=\"002044\"; A 股代码"
+              },
+              "indicator": {
+                "type": "string",
+                "default": "总市值",
+                "description": "indicator=\"总市值\"; choice of {\"总市值\", \"市盈率(TTM)\", \"市盈率(静)\", \"市净率\", \"市现率\"}",
+                "enum": [
+                  "总市值",
+                  "市盈率(TTM)",
+                  "市盈率(静)",
+                  "市净率",
+                  "市现率"
+                ]
+              },
+              "period": {
+                "type": "string",
+                "default": "近一年",
+                "description": "period=\"近一年\"; choice of {\"近一年\", \"近三年\", \"近五年\", \"近十年\", \"全部\"}",
+                "enum": [
+                  "近一年",
+                  "近三年",
+                  "近五年",
+                  "近十年",
+                  "全部"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_value_em",
+          "description": "东方财富网-数据中心-估值分析-每日互动-每日互动-估值分析。范围：单次获取指定 symbol 的所有历史数据",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "default": "300766",
+                "description": "symbol=\"002044\"; A 股代码"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_hk_indicator_eniu",
+          "description": "亿牛网-港股个股指标：市盈率，市净率，股息率，ROE，市值。范围：单次获取指定 symbol 和 indicator 的所有历史数据",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "default": "hk01093",
+                "description": "symbol=\"hk01093\"；可通过调用 **ak.stock_hk_indicator_eniu(symbol=\"hk01093\", indicator=\"港股\")** 获取股票代码"
+              },
+              "indicator": {
+                "type": "string",
+                "default": "市盈率",
+                "description": "indicator=\"市盈率\"; choice of {\"港股\", \"市盈率\", \"市净率\", \"股息率\", \"ROE\", \"市值\"}",
+                "enum": [
+                  "港股",
+                  "市盈率",
+                  "市净率",
+                  "股息率",
+                  "ROE",
+                  "市值"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_hk_valuation_baidu",
+          "description": "百度股市通-港股-财务报表-估值数据。范围：单次获取指定 symbol 的指定 indicator 的特定 period 的历史数据",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "default": "06969",
+                "description": "symbol=\"02358\"；港股代码"
+              },
+              "indicator": {
+                "type": "string",
+                "default": "总市值",
+                "description": "indicator=\"总市值\"; choice of {\"总市值\", \"市盈率(TTM)\", \"市盈率(静)\", \"市净率\", \"市现率\"}",
+                "enum": [
+                  "总市值",
+                  "市盈率(TTM)",
+                  "市盈率(静)",
+                  "市净率",
+                  "市现率"
+                ]
+              },
+              "period": {
+                "type": "string",
+                "default": "近一年",
+                "description": "period=\"近一年\"; choice of {\"近一年\", \"近三年\", \"全部\"}",
+                "enum": [
+                  "近一年",
+                  "近三年",
+                  "全部"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_us_valuation_baidu",
+          "description": "百度股市通-美股-财务报表-估值数据。范围：单次获取指定 symbol 的指定 indicator 的特定 period 的历史数据",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "default": "NVDA",
+                "description": "symbol=\"NVDA\"；美股代码"
+              },
+              "indicator": {
+                "type": "string",
+                "default": "总市值",
+                "description": "indicator=\"总市值\"; choice of {\"总市值\", \"市盈率(TTM)\", \"市盈率(静)\", \"市净率\", \"市现率\"}",
+                "enum": [
+                  "总市值",
+                  "市盈率(TTM)",
+                  "市盈率(静)",
+                  "市净率",
+                  "市现率"
+                ]
+              },
+              "period": {
+                "type": "string",
+                "default": "近一年",
+                "description": "period=\"近一年\"; choice of {\"近一年\", \"近三年\", \"全部\"}",
+                "enum": [
+                  "近一年",
+                  "近三年",
+                  "全部"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "stock_a_below_net_asset_statistics",
+          "description": "乐咕乐股-A 股破净股统计数据。范围：单次获取指定 symbol 的所有历史数据",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "default": "全部A股",
+                "description": "symbol=\"全部A股\"; choice of {\"全部A股\", \"沪深300\", \"上证50\", \"中证500\"}",
+                "enum": [
+                  "全部A股",
+                  "沪深300",
+                  "上证50",
+                  "中证500"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      }
+    ]
+  },
+  "executed_tool_events": [
+    {
+      "name": "Skill",
+      "id": "call_13f3d36f86f54f6f8ba63ea7"
+    },
+    {
+      "name": "stock_hk_indicator_eniu",
+      "id": "call_c45787fd8adc4329a5683384"
+    },
+    {
+      "name": "stock_hk_valuation_baidu",
+      "id": "call_a99b71dbfcc848d1b5358750"
+    },
+    {
+      "name": "mcp__investment_data__search_interfaces",
+      "id": "call_f013e495d861479888e54a22"
+    },
+    {
+      "name": "stock_hk_indicator_eniu",
+      "id": "call_74a7243f0a1541fa9e117ee5"
+    },
+    {
+      "name": "mcp__investment_data__search_interfaces",
+      "id": "call_9bea1228e87f4600ab556242"
+    },
+    {
+      "name": "mcp__investment_data__search_interfaces",
+      "id": "call_0d3243696107453c912ff0a9"
+    },
+    {
+      "name": "stock_hk_indicator_eniu",
+      "id": "call_27db542662df4f019d89a8b8"
+    },
+    {
+      "name": "stock_hk_valuation_baidu",
+      "id": "call_a04d8dc74d104912b2fa7a73"
+    },
+    {
+      "name": "stock_hk_indicator_eniu",
+      "id": "call_05b714f0a83a4052afe47059"
+    },
+    {
+      "name": "mcp__investment_data__describe_interface",
+      "id": "call_99a41ccbde4541f59ba14e7d"
+    }
+  ],
+  "model_tool_calls": [
+    {
+      "name": "Skill",
+      "id": "call_13f3d36f86f54f6f8ba63ea7",
+      "args": "{\"skill\": \"financial-data-workflow\"}"
+    },
+    {
+      "name": "stock_hk_indicator_eniu",
+      "id": "call_c45787fd8adc4329a5683384",
+      "args": "{\"indicator\": \"市盈率\", \"symbol\": \"hk00700\"}"
+    },
+    {
+      "name": "stock_hk_valuation_baidu",
+      "id": "call_a99b71dbfcc848d1b5358750",
+      "args": "{\"indicator\": \"市盈率(TTM)\", \"period\": \"全部\", \"symbol\": \"00700\"}"
+    },
+    {
+      "name": "mcp__investment_data__search_interfaces",
+      "id": "call_f013e495d861479888e54a22",
+      "args": "{\"limit\": 20, \"query\": \"港股 市盈率 历史 估值\"}"
+    },
+    {
+      "name": "stock_hk_indicator_eniu",
+      "id": "call_74a7243f0a1541fa9e117ee5",
+      "args": "{\"indicator\": \"市值\", \"symbol\": \"hk00700\"}"
+    },
+    {
+      "name": "mcp__investment_data__search_interfaces",
+      "id": "call_9bea1228e87f4600ab556242",
+      "args": "{\"limit\": 50, \"query\": \"stock_hk\"}"
+    },
+    {
+      "name": "mcp__investment_data__search_interfaces",
+      "id": "call_0d3243696107453c912ff0a9",
+      "args": "{\"limit\": 50, \"query\": \"hk valuation pe\"}"
+    },
+    {
+      "name": "stock_hk_indicator_eniu",
+      "id": "call_27db542662df4f019d89a8b8",
+      "args": "{\"indicator\": \"市净率\", \"symbol\": \"hk00700\"}"
+    },
+    {
+      "name": "stock_hk_valuation_baidu",
+      "id": "call_a04d8dc74d104912b2fa7a73",
+      "args": "{\"indicator\": \"市盈率(TTM)\", \"period\": \"全部\", \"symbol\": \"00700\"}"
+    },
+    {
+      "name": "stock_hk_indicator_eniu",
+      "id": "call_05b714f0a83a4052afe47059",
+      "args": "{\"indicator\": \"市盈率\", \"symbol\": \"hk00700\"}"
+    },
+    {
+      "name": "mcp__investment_data__describe_interface",
+      "id": "call_99a41ccbde4541f59ba14e7d",
+      "args": "{\"name\": \"stock_hk_valuation_baidu\"}"
+    }
+  ],
+  "tool_audit": [
+    {
+      "tool": "stock_hk_indicator_eniu",
+      "args": {
+        "indicator": "市盈率",
+        "symbol": "hk00700"
+      },
+      "status": "ok",
+      "error_code": null,
+      "cached": false,
+      "latency_ms": 577
+    },
+    {
+      "tool": "stock_hk_valuation_baidu",
+      "args": {
+        "indicator": "市盈率(TTM)",
+        "period": "全部",
+        "symbol": "00700"
+      },
+      "status": "bad_request",
+      "error_code": "INVESTMENT_DATA_UPSTREAM_ERROR",
+      "cached": false,
+      "latency_ms": 3594
+    },
+    {
+      "tool": "mcp__investment_data__search_interfaces",
+      "args": {
+        "limit": 20,
+        "query": "港股 市盈率 历史 估值"
+      },
+      "status": "ok",
+      "error_code": null,
+      "cached": false,
+      "latency_ms": 47
+    },
+    {
+      "tool": "stock_hk_indicator_eniu",
+      "args": {
+        "indicator": "市值",
+        "symbol": "hk00700"
+      },
+      "status": "ok",
+      "error_code": null,
+      "cached": false,
+      "latency_ms": 436
+    },
+    {
+      "tool": "mcp__investment_data__search_interfaces",
+      "args": {
+        "limit": 50,
+        "query": "stock_hk"
+      },
+      "status": "ok",
+      "error_code": null,
+      "cached": false,
+      "latency_ms": 30
+    },
+    {
+      "tool": "mcp__investment_data__search_interfaces",
+      "args": {
+        "limit": 50,
+        "query": "hk valuation pe"
+      },
+      "status": "ok",
+      "error_code": null,
+      "cached": false,
+      "latency_ms": 31
+    },
+    {
+      "tool": "stock_hk_indicator_eniu",
+      "args": {
+        "indicator": "市净率",
+        "symbol": "hk00700"
+      },
+      "status": "bad_request",
+      "error_code": "TOOL_LIMIT",
+      "cached": false,
+      "latency_ms": 0
+    },
+    {
+      "tool": "stock_hk_valuation_baidu",
+      "args": {
+        "indicator": "市盈率(TTM)",
+        "period": "全部",
+        "symbol": "00700"
+      },
+      "status": "bad_request",
+      "error_code": "TOOL_LIMIT",
+      "cached": false,
+      "latency_ms": 0
+    },
+    {
+      "tool": "stock_hk_indicator_eniu",
+      "args": {
+        "indicator": "市盈率",
+        "symbol": "hk00700"
+      },
+      "status": "bad_request",
+      "error_code": "TOOL_LIMIT",
+      "cached": false,
+      "latency_ms": 0
+    },
+    {
+      "tool": "mcp__investment_data__describe_interface",
+      "args": {
+        "name": "stock_hk_valuation_baidu"
+      },
+      "status": "bad_request",
+      "error_code": "TOOL_LIMIT",
+      "cached": false,
+      "latency_ms": 0
+    }
+  ],
+  "evidence_ids": [
+    "E1-1",
+    "E1-4"
+  ],
+  "verified_text_observation": "model generated 44.77 and literal [E1-1] on rerun; not an independent source verification"
+}

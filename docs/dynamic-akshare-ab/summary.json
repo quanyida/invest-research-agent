@@ -1,0 +1,2362 @@
+{
+  "scheduled": 30,
+  "paired": 30,
+  "arms": {
+    "baseline": {
+      "completed_attempts": 30,
+      "missing": [],
+      "paired_metrics": {
+        "cases": 30,
+        "facts_expected": 32,
+        "status": {
+          "done": 27,
+          "benchmark_error": 3
+        },
+        "group_active": 0,
+        "interface_selected": 28,
+        "selected_direct": 0,
+        "parameters_correct": 28,
+        "tool_success": 28,
+        "audited_tool_calls": 117,
+        "audited_tool_success": 104,
+        "evidence_complete": 28,
+        "answer_values_correct": 27,
+        "cite_complete": 24,
+        "strict_answer_eval": 24,
+        "answer_eval_numeric_score": 84.375,
+        "tool_schema_tokens_estimate": {
+          "mean": 9663.5,
+          "observed": 30
+        },
+        "schema_rounds": 165,
+        "p50_ms": 20686.5,
+        "p95_ms": 90015,
+        "input_tokens": {
+          "mean": 25137.74074074074,
+          "observed": 27
+        },
+        "output_tokens": {
+          "mean": 1084.7407407407406,
+          "observed": 27
+        },
+        "total_tokens": {
+          "mean": 26222.48148148148,
+          "observed": 27
+        },
+        "tool_count": {
+          "mean": 6.033333333333333,
+          "observed": 30
+        },
+        "model_rounds": {
+          "mean": 5.5,
+          "observed": 30
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 27
+        },
+        "search_calls": {
+          "mean": 1.3703703703703705,
+          "observed": 27
+        },
+        "describe_calls": {
+          "mean": 1.2592592592592593,
+          "observed": 27
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 27
+        },
+        "fallback_calls": {
+          "mean": 1.7037037037037037,
+          "observed": 27
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 27
+        }
+      },
+      "failed_cases": [
+        {
+          "id": "D02",
+          "status": "benchmark_error",
+          "error_type": "TimeoutError"
+        },
+        {
+          "id": "D03",
+          "status": "done",
+          "error_type": null
+        },
+        {
+          "id": "D11",
+          "status": "done",
+          "error_type": null
+        },
+        {
+          "id": "D14",
+          "status": "benchmark_error",
+          "error_type": "TimeoutError"
+        },
+        {
+          "id": "D15",
+          "status": "done",
+          "error_type": null
+        },
+        {
+          "id": "D27",
+          "status": "done",
+          "error_type": null
+        },
+        {
+          "id": "D29",
+          "status": "benchmark_error",
+          "error_type": "TimeoutError"
+        }
+      ]
+    },
+    "treatment": {
+      "completed_attempts": 30,
+      "missing": [],
+      "paired_metrics": {
+        "cases": 30,
+        "facts_expected": 32,
+        "status": {
+          "benchmark_error": 4,
+          "done": 26
+        },
+        "group_active": 19,
+        "interface_selected": 26,
+        "selected_direct": 19,
+        "parameters_correct": 26,
+        "tool_success": 26,
+        "audited_tool_calls": 85,
+        "audited_tool_success": 65,
+        "evidence_complete": 26,
+        "answer_values_correct": 26,
+        "cite_complete": 24,
+        "strict_answer_eval": 24,
+        "answer_eval_numeric_score": 81.25,
+        "tool_schema_tokens_estimate": {
+          "mean": 36113.2,
+          "observed": 30
+        },
+        "schema_rounds": 171,
+        "p50_ms": 24898.0,
+        "p95_ms": 90016,
+        "input_tokens": {
+          "mean": 42477.346153846156,
+          "observed": 26
+        },
+        "output_tokens": {
+          "mean": 1072.6538461538462,
+          "observed": 26
+        },
+        "total_tokens": {
+          "mean": 43550,
+          "observed": 26
+        },
+        "tool_count": {
+          "mean": 5.566666666666666,
+          "observed": 30
+        },
+        "model_rounds": {
+          "mean": 5.7,
+          "observed": 30
+        },
+        "reset_calls": {
+          "mean": 1.3461538461538463,
+          "observed": 26
+        },
+        "search_calls": {
+          "mean": 0.6923076923076923,
+          "observed": 26
+        },
+        "describe_calls": {
+          "mean": 0.6538461538461539,
+          "observed": 26
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0.038461538461538464,
+          "observed": 26
+        },
+        "fallback_calls": {
+          "mean": 0.2692307692307692,
+          "observed": 26
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 26
+        }
+      },
+      "failed_cases": [
+        {
+          "id": "D01",
+          "status": "benchmark_error",
+          "error_type": "TimeoutError"
+        },
+        {
+          "id": "D09",
+          "status": "done",
+          "error_type": null
+        },
+        {
+          "id": "D12",
+          "status": "done",
+          "error_type": null
+        },
+        {
+          "id": "D28",
+          "status": "benchmark_error",
+          "error_type": "TimeoutError"
+        },
+        {
+          "id": "D29",
+          "status": "benchmark_error",
+          "error_type": "TimeoutError"
+        },
+        {
+          "id": "D30",
+          "status": "benchmark_error",
+          "error_type": "TimeoutError"
+        }
+      ]
+    }
+  },
+  "groups": {
+    "stock_announcement": {
+      "baseline": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 0,
+        "interface_selected": 2,
+        "selected_direct": 0,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 9,
+        "audited_tool_success": 9,
+        "evidence_complete": 2,
+        "answer_values_correct": 1,
+        "cite_complete": 1,
+        "strict_answer_eval": 1,
+        "answer_eval_numeric_score": 50.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 7028,
+          "observed": 2
+        },
+        "schema_rounds": 8,
+        "p50_ms": 28960.0,
+        "p95_ms": 46484,
+        "input_tokens": {
+          "mean": 20286.5,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 421.5,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 20708,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 4.5,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 4,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 2.5,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      },
+      "treatment": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 1,
+        "interface_selected": 2,
+        "selected_direct": 1,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 7,
+        "audited_tool_success": 7,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 18143,
+          "observed": 2
+        },
+        "schema_rounds": 9,
+        "p50_ms": 13672.0,
+        "p95_ms": 16844,
+        "input_tokens": {
+          "mean": 32816,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 539,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 33355,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 4.5,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 4.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 1.5,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 0.5,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      }
+    },
+    "stock_board": {
+      "baseline": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 1,
+          "benchmark_error": 1
+        },
+        "group_active": 0,
+        "interface_selected": 1,
+        "selected_direct": 0,
+        "parameters_correct": 1,
+        "tool_success": 1,
+        "audited_tool_calls": 3,
+        "audited_tool_success": 3,
+        "evidence_complete": 1,
+        "answer_values_correct": 1,
+        "cite_complete": 1,
+        "strict_answer_eval": 1,
+        "answer_eval_numeric_score": 50.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 14934.5,
+          "observed": 2
+        },
+        "schema_rounds": 17,
+        "p50_ms": 55789.5,
+        "p95_ms": 90016,
+        "input_tokens": {
+          "mean": 23026,
+          "observed": 1
+        },
+        "output_tokens": {
+          "mean": 1249,
+          "observed": 1
+        },
+        "total_tokens": {
+          "mean": 24275,
+          "observed": 1
+        },
+        "tool_count": {
+          "mean": 8.5,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 8.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 1
+        },
+        "search_calls": {
+          "mean": 0,
+          "observed": 1
+        },
+        "describe_calls": {
+          "mean": 1,
+          "observed": 1
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 1
+        },
+        "fallback_calls": {
+          "mean": 2,
+          "observed": 1
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 1
+        }
+      },
+      "treatment": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 2,
+        "interface_selected": 2,
+        "selected_direct": 2,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 4,
+        "audited_tool_success": 2,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 22798,
+          "observed": 2
+        },
+        "schema_rounds": 6,
+        "p50_ms": 11687.5,
+        "p95_ms": 12750,
+        "input_tokens": {
+          "mean": 29850,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 537.5,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 30387.5,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 2,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 3,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      }
+    },
+    "stock_company": {
+      "baseline": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 0,
+        "interface_selected": 2,
+        "selected_direct": 0,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 8,
+        "audited_tool_success": 8,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 7028,
+          "observed": 2
+        },
+        "schema_rounds": 8,
+        "p50_ms": 18508.0,
+        "p95_ms": 24688,
+        "input_tokens": {
+          "mean": 20907.5,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 366,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 21273.5,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 4.5,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 4,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 2,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      },
+      "treatment": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 0,
+        "interface_selected": 2,
+        "selected_direct": 0,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 7,
+        "audited_tool_success": 7,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 29860.5,
+          "observed": 2
+        },
+        "schema_rounds": 12,
+        "p50_ms": 58641.0,
+        "p95_ms": 58719,
+        "input_tokens": {
+          "mean": 48346,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 896,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 49242,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 6,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 6,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 2,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 1.5,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      }
+    },
+    "stock_financial_indicator": {
+      "baseline": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 0,
+        "interface_selected": 2,
+        "selected_direct": 0,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 7,
+        "audited_tool_success": 6,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 7028,
+          "observed": 2
+        },
+        "schema_rounds": 8,
+        "p50_ms": 17171.5,
+        "p95_ms": 20780,
+        "input_tokens": {
+          "mean": 20827,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 1199.5,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 22026.5,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 3.5,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 4,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 1.5,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      },
+      "treatment": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 2,
+        "interface_selected": 2,
+        "selected_direct": 2,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 7,
+        "audited_tool_success": 6,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 28902,
+          "observed": 2
+        },
+        "schema_rounds": 9,
+        "p50_ms": 23304.5,
+        "p95_ms": 29359,
+        "input_tokens": {
+          "mean": 43755.5,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 1581,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 45336.5,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 4.5,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 4.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0.5,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      }
+    },
+    "stock_financial_statement": {
+      "baseline": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 0,
+        "interface_selected": 2,
+        "selected_direct": 0,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 16,
+        "audited_tool_success": 11,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 1,
+        "strict_answer_eval": 1,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 14934.5,
+          "observed": 2
+        },
+        "schema_rounds": 17,
+        "p50_ms": 41304.0,
+        "p95_ms": 67108,
+        "input_tokens": {
+          "mean": 54626.5,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 3119.5,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 57746,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 9,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 8.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 1.5,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 2,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 4.5,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      },
+      "treatment": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 2,
+        "interface_selected": 2,
+        "selected_direct": 2,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 16,
+        "audited_tool_success": 5,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 44672,
+          "observed": 2
+        },
+        "schema_rounds": 16,
+        "p50_ms": 45133.0,
+        "p95_ms": 49766,
+        "input_tokens": {
+          "mean": 69871,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 3637,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 73508,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 8.5,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 8,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0.5,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      }
+    },
+    "stock_flow": {
+      "baseline": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 0,
+        "interface_selected": 2,
+        "selected_direct": 0,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 9,
+        "audited_tool_success": 9,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 7906.5,
+          "observed": 2
+        },
+        "schema_rounds": 9,
+        "p50_ms": 23695.5,
+        "p95_ms": 29485,
+        "input_tokens": {
+          "mean": 27591,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 1084.5,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 28675.5,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 5,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 4.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 2,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 1.5,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      },
+      "treatment": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 2,
+        "interface_selected": 2,
+        "selected_direct": 2,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 2,
+        "audited_tool_success": 2,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 1,
+        "strict_answer_eval": 1,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 19254,
+          "observed": 2
+        },
+        "schema_rounds": 6,
+        "p50_ms": 12117.0,
+        "p95_ms": 12734,
+        "input_tokens": {
+          "mean": 26205,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 479.5,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 26684.5,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 2,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 3,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      }
+    },
+    "stock_holder": {
+      "baseline": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 0,
+        "interface_selected": 2,
+        "selected_direct": 0,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 16,
+        "audited_tool_success": 12,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 1,
+        "strict_answer_eval": 1,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 12299,
+          "observed": 2
+        },
+        "schema_rounds": 14,
+        "p50_ms": 41640.5,
+        "p95_ms": 60250,
+        "input_tokens": {
+          "mean": 43673.5,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 3208,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 46881.5,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 8,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 7,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 2.5,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 2,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 3.5,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      },
+      "treatment": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 2,
+        "interface_selected": 2,
+        "selected_direct": 2,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 4,
+        "audited_tool_success": 4,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 1,
+        "strict_answer_eval": 1,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 37729.5,
+          "observed": 2
+        },
+        "schema_rounds": 9,
+        "p50_ms": 20421.5,
+        "p95_ms": 24266,
+        "input_tokens": {
+          "mean": 50280,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 1096.5,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 51376.5,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 4,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 4.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 2,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 0.5,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 0.5,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      }
+    },
+    "stock_issuance": {
+      "baseline": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 0,
+        "interface_selected": 2,
+        "selected_direct": 0,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 6,
+        "audited_tool_success": 6,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 6149.5,
+          "observed": 2
+        },
+        "schema_rounds": 7,
+        "p50_ms": 13843.5,
+        "p95_ms": 15641,
+        "input_tokens": {
+          "mean": 18035,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 304.5,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 18339.5,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 3,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 3.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      },
+      "treatment": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 2,
+        "interface_selected": 2,
+        "selected_direct": 2,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 5,
+        "audited_tool_success": 5,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 14760,
+          "observed": 2
+        },
+        "schema_rounds": 8,
+        "p50_ms": 17351.0,
+        "p95_ms": 20702,
+        "input_tokens": {
+          "mean": 26309,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 416,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 26725,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 3.5,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 4,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 0.5,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      }
+    },
+    "stock_market_events": {
+      "baseline": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 0,
+        "interface_selected": 2,
+        "selected_direct": 0,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 6,
+        "audited_tool_success": 6,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 6149.5,
+          "observed": 2
+        },
+        "schema_rounds": 7,
+        "p50_ms": 15999.0,
+        "p95_ms": 20593,
+        "input_tokens": {
+          "mean": 16379.5,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 453.5,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 16833,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 3,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 3.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      },
+      "treatment": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 0,
+        "interface_selected": 2,
+        "selected_direct": 0,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 9,
+        "audited_tool_success": 9,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 31881.5,
+          "observed": 2
+        },
+        "schema_rounds": 16,
+        "p50_ms": 55437.0,
+        "p95_ms": 68140,
+        "input_tokens": {
+          "mean": 59294,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 1512,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 60806,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 8,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 8,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 3.5,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 1.5,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 2,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      }
+    },
+    "stock_market_statistics": {
+      "baseline": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 0,
+        "interface_selected": 2,
+        "selected_direct": 0,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 6,
+        "audited_tool_success": 6,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 6149.5,
+          "observed": 2
+        },
+        "schema_rounds": 7,
+        "p50_ms": 14258.0,
+        "p95_ms": 19047,
+        "input_tokens": {
+          "mean": 16869.5,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 368,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 17237.5,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 3,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 3.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      },
+      "treatment": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 1,
+        "interface_selected": 2,
+        "selected_direct": 1,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 5,
+        "audited_tool_success": 5,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 20063.5,
+          "observed": 2
+        },
+        "schema_rounds": 9,
+        "p50_ms": 22452.5,
+        "p95_ms": 25530,
+        "input_tokens": {
+          "mean": 32871.5,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 540,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 33411.5,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 4,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 4.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 1.5,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 0.5,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 0.5,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      }
+    },
+    "stock_other": {
+      "baseline": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 0,
+        "interface_selected": 2,
+        "selected_direct": 0,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 6,
+        "audited_tool_success": 6,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 1,
+        "strict_answer_eval": 1,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 6149.5,
+          "observed": 2
+        },
+        "schema_rounds": 7,
+        "p50_ms": 12836.0,
+        "p95_ms": 15531,
+        "input_tokens": {
+          "mean": 16245.5,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 253.5,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 16499,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 3,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 3.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      },
+      "treatment": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 1,
+          "benchmark_error": 1
+        },
+        "group_active": 0,
+        "interface_selected": 1,
+        "selected_direct": 0,
+        "parameters_correct": 1,
+        "tool_success": 1,
+        "audited_tool_calls": 3,
+        "audited_tool_success": 3,
+        "evidence_complete": 1,
+        "answer_values_correct": 1,
+        "cite_complete": 1,
+        "strict_answer_eval": 1,
+        "answer_eval_numeric_score": 50.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 31622.5,
+          "observed": 2
+        },
+        "schema_rounds": 15,
+        "p50_ms": 59031.0,
+        "p95_ms": 90016,
+        "input_tokens": {
+          "mean": 45027,
+          "observed": 1
+        },
+        "output_tokens": {
+          "mean": 717,
+          "observed": 1
+        },
+        "total_tokens": {
+          "mean": 45744,
+          "observed": 1
+        },
+        "tool_count": {
+          "mean": 7,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 7.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 2,
+          "observed": 1
+        },
+        "search_calls": {
+          "mean": 1,
+          "observed": 1
+        },
+        "describe_calls": {
+          "mean": 1,
+          "observed": 1
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 1
+        },
+        "fallback_calls": {
+          "mean": 1,
+          "observed": 1
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 1
+        }
+      }
+    },
+    "stock_quote": {
+      "baseline": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 1,
+          "benchmark_error": 1
+        },
+        "group_active": 0,
+        "interface_selected": 1,
+        "selected_direct": 0,
+        "parameters_correct": 1,
+        "tool_success": 1,
+        "audited_tool_calls": 2,
+        "audited_tool_success": 2,
+        "evidence_complete": 1,
+        "answer_values_correct": 1,
+        "cite_complete": 1,
+        "strict_answer_eval": 1,
+        "answer_eval_numeric_score": 50.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 15813,
+          "observed": 2
+        },
+        "schema_rounds": 18,
+        "p50_ms": 54757.0,
+        "p95_ms": 90000,
+        "input_tokens": {
+          "mean": 18078,
+          "observed": 1
+        },
+        "output_tokens": {
+          "mean": 490,
+          "observed": 1
+        },
+        "total_tokens": {
+          "mean": 18568,
+          "observed": 1
+        },
+        "tool_count": {
+          "mean": 11,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 9,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 1
+        },
+        "search_calls": {
+          "mean": 0,
+          "observed": 1
+        },
+        "describe_calls": {
+          "mean": 1,
+          "observed": 1
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 1
+        },
+        "fallback_calls": {
+          "mean": 1,
+          "observed": 1
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 1
+        }
+      },
+      "treatment": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "benchmark_error": 1,
+          "done": 1
+        },
+        "group_active": 1,
+        "interface_selected": 1,
+        "selected_direct": 1,
+        "parameters_correct": 1,
+        "tool_success": 1,
+        "audited_tool_calls": 6,
+        "audited_tool_success": 2,
+        "evidence_complete": 1,
+        "answer_values_correct": 1,
+        "cite_complete": 1,
+        "strict_answer_eval": 1,
+        "answer_eval_numeric_score": 50.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 133505,
+          "observed": 2
+        },
+        "schema_rounds": 26,
+        "p50_ms": 67117.0,
+        "p95_ms": 90297,
+        "input_tokens": {
+          "mean": 96655,
+          "observed": 1
+        },
+        "output_tokens": {
+          "mean": 2196,
+          "observed": 1
+        },
+        "total_tokens": {
+          "mean": 98851,
+          "observed": 1
+        },
+        "tool_count": {
+          "mean": 13,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 13,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 1,
+          "observed": 1
+        },
+        "search_calls": {
+          "mean": 0,
+          "observed": 1
+        },
+        "describe_calls": {
+          "mean": 0,
+          "observed": 1
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 1
+        },
+        "fallback_calls": {
+          "mean": 0,
+          "observed": 1
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 1
+        }
+      }
+    },
+    "stock_research": {
+      "baseline": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 0,
+        "interface_selected": 2,
+        "selected_direct": 0,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 10,
+        "audited_tool_success": 8,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 9663.5,
+          "observed": 2
+        },
+        "schema_rounds": 11,
+        "p50_ms": 38070.0,
+        "p95_ms": 49531,
+        "input_tokens": {
+          "mean": 32964.5,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 1423,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 34387.5,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 5,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 5.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 2,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 2,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      },
+      "treatment": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 2,
+        "interface_selected": 2,
+        "selected_direct": 2,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 7,
+        "audited_tool_success": 5,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 25849,
+          "observed": 2
+        },
+        "schema_rounds": 11,
+        "p50_ms": 30203.0,
+        "p95_ms": 40844,
+        "input_tokens": {
+          "mean": 44446,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 937.5,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 45383.5,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 5.5,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 5.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 2,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 0.5,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      }
+    },
+    "stock_valuation": {
+      "baseline": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 0,
+        "interface_selected": 2,
+        "selected_direct": 0,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 7,
+        "audited_tool_success": 6,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 7028,
+          "observed": 2
+        },
+        "schema_rounds": 8,
+        "p50_ms": 16639.5,
+        "p95_ms": 21452,
+        "input_tokens": {
+          "mean": 19061,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 850.5,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 19911.5,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 3.5,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 4,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 1,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 1.5,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      },
+      "treatment": {
+        "cases": 2,
+        "facts_expected": 2,
+        "status": {
+          "done": 2
+        },
+        "group_active": 2,
+        "interface_selected": 2,
+        "selected_direct": 2,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 3,
+        "audited_tool_success": 3,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 100.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 11630,
+          "observed": 2
+        },
+        "schema_rounds": 5,
+        "p50_ms": 9093.5,
+        "p95_ms": 13250,
+        "input_tokens": {
+          "mean": 17320.5,
+          "observed": 2
+        },
+        "output_tokens": {
+          "mean": 316,
+          "observed": 2
+        },
+        "total_tokens": {
+          "mean": 17636.5,
+          "observed": 2
+        },
+        "tool_count": {
+          "mean": 2,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 2.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0.5,
+          "observed": 2
+        },
+        "search_calls": {
+          "mean": 0.5,
+          "observed": 2
+        },
+        "describe_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_calls": {
+          "mean": 0,
+          "observed": 2
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 2
+        }
+      }
+    },
+    "cross_group": {
+      "baseline": {
+        "cases": 2,
+        "facts_expected": 4,
+        "status": {
+          "benchmark_error": 1,
+          "done": 1
+        },
+        "group_active": 0,
+        "interface_selected": 2,
+        "selected_direct": 0,
+        "parameters_correct": 2,
+        "tool_success": 2,
+        "audited_tool_calls": 6,
+        "audited_tool_success": 6,
+        "evidence_complete": 2,
+        "answer_values_correct": 2,
+        "cite_complete": 2,
+        "strict_answer_eval": 2,
+        "answer_eval_numeric_score": 50.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 16691.5,
+          "observed": 2
+        },
+        "schema_rounds": 19,
+        "p50_ms": 66171.0,
+        "p95_ms": 90015,
+        "input_tokens": {
+          "mean": 22681,
+          "observed": 1
+        },
+        "output_tokens": {
+          "mean": 1445,
+          "observed": 1
+        },
+        "total_tokens": {
+          "mean": 24126,
+          "observed": 1
+        },
+        "tool_count": {
+          "mean": 16,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 9.5,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": 0,
+          "observed": 1
+        },
+        "search_calls": {
+          "mean": 2,
+          "observed": 1
+        },
+        "describe_calls": {
+          "mean": 2,
+          "observed": 1
+        },
+        "post_direct_discovery_calls": {
+          "mean": 0,
+          "observed": 1
+        },
+        "fallback_calls": {
+          "mean": 2,
+          "observed": 1
+        },
+        "fallback_interface_also_offered": {
+          "mean": 0,
+          "observed": 1
+        }
+      },
+      "treatment": {
+        "cases": 2,
+        "facts_expected": 4,
+        "status": {
+          "benchmark_error": 2
+        },
+        "group_active": 0,
+        "interface_selected": 0,
+        "selected_direct": 0,
+        "parameters_correct": 0,
+        "tool_success": 0,
+        "audited_tool_calls": 0,
+        "audited_tool_success": 0,
+        "evidence_complete": 0,
+        "answer_values_correct": 0,
+        "cite_complete": 0,
+        "strict_answer_eval": 0,
+        "answer_eval_numeric_score": 0.0,
+        "tool_schema_tokens_estimate": {
+          "mean": 71027.5,
+          "observed": 2
+        },
+        "schema_rounds": 14,
+        "p50_ms": 90015.5,
+        "p95_ms": 90016,
+        "input_tokens": {
+          "mean": null,
+          "observed": 0
+        },
+        "output_tokens": {
+          "mean": null,
+          "observed": 0
+        },
+        "total_tokens": {
+          "mean": null,
+          "observed": 0
+        },
+        "tool_count": {
+          "mean": 9,
+          "observed": 2
+        },
+        "model_rounds": {
+          "mean": 7,
+          "observed": 2
+        },
+        "reset_calls": {
+          "mean": null,
+          "observed": 0
+        },
+        "search_calls": {
+          "mean": null,
+          "observed": 0
+        },
+        "describe_calls": {
+          "mean": null,
+          "observed": 0
+        },
+        "post_direct_discovery_calls": {
+          "mean": null,
+          "observed": 0
+        },
+        "fallback_calls": {
+          "mean": null,
+          "observed": 0
+        },
+        "fallback_interface_also_offered": {
+          "mean": null,
+          "observed": 0
+        }
+      }
+    }
+  }
+}

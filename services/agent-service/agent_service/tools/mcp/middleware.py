@@ -231,7 +231,10 @@ class MCPGovernance(ToolMiddlewareBase):
 
     def _investment_result(self, name, policy, args, raw, limit, started):
         action = policy["tool"]
-        envelope, base = _investment_payload(raw, args, action)
+        # Independent FunctionTools omit the generic MCP "name" argument from
+        # their public schemas. Validate the response against the bound endpoint.
+        expected = {"name": policy["interface"]} if "interface" in policy else args
+        envelope, base = _investment_payload(raw, expected, action)
         data, meta, quality = envelope["data"], envelope["meta"], envelope["quality"]
         elapsed = int((time.monotonic() - started) * 1000)
         cache = meta.get("cache")
@@ -288,6 +291,15 @@ class MCPGovernance(ToolMiddlewareBase):
                 prefix = json.dumps({"locator": evidence["file_location"]}, ensure_ascii=False)
                 observations.append(prefix + "\n" + record.observation)
             else:
+                eid = (record.evidence or {}).get("citation_id")
+                structured = action == "get_data" and data.get("type") in {"table", "time_series"}
+                if structured and record.status == "ok" and eid and not evidence.get("empty_result"):
+                    # Keep the existing ID and facts untouched. A note next to
+                    # the observation works in both the native and legacy paths.
+                    observations.append(
+                        f"引用提示：此表能支持的事实，在该事实后标注 [{eid}]；"
+                        "不要用本编号引用未取到或表中不支持的数据。"
+                    )
                 observations.append(record.observation)
             if record.status != "ok":
                 state = ToolResultState.ERROR

@@ -14,7 +14,7 @@ from agent_service.agents.calculation_receipt import KIND, valid_receipt_evidenc
 from agent_service.infrastructure.database.session import agent_tenant_scope as tenant_scope
 from agent_service.infrastructure.database.models import Evidence, LlmCall, ToolCall
 from packages.source_meta.channels import resolve_channel
-from packages.source_meta.source_identity import SOURCE_FIELDS
+from packages.source_meta.source_identity import SOURCE_FIELDS, document_display_fields
 from packages.source_meta.presentation import evidence_presentation
 
 logger = logging.getLogger(__name__)
@@ -93,6 +93,7 @@ def _evidence_row(
                 "parser_version": evidence.get("parser_version"),
                 "source_id": evidence.get("source_id"),
                 **{key: evidence[key] for key in SOURCE_FIELDS if key in evidence},
+                **document_display_fields(evidence),
                 "source_key": evidence.get("source_key"),
                 "source_name": evidence.get("source_name"),
                 "source_kind": evidence.get("source_kind"),

@@ -1,0 +1,129 @@
+{
+  "question": "贵州茅台（600519）2024年12月2日的东方财富 A 股日线不复权收盘价是多少？请只回答数值和实际来源引用。",
+  "model": "deepseek/deepseek-v4.1-flash-1214",
+  "status": "done",
+  "answer": "贵州茅台（600519）2024年12月2日的不复权收盘价为**1525.00 元** [E1-1]",
+  "calls": [
+    "stock_zh_a_hist_em"
+  ],
+  "usage": {
+    "tools_used": 1,
+    "max_tools": null,
+    "models_used": 2,
+    "max_models": 100,
+    "elapsed_ms": 9813,
+    "remaining_ms": 170186,
+    "prompt_tokens": 10198,
+    "completion_tokens": 210,
+    "total_tokens": 10408,
+    "llm_calls": 2
+  },
+  "discovery": {
+    "registered_tools": 386,
+    "rejected_contracts": 6,
+    "discovery_events": [
+      {
+        "phase": "initial",
+        "candidate_count": 32,
+        "added": [
+          "stock_zh_a_hist_em",
+          "stock_ebs_lg",
+          "stock_zh_a_gbjg_em",
+          "stock_zh_ah_spot_em",
+          "stock_zh_ab_comparison_em",
+          "stock_financial_analysis_indicator_em"
+        ],
+        "active_count": 6,
+        "elapsed_ms": 94.53
+      }
+    ],
+    "native_group_reset_calls": 0,
+    "model_requests": [
+      {
+        "active_groups": [
+          "stock_financial_indicator",
+          "stock_holder",
+          "stock_market_statistics",
+          "stock_quote",
+          "stock_valuation"
+        ],
+        "active_interfaces": [
+          "stock_zh_a_hist_em",
+          "stock_ebs_lg",
+          "stock_zh_a_gbjg_em",
+          "stock_zh_ah_spot_em",
+          "stock_zh_ab_comparison_em",
+          "stock_financial_analysis_indicator_em"
+        ],
+        "schema_count": 18,
+        "dynamic_schema_count": 6,
+        "schema_bytes": 9809,
+        "schema_token_status": "unavailable"
+      },
+      {
+        "active_groups": [
+          "stock_financial_indicator",
+          "stock_holder",
+          "stock_market_statistics",
+          "stock_quote",
+          "stock_valuation"
+        ],
+        "active_interfaces": [
+          "stock_zh_a_hist_em",
+          "stock_ebs_lg",
+          "stock_zh_a_gbjg_em",
+          "stock_zh_ah_spot_em",
+          "stock_zh_ab_comparison_em",
+          "stock_financial_analysis_indicator_em"
+        ],
+        "schema_count": 18,
+        "dynamic_schema_count": 6,
+        "schema_bytes": 9809,
+        "schema_token_status": "unavailable"
+      }
+    ],
+    "activation_events": [],
+    "incomplete_activation_events": 0,
+    "tool_calls": [
+      {
+        "step": 1,
+        "name": "stock_zh_a_hist_em",
+        "group": "stock_quote",
+        "is_compatibility_fallback": false,
+        "argument_count": 5,
+        "arguments_fingerprint": "25a1cc63f5b32aae",
+        "duration_ms": 1500,
+        "status": "ok",
+        "cached": false,
+        "error_code": null,
+        "evidence_ids": [
+          "E1-1"
+        ]
+      }
+    ],
+    "provider_token_usage": [
+      {
+        "input": 4444,
+        "output": 176,
+        "status": "available"
+      },
+      {
+        "input": 5754,
+        "output": 34,
+        "status": "available"
+      }
+    ],
+    "valid_distinct_citation_count": 1
+  },
+  "citations": [
+    "E1-1"
+  ],
+  "sources": [
+    {
+      "id": "E1-1",
+      "citation_id": "E1-1",
+      "source_interface": "stock_zh_a_hist_em",
+      "empty_result": null
+    }
+  ]
+}

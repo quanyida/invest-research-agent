@@ -88,7 +88,7 @@ def test_browser_sources_and_markdown(monkeypatch):
 [链接](https://example.org) [危险](javascript:alert(1)) <script>alert(1)</script>
 使用**原料（再生）**生产
 """
-        render(first, text, evidence)
+        render(first, text + "\n\n[E3-8][E3-9][E3-10][E3-15]", evidence)
         render(second, "[E3-6]", WEB)
         for selector in ("h2", "td strong button", "hr", "ul em", "ol", "blockquote button", "p a"):
             assert first.locator(selector).count() == 1
@@ -96,11 +96,11 @@ def test_browser_sources_and_markdown(monkeypatch):
         assert not first.locator("img, script, a[href^='javascript:'], a[href*='private']").count()
         assert first.locator(".source-row").count() == 6
         assert first.locator(".source-row:visible").count() == 3
-        assert first.locator(".cited").count() == 2
+        assert first.locator(".cited").count() == 6
         assert first.locator(".source-row a").first.get_attribute("href").endswith("/7")
         first.locator(".answer-sources button").click()
         assert first.locator(".source-row:visible").count() == 6
-        assert second.locator(".source-row:visible").count() == 3
+        assert second.locator(".source-row:visible").count() == 1
         first.locator("td button").click()
         popup = first.locator(".source-popup")
         assert "合作细节" in popup.inner_text() and "2026-02-01" in popup.inner_text()

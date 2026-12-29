@@ -1,0 +1,114 @@
+[
+  {
+    "category": "历史行情",
+    "name": "stock_zh_a_hist_em",
+    "params": {
+      "symbol": "600519",
+      "period": "daily",
+      "start_date": "20241202",
+      "end_date": "20241206"
+    },
+    "state": "success",
+    "records": [
+      {
+        "status": "ok",
+        "error_code": null,
+        "evidence_id": "E1-1",
+        "source_interface": "stock_zh_a_hist_em",
+        "latency_ms": 1750,
+        "empty_result": false
+      }
+    ]
+  },
+  {
+    "category": "利润表",
+    "name": "stock_profit_sheet_by_report_em",
+    "params": {
+      "symbol": "SH600519"
+    },
+    "state": "success",
+    "records": [
+      {
+        "status": "ok",
+        "error_code": null,
+        "evidence_id": "E1-1",
+        "source_interface": "stock_profit_sheet_by_report_em",
+        "latency_ms": 9000,
+        "empty_result": false
+      }
+    ]
+  },
+  {
+    "category": "现金流量表",
+    "name": "stock_cash_flow_sheet_by_report_em",
+    "params": {
+      "symbol": "SH600519"
+    },
+    "state": "success",
+    "records": [
+      {
+        "status": "ok",
+        "error_code": null,
+        "evidence_id": "E1-1",
+        "source_interface": "stock_cash_flow_sheet_by_report_em",
+        "latency_ms": 9672,
+        "empty_result": false
+      }
+    ]
+  },
+  {
+    "category": "估值",
+    "name": "stock_hk_indicator_eniu",
+    "params": {
+      "symbol": "hk00700",
+      "indicator": "市盈率"
+    },
+    "state": "success",
+    "records": [
+      {
+        "status": "ok",
+        "error_code": null,
+        "evidence_id": "E1-1",
+        "source_interface": "stock_hk_indicator_eniu",
+        "latency_ms": 858,
+        "empty_result": false
+      }
+    ]
+  },
+  {
+    "category": "资金流",
+    "name": "stock_fund_flow_concept_ths",
+    "params": {
+      "symbol": "即时"
+    },
+    "state": "success",
+    "records": [
+      {
+        "status": "ok",
+        "error_code": null,
+        "evidence_id": "E1-1",
+        "source_interface": "stock_fund_flow_concept_ths",
+        "latency_ms": 4577,
+        "empty_result": false
+      }
+    ]
+  },
+  {
+    "category": "股东数据",
+    "name": "stock_zh_a_gdhs",
+    "params": {
+      "symbol": "20230930"
+    },
+    "state": "success",
+    "records": [
+      {
+        "status": "ok",
+        "error_code": null,
+        "evidence_id": "E1-1",
+        "source_interface": "stock_zh_a_gdhs",
+        "latency_ms": 12968,
+        "empty_result": false
+      }
+    ]
+  }
+]

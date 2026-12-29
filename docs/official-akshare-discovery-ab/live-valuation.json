@@ -1,0 +1,399 @@
+{
+  "question": "腾讯控股（00700）2006年3月23日的历史市盈率是多少？请只回答数值，并在该数值后附实际来源引用。",
+  "model": "deepseek/deepseek-v4.1-flash-1214",
+  "status": "done",
+  "answer": "**2006年3月23日腾讯控股（00700.HK）市盈率为 44.77 倍** [E1-8]\n\n来源：亿牛网（eniu.com）港股个股指标历史数据；同期百度股市通数据返回的交易日为 2006-03-17（41.51 倍）与 2006-03-31 之间，未给出 3 月 23 日的单独读数。",
+  "calls": [
+    "discover_financial_tools",
+    "Skill",
+    "reset_tools",
+    "mcp__investment_data__search_interfaces",
+    "mcp__investment_data__search_interfaces",
+    "mcp__investment_data__search_interfaces",
+    "mcp__investment_data__search_interfaces",
+    "mcp__investment_data__describe_interface",
+    "mcp__investment_data__describe_interface",
+    "mcp__investment_data__get_data",
+    "mcp__investment_data__get_data"
+  ],
+  "usage": {
+    "tools_used": 8,
+    "max_tools": null,
+    "models_used": 7,
+    "max_models": 100,
+    "elapsed_ms": 32281,
+    "remaining_ms": 147718,
+    "prompt_tokens": 51807,
+    "completion_tokens": 1025,
+    "total_tokens": 52832,
+    "llm_calls": 7
+  },
+  "discovery": {
+    "registered_tools": 386,
+    "rejected_contracts": 6,
+    "discovery_events": [
+      {
+        "phase": "initial",
+        "candidate_count": 4,
+        "added": [
+          "stock_ebs_lg",
+          "stock_zh_a_hist_sina",
+          "stock_margin_sse_js",
+          "stock_margin_szse_js"
+        ],
+        "active_count": 4,
+        "elapsed_ms": 120.2
+      },
+      {
+        "phase": "extension",
+        "candidate_count": 28,
+        "added": [
+          "stock_hk_hist_sina",
+          "stock_hk_financial_indicator_em",
+          "stock_hk_spot_em",
+          "stock_ipo_hk_ths"
+        ],
+        "active_count": 8,
+        "elapsed_ms": 30.35
+      }
+    ],
+    "native_group_reset_calls": 2,
+    "model_requests": [
+      {
+        "active_groups": [
+          "stock_flow",
+          "stock_quote",
+          "stock_valuation"
+        ],
+        "active_interfaces": [
+          "stock_ebs_lg",
+          "stock_zh_a_hist_sina",
+          "stock_margin_sse_js",
+          "stock_margin_szse_js"
+        ],
+        "schema_count": 16,
+        "dynamic_schema_count": 4,
+        "schema_bytes": 9146,
+        "schema_token_status": "unavailable"
+      },
+      {
+        "active_groups": [
+          "stock_financial_indicator",
+          "stock_flow",
+          "stock_issuance",
+          "stock_quote",
+          "stock_valuation"
+        ],
+        "active_interfaces": [
+          "stock_ebs_lg",
+          "stock_zh_a_hist_sina",
+          "stock_margin_sse_js",
+          "stock_margin_szse_js",
+          "stock_hk_hist_sina",
+          "stock_hk_financial_indicator_em",
+          "stock_hk_spot_em",
+          "stock_ipo_hk_ths"
+        ],
+        "schema_count": 20,
+        "dynamic_schema_count": 8,
+        "schema_bytes": 10865,
+        "schema_token_status": "unavailable"
+      },
+      {
+        "active_groups": [
+          "stock_financial_indicator",
+          "stock_flow",
+          "stock_issuance",
+          "stock_quote",
+          "stock_valuation"
+        ],
+        "active_interfaces": [
+          "stock_ebs_lg",
+          "stock_zh_a_hist_sina",
+          "stock_margin_sse_js",
+          "stock_margin_szse_js",
+          "stock_hk_hist_sina",
+          "stock_hk_financial_indicator_em",
+          "stock_hk_spot_em",
+          "stock_ipo_hk_ths"
+        ],
+        "schema_count": 23,
+        "dynamic_schema_count": 8,
+        "schema_bytes": 12103,
+        "schema_token_status": "unavailable"
+      },
+      {
+        "active_groups": [
+          "stock_financial_indicator",
+          "stock_flow",
+          "stock_issuance",
+          "stock_quote",
+          "stock_valuation"
+        ],
+        "active_interfaces": [
+          "stock_ebs_lg",
+          "stock_zh_a_hist_sina",
+          "stock_margin_sse_js",
+          "stock_margin_szse_js",
+          "stock_hk_hist_sina",
+          "stock_hk_financial_indicator_em",
+          "stock_hk_spot_em",
+          "stock_ipo_hk_ths"
+        ],
+        "schema_count": 23,
+        "dynamic_schema_count": 8,
+        "schema_bytes": 12103,
+        "schema_token_status": "unavailable"
+      },
+      {
+        "active_groups": [
+          "stock_financial_indicator",
+          "stock_flow",
+          "stock_issuance",
+          "stock_quote",
+          "stock_valuation"
+        ],
+        "active_interfaces": [
+          "stock_ebs_lg",
+          "stock_zh_a_hist_sina",
+          "stock_margin_sse_js",
+          "stock_margin_szse_js",
+          "stock_hk_hist_sina",
+          "stock_hk_financial_indicator_em",
+          "stock_hk_spot_em",
+          "stock_ipo_hk_ths"
+        ],
+        "schema_count": 23,
+        "dynamic_schema_count": 8,
+        "schema_bytes": 12103,
+        "schema_token_status": "unavailable"
+      },
+      {
+        "active_groups": [
+          "stock_financial_indicator",
+          "stock_flow",
+          "stock_issuance",
+          "stock_quote",
+          "stock_valuation"
+        ],
+        "active_interfaces": [
+          "stock_ebs_lg",
+          "stock_zh_a_hist_sina",
+          "stock_margin_sse_js",
+          "stock_margin_szse_js",
+          "stock_hk_hist_sina",
+          "stock_hk_financial_indicator_em",
+          "stock_hk_spot_em",
+          "stock_ipo_hk_ths"
+        ],
+        "schema_count": 23,
+        "dynamic_schema_count": 8,
+        "schema_bytes": 12103,
+        "schema_token_status": "unavailable"
+      },
+      {
+        "active_groups": [
+          "stock_financial_indicator",
+          "stock_flow",
+          "stock_issuance",
+          "stock_quote",
+          "stock_valuation"
+        ],
+        "active_interfaces": [
+          "stock_ebs_lg",
+          "stock_zh_a_hist_sina",
+          "stock_margin_sse_js",
+          "stock_margin_szse_js",
+          "stock_hk_hist_sina",
+          "stock_hk_financial_indicator_em",
+          "stock_hk_spot_em",
+          "stock_ipo_hk_ths"
+        ],
+        "schema_count": 23,
+        "dynamic_schema_count": 8,
+        "schema_bytes": 12103,
+        "schema_token_status": "unavailable"
+      }
+    ],
+    "activation_events": [
+      {
+        "tool_call_id": "call_409d72f78175443e875d4bea",
+        "state": "success",
+        "before": [],
+        "after": [
+          "investment_data_fallback"
+        ],
+        "added": [
+          "investment_data_fallback"
+        ],
+        "removed": []
+      }
+    ],
+    "incomplete_activation_events": 0,
+    "tool_calls": [
+      {
+        "step": 1,
+        "name": "mcp__investment_data__search_interfaces",
+        "group": "investment_data_fallback",
+        "is_compatibility_fallback": false,
+        "argument_count": 2,
+        "arguments_fingerprint": "d09c82673291d342",
+        "duration_ms": 47,
+        "status": "ok",
+        "cached": false,
+        "error_code": null,
+        "evidence_ids": []
+      },
+      {
+        "step": 2,
+        "name": "mcp__investment_data__search_interfaces",
+        "group": "investment_data_fallback",
+        "is_compatibility_fallback": false,
+        "argument_count": 2,
+        "arguments_fingerprint": "b0498ec440f4db69",
+        "duration_ms": 47,
+        "status": "ok",
+        "cached": false,
+        "error_code": null,
+        "evidence_ids": []
+      },
+      {
+        "step": 3,
+        "name": "mcp__investment_data__search_interfaces",
+        "group": "investment_data_fallback",
+        "is_compatibility_fallback": false,
+        "argument_count": 2,
+        "arguments_fingerprint": "5e622fafd4b7a525",
+        "duration_ms": 30,
+        "status": "ok",
+        "cached": false,
+        "error_code": null,
+        "evidence_ids": []
+      },
+      {
+        "step": 4,
+        "name": "mcp__investment_data__search_interfaces",
+        "group": "investment_data_fallback",
+        "is_compatibility_fallback": false,
+        "argument_count": 2,
+        "arguments_fingerprint": "e9598ae8178b9b5b",
+        "duration_ms": 15,
+        "status": "ok",
+        "cached": false,
+        "error_code": null,
+        "evidence_ids": []
+      },
+      {
+        "step": 5,
+        "name": "mcp__investment_data__describe_interface",
+        "group": "investment_data_fallback",
+        "is_compatibility_fallback": false,
+        "argument_count": 1,
+        "arguments_fingerprint": "0001f7203934d436",
+        "duration_ms": 31,
+        "status": "ok",
+        "cached": false,
+        "error_code": null,
+        "evidence_ids": []
+      },
+      {
+        "step": 6,
+        "name": "mcp__investment_data__describe_interface",
+        "group": "investment_data_fallback",
+        "is_compatibility_fallback": false,
+        "argument_count": 1,
+        "arguments_fingerprint": "44b5999bcba324ad",
+        "duration_ms": 31,
+        "status": "ok",
+        "cached": false,
+        "error_code": null,
+        "evidence_ids": []
+      },
+      {
+        "step": 7,
+        "name": "mcp__investment_data__get_data",
+        "group": "investment_data_fallback",
+        "is_compatibility_fallback": true,
+        "argument_count": 3,
+        "arguments_fingerprint": "a7d0361ac006a9c8",
+        "duration_ms": 1250,
+        "status": "ok",
+        "cached": false,
+        "error_code": null,
+        "evidence_ids": [
+          "E1-7"
+        ]
+      },
+      {
+        "step": 8,
+        "name": "mcp__investment_data__get_data",
+        "group": "investment_data_fallback",
+        "is_compatibility_fallback": true,
+        "argument_count": 3,
+        "arguments_fingerprint": "c97508bab21b332f",
+        "duration_ms": 438,
+        "status": "ok",
+        "cached": false,
+        "error_code": null,
+        "evidence_ids": [
+          "E1-8"
+        ]
+      }
+    ],
+    "provider_token_usage": [
+      {
+        "input": 4265,
+        "output": 216,
+        "status": "available"
+      },
+      {
+        "input": 5298,
+        "output": 92,
+        "status": "available"
+      },
+      {
+        "input": 5772,
+        "output": 172,
+        "status": "available"
+      },
+      {
+        "input": 6000,
+        "output": 125,
+        "status": "available"
+      },
+      {
+        "input": 7653,
+        "output": 100,
+        "status": "available"
+      },
+      {
+        "input": 10282,
+        "output": 224,
+        "status": "available"
+      },
+      {
+        "input": 12537,
+        "output": 96,
+        "status": "available"
+      }
+    ],
+    "valid_distinct_citation_count": 1
+  },
+  "citations": [
+    "E1-8"
+  ],
+  "sources": [
+    {
+      "id": "E1-7",
+      "citation_id": "E1-7",
+      "source_interface": "stock_hk_valuation_baidu",
+      "empty_result": null
+    },
+    {
+      "id": "E1-8",
+      "citation_id": "E1-8",
+      "source_interface": "stock_hk_indicator_eniu",
+      "empty_result": null
+    }
+  ]
+}

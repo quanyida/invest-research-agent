@@ -13,8 +13,14 @@ RUN apt-get update \
 
 COPY packages /app/packages
 COPY services/agent-service /app/services/agent-service
+COPY services/investment-data-platform/app/providers/catalog.json /app/services/investment-data-platform/app/providers/catalog.json
 
-RUN pip install --no-cache-dir -e /app/services/agent-service
+ARG ENABLE_OFFICIAL_AKSHARE_DISCOVERY=false
+RUN if [ "$ENABLE_OFFICIAL_AKSHARE_DISCOVERY" = true ]; then \
+        apt-get update && apt-get install -y --no-install-recommends git \
+        && pip install --no-cache-dir -e "/app/services/agent-service[official-akshare-discovery]" \
+        && rm -rf /var/lib/apt/lists/*; \
+    else pip install --no-cache-dir -e /app/services/agent-service; fi
 
 WORKDIR /app/services/agent-service
 EXPOSE 8001

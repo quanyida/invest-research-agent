@@ -29,6 +29,11 @@ dependencies = [
     "openai>=1.59",
 ]
 
+[project.optional-dependencies]
+official-akshare-discovery = [
+    "akshare @ git+https://github.com/akfamily/akshare.git@ab8af016925ab9aa0b02f366ac706e775cfa61b2",
+]
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["agent_service*"]
