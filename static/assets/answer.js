@@ -59,10 +59,16 @@
       ["file", "web", "api"].includes(e.source_type);
   }
 
+  function platformTable(e) {
+    return e.channel === "mcp" && e.source_kind === "structured" &&
+      String(e.source_provider || "").toLowerCase() === "akshare" && /^[a-z][a-z0-9_]{1,127}$/.test(e.source_interface || "") &&
+      /^E\d+-\d+$/.test(e.citation_id || e.id || "") && e.presentation?.type === "table";
+  }
+
   function publicEvidence(e, versioned) {
     if (["memory", "internal"].includes(e.source_kind) || ["memory", "internal"].includes(e.channel)) return false;
     if (e.empty_result || e.error_code || (e.status && !["ok", "success"].includes(e.status))) return false;
-    if (versioned && e.source_type === "api") return true;
+    if ((versioned && e.source_type === "api") || platformTable(e)) return true;
     return e.channel === "web" && e.source_kind !== "api";
   }
 
@@ -86,12 +92,16 @@
     const sources = new Map(), ids = new Map();
     for (const e of evidence) {
       const versioned = versionedSource(e);
+      const platform = platformTable(e);
       if (!publicEvidence(e, versioned)) continue;
       for (const item of e.source_items?.length ? e.source_items : [{}]) {
         const url = webURL(item.url || e.source_url);
         const documentURL = versioned && e.source_type === "file" ? webURL(e.source_document_url) : null;
-        if (!url && !documentURL && !(versioned && ["api", "file"].includes(e.source_type))) continue;
-        const key = versioned ? "source:" + e.source_id : "url:" + url.href;
+        if (!url && !documentURL && !platform && !(versioned && ["api", "file"].includes(e.source_type))) continue;
+        // This display fallback does not assign evidence identity or merge
+        // different queries that happen to share an upstream template URL.
+        const key = versioned ? "source:" + e.source_id
+          : platform ? "investment-data:" + (e.citation_id || e.id) : "url:" + url.href;
         if (!sources.has(key)) sources.set(key, {key, url: documentURL || url, segments: new Map()});
         const source = sources.get(key);
         source.url ||= documentURL || url;
@@ -106,7 +116,7 @@
           : e.presentation;
         const legacyApi = e.source_type === "api" || /^AKTools\s*\//i.test(String(e.source_title || ""));
         let segment = source;
-        if (versioned && /^E\d+-\d+$/.test(id)) {
+        if ((versioned || platform) && /^E\d+-\d+$/.test(id)) {
           const segmentKey = id + "\n" + (url?.href || "");
           if (!source.segments.has(segmentKey)) {
             source.segments.set(segmentKey, {

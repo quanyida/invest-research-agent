@@ -1,0 +1,40 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1214",
+  "run_status": "done",
+  "model_calls": 2,
+  "public_case": "腾讯控股 2006-03-23 历史市盈率",
+  "inline_answer_excerpt": "**腾讯控股（00700.HK）在 2006-03-23 的市盈率（PE）为 44.77**（倍）[E1-1]。",
+  "tool_results": [
+    {
+      "tool": "stock_hk_indicator_eniu",
+      "status": "ok",
+      "error_code": null
+    },
+    {
+      "tool": "stock_hk_valuation_baidu",
+      "status": "ok",
+      "error_code": null
+    }
+  ],
+  "sources": [
+    {
+      "citation_id": "E1-1",
+      "source_interface": "stock_hk_indicator_eniu",
+      "source_url": "https://eniu.com/gu/hk01093/roe",
+      "source_unit": "unknown"
+    },
+    {
+      "citation_id": "E1-2",
+      "source_interface": "stock_hk_valuation_baidu",
+      "source_url": "https://gushitong.baidu.com/stock/hk-06969",
+      "source_unit": "unknown"
+    }
+  ],
+  "verified_citation_ids": [
+    "E1-1",
+    "E1-2"
+  ],
+  "claim_check_status_counts": {
+    "unverified": 13
+  }
+}
