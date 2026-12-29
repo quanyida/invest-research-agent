@@ -231,7 +231,10 @@ class MCPGovernance(ToolMiddlewareBase):
 
     def _investment_result(self, name, policy, args, raw, limit, started):
         action = policy["tool"]
-        envelope, base = _investment_payload(raw, args, action)
+        # Independent FunctionTools omit the generic MCP "name" argument from
+        # their public schemas. Validate the response against the bound endpoint.
+        expected = {"name": policy["interface"]} if "interface" in policy else args
+        envelope, base = _investment_payload(raw, expected, action)
         data, meta, quality = envelope["data"], envelope["meta"], envelope["quality"]
         elapsed = int((time.monotonic() - started) * 1000)
         cache = meta.get("cache")

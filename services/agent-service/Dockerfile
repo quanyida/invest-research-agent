@@ -13,6 +13,7 @@ RUN apt-get update \
 
 COPY packages /app/packages
 COPY services/agent-service /app/services/agent-service
+COPY services/investment-data-platform/app/providers/catalog.json /app/services/investment-data-platform/app/providers/catalog.json
 
 RUN pip install --no-cache-dir -e /app/services/agent-service
 

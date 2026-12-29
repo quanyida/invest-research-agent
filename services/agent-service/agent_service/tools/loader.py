@@ -177,9 +177,20 @@ class ToolLoader:
         ctx.mcp_policies = {}
         local = list(self.python_tools(ctx))
         clients = await self.mcp_clients(ctx)
+        tool_groups = []
+        if manifest.env_bool("INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED", False):
+            from agent_service.tools.akshare.toolkit import build_tool_groups, configure_reset_tool
+
+            try:
+                tool_groups = await build_tool_groups(ctx, clients, MCPGovernance(ctx))
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                log.warning("Dynamic financial tools unavailable (%s); retaining MCP tools", type(exc).__name__)
         ctx.allowed_tools.extend(name for name in [*ctx.mcp_policies, *(tool.name for tool in local)]
                                  if name not in ctx.allowed_tools)
         ctx.mcp_tool_names = frozenset(name for name, policy in ctx.mcp_policies.items()
                                       if policy["public_research"])
-        return Toolkit(tools=local, mcps=clients,
-                       skills_or_loaders=[LocalSkillLoader(p) for p in ctx.skill_paths])
+        toolkit = Toolkit(tools=local, mcps=clients, tool_groups=tool_groups,
+                          skills_or_loaders=[LocalSkillLoader(p) for p in ctx.skill_paths])
+        if tool_groups:
+            configure_reset_tool(toolkit, tool_groups)
+        return toolkit

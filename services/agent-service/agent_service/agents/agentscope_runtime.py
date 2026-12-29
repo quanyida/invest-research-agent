@@ -328,6 +328,7 @@ class AgentScopeRunner:
             )
 
         persistence = None
+        dynamic_audit = None
         if ctx.plan.unsupported:
             final_answer = unsupported_answer(ctx.plan.note)
             final_verify = VerifyResult(passed=True)
@@ -348,6 +349,11 @@ class AgentScopeRunner:
             )
             chain.extend([context_middleware, persistence, time_budget, delivery, probe])
             toolkit = await ToolLoader().toolkit(ctx)
+            if len(toolkit.tool_groups) > 1:
+                from agent_service.tools.akshare.toolkit import ToolSchemaAudit, preactivate
+
+                dynamic_audit = ToolSchemaAudit(toolkit.tool_groups)
+                chain.append(dynamic_audit)
             mcp_governance = MCPGovernance(ctx)
             agent = Agent(
                 name=profile.agent_name,
@@ -360,6 +366,8 @@ class AgentScopeRunner:
                 middlewares=chain,
             )
             agent.handoff = persistence
+            if dynamic_audit is not None:
+                dynamic_audit.initial_groups = preactivate(agent, run.question)
             if recent_messages:
                 await agent.observe(recent_messages)
 
@@ -377,6 +385,9 @@ class AgentScopeRunner:
                         finished_reason = _reason_value(item.finished_reason)
                     delivery.trace_tool_event(item)
                     mcp_governance.observe(agent, item)
+                    if (dynamic_audit is not None
+                            and getattr(item, "tool_call_name", None) == "reset_tools"):
+                        dynamic_audit.activation_calls += 1
                     progress_changed = False
                     for event, data in bridge.handle(item):
                         if event in {"tool_start", "tool_end"}:
@@ -423,6 +434,15 @@ class AgentScopeRunner:
             quality, issues, repaired = guard.answer_quality, guard.quality_issues, guard.repaired
         tool_audits = ctx.collector.audits()
         llm_audits = list(bridge.llm_audits)
+        if dynamic_audit is not None:
+            for audit, schemas in zip(llm_audits, dynamic_audit.rounds):
+                audit["tool_schemas"] = schemas
+            meta["dynamic_tool_groups"] = {
+                "registered_tools": len(dynamic_audit.names),
+                "initial_groups": dynamic_audit.initial_groups,
+                "native_group_reset_calls": dynamic_audit.activation_calls,
+                "model_requests": dynamic_audit.rounds,
+            }
         usage = {**ctx.budget.snapshot(), **bridge.usage()}
         verdict = verify_payload(final_verify, final_answer, evidences, claims=claims)
         verdict["claim_checks"] = check_claims(
