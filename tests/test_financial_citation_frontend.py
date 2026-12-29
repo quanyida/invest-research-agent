@@ -1,5 +1,7 @@
 """Optional headless check of the actual citation component and history wire."""
+import asyncio
 from pathlib import Path
+import sys
 
 import pytest
 
@@ -33,7 +35,21 @@ def test_history_api_labels_existing_platform_evidence_without_rewriting_source(
     assert row["presentation"]["type"] == "table"
 
 
-def test_frontend_displays_only_trusted_governed_table_citations():
+@pytest.fixture
+def browser_subprocess_policy():
+    # Some Worker tests select the Windows selector loop for psycopg. The
+    # Playwright driver starts a subprocess and needs the proactor loop.
+    prior = asyncio.get_event_loop_policy()
+    if sys.platform == "win32":
+        asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+    try:
+        yield
+    finally:
+        if sys.platform == "win32":
+            asyncio.set_event_loop_policy(prior)
+
+
+def test_frontend_displays_only_trusted_governed_table_citations(browser_subprocess_policy):
     playwright = pytest.importorskip("playwright.sync_api")
     with playwright.sync_playwright() as instance:
         # Normal CI need not install a browser. Try its managed Chromium,
