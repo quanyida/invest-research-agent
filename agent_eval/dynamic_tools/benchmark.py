@@ -125,7 +125,7 @@ def score(case, result, tool_starts, rounds):
         )
         diag.append({
             "interface": w["name"], "group": direct[w["name"]].group,
-            "group_active": direct[w["name"]].group in groups, "selected": bool(matched),
+            "group_active": direct[w["name"]].group in groups, "interface_offered": w["name"] in active, "selected": bool(matched),
             "selected_direct": any(row["tool"] == w["name"] for row in matched),
             "parameters_correct": params, "successful": succeeded, "evidence_ids": evidence,
             "value_correct": has_value(text, w["value"]), "cited_with_value": cited,
@@ -202,7 +202,8 @@ async def evaluate(args):
                 rounds.append({
                     "tool_names": [s.get("function", {}).get("name") or s.get("name") for s in schemas],
                     "schema_count": len(schemas),
-                    "schema_tokens_estimate": int(len(dump(schemas).encode("utf-8")) / 4 + 0.5) if schemas else 0,
+                    "schema_bytes": len(dump(schemas).encode("utf-8")),
+                    "schema_tokens": None, "schema_token_status": "unavailable",
                 })
                 return await original(model_name, messages, tools=tools, tool_choice=tool_choice, **kwargs)
 
@@ -268,9 +269,20 @@ def summarize(args):
             "cite_complete": sum(f["cited_with_value"] for f in facts),
             "strict_answer_eval": sum(f["value_correct"] and f["cited_with_value"] for f in facts),
             "answer_eval_numeric_score": 100*sum(f["value_correct"] for f in facts)/n if n else None,
-            "tool_schema_tokens_estimate": mean(
-                [{"value": sum(x["schema_tokens_estimate"] for x in r["rounds"])}
-                 for r in rows if r.get("rounds")], "value"),
+            "interface_offered": sum(f.get("interface_offered", False) for f in facts),
+            "tool_schema_bytes": mean(
+                [{"value": sum(x["schema_bytes"] for x in r["rounds"])}
+                 for r in rows if r.get("rounds") and all("schema_bytes" in x for x in r["rounds"])], "value"),
+            "tool_schema_tokens_status": "unavailable",
+            "per_request_schema_count": mean(
+                [{"value": x["schema_count"]} for r in rows for x in r.get("rounds", []) if "schema_count" in x],
+                "value"),
+            "discovery_ms": mean(
+                [{"value": e["elapsed_ms"]} for r in rows for e in (r.get("activation") or {}).get("discovery_events", [])],
+                "value"),
+            "discovery_candidates": mean(
+                [{"value": e["candidate_count"]} for r in rows for e in (r.get("activation") or {}).get("discovery_events", [])],
+                "value"),
             "schema_rounds": sum(len(r.get("rounds",[])) for r in rows),
         }
         timings = sorted(r["elapsed_ms"] for r in rows if r.get("elapsed_ms") is not None)
@@ -295,6 +307,14 @@ def summarize(args):
         subset = [c for c in expected if c["id"] in paired and (c["group"]==group or
                   (group=="cross_group" and isinstance(c["group"],list)))]
         output["groups"][group] = {arm:metrics([rows[c["id"]] for c in subset],subset) for arm,rows in data.items()}
+    complete_usage = [key for key in sorted(paired) if all(
+        data[arm][key].get("total_tokens") is not None for arm in data
+    )]
+    output["complete_pair_usage"] = {"pairs": len(complete_usage), "arms": {
+        arm: {metric: mean([rows[k] for k in complete_usage], metric)
+              for metric in ("input_tokens", "output_tokens", "total_tokens", "elapsed_ms", "tool_count", "model_rounds")}
+        for arm, rows in data.items()
+    }}
     args.out.write_text(dump(output)+"\n",encoding="utf-8")
     print(dump({k:v for k,v in output.items() if k!="groups"}),flush=True)
 

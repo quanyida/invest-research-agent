@@ -1,186 +1,157 @@
-"""Build native grouped FunctionTools over the existing governed MCP query."""
+"""Expose a bounded set of verified native FunctionTools per Run."""
+import asyncio
 from functools import partial
 import json
-import math
-import re
+import logging
+import os
+from time import perf_counter
 
 from agentscope.middleware import MiddlewareBase
-from agentscope.permission import PermissionBehavior, PermissionDecision
 from agentscope.message import TextBlock, ToolResultState
-from agentscope.tool import FunctionTool, ToolChunk, ToolGroup, ToolMiddlewareBase
+from agentscope.permission import PermissionBehavior, PermissionDecision
+from agentscope.tool import FunctionTool, ToolChunk, ToolGroup
 
-from .catalog import GROUP_DESCRIPTIONS, load_definitions
+from .official import discover, official_registry
 
 
-_RULES = (
-    ("stock_financial_statement", r"财务|财报|基本面|营收|营业收入|净利润|现金流|资产负债|利润表"),
-    ("stock_quote", r"股价|行情|走势|股指|指数收盘|成交量|分钟线|复权|[kK]线"),
-    ("stock_financial_indicator", r"财务情况|财务指标|毛利率|净利率|净资产收益率|\\bROE\\b|盈利预测|分红"),
-    ("stock_valuation", r"估值|市盈率|市净率|市销率"),
-    ("stock_flow", r"资金流|资金净流|主力资金|北向资金"),
-    ("stock_holder", r"股东|股东户数|持股变化"),
-    ("stock_board", r"概念板块|行业板块"),
-    ("stock_research", r"研报|机构观点|券商评级"),
-    ("stock_announcement", r"披露公告|上市公司公告"),
-    ("stock_company", r"主营构成|公司资料|公司简介"),
-)
-_MAX_PREACTIVATED_GROUPS = 2
-_MAX_DYNAMIC_SCHEMAS = 96
+log = logging.getLogger(__name__)
 FALLBACK_GROUP = "investment_data_fallback"
 _PLATFORM_PREFIX = "mcp__investment_data__"
 _PLATFORM_QUERY = _PLATFORM_PREFIX + "get_data"
-_DISCOVERY_HELP = {
-    _PLATFORM_PREFIX + "search_interfaces": (
-        "仅在无法从当前独立工具或工具组确定接口时查目录；已看到适用接口时直接使用独立工具。"
-    ),
-    _PLATFORM_PREFIX + "describe_interface": (
-        "仅在独立工具 Schema 不足以确认参数或字段口径时补查；不是已知接口的取数前置步骤。"
-    ),
-}
-_FALLBACK_HELP = (
-    "仅用于独立工具无法覆盖的接口或参数、翻页、按要求刷新或绕开缓存。"
-    "已有适用独立工具时优先直接调用，不要把通用入口用于重复取数或重试同一上游故障。"
-)
+_COMPAT = {_PLATFORM_QUERY, _PLATFORM_PREFIX + "search_interfaces", _PLATFORM_PREFIX + "describe_interface"}
+_DISCOVER = "discover_financial_tools"
 
 
-async def split_platform_exposure(clients):
-    """Keep native transport/governance but move the generic query out of basic."""
-    platform = next(client for client in clients if client.name == "investment_data")
-    # RegistryMCPClient returns the same per-run catalog (no second network
-    # discovery). MCPTool carries its own stateless client factory and policy.
-    discovered = await platform.list_tools()
-    query = next(tool for tool in discovered if tool.name == _PLATFORM_QUERY)
-    basic = [tool for tool in discovered if tool is not query]
-    for tool in basic:
-        if suffix := _DISCOVERY_HELP.get(tool.name):
-            tool.description += "\n" + suffix
-    query.description += "\n" + _FALLBACK_HELP
-    fallback = ToolGroup(
-        name=FALLBACK_GROUP,
-        description="金融数据中台通用取数兼容回退；默认不激活。",
-        instructions=_FALLBACK_HELP,
-        tools=[query],
-    )
-    return [client for client in clients if client is not platform], basic, fallback
-
-
-def select_groups(question):
-    """Conservative rules; unresolved or additional needs use native reset_tools."""
-    if not isinstance(question, str):
-        return []
-    return [group for group, pattern in _RULES if re.search(pattern, question, re.I)][
-        :_MAX_PREACTIVATED_GROUPS
-    ]
-
-
-class DynamicSchemaLimit(ToolMiddlewareBase):
-    """Protect model payload size without changing native reset semantics."""
-    def __init__(self, groups):
-        self.sizes = {group.name: len(group.tools) for group in groups if group.name in GROUP_DESCRIPTIONS}
-
-    async def on_tool_call(self, tool, input_kwargs, next_handler):
-        selected = sum(size for name, size in self.sizes.items()
-                       if input_kwargs.get(name) is True)
-        if selected > _MAX_DYNAMIC_SCHEMAS:
-            yield ToolChunk(
-                content=[TextBlock(text=(
-                    f"所选组共有 {selected} 个独立工具，上限为 {_MAX_DYNAMIC_SCHEMAS}；"
-                    "本轮未改变已激活组。请保留当前阶段必需的组。"
-                ))],
-                state=ToolResultState.ERROR,
-            )
-            return
-        async for chunk in next_handler(**input_kwargs):
-            yield chunk
-
-
-def configure_reset_tool(toolkit, groups):
-    reset = toolkit.builtin_meta_tool.tool
-    reset.is_concurrency_safe = False
-    reset.description += (
-        f" 每轮最多激活 {_MAX_DYNAMIC_SCHEMAS} 个独立金融工具。"
-        "切组和使用新工具分轮；保留仍需要的组。"
-        f" {FALLBACK_GROUP} 仅在独立工具无法满足需求时主动开启。"
-    )
-    # AgentScope 2.0.12 Toolkit constructs this native Meta Tool internally.
-    reset._middlewares.append(DynamicSchemaLimit(groups))
+def _limit(name, default, minimum, maximum):
+    try:
+        n = int(os.getenv(name, str(default)))
+    except ValueError:
+        n = default
+    return max(minimum, min(maximum, n))
 
 
 async def _query(native_query, interface, /, **params):
-    # MCPTool.call is the transport adapter, not the governed Toolkit call.
-    # Governing the independent tool once keeps the native args and name in audit.
+    # Native MCP transport with the existing end-to-end governance on the
+    # independent tool. No AKShare endpoint is ever called by Agent Service.
     return await native_query.call(name=interface, params=params, max_rows=40)
 
 
-async def build_tool_groups(ctx, clients, governance):
+class RunFinancialTools:
+    def __init__(self, ctx, query, governance, definitions, lookup):
+        self.ctx = ctx
+        self.query = query
+        self.governance = governance
+        self.definitions = definitions
+        self.lookup = lookup
+        self.active = {}
+        self.events = []
+        self.lock = asyncio.Lock()
+        self.total_limit = _limit("INVESTMENT_DATA_TOOL_MAX_ACTIVE", 14, 1, 32)
+        self.initial_limit = _limit("INVESTMENT_DATA_TOOL_INITIAL_LIMIT", 6, 1, self.total_limit)
+        self.extension_limit = _limit("INVESTMENT_DATA_TOOL_EXTENSION_LIMIT", 4, 1, self.total_limit)
+
+    async def activate(self, query, initial=False):
+        async with self.lock:
+            started = perf_counter()
+            cap = min(self.total_limit - len(self.active), self.initial_limit if initial else self.extension_limit)
+            if cap <= 0:
+                return [], True
+            # Local, bounded keyword work; avoid doing pandas work in the Worker event loop.
+            names, found = await asyncio.to_thread(discover, query, self.definitions, self.lookup, cap,
+                                                   exclude=self.active)
+            policy = self.ctx.mcp_policies[self.query.name]
+            tools = []
+            for name in names:
+                if name in self.ctx.allowed_tools or name in self.ctx.mcp_policies:
+                    continue  # add_tool replaces duplicates; never let discovery replace a tool
+                definition = self.definitions[name]
+                tools.append(FunctionTool(
+                    partial(_query, self.query, name),
+                    name=name, description=definition.description, input_schema=definition.parameters_schema(),
+                    is_read_only=True, is_concurrency_safe=False,
+                    permission=PermissionDecision(behavior=PermissionBehavior.ALLOW,
+                                                  message="Run-scoped read-only financial data tool"),
+                    middlewares=[self.governance],
+                ))
+            if tools:
+                await self.toolkit.add_tool(tools)
+                for tool in tools:
+                    name = tool.name
+                    self.ctx.mcp_policies[name] = {**policy, "interface": name}
+                    self.ctx.allowed_tools.append(name)
+                    if policy["public_research"]:
+                        self.ctx.mcp_tool_names = self.ctx.mcp_tool_names | {name}
+                    self.active[name] = self.definitions[name].group
+            added = [tool.name for tool in tools]
+            self.events.append({"phase": "initial" if initial else "extension", "candidate_count": found,
+                                "added": added, "active_count": len(self.active),
+                                "elapsed_ms": round((perf_counter() - started) * 1000, 2)})
+            return added, len(self.active) >= self.total_limit
+
+    async def _discover(self, query: str):
+        """Discover missing independent financial tools by data need."""
+        try:
+            names, capped = await self.activate(query)
+        except (ValueError, TypeError, OSError, KeyError) as exc:
+            log.warning("Local financial interface search failed (%s)", type(exc).__name__)
+            return ToolChunk(content=[TextBlock(text="接口发现失败，可使用兼容工具。")], state=ToolResultState.ERROR)
+        if not names:
+            message = "已达到本轮独立工具上限。" if capped else "未发现更多符合白名单和参数契约的工具。"
+            return ToolChunk(content=[TextBlock(text=message + "可按需启用兼容取数；不要猜测参数。")])
+        return ToolChunk(content=[TextBlock(text="下轮可直接调用：" + "、".join(names) + "。已有工具保留。")])
+
+    def tool(self):
+        return FunctionTool(
+            self._discover, name=_DISCOVER,
+            description="当前工具缺少数据项时，按需求关键词发现更多独立金融工具。已有合适工具时直接调用，不必先搜索。",
+            input_schema={"type": "object", "properties": {
+                "query": {"type": "string", "minLength": 2, "maxLength": 512,
+                          "description": "数据项、市场及报告类型；可用逗号分隔多个需求。"},
+            }, "required": ["query"], "additionalProperties": False},
+            is_read_only=True, is_concurrency_safe=False,
+            permission=PermissionDecision(behavior=PermissionBehavior.ALLOW, message="Local catalog only"),
+        )
+
+
+async def prepare_discovery(ctx, clients, governance):
     platform = next((client for client in clients if client.name == "investment_data"), None)
-    if platform is None:
-        return []
-    query = next((tool for tool in await platform.list_tools()
-                  if tool.name == _PLATFORM_QUERY), None)
+    if platform is None or "read" not in ctx.allowed_permissions:
+        return None
+    discovered = await platform.list_tools()
+    query = next((tool for tool in discovered if tool.name == _PLATFORM_QUERY), None)
     if query is None:
-        return []
-    policy = ctx.mcp_policies[query.name]
-    used = set(ctx.mcp_policies) | set(ctx.allowed_tools)
-    definitions = load_definitions()
-    tools = {name: [] for name in GROUP_DESCRIPTIONS}
-    direct_policies = {}
-    for definition in definitions:
-        if definition.name in used:
-            raise ValueError(f"Duplicate independent financial tool: {definition.name}")
-        tools[definition.group].append(FunctionTool(
-            partial(_query, query, definition.name),
-            name=definition.name,
-            description=definition.description,
-            input_schema=definition.parameters_schema(),
-            is_read_only=True,
-            is_concurrency_safe=False,
-            permission=PermissionDecision(behavior=PermissionBehavior.ALLOW,
-                                          message="Run-scoped read-only financial data tool"),
-            middlewares=[governance],
-        ))
-        direct_policies[definition.name] = {**policy, "interface": definition.name}
-        used.add(definition.name)
-
-    groups = [
-        ToolGroup(name=name, description=f"{description}（{len(tools[name])} 个工具）",
-                  instructions="直接按已暴露工具的参数取数；保留仍需使用的组，切组与新工具调用分轮。",
-                  tools=tools[name])
-        for name, description in GROUP_DESCRIPTIONS.items() if tools[name]
-    ]
-    ctx.mcp_policies.update(direct_policies)
-    return groups
-
-
-def preactivate(agent, question):
-    available = {group.name: len(group.tools) for group in agent.toolkit.tool_groups}
-    state = agent.state.tool_context
-    selected = []
-    used = 0
-    for group in select_groups(question):
-        if group in available and used + available[group] <= _MAX_DYNAMIC_SCHEMAS:
-            selected.append(group)
-            used += available[group]
-    state.activated_groups[:] = selected
-    return list(state.activated_groups)
+        return None
+    definitions, rejected = await asyncio.to_thread(official_registry)
+    if not definitions:
+        raise ValueError("No verified AKShare interfaces")
+    import akshare as ak
+    run = RunFinancialTools(ctx, query, governance, definitions, ak.search)
+    run.rejected_count = len(rejected)
+    fallback = ToolGroup(name=FALLBACK_GROUP,
+                         description="兼容查询：独立工具缺失，或需要翻页、刷新时才开启。",
+                         instructions="首选当前已暴露的独立工具；参数不明时查契约，不要猜测。",
+                         tools=[tool for tool in discovered if tool.name in _COMPAT])
+    local = [tool for tool in discovered if tool.name not in _COMPAT]
+    return run, [client for client in clients if client is not platform], local, fallback
 
 
 class ToolSchemaAudit(MiddlewareBase):
-    """Counts outbound schemas only; token size is a clearly labeled estimate."""
-    def __init__(self, agent_groups):
-        self.names = {tool.name for group in agent_groups if group.name in GROUP_DESCRIPTIONS for tool in group.tools}
+    """Inspect actual outbound schemas; provider does not report schema-only tokens."""
+    def __init__(self, discovery):
+        self.discovery = discovery
         self.rounds = []
-        self.initial_groups = []
         self.activation_calls = 0
 
     async def on_model_call(self, agent, input_kwargs, next_handler):
         tools = input_kwargs.get("tools") or []
-        size = len(json.dumps(tools, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        names = [x.get("function", {}).get("name") for x in tools]
+        active = [name for name in names if name in self.discovery.active]
         self.rounds.append({
-            "active_groups": list(agent.state.tool_context.activated_groups),
+            "active_groups": sorted({self.discovery.active[name] for name in active}),
+            "active_interfaces": active,
             "schema_count": len(tools),
-            "dynamic_schema_count": sum(x.get("function", {}).get("name") in self.names for x in tools),
-            "schema_tokens_estimated": math.ceil(size / 4) if tools else 0,
-            "estimate_method": "serialized_schema_utf8_bytes_div_4",
+            "dynamic_schema_count": len(active),
+            "schema_bytes": len(json.dumps(tools, ensure_ascii=False, separators=(",", ":")).encode("utf-8")),
+            "schema_token_status": "unavailable",
         })
         return await next_handler(**input_kwargs)

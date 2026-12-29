@@ -178,28 +178,31 @@ class ToolLoader:
         local = list(self.python_tools(ctx))
         clients = await self.mcp_clients(ctx)
         tool_groups = []
+        discovery = None
         if manifest.env_bool("INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED", False):
-            from agent_service.tools.akshare.toolkit import (
-                build_tool_groups, configure_reset_tool, split_platform_exposure,
-            )
+            from agent_service.tools.akshare.toolkit import prepare_discovery
 
-            default_policies = ctx.mcp_policies.copy()
             try:
-                tool_groups = await build_tool_groups(ctx, clients, MCPGovernance(ctx))
-                if tool_groups:
-                    clients, platform_basic, fallback = await split_platform_exposure(clients)
+                config = await prepare_discovery(ctx, clients, MCPGovernance(ctx))
+                if config:
+                    discovery, clients, platform_basic, fallback = config
                     local.extend(platform_basic)
+                    local.append(discovery.tool())
                     tool_groups.append(fallback)
-            except (OSError, ValueError, KeyError, TypeError) as exc:
-                tool_groups = []
-                ctx.mcp_policies = default_policies
-                log.warning("Dynamic financial tools unavailable (%s); retaining MCP tools", type(exc).__name__)
+            except (ImportError, OSError, ValueError, KeyError, TypeError) as exc:
+                log.warning("Official financial discovery unavailable (%s); retaining MCP tools", type(exc).__name__)
         ctx.allowed_tools.extend(name for name in [*ctx.mcp_policies, *(tool.name for tool in local)]
                                  if name not in ctx.allowed_tools)
         ctx.mcp_tool_names = frozenset(name for name, policy in ctx.mcp_policies.items()
                                       if policy["public_research"])
         toolkit = Toolkit(tools=local, mcps=clients, tool_groups=tool_groups,
                           skills_or_loaders=[LocalSkillLoader(p) for p in ctx.skill_paths])
-        if tool_groups:
-            configure_reset_tool(toolkit, tool_groups)
+        if discovery is not None:
+            toolkit.financial_discovery = discovery
+            discovery.toolkit = toolkit
+            question = getattr(getattr(ctx, "run", None), "question", "") or ""
+            try:
+                await discovery.activate(question, initial=True)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                log.warning("Initial official financial search failed (%s)", type(exc).__name__)
         return toolkit

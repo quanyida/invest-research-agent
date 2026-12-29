@@ -350,11 +350,11 @@ class AgentScopeRunner:
             )
             chain.extend([context_middleware, persistence, time_budget, delivery, probe])
             toolkit = await ToolLoader().toolkit(ctx)
-            if len(toolkit.tool_groups) > 1:
+            if discovery := getattr(toolkit, "financial_discovery", None):
                 from agent_service.tools.akshare.diagnostics import SelectionDiagnostics
-                from agent_service.tools.akshare.toolkit import ToolSchemaAudit, preactivate
+                from agent_service.tools.akshare.toolkit import ToolSchemaAudit
 
-                dynamic_audit = ToolSchemaAudit(toolkit.tool_groups)
+                dynamic_audit = ToolSchemaAudit(discovery)
                 selection_diagnostics = SelectionDiagnostics(toolkit.tool_groups)
                 chain.append(dynamic_audit)
             mcp_governance = MCPGovernance(ctx)
@@ -369,8 +369,6 @@ class AgentScopeRunner:
                 middlewares=chain,
             )
             agent.handoff = persistence
-            if dynamic_audit is not None:
-                dynamic_audit.initial_groups = preactivate(agent, run.question)
             if recent_messages:
                 await agent.observe(recent_messages)
 
@@ -439,11 +437,13 @@ class AgentScopeRunner:
         tool_audits = ctx.collector.audits()
         llm_audits = list(bridge.llm_audits)
         if dynamic_audit is not None:
+            selection_diagnostics.group_by_tool.update(discovery.active)
             for audit, schemas in zip(llm_audits, dynamic_audit.rounds):
                 audit["tool_schemas"] = schemas
             meta["dynamic_tool_groups"] = {
-                "registered_tools": len(dynamic_audit.names),
-                "initial_groups": dynamic_audit.initial_groups,
+                "registered_tools": len(discovery.definitions),
+                "rejected_contracts": discovery.rejected_count,
+                "discovery_events": discovery.events,
                 "native_group_reset_calls": dynamic_audit.activation_calls,
                 "model_requests": dynamic_audit.rounds,
                 **selection_diagnostics.summary(ctx.collector.records, final_verify.cited_fact_ids),
