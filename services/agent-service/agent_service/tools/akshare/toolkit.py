@@ -45,6 +45,7 @@ class RunFinancialTools:
         self.lookup = lookup
         self.active = {}
         self.events = []
+        self.selector = None
         self.lock = asyncio.Lock()
         self.total_limit = _limit("INVESTMENT_DATA_TOOL_MAX_ACTIVE", 14, 1, 32)
         self.initial_limit = _limit("INVESTMENT_DATA_TOOL_INITIAL_LIMIT", 6, 1, self.total_limit)
@@ -56,9 +57,21 @@ class RunFinancialTools:
             cap = min(self.total_limit - len(self.active), self.initial_limit if initial else self.extension_limit)
             if cap <= 0:
                 return [], True
-            # Local, bounded keyword work; avoid doing pandas work in the Worker event loop.
-            names, found = await asyncio.to_thread(discover, query, self.definitions, self.lookup, cap,
-                                                   exclude=self.active)
+            names = []
+            found = 0
+            if initial and getattr(self.ctx.settings, "investment_tool_selector_enabled", False):
+                from .selector import select
+                selector_cap = min(self.total_limit - len(self.active), self.ctx.settings.investment_tool_selector_top_k)
+                # Exclude existing/other registered tools from the candidate set; keep the
+                # full catalog visible to the selector, never overwrite a registered tool.
+                available = {name: value for name, value in self.definitions.items()
+                             if name not in self.ctx.allowed_tools and name not in self.ctx.mcp_policies}
+                names, self.selector = await select(self.ctx, available, selector_cap)
+                found = len(names)
+            if not names:
+                # Original keyword search, exactly the existing cap and ranking.
+                names, found = await asyncio.to_thread(discover, query, self.definitions, self.lookup, cap,
+                                                       exclude=self.active)
             policy = self.ctx.mcp_policies[self.query.name]
             tools = []
             for name in names:
@@ -83,6 +96,13 @@ class RunFinancialTools:
                         self.ctx.mcp_tool_names = self.ctx.mcp_tool_names | {name}
                     self.active[name] = self.definitions[name].group
             added = [tool.name for tool in tools]
+            if initial and self.selector is not None:
+                self.selector["registered"] = added
+                self.selector["selected_tool_count"] = len(self.selector["selected"])
+                self.selector["registered_tool_count"] = len(added)
+                if self.selector["selection_success"] and not added:
+                    self.selector.update(selection_success=False, fallback_used=True,
+                                         fallback_reason="registration_empty")
             self.events.append({"phase": "initial" if initial else "extension", "candidate_count": found,
                                 "added": added, "active_count": len(self.active),
                                 "elapsed_ms": round((perf_counter() - started) * 1000, 2)})

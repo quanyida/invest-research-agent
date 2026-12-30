@@ -1,0 +1,223 @@
+import asyncio
+from dataclasses import replace
+import json
+from types import SimpleNamespace
+
+import pytest
+from jsonschema import ValidationError
+
+from agent_service.agents.budget import Budget
+from agent_service.core.config import get_settings
+from agent_service.tools.akshare import selector
+from agent_service.tools.loader import ToolLoader
+from tests.test_dynamic_akshare_runtime import bridge, active_wire, invoke, QUOTE, FINANCE
+from tests.test_investment_data_mcp import ctx_for
+from tests.test_otel_tracing import captured, new_run, Script, SECRET
+from agent_service.agents.agentscope_runtime import AgentScopeRunner
+from agentscope.agent import Agent
+
+
+def scored(chosen=(), score=95):
+    return {"scores": [[row["name"], *([score]*4 if row["name"] in chosen else [0]*4)]
+                       for row in selector.metadata()],
+            "selections": [{"name": n, "reason": "test"} for n in chosen[:10]],
+            "uncovered_requirements": [], "reasoning_summary": "test"}
+
+
+def ctx(question=QUOTE):
+    return SimpleNamespace(run=SimpleNamespace(question=question), settings=replace(
+        get_settings(), investment_tool_selector_enabled=True, llm_api_key="test",
+        llm_base_url="https://example.invalid/v1", investment_tool_selector_timeout=1),
+        budget=Budget(10), selector_history=("prior company",))
+
+
+class FakeClient:
+    def __init__(self, outputs, calls, **kwargs):
+        self.outputs = iter(outputs)
+        self.calls = calls
+        self.calls.append(kwargs)
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+    async def __aenter__(self): return self
+    async def __aexit__(self, *args): return None
+
+    async def create(self, **kwargs):
+        self.calls.append(kwargs)
+        value = next(self.outputs)
+        if isinstance(value, BaseException):
+            raise value
+        if value == "sleep":
+            await asyncio.sleep(3)
+        return SimpleNamespace(usage=SimpleNamespace(prompt_tokens=100, completion_tokens=50, total_tokens=150),
+            choices=[SimpleNamespace(finish_reason="stop", message=SimpleNamespace(
+                content=json.dumps(value) if not isinstance(value, str) else value))])
+
+
+def fake(monkeypatch, outputs):
+    calls = []
+    monkeypatch.setattr(selector, "AsyncOpenAI", lambda **kw: FakeClient(outputs, calls, **kw))
+    return calls
+
+
+def test_complete_metadata_and_contract():
+    rows = selector.metadata()
+    assert len(rows) == len({r["name"] for r in rows}) == 392
+    assert all(set(r) == {"name", "description", "category", "parameters_summary",
+                          "return_fields", "field_contract_mode"} for r in rows)
+    assert all(isinstance(f, str) for r in rows for f in r["return_fields"])
+    assert QUOTE in {r["name"] for r in rows}
+    rows[0]["name"] = "mutated"
+    assert selector.metadata()[0]["name"] != "mutated"
+
+
+@pytest.mark.parametrize("mode", ["unknown", "duplicate", "incomplete", "invalid_rating"])
+def test_strict_schema_rejects_non_catalog_or_incomplete(mode):
+    value = scored((QUOTE,))
+    if mode == "unknown":
+        value["scores"][0][0] = "fake"
+    elif mode == "duplicate":
+        value["scores"][0] = value["scores"][1]
+    elif mode == "incomplete":
+        value["scores"].pop()
+    else:
+        value["scores"][0][1] = 101
+    with pytest.raises((ValueError, ValidationError)):
+        selector.parse_scores(json.dumps(value), selector.metadata())
+
+
+def test_score_filter_contract_and_distinct_categories():
+    names = [QUOTE, FINANCE, "stock_cash_flow_sheet_by_report_em"]
+    scores = selector.parse_scores(json.dumps(scored(tuple(names))), selector.metadata())
+    sel, ranked, excluded = selector.rank(scores, selector.metadata(), set(names[:2]), 10, 60, "")
+    assert set(sel) == set(names[:2]) and len(sel) < 10
+    assert excluded[names[2]] == "contract_rejected"
+    assert len(ranked) == len(excluded) + len(sel) == 392
+    assert ranked[0][1] == 95
+
+
+def test_dedup_not_merely_category_and_top_k():
+    a = {"name": "stock_fake_a", "description": "profit report issuer", "category": "financial",
+         "return_fields": ["net"], "parameters_summary": [["symbol","str","ticker"]]}
+    b = dict(a, name="stock_fake_b")
+    c = dict(a, name="stock_fake_c", return_fields=["cash"])
+    d = dict(a, name="stock_fake_d", category="quote")
+    rows = [a,b,c,d]
+    scores = [[r["name"], 90,90,90,90] for r in rows]
+    names, _, excluded = selector.rank(scores, rows, {r["name"] for r in rows}, 3, 60, "")
+    assert set(names) == {a["name"],c["name"],d["name"]}
+    assert excluded[b["name"]] == "equivalent_fields_function_parameters"
+
+
+@pytest.mark.asyncio
+async def test_client_reuse_and_history_and_real_usage(monkeypatch):
+    calls = fake(monkeypatch, [scored((QUOTE, FINANCE))])
+    names, info = await selector.select(ctx(), {QUOTE, FINANCE}, 10)
+    assert set(names) == {QUOTE, FINANCE}
+    assert calls[0]["base_url"] == "https://example.invalid/v1"
+    assert calls[0]["api_key"] == "test"
+    assert calls[1]["model"] == "codiv/openjev-latest"
+    payload = json.loads(calls[1]["messages"][1]["content"])
+    assert len(payload["tools"]) == 392 and payload["previous_user_questions"] == ["prior company"]
+    assert info["total_tokens"] == 150 and info["attempts"] == 1
+    assert "prior company" not in json.dumps(info) and "test" not in info["selected"]
+
+
+@pytest.mark.asyncio
+async def test_single_repair_and_usage(monkeypatch):
+    calls = fake(monkeypatch, ["broken", scored((QUOTE,))])
+    names, info = await selector.select(ctx(), {QUOTE}, 10)
+    assert names == [QUOTE] and info["attempts"] == 2 and info["total_tokens"] == 300
+    assert len(calls) == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("outputs,reason", [(["broken", "bad"], "invalid_output"),
+                                            (["sleep"], "timeout"),
+                                            ([RuntimeError("SECRET")], "request_or_catalog_error"),
+                                            ([scored()], "no_verified_selection")])
+async def test_degrades_without_sensitive_errors(monkeypatch, outputs, reason):
+    fake(monkeypatch, outputs)
+    names, info = await selector.select(ctx(), {QUOTE}, 10)
+    assert not names and info["fallback_used"] and info["fallback_reason"] == reason
+    assert "SECRET" not in json.dumps(info)
+    if reason in {"request_or_catalog_error", "timeout"}:
+        assert info["total_tokens"] is None
+
+
+@pytest.mark.asyncio
+async def test_toolkit_registers_selection_and_runtime_expansion(bridge, monkeypatch):
+    fake(monkeypatch, [scored((QUOTE,))])
+    c = ctx_for()
+    c.run.question = "some demand"
+    c.settings = replace(get_settings(), investment_tool_selector_enabled=True)
+    tk = await ToolLoader().toolkit(c)
+    agent = Agent(name="test", system_prompt="test", model=Script([]), toolkit=tk)
+    assert tk.financial_discovery.selector["selection_success"]
+    assert QUOTE in await active_wire(agent)
+    assert FINANCE not in await active_wire(agent)
+    await invoke(agent, "discover_financial_tools", {"query": FINANCE})
+    assert {QUOTE, FINANCE} <= await active_wire(agent)
+    assert tk.financial_discovery.selector["attempts"] == 1
+    await invoke(agent, "discover_financial_tools", {"query": FINANCE})
+    assert len(tk.financial_discovery.active) == len(set(tk.financial_discovery.active))
+
+
+@pytest.mark.asyncio
+async def test_toolkit_fallback_to_keyword_when_request_fails(bridge, monkeypatch):
+    fake(monkeypatch, [RuntimeError("private")])
+    c = ctx_for()
+    c.run.question = QUOTE
+    c.settings = replace(get_settings(), investment_tool_selector_enabled=True)
+    tk = await ToolLoader().toolkit(c)
+    assert QUOTE in tk.financial_discovery.active
+    assert tk.financial_discovery.selector["fallback_used"]
+    assert tk.financial_discovery.selector["total_tokens"] is None
+
+
+@pytest.mark.asyncio
+async def test_same_trace_root_and_selector_privacy(bridge, captured, monkeypatch):
+    fake(monkeypatch, [scored((QUOTE,))])
+    runner = AgentScopeRunner()
+    runner.settings = replace(runner.settings, investment_tool_selector_enabled=True,
+                              memory_service_url="", user_profile_enabled=False)
+    runner._model = lambda: Script([(QUOTE, {}), None])
+    run = new_run()
+    chat = SimpleNamespace(scope_messages=lambda: [], history_source="api",
+                           history_complete=True, history_pages=0, recent_turns=[])
+    async for _ in runner.stream(run, chat=chat):
+        pass
+    spans = captured.get_finished_spans()
+    root = next(s for s in spans if s.name.startswith("invest_run"))
+    selected = next(s for s in spans if s.name.startswith("tool_selector"))
+    reply = next(s for s in spans if s.name.startswith("invoke_agent"))
+    assert selected.context.trace_id == reply.context.trace_id == root.context.trace_id
+    assert selected.parent.span_id == reply.parent.span_id == root.context.span_id
+    assert selected.end_time <= reply.start_time
+    detail = json.loads(selected.attributes["invest.selector.detail"])
+    assert len(detail["rankings"]) == 392 and detail["registered"] == [QUOTE]
+    assert selected.attributes["gen_ai.usage.total_tokens"] == 150
+    assert SECRET not in json.dumps(dict(selected.attributes))
+
+
+
+def test_abc_matrix_has_required_scenarios_and_scope_specific_comparisons():
+    from collections import Counter
+    from agent_eval.dynamic_tools.selector_eval import matrix
+    rows = matrix()
+    assert Counter(r["scenario"] for r in rows) == {
+        "single": 10, "company": 10, "comparison": 5, "complex": 5}
+    assert len({r["id"] for r in rows}) == 30
+    for row in rows:
+        assert row["want"]
+        if row["scenario"] == "comparison":
+            assert len({w["params"]["symbol"] for w in row["want"]}) == 2
+            assert len({w["value"] for w in row["want"]}) == 2
+
+
+@pytest.mark.asyncio
+async def test_budget_exhausted_skips_remote_call(monkeypatch):
+    calls = fake(monkeypatch, [scored((QUOTE,))])
+    c = ctx()
+    c.budget = Budget(0)
+    names, info = await selector.select(c, {QUOTE}, 10)
+    assert not names and not calls and info["fallback_reason"] == "budget_exhausted"

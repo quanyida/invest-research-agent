@@ -36,6 +36,8 @@ class RunContext:
     allowed_permissions: tuple[str, ...] = ("read",)
     profile: Any = None
     capabilities_ready: bool = True
+    selector_history: tuple[str, ...] = ()
+    selector_trace_context: Any = None
 
     def ensure_capabilities(self) -> "RunContext":
         if self.capabilities_ready:

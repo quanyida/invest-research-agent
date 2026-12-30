@@ -17,11 +17,15 @@ INTERFACE = re.compile(r"[a-z][a-z0-9_]{0,100}\Z")
 TAG_SET = frozenset("财报 年报 季报 利润 营收 资产 估值 行情 指数 股票 分析 公告 业务 行业 现金流 新闻 复盘".split())
 CREDENTIAL = re.compile(r"(?i)(?:bearer|password|passwd|secret|credential|api[_-]?key|authorization|sk[-_]|gh[pousr]_|xox[bpars]-|AKIA|eyJ)")
 STATES = frozenset("ok success completed failed error failure cancelled interrupted denied timeout unset unavailable".split())
-GEN_OPS = {"invoke_agent": "agent", "chat": "generation", "execute_tool": "tool"}
+GEN_OPS = {"invoke_agent": "agent", "chat": "generation", "execute_tool": "tool",
+           "invest_run": "agent", "tool_selector": "generation"}
 IDS = frozenset({"invest.run_id", "invest.conversation_id", "invest.message_id",
                  "gen_ai.tool.call.id", "agentscope.agent.reply_id"})
 COUNTS = frozenset({"invest.attempt", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens",
-                    "agentscope.usage.cache_input_tokens", "agentscope.usage.cache_creation_input_tokens"})
+                    "agentscope.usage.cache_input_tokens", "agentscope.usage.cache_creation_input_tokens",
+                    "gen_ai.usage.total_tokens", "invest.selector.input_tool_count",
+                    "invest.selector.selected_tool_count", "invest.selector.attempts",
+                    "invest.selector.duration_ms", "invest.selector.registered_tool_count"})
 IDENTS = frozenset({"gen_ai.agent.name", "gen_ai.request.model", "gen_ai.response.model",
                     "gen_ai.provider.name", "gen_ai.tool.name", "error.type", "exception.type"})
 SUMMARY_KEYS = frozenset({"invest.tool_args_summary", "invest.tool_result_summary",
@@ -77,6 +81,45 @@ def summary(value, tool_name):
                 dst[k]=v
     return json.dumps(dst,ensure_ascii=False,sort_keys=True,separators=(",",":")) if dst else None
 
+_SELECTOR_FALLBACKS = {"budget_exhausted", "invalid_output", "no_verified_selection", "timeout",
+                      "request_or_catalog_error", "registration_empty"}
+_SELECTOR_EXCLUSIONS = {"contract_rejected", "already_active", "below_minimum",
+                        "equivalent_fields_function_parameters", "top_k_limit"}
+
+
+def _selector_detail(value):
+    if not isinstance(value, str) or len(value) > 80000:
+        return None
+    try:
+        raw = json.loads(value)
+        if not isinstance(raw, dict):
+            return None
+        rows = raw.get("rankings", [])
+        selected = raw.get("selected", [])
+        registered = raw.get("registered", [])
+        exclusions = raw.get("exclusions", {})
+        def name_ok(name):
+            return isinstance(name, str) and re.fullmatch(r"(?:stock|index)_[a-zA-Z0-9_]{1,60}", name) is not None and not re.search(r"[A-Za-z0-9]{28,}", name)
+        if not isinstance(rows, list) or len(rows) > 392 or not all(
+            isinstance(row, list) and len(row) == 6 and name_ok(row[0])
+            and all(type(v) is int and 0 <= v <= 100 for v in row[2:])
+            and type(row[1]) in {int, float} and row[1] == (4*row[2]+3*row[3]+2*row[4]+row[5])/10
+            for row in rows
+        ):
+            return None
+        if not all(isinstance(items, list) and len(items) <= 10 and all(name_ok(n) for n in items)
+                   for items in (selected, registered)):
+            return None
+        if not isinstance(exclusions, dict) or len(exclusions) > 392 or not all(
+            name_ok(n) and r in _SELECTOR_EXCLUSIONS for n, r in exclusions.items()
+        ):
+            return None
+        return json.dumps({"rankings": rows, "selected": selected, "registered": registered,
+                           "exclusions": exclusions}, separators=(",", ":"))
+    except (ValueError, TypeError, RecursionError):
+        return None
+
+
 def attrs(rows,user_hash_salt):
     values={r.key:scalar(r.value) for r in rows[:64]}
     result={}
@@ -104,6 +147,12 @@ def attrs(rows,user_hash_salt):
             cleaned=v
         elif k=="invest.question_label":
             cleaned=safe_label(v)
+        elif values.get("gen_ai.operation.name") == "tool_selector" and k in {"invest.selector.selection_success", "invest.selector.fallback_used"} and type(v) is bool:
+            cleaned=v
+        elif values.get("gen_ai.operation.name") == "tool_selector" and k=="invest.selector.fallback_reason" and v in _SELECTOR_FALLBACKS:
+            cleaned=v
+        elif values.get("gen_ai.operation.name") == "tool_selector" and k=="invest.selector.detail":
+            cleaned=_selector_detail(v)
         elif k in SUMMARY_KEYS:
             cleaned=summary(v,values.get("gen_ai.tool.name"))
         if cleaned is not None:

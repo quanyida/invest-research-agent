@@ -276,3 +276,29 @@ def test_real_otlp_sdk_exports_over_loopback_http(tmp_path,compression):
         child=next(s for s in trace["spans"] if s["span_type"]=="generation")
         assert child["parent_span_id"]==root_id and child["attributes"]["gen_ai.usage.input_tokens"]==19
         assert "confidential reason" not in response.text
+
+
+def test_selector_trace_receiver_validates_detail_and_names():
+    import json
+    from app.parser import parse
+
+    detail = {"rankings": [["stock_zh_a_hist_em", 90, 90, 90, 90, 90]],
+              "selected": ["stock_zh_a_hist_em"], "registered": ["stock_zh_a_hist_em"],
+              "exclusions": {}, "raw_prompt": "MUST_NOT_PERSIST"}
+    rows, rejected = parse(fixture([("invest-test", "agentscope", [{
+        "attributes": {"gen_ai.operation.name": "tool_selector",
+                       "gen_ai.request.model": "codiv/openjev-latest",
+                       "invest.selector.input_tool_count": 392,
+                       "invest.selector.detail": json.dumps(detail)}
+    }])]), 5, b"test")
+    assert rejected == 0
+    assert rows[0]["span_name"] == "tool_selector codiv/openjev-latest"
+    assert rows[0]["attributes"]["invest.selector.input_tool_count"] == 392
+    safe = json.loads(rows[0]["attributes"]["invest.selector.detail"])
+    assert safe["selected"] == ["stock_zh_a_hist_em"] and "raw_prompt" not in safe
+    detail["rankings"][0][1] = 100
+    rows, _ = parse(fixture([("invest-test", "agentscope", [{
+        "attributes": {"gen_ai.operation.name": "tool_selector",
+                       "invest.selector.detail": json.dumps(detail)}
+    }])]), 5, b"test")
+    assert "invest.selector.detail" not in rows[0]["attributes"]

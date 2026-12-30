@@ -43,6 +43,19 @@ const asJson = (value:unknown) => JSON.stringify(value,null,2)
           <dt>Token Usage</dt><dd><code>{{ token.status }}</code></dd>
         </dl>
       </div>
+      <div v-if="attrs['gen_ai.operation.name'] === 'tool_selector'" class="inspector-group">
+        <h3>初始化 Tool Selector</h3>
+        <dl class="definition-grid">
+          <dt>目录接口数</dt><dd>{{ show(attrs['invest.selector.input_tool_count']) }}</dd>
+          <dt>排序耗时</dt><dd>{{ show(attrs['invest.selector.duration_ms']) }} ms</dd>
+          <dt>选中接口</dt><dd>{{ show(attrs['invest.selector.selected_tool_count']) }}</dd>
+          <dt>实际注册</dt><dd>{{ show(attrs['invest.selector.registered_tool_count']) }}</dd>
+          <dt>总 Token</dt><dd>{{ attrs['gen_ai.usage.total_tokens'] ?? 'unavailable' }}</dd>
+          <dt>成功 / 降级</dt><dd>{{ show(attrs['invest.selector.selection_success']) }} / {{ show(attrs['invest.selector.fallback_used']) }}</dd>
+          <dt>降级原因</dt><dd>{{ show(attrs['invest.selector.fallback_reason']) }}</dd>
+        </dl>
+        <details><summary>目录评分、选中和排除原因</summary><pre>{{ summary('invest.selector.detail') }}</pre></details>
+      </div>
       <div v-if="kind === 'MCP' || kind === 'Local'" class="inspector-group">
         <h3>工具调用 · {{ kind }}</h3>
         <dl class="definition-grid">
