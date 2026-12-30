@@ -110,7 +110,7 @@ class Settings:
     filing_mineru_python: str = ""
     filing_mineru_tier: str = "flash"
     investment_tool_selector_enabled: bool = False
-    investment_tool_selector_model: str = "codiv/openjev-latest"
+    investment_tool_selector_model: str = "typesafe/jev-latest"
     investment_tool_selector_timeout: float = 30.0
     investment_tool_selector_top_k: int = 10
     investment_tool_selector_min_score: int = 60
@@ -147,7 +147,7 @@ def get_settings() -> Settings:
         filing_mineru_python=os.getenv("FILING_MINERU_PYTHON", "").strip(),
         filing_mineru_tier=os.getenv("FILING_MINERU_TIER", "flash").strip().lower(),
         investment_tool_selector_enabled=env_bool("INVESTMENT_TOOL_SELECTOR_ENABLED", False),
-        investment_tool_selector_model=os.getenv("INVESTMENT_TOOL_SELECTOR_MODEL", "codiv/openjev-latest").strip() or "codiv/openjev-latest",
+        investment_tool_selector_model=os.getenv("INVESTMENT_TOOL_SELECTOR_MODEL", "typesafe/jev-latest").strip() or "typesafe/jev-latest",
         investment_tool_selector_timeout=max(1.0, min(60.0, env_float("INVESTMENT_TOOL_SELECTOR_TIMEOUT", 30.0))),
         investment_tool_selector_top_k=max(1, min(10, env_int("INVESTMENT_TOOL_SELECTOR_TOP_K", 10))),
         investment_tool_selector_min_score=max(0, min(100, env_int("INVESTMENT_TOOL_SELECTOR_MIN_SCORE", 60))),

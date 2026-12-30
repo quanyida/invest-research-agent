@@ -1,0 +1,3576 @@
+{
+  "model": "typesafe/jev-latest",
+  "input_tool_count": 392,
+  "selected": [
+    "stock_cash_flow_sheet_by_yearly_em",
+    "stock_gdfx_top_10_em",
+    "stock_profit_sheet_by_yearly_em",
+    "stock_cash_flow_sheet_ths",
+    "stock_cash_flow_sheet_by_report_em",
+    "stock_financial_analysis_indicator_em",
+    "stock_profit_sheet_ths",
+    "stock_profit_sheet_by_report_em",
+    "stock_yjbb_em",
+    "stock_zh_valuation_baidu"
+  ],
+  "selection_success": true,
+  "fallback_used": false,
+  "attempts": 4,
+  "usage_attempts": [
+    {
+      "batch": 1,
+      "input_tokens": 51656,
+      "output_tokens": 6236,
+      "total_tokens": 57892
+    },
+    {
+      "batch": 0,
+      "input_tokens": 49946,
+      "output_tokens": 6236,
+      "total_tokens": 56182
+    },
+    {
+      "batch": 3,
+      "input_tokens": 48539,
+      "output_tokens": 6236,
+      "total_tokens": 54775
+    },
+    {
+      "batch": 2,
+      "input_tokens": 49039,
+      "output_tokens": 6236,
+      "total_tokens": 55275
+    }
+  ],
+  "input_tokens": 199180,
+  "output_tokens": 24944,
+  "total_tokens": 224124,
+  "protocol": "decisions",
+  "question_count": 1568,
+  "batch_count": 4,
+  "scored_tool_count": 392,
+  "mean_confidence": 0.8352,
+  "rankings": [
+    [
+      "stock_cash_flow_sheet_by_yearly_em",
+      84.5,
+      83,
+      80,
+      96,
+      81
+    ],
+    [
+      "stock_gdfx_top_10_em",
+      80.2,
+      74,
+      78,
+      93,
+      86
+    ],
+    [
+      "stock_profit_sheet_by_yearly_em",
+      80.1,
+      80,
+      78,
+      87,
+      73
+    ],
+    [
+      "stock_cash_flow_sheet_ths",
+      79.1,
+      76,
+      73,
+      94,
+      80
+    ],
+    [
+      "stock_cash_flow_sheet_by_report_em",
+      77.9,
+      78,
+      71,
+      90,
+      74
+    ],
+    [
+      "stock_financial_analysis_indicator_em",
+      74.2,
+      74,
+      72,
+      80,
+      70
+    ],
+    [
+      "stock_profit_sheet_ths",
+      73.1,
+      70,
+      70,
+      85,
+      71
+    ],
+    [
+      "stock_profit_sheet_by_report_em",
+      73.0,
+      72,
+      70,
+      82,
+      68
+    ],
+    [
+      "stock_yjbb_em",
+      72.5,
+      72,
+      69,
+      83,
+      64
+    ],
+    [
+      "stock_xjll_em",
+      72.0,
+      68,
+      68,
+      90,
+      64
+    ],
+    [
+      "stock_zh_valuation_baidu",
+      70.7,
+      62,
+      69,
+      94,
+      64
+    ],
+    [
+      "stock_gdfx_free_top_10_em",
+      70.7,
+      69,
+      68,
+      81,
+      65
+    ],
+    [
+      "stock_financial_key_indicator_ths",
+      70.4,
+      72,
+      68,
+      72,
+      68
+    ],
+    [
+      "stock_lrb_em",
+      67.7,
+      64,
+      66,
+      83,
+      57
+    ],
+    [
+      "stock_financial_abstract",
+      67.6,
+      70,
+      63,
+      72,
+      63
+    ],
+    [
+      "stock_financial_report_sina",
+      65.8,
+      70,
+      60,
+      74,
+      50
+    ],
+    [
+      "stock_financial_analysis_indicator",
+      65.2,
+      66,
+      62,
+      68,
+      66
+    ],
+    [
+      "stock_value_em",
+      63.1,
+      56,
+      63,
+      83,
+      52
+    ],
+    [
+      "stock_main_stock_holder",
+      62.5,
+      60,
+      61,
+      73,
+      56
+    ],
+    [
+      "stock_gdfx_free_holding_detail_em",
+      62.2,
+      61,
+      61,
+      74,
+      47
+    ],
+    [
+      "stock_zh_valuation_comparison_em",
+      61.2,
+      57,
+      58,
+      79,
+      52
+    ],
+    [
+      "stock_circulate_stock_holder",
+      60.3,
+      60,
+      56,
+      71,
+      53
+    ],
+    [
+      "stock_gdfx_holding_analyse_em",
+      55.5,
+      54,
+      52,
+      72,
+      39
+    ],
+    [
+      "stock_cash_flow_sheet_by_quarterly_em",
+      55.4,
+      60,
+      42,
+      67,
+      54
+    ],
+    [
+      "stock_zh_growth_comparison_em",
+      53.3,
+      52,
+      53,
+      58,
+      50
+    ],
+    [
+      "stock_individual_notice_report",
+      53.1,
+      48,
+      58,
+      57,
+      51
+    ],
+    [
+      "stock_yjkb_em",
+      52.9,
+      54,
+      46,
+      63,
+      49
+    ],
+    [
+      "stock_zh_a_spot_em",
+      52.5,
+      47,
+      53,
+      66,
+      46
+    ],
+    [
+      "stock_gdfx_holding_detail_em",
+      51.8,
+      51,
+      46,
+      69,
+      38
+    ],
+    [
+      "stock_shareholder_change_ths",
+      51.6,
+      52,
+      46,
+      64,
+      42
+    ],
+    [
+      "stock_sh_a_spot_em",
+      49.9,
+      46,
+      48,
+      63,
+      45
+    ],
+    [
+      "stock_profit_sheet_by_quarterly_em",
+      48.9,
+      56,
+      38,
+      50,
+      51
+    ],
+    [
+      "stock_zh_a_spot_tx",
+      47.7,
+      44,
+      46,
+      59,
+      45
+    ],
+    [
+      "stock_gdfx_free_holding_analyse_em",
+      47.1,
+      46,
+      44,
+      60,
+      35
+    ],
+    [
+      "stock_zh_a_disclosure_report_cninfo",
+      45.5,
+      41,
+      48,
+      49,
+      49
+    ],
+    [
+      "stock_hold_control_cninfo",
+      44.8,
+      46,
+      42,
+      48,
+      42
+    ],
+    [
+      "stock_individual_spot_xq",
+      43.3,
+      40,
+      41,
+      55,
+      40
+    ],
+    [
+      "stock_institute_hold_detail",
+      41.6,
+      42,
+      39,
+      46,
+      39
+    ],
+    [
+      "stock_comment_em",
+      40.8,
+      35,
+      41,
+      55,
+      35
+    ],
+    [
+      "stock_notice_report",
+      39.6,
+      40,
+      42,
+      36,
+      38
+    ],
+    [
+      "stock_zh_scale_comparison_em",
+      37.6,
+      39,
+      36,
+      39,
+      34
+    ],
+    [
+      "stock_institute_hold",
+      36.7,
+      37,
+      33,
+      42,
+      36
+    ],
+    [
+      "stock_zh_a_hist_em",
+      35.5,
+      31,
+      38,
+      40,
+      37
+    ],
+    [
+      "stock_hold_num_cninfo",
+      35.0,
+      36,
+      32,
+      38,
+      34
+    ],
+    [
+      "stock_gdfx_holding_change_em",
+      34.9,
+      38,
+      28,
+      43,
+      27
+    ],
+    [
+      "stock_zh_dupont_comparison_em",
+      34.9,
+      35,
+      36,
+      31,
+      39
+    ],
+    [
+      "stock_zh_a_hist_tx",
+      34.4,
+      28,
+      36,
+      41,
+      42
+    ],
+    [
+      "stock_balance_sheet_by_yearly_em",
+      34.3,
+      36,
+      33,
+      28,
+      44
+    ],
+    [
+      "stock_zh_a_hist_sina",
+      34.2,
+      29,
+      34,
+      42,
+      40
+    ],
+    [
+      "stock_industry_pe_ratio_cninfo",
+      32.7,
+      30,
+      32,
+      40,
+      31
+    ],
+    [
+      "stock_research_report_em",
+      32.4,
+      31,
+      34,
+      29,
+      40
+    ],
+    [
+      "stock_share_change_cninfo",
+      32.3,
+      33,
+      30,
+      34,
+      33
+    ],
+    [
+      "stock_zygc_em",
+      31.7,
+      36,
+      31,
+      22,
+      36
+    ],
+    [
+      "stock_report_fund_hold",
+      31.5,
+      32,
+      25,
+      38,
+      36
+    ],
+    [
+      "stock_gdfx_free_holding_change_em",
+      30.4,
+      31,
+      24,
+      42,
+      24
+    ],
+    [
+      "stock_zh_a_disclosure_relation_cninfo",
+      30.4,
+      30,
+      27,
+      33,
+      37
+    ],
+    [
+      "stock_balance_sheet_by_report_em",
+      29.3,
+      29,
+      31,
+      22,
+      40
+    ],
+    [
+      "stock_zh_a_gdhs_detail_em",
+      29.2,
+      29,
+      28,
+      28,
+      36
+    ],
+    [
+      "stock_balance_sheet_ths",
+      28.4,
+      28,
+      28,
+      22,
+      44
+    ],
+    [
+      "stock_individual_info_em",
+      28.3,
+      25,
+      35,
+      22,
+      34
+    ],
+    [
+      "stock_hsgt_individual_detail_em",
+      28.2,
+      27,
+      23,
+      38,
+      29
+    ],
+    [
+      "stock_index_pe_lg",
+      27.5,
+      26,
+      25,
+      36,
+      24
+    ],
+    [
+      "stock_zh_a_spot_sina",
+      27.1,
+      22,
+      32,
+      30,
+      27
+    ],
+    [
+      "stock_fund_stock_holder",
+      26.9,
+      27,
+      22,
+      32,
+      31
+    ],
+    [
+      "stock_fhps_detail_em",
+      26.9,
+      28,
+      30,
+      19,
+      29
+    ],
+    [
+      "stock_share_hold_change_sse",
+      26.8,
+      29,
+      23,
+      27,
+      29
+    ],
+    [
+      "stock_fhps_em",
+      26.6,
+      30,
+      28,
+      16,
+      30
+    ],
+    [
+      "stock_yzxdr_em",
+      26.3,
+      28,
+      20,
+      35,
+      21
+    ],
+    [
+      "stock_zh_a_gbjg_em",
+      26.3,
+      28,
+      22,
+      28,
+      29
+    ],
+    [
+      "stock_market_pe_lg",
+      25.8,
+      24,
+      24,
+      32,
+      26
+    ],
+    [
+      "stock_ggcg_em",
+      25.3,
+      27,
+      23,
+      27,
+      22
+    ],
+    [
+      "stock_sz_a_spot_em",
+      25.2,
+      24,
+      15,
+      44,
+      23
+    ],
+    [
+      "stock_profit_forecast_ths",
+      25.2,
+      31,
+      21,
+      16,
+      33
+    ],
+    [
+      "stock_zcfz_em",
+      24.5,
+      24,
+      30,
+      16,
+      27
+    ],
+    [
+      "stock_index_pb_lg",
+      23.4,
+      20,
+      22,
+      32,
+      24
+    ],
+    [
+      "stock_hsgt_individual_em",
+      23.2,
+      22,
+      22,
+      25,
+      28
+    ],
+    [
+      "stock_zh_a_gdhs",
+      23.0,
+      24,
+      20,
+      23,
+      28
+    ],
+    [
+      "stock_hold_management_detail_cninfo",
+      22.3,
+      26,
+      17,
+      23,
+      22
+    ],
+    [
+      "stock_info_a_code_name",
+      21.9,
+      21,
+      30,
+      6,
+      33
+    ],
+    [
+      "stock_gdfx_free_holding_statistics_em",
+      21.6,
+      23,
+      16,
+      30,
+      16
+    ],
+    [
+      "stock_gdfx_holding_statistics_em",
+      20.6,
+      24,
+      15,
+      25,
+      15
+    ],
+    [
+      "stock_market_pb_lg",
+      20.4,
+      18,
+      18,
+      27,
+      24
+    ],
+    [
+      "stock_hold_management_person_em",
+      20.1,
+      22,
+      14,
+      26,
+      19
+    ],
+    [
+      "stock_inner_trade_xq",
+      20.0,
+      21,
+      18,
+      23,
+      16
+    ],
+    [
+      "stock_hold_management_detail_em",
+      19.8,
+      23,
+      16,
+      21,
+      16
+    ],
+    [
+      "stock_report_fund_hold_detail",
+      19.4,
+      19,
+      14,
+      30,
+      16
+    ],
+    [
+      "stock_gdfx_holding_teamwork_em",
+      18.7,
+      22,
+      13,
+      23,
+      14
+    ],
+    [
+      "stock_restricted_release_stockholder_em",
+      18.5,
+      21,
+      15,
+      19,
+      18
+    ],
+    [
+      "stock_a_all_pb",
+      18.4,
+      17,
+      16,
+      24,
+      20
+    ],
+    [
+      "stock_gdfx_free_holding_teamwork_em",
+      18.3,
+      18,
+      14,
+      29,
+      11
+    ],
+    [
+      "stock_bid_ask_em",
+      18.1,
+      17,
+      19,
+      18,
+      20
+    ],
+    [
+      "stock_hsgt_stock_statistics_em",
+      17.6,
+      17,
+      15,
+      22,
+      19
+    ],
+    [
+      "stock_share_change_all_cninfo",
+      17.6,
+      19,
+      15,
+      17,
+      21
+    ],
+    [
+      "stock_rank_xzjp_ths",
+      17.5,
+      19,
+      11,
+      25,
+      16
+    ],
+    [
+      "stock_zcfz_bj_em",
+      17.1,
+      20,
+      16,
+      10,
+      23
+    ],
+    [
+      "stock_a_ttm_lyr",
+      16.5,
+      12,
+      17,
+      22,
+      22
+    ],
+    [
+      "stock_fhps_detail_ths",
+      16.4,
+      18,
+      18,
+      7,
+      24
+    ],
+    [
+      "stock_news_em",
+      16.0,
+      16,
+      18,
+      8,
+      26
+    ],
+    [
+      "stock_cg_equity_mortgage_cninfo",
+      15.8,
+      14,
+      14,
+      22,
+      16
+    ],
+    [
+      "stock_sector_detail",
+      15.4,
+      16,
+      12,
+      18,
+      18
+    ],
+    [
+      "stock_profile_cninfo",
+      15.3,
+      14,
+      19,
+      7,
+      26
+    ],
+    [
+      "stock_profit_forecast_em",
+      14.3,
+      18,
+      12,
+      8,
+      19
+    ],
+    [
+      "stock_info_sh_name_code",
+      14.1,
+      13,
+      19,
+      4,
+      24
+    ],
+    [
+      "stock_management_change_ths",
+      13.7,
+      16,
+      11,
+      14,
+      12
+    ],
+    [
+      "stock_yjyg_em",
+      13.7,
+      16,
+      11,
+      9,
+      22
+    ],
+    [
+      "stock_share_hold_change_szse",
+      11.5,
+      12,
+      11,
+      13,
+      8
+    ],
+    [
+      "stock_restricted_release_queue_em",
+      11.5,
+      13,
+      8,
+      12,
+      15
+    ],
+    [
+      "stock_gpzy_individual_pledge_ratio_detail_em",
+      11.0,
+      12,
+      10,
+      10,
+      12
+    ],
+    [
+      "stock_gpzy_pledge_ratio_detail_em",
+      10.8,
+      12,
+      7,
+      13,
+      13
+    ],
+    [
+      "stock_hsgt_institution_statistics_em",
+      10.4,
+      12,
+      6,
+      13,
+      12
+    ],
+    [
+      "stock_restricted_release_detail_em",
+      10.0,
+      11,
+      8,
+      11,
+      10
+    ],
+    [
+      "stock_restricted_release_queue_sina",
+      10.0,
+      13,
+      6,
+      8,
+      14
+    ],
+    [
+      "stock_new_a_spot_em",
+      9.6,
+      12,
+      2,
+      17,
+      8
+    ],
+    [
+      "stock_cy_a_spot_em",
+      9.6,
+      11,
+      3,
+      16,
+      11
+    ],
+    [
+      "stock_comment_detail_zlkp_jgcyd_em",
+      9.3,
+      8,
+      8,
+      11,
+      15
+    ],
+    [
+      "stock_institute_recommend_detail",
+      8.9,
+      9,
+      8,
+      6,
+      17
+    ],
+    [
+      "stock_individual_basic_info_xq",
+      8.9,
+      9,
+      12,
+      2,
+      13
+    ],
+    [
+      "stock_zyjs_ths",
+      8.1,
+      7,
+      10,
+      3,
+      17
+    ],
+    [
+      "stock_sy_em",
+      7.9,
+      12,
+      6,
+      3,
+      7
+    ],
+    [
+      "stock_ebs_lg",
+      7.5,
+      4,
+      8,
+      13,
+      9
+    ],
+    [
+      "stock_classify_sina",
+      7.4,
+      8,
+      6,
+      8,
+      8
+    ],
+    [
+      "stock_news_global_cls",
+      7.4,
+      8,
+      7,
+      4,
+      13
+    ],
+    [
+      "stock_gpzy_pledge_ratio_chinaclear",
+      7.1,
+      7,
+      7,
+      6,
+      10
+    ],
+    [
+      "stock_a_gxl_lg",
+      6.8,
+      6,
+      6,
+      10,
+      6
+    ],
+    [
+      "stock_buffett_index_lg",
+      6.6,
+      4,
+      4,
+      15,
+      8
+    ],
+    [
+      "stock_kc_a_spot_em",
+      6.3,
+      8,
+      2,
+      6,
+      13
+    ],
+    [
+      "stock_gsrl_gsdt_em",
+      6.1,
+      6,
+      6,
+      5,
+      9
+    ],
+    [
+      "stock_institute_recommend",
+      6.1,
+      7,
+      6,
+      4,
+      7
+    ],
+    [
+      "stock_calendar_report_baidu",
+      6.1,
+      8,
+      6,
+      2,
+      7
+    ],
+    [
+      "stock_hk_financial_indicator_em",
+      5.8,
+      6,
+      2,
+      11,
+      6
+    ],
+    [
+      "stock_hsgt_sh_hk_spot_em",
+      5.8,
+      7,
+      2,
+      7,
+      10
+    ],
+    [
+      "stock_repurchase_em",
+      5.8,
+      7,
+      6,
+      2,
+      8
+    ],
+    [
+      "stock_gpzy_pledge_ratio_em",
+      5.6,
+      6,
+      5,
+      5,
+      7
+    ],
+    [
+      "stock_news_global_em",
+      5.6,
+      5,
+      6,
+      4,
+      10
+    ],
+    [
+      "stock_rating_forecast_cninfo",
+      5.4,
+      4,
+      6,
+      5,
+      10
+    ],
+    [
+      "stock_news_main_cx",
+      5.3,
+      5,
+      6,
+      4,
+      7
+    ],
+    [
+      "stock_board_industry_spot_em",
+      5.2,
+      5,
+      4,
+      6,
+      8
+    ],
+    [
+      "stock_report_disclosure",
+      5.2,
+      6,
+      5,
+      2,
+      9
+    ],
+    [
+      "stock_board_industry_hist_em",
+      5.1,
+      4,
+      5,
+      6,
+      8
+    ],
+    [
+      "stock_news_global_futu",
+      5.1,
+      4,
+      5,
+      4,
+      12
+    ],
+    [
+      "stock_zh_b_spot_em",
+      5.0,
+      6,
+      2,
+      7,
+      6
+    ],
+    [
+      "stock_restricted_release_summary_em",
+      5.0,
+      6,
+      4,
+      5,
+      4
+    ],
+    [
+      "stock_sector_spot",
+      4.7,
+      4,
+      4,
+      6,
+      7
+    ],
+    [
+      "stock_board_industry_cons_em",
+      4.7,
+      6,
+      2,
+      3,
+      11
+    ],
+    [
+      "stock_dividend_cninfo",
+      4.6,
+      4,
+      5,
+      2,
+      11
+    ],
+    [
+      "stock_news_global_ths",
+      4.5,
+      4,
+      5,
+      2,
+      10
+    ],
+    [
+      "stock_sy_jz_em",
+      4.4,
+      7,
+      2,
+      2,
+      6
+    ],
+    [
+      "stock_zh_a_new_em",
+      4.2,
+      6,
+      1,
+      4,
+      7
+    ],
+    [
+      "stock_history_dividend",
+      4.2,
+      5,
+      4,
+      2,
+      6
+    ],
+    [
+      "stock_hk_valuation_comparison_em",
+      4.1,
+      4,
+      1,
+      10,
+      2
+    ],
+    [
+      "stock_news_global_sina",
+      4.1,
+      4,
+      4,
+      3,
+      7
+    ],
+    [
+      "stock_zh_a_st_em",
+      4.1,
+      6,
+      2,
+      3,
+      5
+    ],
+    [
+      "stock_zh_a_stop_em",
+      4.0,
+      5,
+      2,
+      6,
+      2
+    ],
+    [
+      "stock_news_cjzc_em",
+      4.0,
+      4,
+      4,
+      2,
+      8
+    ],
+    [
+      "stock_zh_ah_spot_em",
+      3.9,
+      5,
+      2,
+      4,
+      5
+    ],
+    [
+      "stock_board_industry_index_ths",
+      3.8,
+      3,
+      4,
+      4,
+      6
+    ],
+    [
+      "stock_history_dividend_detail",
+      3.8,
+      5,
+      2,
+      3,
+      6
+    ],
+    [
+      "stock_fund_flow_individual_ths",
+      3.7,
+      5,
+      3,
+      2,
+      4
+    ],
+    [
+      "stock_industry_clf_hist_sw",
+      3.7,
+      4,
+      4,
+      2,
+      5
+    ],
+    [
+      "stock_zh_ah_spot_tx",
+      3.6,
+      3,
+      2,
+      6,
+      6
+    ],
+    [
+      "stock_hk_scale_comparison_em",
+      3.5,
+      4,
+      1,
+      6,
+      4
+    ],
+    [
+      "stock_board_concept_cons_em",
+      3.5,
+      5,
+      2,
+      2,
+      5
+    ],
+    [
+      "stock_hk_valuation_baidu",
+      3.4,
+      4,
+      0,
+      7,
+      4
+    ],
+    [
+      "stock_fund_flow_individual_hist_em",
+      3.4,
+      4,
+      3,
+      2,
+      5
+    ],
+    [
+      "stock_zh_a_hist_min_em",
+      3.4,
+      4,
+      3,
+      2,
+      5
+    ],
+    [
+      "stock_board_industry_info_ths",
+      3.3,
+      2,
+      5,
+      3,
+      4
+    ],
+    [
+      "stock_zh_a_hist_min_sina",
+      3.3,
+      3,
+      3,
+      3,
+      6
+    ],
+    [
+      "stock_hk_growth_comparison_em",
+      3.2,
+      4,
+      1,
+      5,
+      3
+    ],
+    [
+      "stock_info_sz_name_code",
+      3.2,
+      4,
+      2,
+      2,
+      6
+    ],
+    [
+      "stock_yysj_em",
+      3.2,
+      3,
+      4,
+      1,
+      6
+    ],
+    [
+      "stock_zh_ah_daily_tx",
+      3.1,
+      2,
+      2,
+      7,
+      3
+    ],
+    [
+      "stock_allotment_cninfo",
+      3.0,
+      3,
+      2,
+      4,
+      4
+    ],
+    [
+      "stock_zdhtmx_em",
+      3.0,
+      4,
+      2,
+      2,
+      4
+    ],
+    [
+      "stock_comment_detail_zhpj_lspf_em",
+      2.8,
+      2,
+      2,
+      4,
+      6
+    ],
+    [
+      "stock_zh_kcb_report_em",
+      2.7,
+      3,
+      1,
+      4,
+      4
+    ],
+    [
+      "stock_board_industry_name_em",
+      2.7,
+      2,
+      3,
+      2,
+      6
+    ],
+    [
+      "stock_register_db",
+      2.7,
+      4,
+      1,
+      2,
+      4
+    ],
+    [
+      "stock_analyst_detail_em",
+      2.6,
+      3,
+      2,
+      2,
+      4
+    ],
+    [
+      "stock_fund_flow_individual_rank_em",
+      2.6,
+      4,
+      2,
+      1,
+      2
+    ],
+    [
+      "stock_lhb_jgmmtj_em",
+      2.5,
+      2,
+      2,
+      4,
+      3
+    ],
+    [
+      "stock_cyq_em",
+      2.5,
+      2,
+      2,
+      3,
+      5
+    ],
+    [
+      "stock_sns_sseinfo",
+      2.5,
+      2,
+      3,
+      2,
+      4
+    ],
+    [
+      "stock_comment_detail_scrd_desire_em",
+      2.4,
+      2,
+      2,
+      3,
+      4
+    ],
+    [
+      "stock_gddh_em",
+      2.4,
+      3,
+      2,
+      2,
+      2
+    ],
+    [
+      "stock_irm_cninfo",
+      2.4,
+      2,
+      3,
+      2,
+      3
+    ],
+    [
+      "stock_lhb_jgstatistic_em",
+      2.3,
+      2,
+      1,
+      4,
+      4
+    ],
+    [
+      "stock_a_below_net_asset_statistics",
+      2.2,
+      1,
+      2,
+      5,
+      2
+    ],
+    [
+      "stock_board_industry_name_ths",
+      2.2,
+      2,
+      2,
+      2,
+      4
+    ],
+    [
+      "stock_dzjy_detail_em",
+      2.2,
+      2,
+      2,
+      2,
+      4
+    ],
+    [
+      "stock_board_concept_hist_em",
+      2.1,
+      2,
+      1,
+      4,
+      2
+    ],
+    [
+      "stock_hsgt_hist_em",
+      2.1,
+      2,
+      1,
+      3,
+      4
+    ],
+    [
+      "stock_target_price_js",
+      2.1,
+      2,
+      2,
+      3,
+      1
+    ],
+    [
+      "stock_hsgt_fund_flow_summary_em",
+      2.1,
+      2,
+      2,
+      2,
+      3
+    ],
+    [
+      "stock_zh_kcb_spot_sina",
+      2.0,
+      2,
+      1,
+      3,
+      3
+    ],
+    [
+      "stock_comment_detail_scrd_focus_em",
+      2.0,
+      1,
+      2,
+      2,
+      6
+    ],
+    [
+      "stock_calendar_dividend_baidu",
+      2.0,
+      2,
+      2,
+      1,
+      4
+    ],
+    [
+      "stock_zh_kcb_hist_sina",
+      1.9,
+      2,
+      0,
+      4,
+      3
+    ],
+    [
+      "stock_share_hold_change_bse",
+      1.9,
+      2,
+      1,
+      3,
+      2
+    ],
+    [
+      "stock_dzjy_hygtj",
+      1.9,
+      2,
+      1,
+      2,
+      4
+    ],
+    [
+      "stock_add_stock",
+      1.9,
+      2,
+      2,
+      1,
+      3
+    ],
+    [
+      "stock_jgdy_tj_em",
+      1.9,
+      2,
+      2,
+      1,
+      3
+    ],
+    [
+      "stock_sy_yq_em",
+      1.9,
+      3,
+      1,
+      1,
+      2
+    ],
+    [
+      "stock_board_industry_summary_ths",
+      1.8,
+      1,
+      2,
+      2,
+      4
+    ],
+    [
+      "stock_lhb_jgzz_sina",
+      1.8,
+      2,
+      1,
+      2,
+      3
+    ],
+    [
+      "stock_lhb_stock_statistic_em",
+      1.8,
+      2,
+      1,
+      2,
+      3
+    ],
+    [
+      "stock_zh_a_new",
+      1.8,
+      2,
+      1,
+      2,
+      3
+    ],
+    [
+      "stock_hk_indicator_eniu",
+      1.7,
+      2,
+      0,
+      4,
+      1
+    ],
+    [
+      "stock_bj_a_spot_em",
+      1.7,
+      2,
+      1,
+      2,
+      2
+    ],
+    [
+      "stock_board_concept_spot_em",
+      1.7,
+      2,
+      1,
+      2,
+      2
+    ],
+    [
+      "stock_qsjy_em",
+      1.7,
+      2,
+      1,
+      2,
+      2
+    ],
+    [
+      "stock_sy_profile_em",
+      1.7,
+      2,
+      1,
+      2,
+      2
+    ],
+    [
+      "stock_zh_b_spot_sina",
+      1.6,
+      2,
+      0,
+      3,
+      2
+    ],
+    [
+      "stock_irm_ans_cninfo",
+      1.6,
+      2,
+      1,
+      2,
+      1
+    ],
+    [
+      "stock_fund_flow_main_em",
+      1.6,
+      2,
+      1,
+      1,
+      3
+    ],
+    [
+      "stock_jgdy_detail_em",
+      1.6,
+      1,
+      2,
+      1,
+      4
+    ],
+    [
+      "stock_zh_ah_name_tx",
+      1.6,
+      2,
+      1,
+      1,
+      3
+    ],
+    [
+      "stock_zh_vote_baidu",
+      1.6,
+      1,
+      2,
+      1,
+      4
+    ],
+    [
+      "stock_analyst_rank_em",
+      1.5,
+      2,
+      1,
+      1,
+      2
+    ],
+    [
+      "stock_hk_profit_forecast_et",
+      1.5,
+      3,
+      0,
+      1,
+      1
+    ],
+    [
+      "stock_ipo_summary_cninfo",
+      1.5,
+      2,
+      1,
+      1,
+      2
+    ],
+    [
+      "stock_sy_hy_em",
+      1.5,
+      2,
+      1,
+      1,
+      2
+    ],
+    [
+      "stock_us_valuation_baidu",
+      1.4,
+      1,
+      0,
+      4,
+      2
+    ],
+    [
+      "stock_hot_rank_em",
+      1.4,
+      2,
+      1,
+      1,
+      1
+    ],
+    [
+      "stock_industry_category_cninfo",
+      1.4,
+      1,
+      2,
+      1,
+      2
+    ],
+    [
+      "stock_board_concept_index_ths",
+      1.3,
+      1,
+      1,
+      2,
+      2
+    ],
+    [
+      "stock_cash_flow_sheet_by_report_delisted_em",
+      1.3,
+      2,
+      0,
+      2,
+      1
+    ],
+    [
+      "stock_lhb_jgmx_sina",
+      1.3,
+      1,
+      1,
+      2,
+      2
+    ],
+    [
+      "stock_fund_flow_market_em",
+      1.3,
+      1,
+      1,
+      1,
+      4
+    ],
+    [
+      "stock_dzjy_mrmx",
+      1.2,
+      1,
+      1,
+      1,
+      3
+    ],
+    [
+      "stock_zh_a_cdr_hist_sina",
+      1.2,
+      2,
+      0,
+      1,
+      2
+    ],
+    [
+      "stock_zh_a_hist_pre_min_em",
+      1.2,
+      1,
+      1,
+      1,
+      3
+    ],
+    [
+      "stock_qbzf_em",
+      1.2,
+      1,
+      2,
+      0,
+      2
+    ],
+    [
+      "stock_gpzy_distribute_statistics_company_em",
+      1.1,
+      1,
+      0,
+      3,
+      1
+    ],
+    [
+      "stock_dzjy_mrtj",
+      1.1,
+      1,
+      1,
+      1,
+      2
+    ],
+    [
+      "stock_fund_flow_sector_summary_em",
+      1.1,
+      1,
+      1,
+      1,
+      2
+    ],
+    [
+      "stock_hk_spot_em",
+      1.1,
+      2,
+      0,
+      1,
+      1
+    ],
+    [
+      "stock_info_bj_name_code",
+      1.1,
+      2,
+      0,
+      1,
+      1
+    ],
+    [
+      "stock_board_industry_hist_min_em",
+      1.0,
+      1,
+      0,
+      2,
+      2
+    ],
+    [
+      "stock_dzjy_hyyybtj",
+      1.0,
+      1,
+      0,
+      2,
+      2
+    ],
+    [
+      "stock_zh_b_hist_sina",
+      1.0,
+      1,
+      0,
+      2,
+      2
+    ],
+    [
+      "stock_board_concept_info_ths",
+      1.0,
+      1,
+      1,
+      1,
+      1
+    ],
+    [
+      "stock_gpzy_profile_em",
+      1.0,
+      1,
+      1,
+      1,
+      1
+    ],
+    [
+      "stock_pg_em",
+      1.0,
+      1,
+      1,
+      1,
+      1
+    ],
+    [
+      "stock_profit_sheet_by_report_delisted_em",
+      1.0,
+      2,
+      0,
+      1,
+      0
+    ],
+    [
+      "stock_hk_hist_em",
+      0.9,
+      1,
+      0,
+      2,
+      1
+    ],
+    [
+      "stock_hk_hist_sina",
+      0.9,
+      1,
+      0,
+      2,
+      1
+    ],
+    [
+      "stock_fund_flow_industry_ths",
+      0.9,
+      1,
+      1,
+      0,
+      2
+    ],
+    [
+      "stock_gpzy_distribute_statistics_bank_em",
+      0.8,
+      1,
+      0,
+      2,
+      0
+    ],
+    [
+      "stock_hsgt_fund_min_em",
+      0.8,
+      1,
+      0,
+      1,
+      2
+    ],
+    [
+      "stock_fund_flow_sector_rank_em",
+      0.8,
+      1,
+      1,
+      0,
+      1
+    ],
+    [
+      "stock_financial_hk_analysis_indicator_em",
+      0.7,
+      1,
+      0,
+      1,
+      1
+    ],
+    [
+      "stock_lhb_ggtj_sina",
+      0.7,
+      1,
+      0,
+      1,
+      1
+    ],
+    [
+      "stock_lhb_stock_detail_em",
+      0.7,
+      1,
+      0,
+      1,
+      1
+    ],
+    [
+      "stock_financial_hk_report_em",
+      0.6,
+      1,
+      0,
+      1,
+      0
+    ],
+    [
+      "stock_fund_flow_big_deal_ths",
+      0.6,
+      1,
+      0,
+      1,
+      0
+    ],
+    [
+      "stock_hk_main_board_spot_em",
+      0.6,
+      1,
+      0,
+      1,
+      0
+    ],
+    [
+      "stock_hk_spot_sina",
+      0.6,
+      1,
+      0,
+      1,
+      0
+    ],
+    [
+      "stock_lhb_yyb_detail_em",
+      0.6,
+      1,
+      0,
+      1,
+      0
+    ],
+    [
+      "stock_hot_rank_latest_em",
+      0.6,
+      1,
+      0,
+      0,
+      2
+    ],
+    [
+      "stock_zh_a_tick_tx",
+      0.6,
+      1,
+      0,
+      0,
+      2
+    ],
+    [
+      "stock_cg_guarantee_cninfo",
+      0.5,
+      0,
+      1,
+      0,
+      2
+    ],
+    [
+      "stock_hk_gxl_lg",
+      0.4,
+      0,
+      0,
+      2,
+      0
+    ],
+    [
+      "stock_cg_lawsuit_cninfo",
+      0.4,
+      0,
+      1,
+      0,
+      1
+    ],
+    [
+      "stock_board_change_em",
+      0.3,
+      0,
+      0,
+      1,
+      1
+    ],
+    [
+      "stock_board_concept_hist_min_em",
+      0.3,
+      0,
+      0,
+      1,
+      1
+    ],
+    [
+      "stock_board_concept_name_em",
+      0.3,
+      0,
+      0,
+      1,
+      1
+    ],
+    [
+      "stock_fund_flow_sector_hist_em",
+      0.3,
+      0,
+      0,
+      1,
+      1
+    ],
+    [
+      "stock_lhb_detail_em",
+      0.3,
+      0,
+      0,
+      1,
+      1
+    ],
+    [
+      "stock_rank_cxd_ths",
+      0.3,
+      0,
+      0,
+      1,
+      1
+    ],
+    [
+      "stock_rank_xstp_ths",
+      0.3,
+      0,
+      0,
+      1,
+      1
+    ],
+    [
+      "stock_market_activity_legu",
+      0.3,
+      0,
+      1,
+      0,
+      0
+    ],
+    [
+      "stock_financial_us_analysis_indicator_em",
+      0.2,
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      "stock_hk_ggt_components_em",
+      0.2,
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      "stock_hot_search_baidu",
+      0.2,
+      0,
+      0,
+      0,
+      2
+    ],
+    [
+      "stock_a_congestion_lg",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_board_concept_name_ths",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_deal_daily_sse",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_dzjy_sctj",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_esg_msci_sina",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_esg_rft_sina",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_esg_zd_sina",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_hot_deal_xq",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_hot_keyword_em",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_hot_rank_detail_em",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_hot_rank_relate_em",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_hot_tweet_xq",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_industry_change_cninfo",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_info_change_name",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_intraday_em",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_lhb_detail_daily_sina",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_lhb_stock_detail_date_em",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_lhb_traderstatistic_em",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_lhb_yytj_sina",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_margin_detail_sse",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_margin_ratio_pa",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_margin_sse",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_margin_sse_js",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_margin_underlying_info_szse",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_rank_cxg_ths",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_rank_ljqs_ths",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_rank_lxsz_ths",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_rank_lxxd_ths",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_rank_xxtp_ths",
+      0.1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      "stock_a_high_low_statistics",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_account_statistics_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_area_summary_szse",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_balance_sheet_by_report_delisted_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_board_concept_summary_ths",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_calendar_suspend_baidu",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_changes_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_dxsyl_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_dzjy_yybph",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_esg_hz_sina",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_financial_us_report_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_fund_flow_concept_hist_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_fund_flow_concept_ths",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_gpzy_industry_data_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_hk_company_profile_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_hk_dividend_payout_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_hk_famous_spot_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_hk_fhpx_detail_ths",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_hk_hist_min_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_hk_hot_rank_detail_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_hk_hot_rank_detail_realtime_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_hk_hot_rank_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_hk_hot_rank_latest_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_hk_security_profile_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_hot_follow_xq",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_hot_rank_detail_realtime_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_hot_up_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_individual_basic_info_hk_xq",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_individual_basic_info_us_xq",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_info_sh_delist",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_info_sz_change_name",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_info_sz_delist",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_intraday_sina",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_ipo_benefit_ths",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_ipo_declare_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_ipo_hk_ths",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_ipo_info",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_ipo_review_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_ipo_ths",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_ipo_tutor_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_lh_yyb_capital",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_lh_yyb_control",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_lh_yyb_most",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_lhb_hyyyb_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_lhb_yybph_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_margin_account_info",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_margin_bse",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_margin_detail_bse",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_margin_detail_szse",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_margin_szse",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_margin_szse_js",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_margin_underlying_info_bse",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_new_gh_cninfo",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_new_ipo_cninfo",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_rank_cxfl_ths",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_rank_cxsl_ths",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_rank_ljqd_ths",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_register_all_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_register_bj",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_register_cyb",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_register_kcb",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_register_sh",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_register_sz",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_sector_summary_szse",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_sgt_reference_exchange_rate_sse",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_sgt_reference_exchange_rate_szse",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_sgt_settlement_exchange_rate_sse",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_sgt_settlement_exchange_rate_szse",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_summary_sse",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_summary_szse",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_tfp_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_us_famous_spot_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_us_hist_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_us_hist_min_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_us_hist_sina",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_us_name_sina",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_us_pink_spot_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_us_spot_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_us_spot_sina",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_xgsglb_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_xgsr_ths",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_zh_ab_comparison_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_zh_b_hist_min_sina",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_zt_pool_dtgc_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_zt_pool_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_zt_pool_previous_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_zt_pool_strong_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_zt_pool_sub_new_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      "stock_zt_pool_zbgc_em",
+      0.0,
+      0,
+      0,
+      0,
+      0
+    ]
+  ],
+  "exclusions": {
+    "stock_value_em": "below_minimum",
+    "stock_zh_valuation_comparison_em": "below_minimum",
+    "stock_gdfx_holding_analyse_em": "below_minimum",
+    "stock_cash_flow_sheet_by_quarterly_em": "below_minimum",
+    "stock_zh_growth_comparison_em": "below_minimum",
+    "stock_individual_notice_report": "below_minimum",
+    "stock_yjkb_em": "below_minimum",
+    "stock_zh_a_spot_em": "below_minimum",
+    "stock_gdfx_holding_detail_em": "below_minimum",
+    "stock_shareholder_change_ths": "below_minimum",
+    "stock_sh_a_spot_em": "below_minimum",
+    "stock_profit_sheet_by_quarterly_em": "below_minimum",
+    "stock_zh_a_spot_tx": "below_minimum",
+    "stock_gdfx_free_holding_analyse_em": "below_minimum",
+    "stock_zh_a_disclosure_report_cninfo": "below_minimum",
+    "stock_hold_control_cninfo": "below_minimum",
+    "stock_individual_spot_xq": "contract_rejected",
+    "stock_institute_hold_detail": "below_minimum",
+    "stock_comment_em": "below_minimum",
+    "stock_notice_report": "below_minimum",
+    "stock_zh_scale_comparison_em": "below_minimum",
+    "stock_institute_hold": "below_minimum",
+    "stock_zh_a_hist_em": "below_minimum",
+    "stock_hold_num_cninfo": "below_minimum",
+    "stock_gdfx_holding_change_em": "below_minimum",
+    "stock_zh_dupont_comparison_em": "below_minimum",
+    "stock_zh_a_hist_tx": "below_minimum",
+    "stock_balance_sheet_by_yearly_em": "below_minimum",
+    "stock_zh_a_hist_sina": "below_minimum",
+    "stock_industry_pe_ratio_cninfo": "below_minimum",
+    "stock_research_report_em": "below_minimum",
+    "stock_share_change_cninfo": "below_minimum",
+    "stock_zygc_em": "below_minimum",
+    "stock_report_fund_hold": "below_minimum",
+    "stock_gdfx_free_holding_change_em": "below_minimum",
+    "stock_zh_a_disclosure_relation_cninfo": "below_minimum",
+    "stock_balance_sheet_by_report_em": "below_minimum",
+    "stock_zh_a_gdhs_detail_em": "below_minimum",
+    "stock_balance_sheet_ths": "below_minimum",
+    "stock_individual_info_em": "below_minimum",
+    "stock_hsgt_individual_detail_em": "below_minimum",
+    "stock_index_pe_lg": "below_minimum",
+    "stock_zh_a_spot_sina": "below_minimum",
+    "stock_fund_stock_holder": "below_minimum",
+    "stock_fhps_detail_em": "below_minimum",
+    "stock_share_hold_change_sse": "below_minimum",
+    "stock_fhps_em": "below_minimum",
+    "stock_yzxdr_em": "below_minimum",
+    "stock_zh_a_gbjg_em": "below_minimum",
+    "stock_market_pe_lg": "below_minimum",
+    "stock_ggcg_em": "below_minimum",
+    "stock_sz_a_spot_em": "below_minimum",
+    "stock_profit_forecast_ths": "below_minimum",
+    "stock_zcfz_em": "below_minimum",
+    "stock_index_pb_lg": "below_minimum",
+    "stock_hsgt_individual_em": "below_minimum",
+    "stock_zh_a_gdhs": "below_minimum",
+    "stock_hold_management_detail_cninfo": "below_minimum",
+    "stock_info_a_code_name": "below_minimum",
+    "stock_gdfx_free_holding_statistics_em": "below_minimum",
+    "stock_gdfx_holding_statistics_em": "below_minimum",
+    "stock_market_pb_lg": "below_minimum",
+    "stock_hold_management_person_em": "below_minimum",
+    "stock_inner_trade_xq": "below_minimum",
+    "stock_hold_management_detail_em": "below_minimum",
+    "stock_report_fund_hold_detail": "below_minimum",
+    "stock_gdfx_holding_teamwork_em": "below_minimum",
+    "stock_restricted_release_stockholder_em": "below_minimum",
+    "stock_a_all_pb": "below_minimum",
+    "stock_gdfx_free_holding_teamwork_em": "below_minimum",
+    "stock_bid_ask_em": "below_minimum",
+    "stock_hsgt_stock_statistics_em": "below_minimum",
+    "stock_share_change_all_cninfo": "below_minimum",
+    "stock_rank_xzjp_ths": "below_minimum",
+    "stock_zcfz_bj_em": "below_minimum",
+    "stock_a_ttm_lyr": "below_minimum",
+    "stock_fhps_detail_ths": "below_minimum",
+    "stock_news_em": "below_minimum",
+    "stock_cg_equity_mortgage_cninfo": "below_minimum",
+    "stock_sector_detail": "below_minimum",
+    "stock_profile_cninfo": "below_minimum",
+    "stock_profit_forecast_em": "below_minimum",
+    "stock_info_sh_name_code": "below_minimum",
+    "stock_management_change_ths": "below_minimum",
+    "stock_yjyg_em": "below_minimum",
+    "stock_share_hold_change_szse": "below_minimum",
+    "stock_restricted_release_queue_em": "below_minimum",
+    "stock_gpzy_individual_pledge_ratio_detail_em": "below_minimum",
+    "stock_gpzy_pledge_ratio_detail_em": "below_minimum",
+    "stock_hsgt_institution_statistics_em": "below_minimum",
+    "stock_restricted_release_detail_em": "below_minimum",
+    "stock_restricted_release_queue_sina": "below_minimum",
+    "stock_new_a_spot_em": "below_minimum",
+    "stock_cy_a_spot_em": "below_minimum",
+    "stock_comment_detail_zlkp_jgcyd_em": "below_minimum",
+    "stock_institute_recommend_detail": "below_minimum",
+    "stock_individual_basic_info_xq": "contract_rejected",
+    "stock_zyjs_ths": "below_minimum",
+    "stock_sy_em": "below_minimum",
+    "stock_ebs_lg": "below_minimum",
+    "stock_classify_sina": "below_minimum",
+    "stock_news_global_cls": "below_minimum",
+    "stock_gpzy_pledge_ratio_chinaclear": "below_minimum",
+    "stock_a_gxl_lg": "below_minimum",
+    "stock_buffett_index_lg": "below_minimum",
+    "stock_kc_a_spot_em": "below_minimum",
+    "stock_gsrl_gsdt_em": "below_minimum",
+    "stock_institute_recommend": "below_minimum",
+    "stock_calendar_report_baidu": "below_minimum",
+    "stock_hk_financial_indicator_em": "below_minimum",
+    "stock_hsgt_sh_hk_spot_em": "below_minimum",
+    "stock_repurchase_em": "below_minimum",
+    "stock_gpzy_pledge_ratio_em": "below_minimum",
+    "stock_news_global_em": "below_minimum",
+    "stock_rating_forecast_cninfo": "below_minimum",
+    "stock_news_main_cx": "below_minimum",
+    "stock_board_industry_spot_em": "below_minimum",
+    "stock_report_disclosure": "below_minimum",
+    "stock_board_industry_hist_em": "below_minimum",
+    "stock_news_global_futu": "below_minimum",
+    "stock_zh_b_spot_em": "below_minimum",
+    "stock_restricted_release_summary_em": "below_minimum",
+    "stock_sector_spot": "below_minimum",
+    "stock_board_industry_cons_em": "below_minimum",
+    "stock_dividend_cninfo": "below_minimum",
+    "stock_news_global_ths": "below_minimum",
+    "stock_sy_jz_em": "below_minimum",
+    "stock_zh_a_new_em": "below_minimum",
+    "stock_history_dividend": "below_minimum",
+    "stock_hk_valuation_comparison_em": "below_minimum",
+    "stock_news_global_sina": "below_minimum",
+    "stock_zh_a_st_em": "below_minimum",
+    "stock_zh_a_stop_em": "below_minimum",
+    "stock_news_cjzc_em": "below_minimum",
+    "stock_zh_ah_spot_em": "below_minimum",
+    "stock_board_industry_index_ths": "below_minimum",
+    "stock_history_dividend_detail": "below_minimum",
+    "stock_fund_flow_individual_ths": "below_minimum",
+    "stock_industry_clf_hist_sw": "below_minimum",
+    "stock_zh_ah_spot_tx": "below_minimum",
+    "stock_hk_scale_comparison_em": "below_minimum",
+    "stock_board_concept_cons_em": "below_minimum",
+    "stock_hk_valuation_baidu": "below_minimum",
+    "stock_fund_flow_individual_hist_em": "below_minimum",
+    "stock_zh_a_hist_min_em": "below_minimum",
+    "stock_board_industry_info_ths": "below_minimum",
+    "stock_zh_a_hist_min_sina": "below_minimum",
+    "stock_hk_growth_comparison_em": "below_minimum",
+    "stock_info_sz_name_code": "below_minimum",
+    "stock_yysj_em": "below_minimum",
+    "stock_zh_ah_daily_tx": "below_minimum",
+    "stock_allotment_cninfo": "below_minimum",
+    "stock_zdhtmx_em": "below_minimum",
+    "stock_comment_detail_zhpj_lspf_em": "below_minimum",
+    "stock_zh_kcb_report_em": "below_minimum",
+    "stock_board_industry_name_em": "below_minimum",
+    "stock_register_db": "below_minimum",
+    "stock_analyst_detail_em": "below_minimum",
+    "stock_fund_flow_individual_rank_em": "below_minimum",
+    "stock_lhb_jgmmtj_em": "below_minimum",
+    "stock_cyq_em": "below_minimum",
+    "stock_sns_sseinfo": "below_minimum",
+    "stock_comment_detail_scrd_desire_em": "below_minimum",
+    "stock_gddh_em": "below_minimum",
+    "stock_irm_cninfo": "below_minimum",
+    "stock_lhb_jgstatistic_em": "below_minimum",
+    "stock_a_below_net_asset_statistics": "below_minimum",
+    "stock_board_industry_name_ths": "below_minimum",
+    "stock_dzjy_detail_em": "below_minimum",
+    "stock_board_concept_hist_em": "below_minimum",
+    "stock_hsgt_hist_em": "below_minimum",
+    "stock_target_price_js": "below_minimum",
+    "stock_hsgt_fund_flow_summary_em": "below_minimum",
+    "stock_zh_kcb_spot_sina": "below_minimum",
+    "stock_comment_detail_scrd_focus_em": "below_minimum",
+    "stock_calendar_dividend_baidu": "below_minimum",
+    "stock_zh_kcb_hist_sina": "below_minimum",
+    "stock_share_hold_change_bse": "below_minimum",
+    "stock_dzjy_hygtj": "below_minimum",
+    "stock_add_stock": "below_minimum",
+    "stock_jgdy_tj_em": "below_minimum",
+    "stock_sy_yq_em": "below_minimum",
+    "stock_board_industry_summary_ths": "below_minimum",
+    "stock_lhb_jgzz_sina": "below_minimum",
+    "stock_lhb_stock_statistic_em": "below_minimum",
+    "stock_zh_a_new": "below_minimum",
+    "stock_hk_indicator_eniu": "below_minimum",
+    "stock_bj_a_spot_em": "below_minimum",
+    "stock_board_concept_spot_em": "below_minimum",
+    "stock_qsjy_em": "below_minimum",
+    "stock_sy_profile_em": "below_minimum",
+    "stock_zh_b_spot_sina": "below_minimum",
+    "stock_irm_ans_cninfo": "below_minimum",
+    "stock_fund_flow_main_em": "below_minimum",
+    "stock_jgdy_detail_em": "below_minimum",
+    "stock_zh_ah_name_tx": "below_minimum",
+    "stock_zh_vote_baidu": "below_minimum",
+    "stock_analyst_rank_em": "below_minimum",
+    "stock_hk_profit_forecast_et": "below_minimum",
+    "stock_ipo_summary_cninfo": "below_minimum",
+    "stock_sy_hy_em": "below_minimum",
+    "stock_us_valuation_baidu": "below_minimum",
+    "stock_hot_rank_em": "below_minimum",
+    "stock_industry_category_cninfo": "below_minimum",
+    "stock_board_concept_index_ths": "below_minimum",
+    "stock_cash_flow_sheet_by_report_delisted_em": "below_minimum",
+    "stock_lhb_jgmx_sina": "below_minimum",
+    "stock_fund_flow_market_em": "below_minimum",
+    "stock_dzjy_mrmx": "contract_rejected",
+    "stock_zh_a_cdr_hist_sina": "below_minimum",
+    "stock_zh_a_hist_pre_min_em": "below_minimum",
+    "stock_qbzf_em": "below_minimum",
+    "stock_gpzy_distribute_statistics_company_em": "below_minimum",
+    "stock_dzjy_mrtj": "contract_rejected",
+    "stock_fund_flow_sector_summary_em": "below_minimum",
+    "stock_hk_spot_em": "below_minimum",
+    "stock_info_bj_name_code": "below_minimum",
+    "stock_board_industry_hist_min_em": "below_minimum",
+    "stock_dzjy_hyyybtj": "below_minimum",
+    "stock_zh_b_hist_sina": "below_minimum",
+    "stock_board_concept_info_ths": "below_minimum",
+    "stock_gpzy_profile_em": "below_minimum",
+    "stock_pg_em": "below_minimum",
+    "stock_profit_sheet_by_report_delisted_em": "below_minimum",
+    "stock_hk_hist_em": "below_minimum",
+    "stock_hk_hist_sina": "below_minimum",
+    "stock_fund_flow_industry_ths": "below_minimum",
+    "stock_gpzy_distribute_statistics_bank_em": "below_minimum",
+    "stock_hsgt_fund_min_em": "below_minimum",
+    "stock_fund_flow_sector_rank_em": "below_minimum",
+    "stock_financial_hk_analysis_indicator_em": "below_minimum",
+    "stock_lhb_ggtj_sina": "below_minimum",
+    "stock_lhb_stock_detail_em": "below_minimum",
+    "stock_financial_hk_report_em": "below_minimum",
+    "stock_fund_flow_big_deal_ths": "below_minimum",
+    "stock_hk_main_board_spot_em": "below_minimum",
+    "stock_hk_spot_sina": "below_minimum",
+    "stock_lhb_yyb_detail_em": "below_minimum",
+    "stock_hot_rank_latest_em": "below_minimum",
+    "stock_zh_a_tick_tx": "below_minimum",
+    "stock_cg_guarantee_cninfo": "below_minimum",
+    "stock_hk_gxl_lg": "below_minimum",
+    "stock_cg_lawsuit_cninfo": "below_minimum",
+    "stock_board_change_em": "below_minimum",
+    "stock_board_concept_hist_min_em": "below_minimum",
+    "stock_board_concept_name_em": "below_minimum",
+    "stock_fund_flow_sector_hist_em": "below_minimum",
+    "stock_lhb_detail_em": "below_minimum",
+    "stock_rank_cxd_ths": "below_minimum",
+    "stock_rank_xstp_ths": "below_minimum",
+    "stock_market_activity_legu": "below_minimum",
+    "stock_financial_us_analysis_indicator_em": "below_minimum",
+    "stock_hk_ggt_components_em": "below_minimum",
+    "stock_hot_search_baidu": "below_minimum",
+    "stock_a_congestion_lg": "below_minimum",
+    "stock_board_concept_name_ths": "below_minimum",
+    "stock_deal_daily_sse": "below_minimum",
+    "stock_dzjy_sctj": "below_minimum",
+    "stock_esg_msci_sina": "below_minimum",
+    "stock_esg_rft_sina": "below_minimum",
+    "stock_esg_zd_sina": "below_minimum",
+    "stock_hot_deal_xq": "below_minimum",
+    "stock_hot_keyword_em": "below_minimum",
+    "stock_hot_rank_detail_em": "below_minimum",
+    "stock_hot_rank_relate_em": "below_minimum",
+    "stock_hot_tweet_xq": "below_minimum",
+    "stock_industry_change_cninfo": "below_minimum",
+    "stock_info_change_name": "below_minimum",
+    "stock_intraday_em": "below_minimum",
+    "stock_lhb_detail_daily_sina": "below_minimum",
+    "stock_lhb_stock_detail_date_em": "below_minimum",
+    "stock_lhb_traderstatistic_em": "below_minimum",
+    "stock_lhb_yytj_sina": "below_minimum",
+    "stock_margin_detail_sse": "below_minimum",
+    "stock_margin_ratio_pa": "below_minimum",
+    "stock_margin_sse": "below_minimum",
+    "stock_margin_sse_js": "below_minimum",
+    "stock_margin_underlying_info_szse": "below_minimum",
+    "stock_rank_cxg_ths": "below_minimum",
+    "stock_rank_ljqs_ths": "below_minimum",
+    "stock_rank_lxsz_ths": "below_minimum",
+    "stock_rank_lxxd_ths": "below_minimum",
+    "stock_rank_xxtp_ths": "below_minimum",
+    "stock_a_high_low_statistics": "below_minimum",
+    "stock_account_statistics_em": "below_minimum",
+    "stock_area_summary_szse": "below_minimum",
+    "stock_balance_sheet_by_report_delisted_em": "below_minimum",
+    "stock_board_concept_summary_ths": "below_minimum",
+    "stock_calendar_suspend_baidu": "below_minimum",
+    "stock_changes_em": "below_minimum",
+    "stock_dxsyl_em": "below_minimum",
+    "stock_dzjy_yybph": "below_minimum",
+    "stock_esg_hz_sina": "below_minimum",
+    "stock_financial_us_report_em": "below_minimum",
+    "stock_fund_flow_concept_hist_em": "below_minimum",
+    "stock_fund_flow_concept_ths": "below_minimum",
+    "stock_gpzy_industry_data_em": "below_minimum",
+    "stock_hk_company_profile_em": "below_minimum",
+    "stock_hk_dividend_payout_em": "below_minimum",
+    "stock_hk_famous_spot_em": "below_minimum",
+    "stock_hk_fhpx_detail_ths": "below_minimum",
+    "stock_hk_hist_min_em": "below_minimum",
+    "stock_hk_hot_rank_detail_em": "below_minimum",
+    "stock_hk_hot_rank_detail_realtime_em": "below_minimum",
+    "stock_hk_hot_rank_em": "below_minimum",
+    "stock_hk_hot_rank_latest_em": "below_minimum",
+    "stock_hk_security_profile_em": "below_minimum",
+    "stock_hot_follow_xq": "below_minimum",
+    "stock_hot_rank_detail_realtime_em": "below_minimum",
+    "stock_hot_up_em": "below_minimum",
+    "stock_individual_basic_info_hk_xq": "contract_rejected",
+    "stock_individual_basic_info_us_xq": "contract_rejected",
+    "stock_info_sh_delist": "below_minimum",
+    "stock_info_sz_change_name": "below_minimum",
+    "stock_info_sz_delist": "below_minimum",
+    "stock_intraday_sina": "below_minimum",
+    "stock_ipo_benefit_ths": "below_minimum",
+    "stock_ipo_declare_em": "below_minimum",
+    "stock_ipo_hk_ths": "below_minimum",
+    "stock_ipo_info": "below_minimum",
+    "stock_ipo_review_em": "below_minimum",
+    "stock_ipo_ths": "below_minimum",
+    "stock_ipo_tutor_em": "below_minimum",
+    "stock_lh_yyb_capital": "below_minimum",
+    "stock_lh_yyb_control": "below_minimum",
+    "stock_lh_yyb_most": "below_minimum",
+    "stock_lhb_hyyyb_em": "below_minimum",
+    "stock_lhb_yybph_em": "below_minimum",
+    "stock_margin_account_info": "below_minimum",
+    "stock_margin_bse": "below_minimum",
+    "stock_margin_detail_bse": "below_minimum",
+    "stock_margin_detail_szse": "below_minimum",
+    "stock_margin_szse": "below_minimum",
+    "stock_margin_szse_js": "below_minimum",
+    "stock_margin_underlying_info_bse": "below_minimum",
+    "stock_new_gh_cninfo": "below_minimum",
+    "stock_new_ipo_cninfo": "below_minimum",
+    "stock_rank_cxfl_ths": "below_minimum",
+    "stock_rank_cxsl_ths": "below_minimum",
+    "stock_rank_ljqd_ths": "below_minimum",
+    "stock_register_all_em": "below_minimum",
+    "stock_register_bj": "below_minimum",
+    "stock_register_cyb": "below_minimum",
+    "stock_register_kcb": "below_minimum",
+    "stock_register_sh": "below_minimum",
+    "stock_register_sz": "below_minimum",
+    "stock_sector_summary_szse": "below_minimum",
+    "stock_sgt_reference_exchange_rate_sse": "below_minimum",
+    "stock_sgt_reference_exchange_rate_szse": "below_minimum",
+    "stock_sgt_settlement_exchange_rate_sse": "below_minimum",
+    "stock_sgt_settlement_exchange_rate_szse": "below_minimum",
+    "stock_summary_sse": "below_minimum",
+    "stock_summary_szse": "below_minimum",
+    "stock_tfp_em": "below_minimum",
+    "stock_us_famous_spot_em": "below_minimum",
+    "stock_us_hist_em": "below_minimum",
+    "stock_us_hist_min_em": "below_minimum",
+    "stock_us_hist_sina": "below_minimum",
+    "stock_us_name_sina": "below_minimum",
+    "stock_us_pink_spot_em": "below_minimum",
+    "stock_us_spot_em": "below_minimum",
+    "stock_us_spot_sina": "below_minimum",
+    "stock_xgsglb_em": "below_minimum",
+    "stock_xgsr_ths": "below_minimum",
+    "stock_zh_ab_comparison_em": "below_minimum",
+    "stock_zh_b_hist_min_sina": "below_minimum",
+    "stock_zt_pool_dtgc_em": "below_minimum",
+    "stock_zt_pool_em": "below_minimum",
+    "stock_zt_pool_previous_em": "below_minimum",
+    "stock_zt_pool_strong_em": "below_minimum",
+    "stock_zt_pool_sub_new_em": "below_minimum",
+    "stock_zt_pool_zbgc_em": "below_minimum",
+    "stock_xjll_em": "top_k_limit",
+    "stock_gdfx_free_top_10_em": "top_k_limit",
+    "stock_financial_key_indicator_ths": "top_k_limit",
+    "stock_lrb_em": "top_k_limit",
+    "stock_financial_abstract": "top_k_limit",
+    "stock_financial_report_sina": "top_k_limit",
+    "stock_financial_analysis_indicator": "top_k_limit",
+    "stock_main_stock_holder": "top_k_limit",
+    "stock_gdfx_free_holding_detail_em": "top_k_limit",
+    "stock_circulate_stock_holder": "top_k_limit"
+  },
+  "duration_ms": 15690.5
+}

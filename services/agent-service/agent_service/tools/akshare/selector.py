@@ -5,10 +5,12 @@ import asyncio
 from difflib import SequenceMatcher
 from functools import lru_cache
 import json
+import math
 from time import perf_counter
 
 from jsonschema import Draft202012Validator, ValidationError
 from openai import AsyncOpenAI
+import httpx
 
 from .catalog import CATALOG_PATH
 
@@ -150,6 +152,118 @@ def rank(scores, rows, verified, top_k, minimum, question, active=()):
     return chosen, ranked, rejected
 
 
+# Provider: https://lean.shengsuanyun.com/apidocs/api/decisions/jev-api
+# Model: https://docs.typesafe.ai/introduction/quickstart.md
+# The provider's score is a continuous expected position on the supplied
+# ordered rubric, not a generated 0-100 JSON field.
+_DECISION_DIMENSIONS = (
+    ("r", "Direct relevance to the requested financial data"),
+    ("n", "Necessity for answering the current question"),
+    ("c", "Coverage of a distinct requested research dimension"),
+    ("s", "Suitability of parameter scope, period, market and returned fields"),
+)
+_DECISION_LEVELS = ["No fit", "Weak fit", "Partial fit", "Strong fit", "Direct and complete fit"]
+_DECISION_BATCH_SIZE = 98
+_DECISION_CONCURRENCY = 2
+
+
+def _decision_payload(model, question, history, rows):
+    return {
+        "model": model,
+        "state": {"question": question, "previous_user_questions": history, "tools": rows},
+        "questions": {
+            f"q{i}_{dimension}": {
+                "type": "score",
+                "instructions": f"Evaluate catalog item {row['name']} against the CURRENT question. {rubric}.",
+                "criteria": _DECISION_LEVELS,
+            }
+            for i, row in enumerate(rows)
+            for dimension, rubric in _DECISION_DIMENSIONS
+        },
+    }
+
+
+def _decision_scores(response, payload, rows):
+    if not isinstance(response, dict) or response.get("model") != payload["model"]:
+        raise ValueError("decision_model_mismatch")
+    answers = response.get("answers")
+    if not isinstance(answers, dict) or set(answers) != set(payload["questions"]):
+        raise ValueError("decision_missing_or_extra_answers")
+    scores = []
+    confidences = []
+    for i, row in enumerate(rows):
+        values = [row["name"]]
+        for dimension, _ in _DECISION_DIMENSIONS:
+            answer = answers[f"q{i}_{dimension}"]
+            if not isinstance(answer, dict) or answer.get("type") != "score":
+                raise ValueError("decision_wrong_answer_type")
+            score = answer.get("score")
+            confidence = answer.get("confidence")
+            if (type(score) not in (float, int) or not math.isfinite(score)
+                    or not 0 <= score <= 4):
+                raise ValueError("decision_score_out_of_range")
+            if (type(confidence) not in (float, int) or not math.isfinite(confidence)
+                    or not 0 <= confidence <= 1):
+                raise ValueError("decision_invalid_confidence")
+            values.append(round(score * 25))
+            confidences.append(confidence)
+        scores.append(values)
+    return scores, confidences
+
+
+async def _select_decisions(settings, question, history, rows, timeout, info):
+    """Score every catalog row in bounded batches; all 1568 answers required."""
+    info["protocol"] = "decisions"
+    info["question_count"] = len(rows) * len(_DECISION_DIMENSIONS)
+    batches = [rows[n:n + _DECISION_BATCH_SIZE] for n in range(0, len(rows), _DECISION_BATCH_SIZE)]
+    info["batch_count"] = len(batches)
+    limit = asyncio.Semaphore(_DECISION_CONCURRENCY)
+    endpoint = settings.llm_base_url.rstrip("/") + "/decisions"
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False,
+                                headers={"Authorization": "Bearer " + settings.llm_api_key}) as client:
+        async def batch(index, items):
+            payload = _decision_payload(settings.investment_tool_selector_model, question, history, items)
+            async with limit:
+                for attempt in range(2):
+                    info["attempts"] += 1
+                    result = await client.post(endpoint, json=payload)
+                    result.raise_for_status()
+                    try:
+                        response = result.json()
+                    except ValueError:
+                        response = {}
+                    usage = response.get("usage", {}) if isinstance(response, dict) else {}
+                    if not isinstance(usage, dict):
+                        usage = {}
+                    inp, out = usage.get("input_tokens"), usage.get("output_tokens")
+                    info["usage_attempts"].append({
+                        "batch": index,
+                        "input_tokens": inp, "output_tokens": out,
+                        "total_tokens": inp + out if type(inp) is int and type(out) is int and inp >= 0 and out >= 0 else None,
+                    })
+                    try:
+                        return _decision_scores(response, payload, items)
+                    except (ValueError, TypeError, KeyError):
+                        if attempt == 1:
+                            raise ValueError("decision_invalid_output") from None
+        # Structured concurrency: timeout or request failure cancels outstanding calls.
+        tasks = [asyncio.create_task(batch(index, items)) for index, items in enumerate(batches)]
+        try:
+            results = await asyncio.gather(*tasks)
+        finally:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+    scores = [score for values, _ in results for score in values]
+    confidence = [c for _, cs in results for c in cs]
+    if len(scores) != len(rows) or len({r[0] for r in scores}) != len(rows):
+        raise ValueError("decision_invalid_output")
+    info["scored_tool_count"] = len(scores)
+    info["mean_confidence"] = round(sum(confidence) / len(confidence), 4)
+    return scores
+
+
 async def select(ctx, verified, top_k):
     """Return selected names and privacy-minimal diagnostics, never free-text model output."""
     s = ctx.settings
@@ -173,6 +287,21 @@ async def select(ctx, verified, top_k):
         payload = json.dumps({"question": question, "previous_user_questions": history,
                               "already_active": [], "tools": rows}, ensure_ascii=False,
                              separators=(",", ":"))
+        if s.investment_tool_selector_model.startswith(("typesafe/", "codiv/openjev")):
+            async with asyncio.timeout(timeout):
+                try:
+                    scores = await _select_decisions(s, question, history, rows, timeout, info)
+                except ValueError:
+                    info["fallback_reason"] = "invalid_output"
+                    return [], info
+            names, rankings, exclusions = rank(scores, rows, verified, top_k,
+                                               s.investment_tool_selector_min_score, question)
+            info.update(selected=names, rankings=rankings, exclusions=exclusions,
+                        selection_success=bool(names), fallback_used=not names)
+            if not names:
+                info["fallback_reason"] = "no_verified_selection"
+            return names, info
+        info["protocol"] = "chat_completions"
         async with asyncio.timeout(timeout):
             async with AsyncOpenAI(api_key=s.llm_api_key, base_url=s.llm_base_url,
                                    timeout=timeout, max_retries=0) as client:
@@ -215,6 +344,8 @@ async def select(ctx, verified, top_k):
         info["fallback_reason"] = "request_or_catalog_error"
         info["error_type"] = type(e).__name__
         status = getattr(e, "status_code", None)
+        if isinstance(e, httpx.HTTPStatusError):
+            status = e.response.status_code
         if type(status) is int:
             info["http_status"] = status
     finally:

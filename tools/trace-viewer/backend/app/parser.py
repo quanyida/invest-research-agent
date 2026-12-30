@@ -25,9 +25,10 @@ COUNTS = frozenset({"invest.attempt", "gen_ai.usage.input_tokens", "gen_ai.usage
                     "agentscope.usage.cache_input_tokens", "agentscope.usage.cache_creation_input_tokens",
                     "gen_ai.usage.total_tokens", "invest.selector.input_tool_count",
                     "invest.selector.selected_tool_count", "invest.selector.attempts",
-                    "invest.selector.duration_ms", "invest.selector.registered_tool_count"})
+                    "invest.selector.duration_ms", "invest.selector.registered_tool_count",
+                    "invest.selector.question_count", "invest.selector.batch_count", "invest.selector.scored_tool_count"})
 IDENTS = frozenset({"gen_ai.agent.name", "gen_ai.request.model", "gen_ai.response.model",
-                    "gen_ai.provider.name", "gen_ai.tool.name", "error.type", "exception.type"})
+                    "gen_ai.provider.name", "gen_ai.tool.name", "error.type", "exception.type", "invest.selector.protocol"})
 SUMMARY_KEYS = frozenset({"invest.tool_args_summary", "invest.tool_result_summary",
                           "invest.input_summary", "invest.output_summary"})
 SUMMARY_COUNTS = frozenset({"chars", "message_count", "field_count", "max_rows", "offset", "row_count", "result_count"})

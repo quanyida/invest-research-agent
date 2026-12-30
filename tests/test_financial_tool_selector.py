@@ -26,7 +26,7 @@ def scored(chosen=(), score=95):
 
 def ctx(question=QUOTE):
     return SimpleNamespace(run=SimpleNamespace(question=question), settings=replace(
-        get_settings(), investment_tool_selector_enabled=True, llm_api_key="test",
+        get_settings(), investment_tool_selector_enabled=True, investment_tool_selector_model="test/chat-model", llm_api_key="test",
         llm_base_url="https://example.invalid/v1", investment_tool_selector_timeout=1),
         budget=Budget(10), selector_history=("prior company",))
 
@@ -115,7 +115,7 @@ async def test_client_reuse_and_history_and_real_usage(monkeypatch):
     assert set(names) == {QUOTE, FINANCE}
     assert calls[0]["base_url"] == "https://example.invalid/v1"
     assert calls[0]["api_key"] == "test"
-    assert calls[1]["model"] == "codiv/openjev-latest"
+    assert calls[1]["model"] == "test/chat-model"
     payload = json.loads(calls[1]["messages"][1]["content"])
     assert len(payload["tools"]) == 392 and payload["previous_user_questions"] == ["prior company"]
     assert info["total_tokens"] == 150 and info["attempts"] == 1
@@ -149,7 +149,7 @@ async def test_toolkit_registers_selection_and_runtime_expansion(bridge, monkeyp
     fake(monkeypatch, [scored((QUOTE,))])
     c = ctx_for()
     c.run.question = "some demand"
-    c.settings = replace(get_settings(), investment_tool_selector_enabled=True)
+    c.settings = replace(get_settings(), investment_tool_selector_enabled=True, investment_tool_selector_model="test/chat-model")
     tk = await ToolLoader().toolkit(c)
     agent = Agent(name="test", system_prompt="test", model=Script([]), toolkit=tk)
     assert tk.financial_discovery.selector["selection_success"]
@@ -167,7 +167,7 @@ async def test_toolkit_fallback_to_keyword_when_request_fails(bridge, monkeypatc
     fake(monkeypatch, [RuntimeError("private")])
     c = ctx_for()
     c.run.question = QUOTE
-    c.settings = replace(get_settings(), investment_tool_selector_enabled=True)
+    c.settings = replace(get_settings(), investment_tool_selector_enabled=True, investment_tool_selector_model="test/chat-model")
     tk = await ToolLoader().toolkit(c)
     assert QUOTE in tk.financial_discovery.active
     assert tk.financial_discovery.selector["fallback_used"]
@@ -178,7 +178,7 @@ async def test_toolkit_fallback_to_keyword_when_request_fails(bridge, monkeypatc
 async def test_same_trace_root_and_selector_privacy(bridge, captured, monkeypatch):
     fake(monkeypatch, [scored((QUOTE,))])
     runner = AgentScopeRunner()
-    runner.settings = replace(runner.settings, investment_tool_selector_enabled=True,
+    runner.settings = replace(runner.settings, investment_tool_selector_enabled=True, investment_tool_selector_model="test/chat-model",
                               memory_service_url="", user_profile_enabled=False)
     runner._model = lambda: Script([(QUOTE, {}), None])
     run = new_run()
@@ -195,6 +195,8 @@ async def test_same_trace_root_and_selector_privacy(bridge, captured, monkeypatc
     assert selected.end_time <= reply.start_time
     detail = json.loads(selected.attributes["invest.selector.detail"])
     assert len(detail["rankings"]) == 392 and detail["registered"] == [QUOTE]
+    from opentelemetry.trace import StatusCode
+    assert selected.status.status_code == StatusCode.OK
     assert selected.attributes["gen_ai.usage.total_tokens"] == 150
     assert SECRET not in json.dumps(dict(selected.attributes))
 
@@ -221,3 +223,79 @@ async def test_budget_exhausted_skips_remote_call(monkeypatch):
     c.budget = Budget(0)
     names, info = await selector.select(c, {QUOTE}, 10)
     assert not names and not calls and info["fallback_reason"] == "budget_exhausted"
+
+
+def decision_context():
+    c = ctx()
+    c.settings = replace(c.settings, investment_tool_selector_model="typesafe/jev-latest",
+                         investment_tool_selector_timeout=5)
+    return c
+
+
+def response_for(payload, malformed=False):
+    answers = {}
+    for i, row in enumerate(payload["state"]["tools"]):
+        for dim, _ in selector._DECISION_DIMENSIONS:
+            answers[f"q{i}_{dim}"] = {"type": "score", "score": 3.8 if row["name"] == QUOTE else 0.0,
+                                     "confidence": .9}
+    if malformed:
+        answers.pop(next(iter(answers)))
+    return {"model": payload["model"], "answers": answers, "usage": {"input_tokens": 1000, "output_tokens": 200}}
+
+
+def fake_decisions(monkeypatch, malformed=False, status=200):
+    import httpx
+    calls = []
+    class Client:
+        def __init__(self, **kwargs):
+            calls.append(kwargs)
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return None
+        async def post(self, url, json):
+            calls.append((url, json))
+            return httpx.Response(status, json=response_for(json, malformed),
+                                  request=httpx.Request("POST", url))
+    monkeypatch.setattr(selector.httpx, "AsyncClient", Client)
+    return calls
+
+
+@pytest.mark.asyncio
+async def test_decisions_all_392_by_four_and_exact_usage(monkeypatch):
+    calls = fake_decisions(monkeypatch)
+    selected, info = await selector.select(decision_context(), {QUOTE}, 10)
+    assert selected == [QUOTE]
+    assert info["protocol"] == "decisions" and info["scored_tool_count"] == 392
+    assert info["question_count"] == 1568 and info["batch_count"] == 4
+    assert info["attempts"] == 4 and info["total_tokens"] == 4800
+    requests = [x for x in calls if isinstance(x, tuple)]
+    assert len(requests) == 4
+    assert {url for url, _ in requests} == {"https://example.invalid/v1/decisions"}
+    assert all(body["model"] == "typesafe/jev-latest" for _, body in requests)
+    assert calls[0]["headers"] == {"Authorization": "Bearer test"}
+    assert all(body["state"]["previous_user_questions"] == ["prior company"] for _, body in requests)
+    assert len({row["name"] for _, body in requests for row in body["state"]["tools"]}) == 392
+    assert info["rankings"][0] == (QUOTE, 95.0, 95, 95, 95, 95)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("malformed,status,reason", [(True,200,"invalid_output"),
+                                                      (False,400,"request_or_catalog_error")])
+async def test_decisions_partial_or_http_error_never_registers(monkeypatch, malformed, status, reason):
+    fake_decisions(monkeypatch, malformed, status)
+    selected, info = await selector.select(decision_context(), {QUOTE}, 10)
+    assert not selected and info["fallback_used"] and info["fallback_reason"] == reason
+    if status == 400:
+        assert info["http_status"] == 400 and info["total_tokens"] is None
+
+
+def test_decisions_rejects_model_mismatch_and_out_of_range():
+    rows = selector.metadata()[:2]
+    payload = selector._decision_payload("typesafe/jev-latest", "question", [], rows)
+    response = response_for(payload)
+    response["model"] = "other"
+    with pytest.raises(ValueError):
+        selector._decision_scores(response, payload, rows)
+    response = response_for(payload)
+    response["answers"]["q0_r"]["score"] = 4.1
+    with pytest.raises(ValueError):
+        selector._decision_scores(response, payload, rows)

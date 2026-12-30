@@ -51,6 +51,7 @@ _SAFE = {
     "invest.selector.input_tool_count", "invest.selector.selected_tool_count",
     "invest.selector.attempts", "gen_ai.usage.total_tokens",
     "invest.selector.duration_ms", "invest.selector.registered_tool_count",
+    "invest.selector.question_count", "invest.selector.batch_count", "invest.selector.scored_tool_count", "invest.selector.protocol",
 }
 _META = {"conversation_id", "message_id", "run_id", "user_id", "attempt", "mode"}
 
@@ -483,12 +484,17 @@ def selector_trace(ctx, discovery):
                                ("selected_tool_count", "invest.selector.selected_tool_count"),
                                ("attempts", "invest.selector.attempts"),
                                ("registered_tool_count", "invest.selector.registered_tool_count"),
+                               ("question_count", "invest.selector.question_count"),
+                               ("batch_count", "invest.selector.batch_count"),
+                               ("scored_tool_count", "invest.selector.scored_tool_count"),
                                ("input_tokens", "gen_ai.usage.input_tokens"),
                                ("output_tokens", "gen_ai.usage.output_tokens"),
                                ("total_tokens", "gen_ai.usage.total_tokens")):
             value = info.get(source)
             if type(value) is int:
                 span.set_attribute(target, value)
+        if info.get("protocol") in {"decisions", "chat_completions"}:
+            span.set_attribute("invest.selector.protocol", info["protocol"])
         if type(info.get("duration_ms")) in {int, float}:
             span.set_attribute("invest.selector.duration_ms", round(info["duration_ms"]))
         for key in ("selection_success", "fallback_used", "fallback_reason"):
@@ -498,6 +504,5 @@ def selector_trace(ctx, discovery):
             key: info.get(key, [] if key != "exclusions" else {})
             for key in ("rankings", "selected", "registered", "exclusions")
         }, separators=(",", ":")))
-        if not info.get("selection_success"):
-            span.set_status(Status(StatusCode.ERROR))
+        span.set_status(Status(StatusCode.OK if info.get("selection_success") else StatusCode.ERROR))
         span.end()

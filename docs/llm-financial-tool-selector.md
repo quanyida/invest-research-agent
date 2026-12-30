@@ -1,3 +1,5 @@
+> **2026-12-30 后续更新：** 指定 `typesafe/jev-latest` 在同一网关 Decisions 协议已真实打通，392 目录排序成功。以下原始报告为此前失败路由的历史记录；当前结论以 [TypeSafe Decisions 补验](typesafe-decisions-validation.md) 为准。
+
 # C 方案：LLM 全目录工具选择（Draft / 模型路由阻塞）
 
 ## 开发基线与结论

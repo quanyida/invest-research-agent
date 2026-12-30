@@ -46,7 +46,10 @@ const asJson = (value:unknown) => JSON.stringify(value,null,2)
       <div v-if="attrs['gen_ai.operation.name'] === 'tool_selector'" class="inspector-group">
         <h3>初始化 Tool Selector</h3>
         <dl class="definition-grid">
+          <dt>调用协议</dt><dd>{{ show(attrs['invest.selector.protocol']) }}</dd>
           <dt>目录接口数</dt><dd>{{ show(attrs['invest.selector.input_tool_count']) }}</dd>
+          <dt>已评分 / 评分题数</dt><dd>{{ show(attrs['invest.selector.scored_tool_count']) }} / {{ show(attrs['invest.selector.question_count']) }}</dd>
+          <dt>请求批次</dt><dd>{{ show(attrs['invest.selector.batch_count']) }}</dd>
           <dt>排序耗时</dt><dd>{{ show(attrs['invest.selector.duration_ms']) }} ms</dd>
           <dt>选中接口</dt><dd>{{ show(attrs['invest.selector.selected_tool_count']) }}</dd>
           <dt>实际注册</dt><dd>{{ show(attrs['invest.selector.registered_tool_count']) }}</dd>

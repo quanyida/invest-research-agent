@@ -131,7 +131,7 @@ async def evaluate(args):
         INVESTMENT_DATA_MCP_URL=f"http://127.0.0.1:{args.port}/mcp",INVESTMENT_DATA_MCP_TOKEN="",
         AKTOOLS_MCP_ENABLED="false", WEB_SEARCH_ENABLED="false", OBSERVABILITY_ENABLED="false",
         MEMORY_SERVICE_URL="", INVESTMENT_DATA_TOOL_INITIAL_LIMIT="6",INVESTMENT_DATA_TOOL_MAX_ACTIVE="14",
-        INVESTMENT_TOOL_SELECTOR_ENABLED=str(args.arm!="A").lower(),INVESTMENT_TOOL_SELECTOR_MODEL="codiv/openjev-latest",
+        INVESTMENT_TOOL_SELECTOR_ENABLED=str(args.arm!="A").lower(),INVESTMENT_TOOL_SELECTOR_MODEL="typesafe/jev-latest",
         INVESTMENT_TOOL_SELECTOR_TOP_K="10")
     if args.trace_port:
         os.environ.update(OBSERVABILITY_ENABLED="true", OTEL_EXPORTER_OTLP_ENDPOINT=f"http://127.0.0.1:{args.trace_port}")
@@ -144,8 +144,17 @@ async def evaluate(args):
     if args.arm!="A":
         settings=AgentScopeRunner().settings
         definitions,_=official_registry()
-        names,info=await select(SimpleNamespace(settings=settings,run=SimpleNamespace(question="查询贵州茅台营收"),
-                                               budget=Budget(120),selector_history=()),definitions,10)
+        if args.verified_catalog_probe:
+            info=json.loads(args.verified_catalog_probe.read_text("utf8"))
+            if not (info.get("model")==settings.investment_tool_selector_model
+                    and info.get("selection_success") is True and info.get("scored_tool_count")==392
+                    and info.get("protocol")=="decisions"):
+                raise ValueError("The provided catalog probe does not establish Decisions readiness")
+            names=info.get("selected",[])
+            print("reusing successful full-catalog preflight, actual per-Run selector remains live",flush=True)
+        else:
+            names,info=await select(SimpleNamespace(settings=settings,run=SimpleNamespace(question="查询贵州茅台营收"),
+                                                   budget=Budget(120),selector_history=()),definitions,10)
         print("selector preflight",json.dumps({k:info.get(k) for k in
                  ("selection_success","fallback_reason","http_status","total_tokens","duration_ms")}),flush=True)
         if not names and not args.allow_fallback_smoke:
@@ -290,6 +299,7 @@ def main():
     r.add_argument("--timeout",type=float,default=120);r.add_argument("--allow-fallback-smoke",action="store_true")
     r.add_argument("--trace-port",type=int,default=0)
     r.add_argument("--case-id")
+    r.add_argument("--verified-catalog-probe",type=Path)
     r.set_defaults(run=lambda a:asyncio.run(evaluate(a)))
     q=sub.add_parser("summarize");q.add_argument("files",nargs="+",type=Path);q.set_defaults(run=summarize)
     args=p.parse_args();args.run(args)
