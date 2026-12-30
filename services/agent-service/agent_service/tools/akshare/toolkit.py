@@ -54,11 +54,36 @@ class RunFinancialTools:
         async with self.lock:
             started = perf_counter()
             cap = min(self.total_limit - len(self.active), self.initial_limit if initial else self.extension_limit)
+            # Only record safe known interface identifiers, never free-text search terms.
+            stats = {"duplicate_count": 0}
+            prior_calls = sum(
+                row.is_primary and (row.tool in self.active or row.tool == _PLATFORM_QUERY)
+                for row in self.ctx.collector.records
+            )
+            event = {"phase": "initial" if initial else "extension",
+                     "active_before": list(self.active),
+                     "prior_financial_calls": prior_calls,
+                     "query_length": len(query),
+                     "known_interface_terms": [name for name in self.definitions
+                                               if name in query][:8],
+                     "trigger_context": ("initial" if initial else
+                                         "after_financial_call" if prior_calls else
+                                         "before_financial_call")}
+            def record(status, found=0, added=()):
+                self.events.append({**event, **stats, "status": status,
+                                    "candidate_count": found, "added": list(added),
+                                    "active_count": len(self.active),
+                                    "elapsed_ms": round((perf_counter() - started) * 1000, 2)})
             if cap <= 0:
+                record("capped")
                 return [], True
             # Local, bounded keyword work; avoid doing pandas work in the Worker event loop.
-            names, found = await asyncio.to_thread(discover, query, self.definitions, self.lookup, cap,
-                                                   exclude=self.active)
+            try:
+                names, found = await asyncio.to_thread(discover, query, self.definitions, self.lookup, cap,
+                                                       exclude=self.active, diagnostics=stats)
+            except (ValueError, TypeError, OSError, KeyError):
+                record("search_error")
+                raise
             policy = self.ctx.mcp_policies[self.query.name]
             tools = []
             for name in names:
@@ -83,9 +108,7 @@ class RunFinancialTools:
                         self.ctx.mcp_tool_names = self.ctx.mcp_tool_names | {name}
                     self.active[name] = self.definitions[name].group
             added = [tool.name for tool in tools]
-            self.events.append({"phase": "initial" if initial else "extension", "candidate_count": found,
-                                "added": added, "active_count": len(self.active),
-                                "elapsed_ms": round((perf_counter() - started) * 1000, 2)})
+            record("registered" if added else "no_new_tools", found, added)
             return added, len(self.active) >= self.total_limit
 
     async def _discover(self, query: str):
@@ -103,10 +126,10 @@ class RunFinancialTools:
     def tool(self):
         return FunctionTool(
             self._discover, name=_DISCOVER,
-            description="当前工具缺少数据项时，按需求关键词发现更多独立金融工具。已有合适工具时直接调用，不必先搜索。",
+            description="仅用于扩展当前 Run 尚未激活的金融接口。初始化已尝试预激活；已有匹配工具直接调用。仅当明确缺少某项数据能力或需其他接口补充不足结果时，搜索该缺项。不是常规查询入口或固定前置步骤，不重复搜索已覆盖需求。",
             input_schema={"type": "object", "properties": {
                 "query": {"type": "string", "minLength": 2, "maxLength": 512,
-                          "description": "数据项、市场及报告类型；可用逗号分隔多个需求。"},
+                          "description": "尚未覆盖的数据项、市场及报告类型；不要包含已覆盖需求或私人信息。"},
             }, "required": ["query"], "additionalProperties": False},
             is_read_only=True, is_concurrency_safe=False,
             permission=PermissionDecision(behavior=PermissionBehavior.ALLOW, message="Local catalog only"),

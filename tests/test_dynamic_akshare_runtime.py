@@ -277,3 +277,50 @@ def test_native_tools_reconstructed_in_separate_worker_processes(tmp_path):
             if proc.poll() is None:
                 proc.kill()
             proc.wait(timeout=10)
+
+
+@pytest.mark.asyncio
+async def test_preactivation_guidance_and_covered_then_missing(bridge):
+    from agent_service.agents.context import build_agent_system_prompt
+
+    ctx, agent = await make_agent(QUOTE)
+    discovery = agent.toolkit.financial_discovery
+    assert "不是固定前置步骤" in build_agent_system_prompt(ctx)
+    assert discovery.events[0]["phase"] == "initial"
+    assert QUOTE in discovery.events[0]["added"]
+    await invoke(agent, QUOTE, {})
+    await invoke(agent, "discover_financial_tools", {"query": QUOTE})
+    duplicate = discovery.events[-1]
+    assert duplicate["duplicate_count"] >= 1
+    assert duplicate["prior_financial_calls"] == 1
+    assert duplicate["added"] == []
+    before = await active_wire(agent)
+    await invoke(agent, "discover_financial_tools", {"query": FINANCE})
+    assert before < await active_wire(agent)
+    assert FINANCE in discovery.events[-1]["added"]
+    assert discovery.events[-1]["trigger_context"] == "after_financial_call"
+
+
+@pytest.mark.asyncio
+async def test_empty_initial_allows_extension_and_private_query_not_recorded(bridge):
+    ctx, agent = await make_agent("zzzzxzxyy")
+    discovery = agent.toolkit.financial_discovery
+    assert discovery.events[0]["status"] == "no_new_tools"
+    assert not discovery.events[0]["added"]
+    await invoke(agent, "discover_financial_tools", {"query": FINANCE})
+    assert FINANCE in await active_wire(agent)
+    assert discovery.events[-1]["prior_financial_calls"] == 0
+    secret = "PRIVATE_SENTINEL_xyz"
+    await invoke(agent, "discover_financial_tools", {"query": secret})
+    assert secret not in json.dumps(discovery.events)
+    assert discovery.events[-1]["query_length"] == len(secret)
+
+
+def test_discovery_guidance_only_when_tool_available():
+    from agent_service.agents.context import build_agent_system_prompt
+    from agent_service.agents.profiles import get_profile
+    for profile in ("chat", "research"):
+        ctx = SimpleNamespace(profile=get_profile(profile), allowed_tools=[])
+        assert "discover_financial_tools" not in build_agent_system_prompt(ctx)
+        ctx.allowed_tools.append("discover_financial_tools")
+        assert "不是固定前置步骤" in build_agent_system_prompt(ctx)

@@ -140,13 +140,21 @@ RESEARCH_SECTION_RULES = '''【输出】
 - 报告写完就结束：不要用提问、邀请追问或“如需…”收尾。'''
 
 
+FINANCIAL_DISCOVERY_RULES = """【独立金融取数工具】
+- 程序已按当前问题尝试预激活本轮工具。先检查当前可用的独立金融工具及其 Schema，有匹配者直接取数，不需要确认、搜索或重复激活。
+- discover_financial_tools 不是固定前置步骤：仅当某个明确的数据需求无合适工具，或已有取数结果不足且需要其他接口时，才搜索该缺项；只提供缺少的指标、市场和口径，不重复搜索已覆盖的需求。
+- 新增工具在下一轮可直接调用，原工具保留。未覆盖时允许立即发现，不必先调用不匹配的工具；不要猜测接口或参数。
+"""
+
+
 def build_agent_system_prompt(ctx: Any) -> str:
     """Choose the chat or research base prompt; tool schemas travel separately."""
 
     from agent_service.agents.profiles import profile_of
 
+    discovery_enabled = "discover_financial_tools" in getattr(ctx, "allowed_tools", ())
     if profile_of(ctx).key != "research":
-        return SYSTEM_PROMPT
+        return SYSTEM_PROMPT + ("\n\n" + FINANCIAL_DISCOVERY_RULES.strip() if discovery_enabled else "")
 
     blocks = [
         RESEARCH_SYSTEM_PROMPT,
@@ -158,4 +166,6 @@ def build_agent_system_prompt(ctx: Any) -> str:
     ]
     if "memory_search" not in getattr(ctx, "allowed_tools", []):
         blocks.remove(MEMORY_RULES)
+    if discovery_enabled:
+        blocks.append(FINANCIAL_DISCOVERY_RULES)
     return "\n\n".join(block.strip() for block in blocks if block.strip())

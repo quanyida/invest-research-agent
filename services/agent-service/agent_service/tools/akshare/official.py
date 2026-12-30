@@ -89,7 +89,7 @@ _CLAUSE = re.compile(r"[，,、；;。！？\n]|以及|同时|和|及")
 _ENDPOINT = re.compile(r"\b(?:stock|index)_[A-Za-z0-9_]{3,58}\b")
 
 
-def discover(query, allowed, lookup, limit, *, exclude=()):
+def discover(query, allowed, lookup, limit, *, exclude=(), diagnostics=None):
     """Use official ranks with separate clause coverage and category diversity."""
     query = query.strip()[:512]
     if not query or limit <= 0:
@@ -126,4 +126,7 @@ def discover(query, allowed, lookup, limit, *, exclude=()):
         while len(result) < limit:
             if not any(take(pool, diverse) for pool in pools.values()):
                 break
-    return result, len(set(name for pool in pools.values() for name in pool))
+    candidates = {name for pool in pools.values() for name in pool}
+    if diagnostics is not None:
+        diagnostics["duplicate_count"] = len(candidates.intersection(exclude))
+    return result, len(candidates)
