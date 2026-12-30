@@ -14,7 +14,7 @@ from api_service.api.dependencies import check_origin, require_principal
 from api_service.infrastructure.database.session import api_tenant_scope as tenant_scope
 from api_service.infrastructure.database.models import Conversation, Message
 from packages.source_meta.channels import resolve_channel
-from packages.source_meta.source_identity import SOURCE_FIELDS
+from packages.source_meta.source_identity import SOURCE_FIELDS, public_platform_source_links
 from packages.source_meta.source_registry import apply_source_naming
 
 logger = logging.getLogger(__name__)
@@ -146,7 +146,7 @@ def _evidence_payload(row: Any, turn: int | None = None) -> dict:
             evidence_payload["calculation_atomic_lineage"] = payload["calculation_atomic_lineage"]
     if payload.get("evidence_type") == "calculation_receipt" and isinstance(payload.get("calculation_receipt"), dict):
         evidence_payload.update(evidence_type="calculation_receipt", calculation_receipt=payload["calculation_receipt"])
-    return apply_source_naming(evidence_payload)
+    return public_platform_source_links(apply_source_naming(evidence_payload))
 
 def _message_payload(row: Message, evidence: list[Any]) -> dict:
     turn = _message_turn(row)

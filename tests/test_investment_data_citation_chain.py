@@ -14,12 +14,13 @@ from tests.test_otel_tracing import new_run
 
 DIRECT = "stock_profit_sheet_by_report_em"
 GENERIC = "mcp__investment_data__get_data"
-URL = "https://data.example.org/filing"
+URL = "https://emweb.securities.eastmoney.com/PC_HSF10/NewFinanceAnalysis/Index?code=SH600519&type=web"
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("direct", [True, False])
-async def test_investment_evidence_reaches_answer_with_same_reference(direct, platform, monkeypatch):
+@pytest.mark.parametrize("trusted", [True, False])
+async def test_investment_evidence_reaches_answer_with_same_reference(direct, trusted, platform, monkeypatch):
     monkeypatch.setenv("INVESTMENT_DATA_MCP_ENABLED", "true")
     monkeypatch.setenv("INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED", "true" if direct else "false")
     monkeypatch.setenv("WEB_SEARCH_ENABLED", "false")
@@ -27,7 +28,8 @@ async def test_investment_evidence_reaches_answer_with_same_reference(direct, pl
     payloads["get_data"] = envelope(
         {"type": "table", "columns": ["报告期", "营业总收入"], "rows": [
             {"报告期": "2025-12-31", "营业总收入": 4200000000}]},
-        interface=DIRECT, source={"url": URL, "currency": "CNY", "unit": "元", "reporting_scope": "consolidated"},
+        interface=DIRECT, source={"source_url": URL, "source_link_kind": "query_subject" if trusted else None,
+                                  "currency": "CNY", "unit": "元", "reporting_scope": "consolidated"},
     )
 
     class Model(Script):
@@ -75,7 +77,8 @@ async def test_investment_evidence_reaches_answer_with_same_reference(direct, pl
     assert "[E1-1]" in answer.answer and "[E9-9]" not in answer.answer
     e, = answer.evidences
     assert e["citation_id"] == "E1-1"
-    assert e["source_url"] == URL and e["source_interface"] == DIRECT
+    assert e["source_url"] == (URL if trusted else None) and e["source_interface"] == DIRECT
+    assert e["source_link_kind"] == ("query_subject" if trusted else None)
     assert e["source_currency"] == "CNY" and e["source_unit"] == "元"
     assert json.loads(e["source_raw_json"])["data"]["rows"][0]["报告期"] == "2025-12-31"
     v = answer.meta["verify"]
