@@ -109,6 +109,13 @@ class Settings:
     llm_model_context_limit: int = 0
     filing_mineru_python: str = ""
     filing_mineru_tier: str = "flash"
+    investment_tool_selector_enabled: bool = False
+    investment_tool_selector_model: str = "typesafe/jev-latest"
+    investment_tool_selector_timeout: float = 5.0
+    investment_tool_selector_candidates: int = 20
+    investment_tool_selector_top_k: int = 5
+    investment_tool_selector_min_score: int = 70
+    investment_tool_selector_max_tokens: int = 16384
 
     @property
     def effective_llm_context_size(self) -> int:
@@ -140,6 +147,13 @@ def get_settings() -> Settings:
         file_workspace_ttl_seconds=max(60, env_int("FILE_WORKSPACE_TTL_SECONDS", 86400)),
         filing_mineru_python=os.getenv("FILING_MINERU_PYTHON", "").strip(),
         filing_mineru_tier=os.getenv("FILING_MINERU_TIER", "flash").strip().lower(),
+        investment_tool_selector_enabled=env_bool("INVESTMENT_TOOL_SELECTOR_ENABLED", False),
+        investment_tool_selector_model=os.getenv("INVESTMENT_TOOL_SELECTOR_MODEL", "typesafe/jev-latest").strip() or "typesafe/jev-latest",
+        investment_tool_selector_timeout=max(1.0, min(60.0, env_float("INVESTMENT_TOOL_SELECTOR_TIMEOUT", 5.0))),
+        investment_tool_selector_candidates=max(1, min(20, env_int("INVESTMENT_TOOL_SELECTOR_CANDIDATES", 20))),
+        investment_tool_selector_top_k=max(1, min(5, env_int("INVESTMENT_TOOL_SELECTOR_TOP_K", 5))),
+        investment_tool_selector_min_score=max(0, min(100, env_int("INVESTMENT_TOOL_SELECTOR_MIN_SCORE", 70))),
+        investment_tool_selector_max_tokens=max(1024, min(32768, env_int("INVESTMENT_TOOL_SELECTOR_MAX_TOKENS", 16384))),
         app_env=app_env,
         log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
         agent_database_url=database_url("AGENT_DATABASE_URL", DEFAULT_AGENT_DATABASE_URL),

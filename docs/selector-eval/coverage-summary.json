@@ -1,0 +1,564 @@
+{
+  "A": {
+    "strict": 24,
+    "done": 29,
+    "target": 60,
+    "initial": 44,
+    "offered": 44,
+    "top20": 0,
+    "jev": 0,
+    "missing": 16,
+    "runtime_recall": 15,
+    "evidence": 57,
+    "selector_success": 0,
+    "discover": 15,
+    "fallback": {},
+    "errors": {
+      "TimeoutError": 1
+    },
+    "scenario": {
+      "single": [
+        7,
+        10
+      ],
+      "company": [
+        9,
+        10
+      ],
+      "comparison": [
+        4,
+        5
+      ],
+      "complex": [
+        4,
+        5
+      ]
+    },
+    "main_tokens": {
+      "n": 29,
+      "mean": 29437.38,
+      "p50": 18408,
+      "p95": 92202,
+      "total": 853684
+    },
+    "selector_tokens": {
+      "n": 29,
+      "mean": 0,
+      "p50": 0,
+      "p95": 0,
+      "total": 0
+    },
+    "total_tokens": {
+      "n": 29,
+      "mean": 29437.38,
+      "p50": 18408,
+      "p95": 92202,
+      "total": 853684
+    },
+    "elapsed_ms": {
+      "n": 30,
+      "mean": 21422.87,
+      "p50": 12226.0,
+      "p95": 56453,
+      "total": 642686
+    },
+    "first_actual_data_ms": {
+      "n": 30,
+      "mean": 5233.8,
+      "p50": 4297.0,
+      "p95": 10907,
+      "total": 157014
+    },
+    "selector_ms": {
+      "n": 0,
+      "mean": null,
+      "p50": null,
+      "p95": null,
+      "total": null
+    },
+    "selector_le8k": 29,
+    "search_ms": {
+      "n": 30,
+      "mean": 454.36,
+      "p50": 378.6,
+      "p95": 1098.91,
+      "total": 13630.92
+    },
+    "candidate_count": {
+      "n": 0,
+      "mean": null,
+      "p50": null,
+      "p95": null,
+      "total": null
+    },
+    "initial_tools": {
+      "n": 30,
+      "mean": 6,
+      "p50": 6.0,
+      "p95": 6,
+      "total": 180
+    },
+    "max_initial_tools": 6,
+    "duplicates": [
+      0,
+      240
+    ]
+  },
+  "B": {
+    "strict": 19,
+    "done": 27,
+    "target": 60,
+    "initial": 48,
+    "offered": 48,
+    "top20": 48,
+    "jev": 47,
+    "missing": 12,
+    "runtime_recall": 0,
+    "evidence": 41,
+    "selector_success": 29,
+    "discover": 0,
+    "fallback": {
+      "timeout": 1
+    },
+    "errors": {
+      "TimeoutError": 3
+    },
+    "scenario": {
+      "single": [
+        10,
+        10
+      ],
+      "company": [
+        4,
+        10
+      ],
+      "comparison": [
+        5,
+        5
+      ],
+      "complex": [
+        0,
+        5
+      ]
+    },
+    "main_tokens": {
+      "n": 27,
+      "mean": 21172.33,
+      "p50": 12043,
+      "p95": 75095,
+      "total": 571653
+    },
+    "selector_tokens": {
+      "n": 29,
+      "mean": 10082.69,
+      "p50": 10209,
+      "p95": 10552,
+      "total": 292398
+    },
+    "total_tokens": {
+      "n": 26,
+      "mean": 31523.27,
+      "p50": 21734.0,
+      "p95": 85529,
+      "total": 819605
+    },
+    "elapsed_ms": {
+      "n": 30,
+      "mean": 29319.77,
+      "p50": 15617.0,
+      "p95": 120047,
+      "total": 879593
+    },
+    "first_actual_data_ms": {
+      "n": 29,
+      "mean": 7685.34,
+      "p50": 6750,
+      "p95": 10578,
+      "total": 222875
+    },
+    "selector_ms": {
+      "n": 30,
+      "mean": 2589.71,
+      "p50": 2434.12,
+      "p95": 3805.75,
+      "total": 77691.18
+    },
+    "selector_le8k": 0,
+    "search_ms": {
+      "n": 30,
+      "mean": 375.71,
+      "p50": 328.19,
+      "p95": 784.97,
+      "total": 11271.44
+    },
+    "candidate_count": {
+      "n": 30,
+      "mean": 20,
+      "p50": 20.0,
+      "p95": 20,
+      "total": 600
+    },
+    "initial_tools": {
+      "n": 30,
+      "mean": 1.97,
+      "p50": 1.5,
+      "p95": 4,
+      "total": 59
+    },
+    "max_initial_tools": 5,
+    "duplicates": [
+      0,
+      59
+    ]
+  },
+  "C": {
+    "strict": 26,
+    "done": 29,
+    "target": 60,
+    "initial": 48,
+    "offered": 48,
+    "top20": 48,
+    "jev": 47,
+    "missing": 12,
+    "runtime_recall": 10,
+    "evidence": 57,
+    "selector_success": 29,
+    "discover": 15,
+    "fallback": {
+      "timeout": 1
+    },
+    "errors": {
+      "TimeoutError": 1
+    },
+    "scenario": {
+      "single": [
+        8,
+        10
+      ],
+      "company": [
+        8,
+        10
+      ],
+      "comparison": [
+        5,
+        5
+      ],
+      "complex": [
+        5,
+        5
+      ]
+    },
+    "main_tokens": {
+      "n": 29,
+      "mean": 29000.1,
+      "p50": 20005,
+      "p95": 82448,
+      "total": 841003
+    },
+    "selector_tokens": {
+      "n": 29,
+      "mean": 10071.76,
+      "p50": 10209,
+      "p95": 10552,
+      "total": 292081
+    },
+    "total_tokens": {
+      "n": 28,
+      "mean": 39678.32,
+      "p50": 29838.0,
+      "p95": 93117,
+      "total": 1110993
+    },
+    "elapsed_ms": {
+      "n": 30,
+      "mean": 25592.7,
+      "p50": 18859.0,
+      "p95": 96937,
+      "total": 767781
+    },
+    "first_actual_data_ms": {
+      "n": 30,
+      "mean": 9627.63,
+      "p50": 6578.0,
+      "p95": 26844,
+      "total": 288829
+    },
+    "selector_ms": {
+      "n": 30,
+      "mean": 2491.15,
+      "p50": 2320.98,
+      "p95": 4121.96,
+      "total": 74734.52
+    },
+    "selector_le8k": 0,
+    "search_ms": {
+      "n": 30,
+      "mean": 378.42,
+      "p50": 324.12,
+      "p95": 723.96,
+      "total": 11352.539999999999
+    },
+    "candidate_count": {
+      "n": 30,
+      "mean": 20,
+      "p50": 20.0,
+      "p95": 20,
+      "total": 600
+    },
+    "initial_tools": {
+      "n": 30,
+      "mean": 1.97,
+      "p50": 1.5,
+      "p95": 4,
+      "total": 59
+    },
+    "max_initial_tools": 5,
+    "duplicates": [
+      0,
+      116
+    ]
+  },
+  "C2": {
+    "strict": 28,
+    "done": 30,
+    "target": 60,
+    "initial": 60,
+    "offered": 60,
+    "top20": 60,
+    "jev": 52,
+    "missing": 0,
+    "runtime_recall": 0,
+    "evidence": 60,
+    "selector_success": 26,
+    "discover": 14,
+    "fallback": {
+      "timeout": 4
+    },
+    "errors": {},
+    "scenario": {
+      "single": [
+        10,
+        10
+      ],
+      "company": [
+        9,
+        10
+      ],
+      "comparison": [
+        4,
+        5
+      ],
+      "complex": [
+        5,
+        5
+      ]
+    },
+    "main_tokens": {
+      "n": 30,
+      "mean": 36478.13,
+      "p50": 14039.5,
+      "p95": 162531,
+      "total": 1094344
+    },
+    "selector_tokens": {
+      "n": 26,
+      "mean": 3863.38,
+      "p50": 3667.0,
+      "p95": 8526,
+      "total": 100448
+    },
+    "total_tokens": {
+      "n": 26,
+      "mean": 38083.65,
+      "p50": 19853.0,
+      "p95": 129646,
+      "total": 990175
+    },
+    "elapsed_ms": {
+      "n": 30,
+      "mean": 27241.7,
+      "p50": 14430.0,
+      "p95": 95907,
+      "total": 817251
+    },
+    "first_actual_data_ms": {
+      "n": 30,
+      "mean": 7825.5,
+      "p50": 6094.0,
+      "p95": 16500,
+      "total": 234765
+    },
+    "selector_ms": {
+      "n": 30,
+      "mean": 2601.1,
+      "p50": 2194.39,
+      "p95": 5038.34,
+      "total": 78033.08
+    },
+    "selector_le8k": 23,
+    "search_ms": {
+      "n": 30,
+      "mean": 201.43,
+      "p50": 96.51,
+      "p95": 610.26,
+      "total": 6042.93
+    },
+    "candidate_count": {
+      "n": 30,
+      "mean": 7.4,
+      "p50": 6.0,
+      "p95": 18,
+      "total": 222
+    },
+    "initial_tools": {
+      "n": 30,
+      "mean": 2.17,
+      "p50": 2.0,
+      "p95": 5,
+      "total": 65
+    },
+    "max_initial_tools": 5,
+    "duplicates": [
+      0,
+      73
+    ]
+  },
+  "matched_A": {
+    "ids": [
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "S05",
+      "S06",
+      "S08",
+      "S09",
+      "S10",
+      "S11",
+      "S12",
+      "S13",
+      "S14",
+      "S15",
+      "S16",
+      "S17",
+      "S18",
+      "S20",
+      "S23",
+      "S24",
+      "S25",
+      "S26",
+      "S27",
+      "S28",
+      "S29",
+      "S30"
+    ],
+    "A": {
+      "n": 26,
+      "mean": 31074.04,
+      "p50": 19361.0,
+      "p95": 92202,
+      "total": 807925
+    },
+    "C2": {
+      "n": 26,
+      "mean": 38083.65,
+      "p50": 19853.0,
+      "p95": 129646,
+      "total": 990175
+    }
+  },
+  "matched_C": {
+    "ids": [
+      "S03",
+      "S04",
+      "S05",
+      "S06",
+      "S08",
+      "S09",
+      "S10",
+      "S11",
+      "S12",
+      "S13",
+      "S14",
+      "S15",
+      "S16",
+      "S17",
+      "S18",
+      "S20",
+      "S23",
+      "S24",
+      "S25",
+      "S26",
+      "S27",
+      "S28",
+      "S29",
+      "S30"
+    ],
+    "C": {
+      "n": 24,
+      "mean": 36583.92,
+      "p50": 29588.5,
+      "p95": 84967,
+      "total": 878014
+    },
+    "C2": {
+      "n": 24,
+      "mean": 31388.71,
+      "p50": 19853.0,
+      "p95": 71482,
+      "total": 753329
+    }
+  },
+  "discovery_eval": {
+    "cases": 30,
+    "needs": 60,
+    "initial_coverage": [
+      60,
+      60
+    ],
+    "top20_recall": [
+      60,
+      60
+    ],
+    "jev_recall": [
+      52,
+      60
+    ],
+    "runtime_found_all_gaps": [
+      0,
+      0
+    ],
+    "runtime_targeted_recall": [
+      0,
+      0
+    ],
+    "initial_selected_registration": [
+      52,
+      52
+    ],
+    "runtime_registered_all_gaps": [
+      0,
+      0
+    ],
+    "runtime_registration_success": [
+      0,
+      0
+    ],
+    "data_satisfaction": [
+      60,
+      60
+    ],
+    "repeat_active_exact": [
+      0,
+      14
+    ],
+    "ineffective_discovery": [
+      14,
+      14
+    ],
+    "confirmed_unnecessary": [
+      12,
+      14
+    ]
+  }
+}

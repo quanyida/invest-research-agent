@@ -140,13 +140,26 @@ RESEARCH_SECTION_RULES = '''【输出】
 - 报告写完就结束：不要用提问、邀请追问或“如需…”收尾。'''
 
 
+FINANCIAL_DISCOVERY_RULES = """【独立金融取数工具】
+程序在初始化时已尝试预激活相关接口。有合适的已注册工具，按 Schema 直接调用。
+discover_financial_tools 仅用于明确未覆盖的数据需求；可与其他不同数据需求并行，但不要为同一已覆盖需求同时发现备用工具。
+已取数不足且确需不同接口时才扩展，不猜测参数或接口名称。"""
+
+
 def build_agent_system_prompt(ctx: Any) -> str:
     """Choose the chat or research base prompt; tool schemas travel separately."""
 
     from agent_service.agents.profiles import profile_of
 
+    dynamic = "discover_financial_tools" in getattr(ctx, "allowed_tools", ())
+    guidance = FINANCIAL_DISCOVERY_RULES
+    if dynamic and getattr(getattr(ctx, "settings", None), "investment_tool_selector_enabled", False):
+        guidance += "\n逐项核对已取回的字段、主体与期间。若某项失败或只返回预测/其他口径等不匹配字段，不要重复调用同一错误接口；用 discover_financial_tools 明确搜索该缺失指标和所需字段，说明为何需要替代。已成功取得的维度直接引用，不因后续其他工具失败丢弃。不要重搜完整原问题。"
+        pending = getattr(ctx, "financial_pending_requirements", 0)
+        if pending:
+            guidance += f"\n本轮初始化还有 {pending} 项明确需求待分批发现；调用 discover_financial_tools(query='continue_pending_requirements') 继续，直到没有待处理项或达到工具上限。"
     if profile_of(ctx).key != "research":
-        return SYSTEM_PROMPT
+        return SYSTEM_PROMPT + ("\n\n" + guidance if dynamic else "")
 
     blocks = [
         RESEARCH_SYSTEM_PROMPT,
@@ -158,4 +171,6 @@ def build_agent_system_prompt(ctx: Any) -> str:
     ]
     if "memory_search" not in getattr(ctx, "allowed_tools", []):
         blocks.remove(MEMORY_RULES)
+    if dynamic:
+        blocks.append(guidance)
     return "\n\n".join(block.strip() for block in blocks if block.strip())

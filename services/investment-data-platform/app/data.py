@@ -21,6 +21,7 @@ import pandas as pd
 from requests.exceptions import ConnectionError as ProviderConnectionError, Timeout as ProviderTimeout
 
 from app.data_contract import assess, warnings_for
+from app.source_links import LINK_KIND, query_source_url
 
 LOG = logging.getLogger(__name__)
 IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]+$")
@@ -273,6 +274,9 @@ class DataService:
             raise DataError("INVALID_ARGUMENTS", "Invalid offset, max_rows or cache mode")
         start = time.monotonic()
         entry, result, hit, ttl, warnings, identity = self._result(name, params, cache_mode)
+        # Build provenance from the full cached/fresh response, before pagination.
+        # Catalog source_url is an example target, never a per-query evidence URL.
+        source_url = query_source_url(name, identity, result["data"])
         data = dict(result["data"])
         if "rows" in data:
             full = data["rows"]
@@ -307,6 +311,7 @@ class DataService:
                 "data": data, "quality": {"status": "empty" if empty else "valid",
                                            "warnings": warnings + warnings_for(result["contract"]),
                                            "contract": result["contract"]},
-                "source": {"provider": "akshare", "interface": name, "source_url": entry.get("source_url"),
+                "source": {"provider": "akshare", "interface": name, "source_url": source_url,
+                            "source_link_kind": LINK_KIND if source_url else None,
                            "documented_fields": entry.get("response_fields", []),
                            "reporting_scope": "unknown", "currency": "unknown", "unit": "unknown"}}

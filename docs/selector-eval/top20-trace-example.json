@@ -1,0 +1,351 @@
+{
+  "trace": {
+    "trace_id": "9d21739f2affd110cbccac9afc1a02df",
+    "root_span_id": "52bf1223f7e8ad3c",
+    "service_name": "invest-research-agent",
+    "conversation_id": "d80d7e25-3006-4627-9151-4ec2e232bdd4",
+    "message_id": "02faf01a-b522-49f5-bbca-4e4220f97b77",
+    "run_id": "b6098183-4564-496e-a5d7-4a4484c60b7f",
+    "user_id": "cd82ca825e78ef0c8d98",
+    "question_label": null,
+    "root_span_name": "invest_run research_run",
+    "status": "ok",
+    "span_count": 11,
+    "start_time": "2026-12-30T06:56:09.329566500Z",
+    "end_time": "2026-12-30T06:56:17.947354300Z",
+    "duration_ms": 8617.7878,
+    "created_at": "2026-12-30T06:56:10.929634600Z",
+    "question_summary": null
+  },
+  "spans": [
+    {
+      "trace_id": "9d21739f2affd110cbccac9afc1a02df",
+      "span_id": "52bf1223f7e8ad3c",
+      "parent_span_id": null,
+      "span_name": "invest_run research_run",
+      "span_kind": "internal",
+      "span_type": "agent",
+      "status": "unset",
+      "attributes": {
+        "gen_ai.operation.name": "invest_run",
+        "gen_ai.agent.name": "research_run",
+        "invest.span_type": "agent",
+        "invest.run_id": "b6098183-4564-496e-a5d7-4a4484c60b7f",
+        "invest.message_id": "02faf01a-b522-49f5-bbca-4e4220f97b77",
+        "invest.mode": "chat",
+        "invest.conversation_id": "d80d7e25-3006-4627-9151-4ec2e232bdd4",
+        "invest.user_id": "cd82ca825e78ef0c8d98",
+        "invest.input_summary": "{\"chars\":0}",
+        "invest.output_summary": "{\"chars\":0}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      },
+      "start_time": "2026-12-30T06:56:09.329566500Z",
+      "end_time": "2026-12-30T06:56:17.947354300Z",
+      "duration_ms": 8617.7878
+    },
+    {
+      "trace_id": "9d21739f2affd110cbccac9afc1a02df",
+      "span_id": "5eaf99948fe554ef",
+      "parent_span_id": "52bf1223f7e8ad3c",
+      "span_name": "tool_discovery",
+      "span_kind": "internal",
+      "span_type": "tool",
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "tool_discovery",
+        "invest.discovery.phase": "initial",
+        "invest.span_type": "tool"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      },
+      "start_time": "2026-12-30T06:56:09.404712100Z",
+      "end_time": "2026-12-30T06:56:11.594343200Z",
+      "duration_ms": 2189.6311
+    },
+    {
+      "trace_id": "9d21739f2affd110cbccac9afc1a02df",
+      "span_id": "5f6c37a2ece4ca5f",
+      "parent_span_id": "5eaf99948fe554ef",
+      "span_name": "akshare_search",
+      "span_kind": "internal",
+      "span_type": "tool",
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "akshare_search",
+        "invest.discovery.phase": "initial",
+        "invest.discovery.candidate_count": 20,
+        "invest.discovery.question_chars": 73,
+        "invest.span_type": "tool",
+        "invest.discovery.candidates": "[{\"name\":\"stock_sy_profile_em\",\"rank\":1,\"score\":103.2},{\"name\":\"stock_gpzy_profile_em\",\"rank\":2,\"score\":83.6},{\"name\":\"stock_hk_security_profile_em\",\"rank\":3,\"score\":78.8},{\"name\":\"stock_lhb_stock_detail_date_em\",\"rank\":4,\"score\":72.8},{\"name\":\"stock_profit_sheet_by_report_em\",\"rank\":5,\"score\":68.8},{\"name\":\"stock_profit_forecast_em\",\"rank\":6,\"score\":64.8},{\"name\":\"stock_zh_a_hist_pre_min_em\",\"rank\":7,\"score\":56.8},{\"name\":\"stock_comment_detail_scrd_desire_em\",\"rank\":8,\"score\":54.8},{\"name\":\"stock_zh_a_hist_sina\",\"rank\":9,\"score\":54.4},{\"name\":\"stock_zh_scale_comparison_em\",\"rank\":10,\"score\":50.8},{\"name\":\"stock_zh_a_spot_em\",\"rank\":11,\"score\":50.8},{\"name\":\"stock_hk_company_profile_em\",\"rank\":12,\"score\":74.8},{\"name\":\"stock_profit_sheet_by_yearly_em\",\"rank\":13,\"score\":66.8},{\"name\":\"stock_profit_sheet_by_quarterly_em\",\"rank\":14,\"score\":66.8},{\"name\":\"stock_profit_sheet_by_report_delisted_em\",\"rank\":15,\"score\":68.8},{\"name\":\"stock_profile_cninfo\",\"rank\":16,\"score\":60.4},{\"name\":\"stock_sy_em\",\"rank\":17,\"score\":61.2},{\"name\":\"stock_sy_jz_em\",\"rank\":18,\"score\":61.2},{\"name\":\"stock_gpzy_pledge_ratio_detail_em\",\"rank\":19,\"score\":60.8},{\"name\":\"stock_gpzy_individual_pledge_ratio_detail_em\",\"rank\":20,\"score\":60.8}]"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      },
+      "start_time": "2026-12-30T06:56:09.404712100Z",
+      "end_time": "2026-12-30T06:56:09.633225900Z",
+      "duration_ms": 228.5138
+    },
+    {
+      "trace_id": "9d21739f2affd110cbccac9afc1a02df",
+      "span_id": "8c89cc30c45a8674",
+      "parent_span_id": "5eaf99948fe554ef",
+      "span_name": "jev_selector typesafe/jev-latest",
+      "span_kind": "internal",
+      "span_type": "generation",
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "jev_selector",
+        "gen_ai.request.model": "typesafe/jev-latest",
+        "invest.selector.input_tool_count": 20,
+        "invest.selector.selected_tool_count": 1,
+        "invest.selector.attempts": 1,
+        "invest.selector.question_count": 80,
+        "invest.selector.batch_count": 1,
+        "invest.selector.scored_tool_count": 20,
+        "gen_ai.usage.input_tokens": 7971,
+        "gen_ai.usage.output_tokens": 1244,
+        "gen_ai.usage.total_tokens": 9215,
+        "invest.selector.protocol": "decisions",
+        "invest.selector.duration_ms": 1958,
+        "invest.span_type": "generation",
+        "invest.selector.selection_success": true,
+        "invest.selector.fallback_used": false,
+        "invest.selector.detail": "{\"rankings\":[[\"stock_sy_profile_em\",99.4,100,100,97,100],[\"stock_sy_em\",25.7,39,11,18,32],[\"stock_gpzy_profile_em\",23.7,12,29,34,34],[\"stock_sy_jz_em\",23.2,36,12,13,26],[\"stock_hk_security_profile_em\",19.2,12,30,14,26],[\"stock_lhb_stock_detail_date_em\",18.3,8,34,14,21],[\"stock_zh_a_spot_em\",8.4,5,12,8,12],[\"stock_profit_forecast_em\",8.1,3,13,7,16],[\"stock_gpzy_individual_pledge_ratio_detail_em\",7.6,5,12,6,8],[\"stock_gpzy_pledge_ratio_detail_em\",6.8,4,10,6,10],[\"stock_profit_sheet_by_quarterly_em\",6.7,4,9,8,8],[\"stock_profile_cninfo\",6.6,4,10,6,8],[\"stock_profit_sheet_by_report_delisted_em\",6.6,5,9,6,7],[\"stock_comment_detail_scrd_desire_em\",6.4,2,10,7,12],[\"stock_zh_scale_comparison_em\",6.1,3,10,5,9],[\"stock_profit_sheet_by_report_em\",6.0,3,9,6,9],[\"stock_hk_company_profile_em\",5.9,2,10,7,7],[\"stock_zh_a_hist_pre_min_em\",5.4,3,6,7,10],[\"stock_zh_a_hist_sina\",4.8,1,10,3,8],[\"stock_profit_sheet_by_yearly_em\",3.7,2,6,2,7]],\"selected\":[\"stock_sy_profile_em\"],\"registered\":[],\"exclusions\":{\"stock_sy_em\":\"below_minimum\",\"stock_gpzy_profile_em\":\"below_minimum\",\"stock_sy_jz_em\":\"below_minimum\",\"stock_hk_security_profile_em\":\"below_minimum\",\"stock_lhb_stock_detail_date_em\":\"below_minimum\",\"stock_zh_a_spot_em\":\"below_minimum\",\"stock_profit_forecast_em\":\"below_minimum\",\"stock_gpzy_individual_pledge_ratio_detail_em\":\"below_minimum\",\"stock_gpzy_pledge_ratio_detail_em\":\"below_minimum\",\"stock_profit_sheet_by_quarterly_em\":\"below_minimum\",\"stock_profile_cninfo\":\"below_minimum\",\"stock_profit_sheet_by_report_delisted_em\":\"below_minimum\",\"stock_comment_detail_scrd_desire_em\":\"below_minimum\",\"stock_zh_scale_comparison_em\":\"below_minimum\",\"stock_profit_sheet_by_report_em\":\"below_minimum\",\"stock_hk_company_profile_em\":\"below_minimum\",\"stock_zh_a_hist_pre_min_em\":\"below_minimum\",\"stock_zh_a_hist_sina\":\"below_minimum\",\"stock_profit_sheet_by_yearly_em\":\"below_minimum\"}}",
+        "invest.token_usage": "available",
+        "invest.input_summary": "{\"chars\":0}",
+        "invest.output_summary": "{\"chars\":0}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      },
+      "start_time": "2026-12-30T06:56:09.633766700Z",
+      "end_time": "2026-12-30T06:56:11.592277200Z",
+      "duration_ms": 1958.5105
+    },
+    {
+      "trace_id": "9d21739f2affd110cbccac9afc1a02df",
+      "span_id": "8c34a93e17728eb0",
+      "parent_span_id": "5eaf99948fe554ef",
+      "span_name": "tool_deduplication",
+      "span_kind": "internal",
+      "span_type": "tool",
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "tool_deduplication",
+        "invest.discovery.phase": "initial",
+        "invest.discovery.selected_count": 1,
+        "invest.span_type": "tool"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      },
+      "start_time": "2026-12-30T06:56:11.593244500Z",
+      "end_time": "2026-12-30T06:56:11.593244500Z",
+      "duration_ms": 0.0
+    },
+    {
+      "trace_id": "9d21739f2affd110cbccac9afc1a02df",
+      "span_id": "7085b1a1191d287d",
+      "parent_span_id": "5eaf99948fe554ef",
+      "span_name": "dynamic_tool_registration",
+      "span_kind": "internal",
+      "span_type": "tool",
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "dynamic_tool_registration",
+        "invest.discovery.phase": "initial",
+        "invest.discovery.registered_count": 1,
+        "invest.discovery.duplicate_count": 0,
+        "invest.span_type": "tool"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      },
+      "start_time": "2026-12-30T06:56:11.593753000Z",
+      "end_time": "2026-12-30T06:56:11.593753000Z",
+      "duration_ms": 0.0
+    },
+    {
+      "trace_id": "9d21739f2affd110cbccac9afc1a02df",
+      "span_id": "ecda442cd89b9630",
+      "parent_span_id": "5eaf99948fe554ef",
+      "span_name": "official_contract_validation",
+      "span_kind": "internal",
+      "span_type": "tool",
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "official_contract_validation",
+        "invest.discovery.phase": "initial",
+        "invest.discovery.contract_failed": 0,
+        "invest.span_type": "tool"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      },
+      "start_time": "2026-12-30T06:56:11.593753000Z",
+      "end_time": "2026-12-30T06:56:11.593753000Z",
+      "duration_ms": 0.0
+    },
+    {
+      "trace_id": "9d21739f2affd110cbccac9afc1a02df",
+      "span_id": "e2d5469b4320c861",
+      "parent_span_id": "52bf1223f7e8ad3c",
+      "span_name": "invoke_agent invest_chat_agent",
+      "span_kind": "internal",
+      "span_type": "agent",
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "invoke_agent",
+        "gen_ai.agent.name": "invest_chat_agent",
+        "agentscope.agent.reply_id": "aa4144c0-7dd8-4ac6-98c9-a18868300e91",
+        "invest.span_type": "agent",
+        "invest.input_summary": "{\"chars\":0}",
+        "invest.output_summary": "{\"chars\":0}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      },
+      "start_time": "2026-12-30T06:56:11.596419100Z",
+      "end_time": "2026-12-30T06:56:17.947354300Z",
+      "duration_ms": 6350.9352
+    },
+    {
+      "trace_id": "9d21739f2affd110cbccac9afc1a02df",
+      "span_id": "5445f4a62bae21ba",
+      "parent_span_id": "e2d5469b4320c861",
+      "span_name": "chat deepseek/deepseek-v4.1-flash-1214",
+      "span_kind": "internal",
+      "span_type": "generation",
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": "unknown",
+        "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+        "gen_ai.usage.input_tokens": 3575,
+        "gen_ai.usage.output_tokens": 53,
+        "agentscope.usage.cache_input_tokens": 1024,
+        "invest.span_type": "generation",
+        "invest.token_usage": "available",
+        "invest.input_summary": "{\"chars\":0}",
+        "invest.output_summary": "{\"chars\":0}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      },
+      "start_time": "2026-12-30T06:56:11.647057300Z",
+      "end_time": "2026-12-30T06:56:14.517378900Z",
+      "duration_ms": 2870.3216
+    },
+    {
+      "trace_id": "9d21739f2affd110cbccac9afc1a02df",
+      "span_id": "0ce6d2b880392e17",
+      "parent_span_id": "e2d5469b4320c861",
+      "span_name": "execute_tool stock_sy_profile_em",
+      "span_kind": "internal",
+      "span_type": "tool",
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "execute_tool",
+        "gen_ai.tool.call.id": "call_b77bbe4aaf864300beb31d8a",
+        "gen_ai.tool.name": "stock_sy_profile_em",
+        "invest.span_type": "tool",
+        "invest.tool_kind": "local",
+        "invest.tool.state": "success",
+        "invest.tool_args_summary": "{\"chars\":2}",
+        "invest.tool_result_summary": "{\"chars\":3420}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      },
+      "start_time": "2026-12-30T06:56:14.532662100Z",
+      "end_time": "2026-12-30T06:56:14.575521500Z",
+      "duration_ms": 42.8594
+    },
+    {
+      "trace_id": "9d21739f2affd110cbccac9afc1a02df",
+      "span_id": "4c843d390c7fa015",
+      "parent_span_id": "e2d5469b4320c861",
+      "span_name": "chat deepseek/deepseek-v4.1-flash-1214",
+      "span_kind": "internal",
+      "span_type": "generation",
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": "unknown",
+        "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+        "gen_ai.usage.input_tokens": 4518,
+        "gen_ai.usage.output_tokens": 275,
+        "agentscope.usage.cache_input_tokens": 1280,
+        "invest.span_type": "generation",
+        "invest.token_usage": "available",
+        "invest.input_summary": "{\"chars\":0}",
+        "invest.output_summary": "{\"chars\":0}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      },
+      "start_time": "2026-12-30T06:56:14.601907700Z",
+      "end_time": "2026-12-30T06:56:17.946339800Z",
+      "duration_ms": 3344.4321
+    }
+  ],
+  "truncated": false
+}

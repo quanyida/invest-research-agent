@@ -1,0 +1,50 @@
+[
+  {
+    "attempt": 1,
+    "checked_at": "2026-12-30T14:24:09.300525+00:00",
+    "cache_hit": false,
+    "parameters": {
+      "symbol": "SZ001270"
+    },
+    "retrieved_at": "2026-12-30T14:24:09.286775+00:00",
+    "status": "valid",
+    "source_url": "https://emweb.securities.eastmoney.com/PC_HSF10/NewFinanceAnalysis/Index?code=SZ001270&type=web",
+    "source_link_kind": "query_subject",
+    "rows": [
+      {
+        "SECUCODE": "001270.SZ",
+        "SECURITY_CODE": "001270",
+        "SECURITY_NAME_ABBR": "铖昌科技"
+      },
+      {
+        "SECUCODE": "001270.SZ",
+        "SECURITY_CODE": "001270",
+        "SECURITY_NAME_ABBR": "铖昌科技"
+      }
+    ]
+  },
+  {
+    "attempt": 2,
+    "checked_at": "2026-12-30T14:24:09.329177+00:00",
+    "cache_hit": true,
+    "parameters": {
+      "symbol": "SZ001270"
+    },
+    "retrieved_at": "2026-12-30T14:24:09.286775+00:00",
+    "status": "valid",
+    "source_url": "https://emweb.securities.eastmoney.com/PC_HSF10/NewFinanceAnalysis/Index?code=SZ001270&type=web",
+    "source_link_kind": "query_subject",
+    "rows": [
+      {
+        "SECUCODE": "001270.SZ",
+        "SECURITY_CODE": "001270",
+        "SECURITY_NAME_ABBR": "铖昌科技"
+      },
+      {
+        "SECUCODE": "001270.SZ",
+        "SECURITY_CODE": "001270",
+        "SECURITY_NAME_ABBR": "铖昌科技"
+      }
+    ]
+  }
+]

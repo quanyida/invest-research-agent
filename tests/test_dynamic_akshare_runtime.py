@@ -8,7 +8,7 @@ import pytest
 from agentscope.agent import Agent
 from agentscope.credential import OpenAICredential
 from agentscope.mcp import MCPClient
-from agentscope.message import TextBlock, ToolCallBlock, ToolResultState
+from agentscope.message import TextBlock, ToolCallBlock, ToolResultBlock, ToolResultState
 from agentscope.model import ChatResponse, OpenAIChatModel
 from agentscope.tool import MCPTool
 from mcp.types import TextContent, Tool, ToolAnnotations
@@ -277,3 +277,31 @@ def test_native_tools_reconstructed_in_separate_worker_processes(tmp_path):
             if proc.poll() is None:
                 proc.kill()
             proc.wait(timeout=10)
+
+@pytest.mark.asyncio
+async def test_runtime_preserves_six_tool_results_below_native_threshold(bridge, monkeypatch):
+    """Normal reply calls must not prune old tool output before native budget checks."""
+    monkeypatch.setenv("INVESTMENT_TOOL_SELECTOR_ENABLED", "false")
+    class RecordingScript(Script):
+        def __init__(self, actions):
+            super().__init__(actions)
+            self.result_snapshots = []
+        async def __call__(self, messages, tools=None, **kwargs):
+            self.result_snapshots.append([
+                (block.id, block.model_dump(mode="json")["output"])
+                for message in messages for block in message.content
+                if isinstance(block, ToolResultBlock)
+            ])
+            return await super().__call__(messages, tools=tools, **kwargs)
+
+    model = RecordingScript([(FINANCE, {"symbol": f"SH60051{i}"}) for i in range(6)] + [None])
+    run = new_run()
+    run.question = FINANCE
+    await execute(run, model)
+    assert [len(s) for s in model.result_snapshots] == list(range(7))
+    final = dict(model.result_snapshots[-1])
+    assert len(final) == 6
+    for snapshot in model.result_snapshots:
+        for key, original in snapshot:
+            assert final[key] == original
+    assert all("value" in str(output) for output in final.values())

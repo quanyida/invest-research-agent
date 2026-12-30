@@ -8,7 +8,7 @@ import logging
 import os
 import re
 import time
-from contextlib import aclosing
+from contextlib import aclosing, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import lru_cache
@@ -27,6 +27,9 @@ from opentelemetry.trace import ProxyTracerProvider, Status, StatusCode
 from packages.env import env_bool
 
 log = logging.getLogger(__name__)
+_discovery_parent = ContextVar("invest_discovery_parent", default=None)
+_DISCOVERY_STAGES = {'tool_discovery', 'tool_deduplication', 'dynamic_tool_registration', 'akshare_search', 'official_contract_validation'}
+_DISCOVERY_COUNTS = {'invest.discovery.question_chars','invest.discovery.requirement_count','invest.discovery.processed_requirement_count','invest.discovery.deferred_requirement_count','invest.discovery.pending_requirement_count', 'invest.discovery.contract_failed', 'invest.discovery.selected_count', 'invest.discovery.registered_count', 'invest.discovery.duplicate_count', 'invest.discovery.candidate_count'}
 _ids = ContextVar("invest_trace_ids", default=None)
 _init_lock = Lock()
 _IDENTIFIER = re.compile(r"[A-Za-z0-9_./:-]{1,200}\Z")
@@ -48,6 +51,11 @@ _SAFE = {
     "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens",
     "agentscope.usage.cache_input_tokens", "agentscope.usage.cache_creation_input_tokens",
     "agentscope.agent.reply_id", "invest.tool.state",
+    "invest.selector.input_tool_count", "invest.selector.selected_tool_count",
+    "invest.selector.attempts", "gen_ai.usage.total_tokens",
+    "invest.selector.duration_ms", "invest.selector.registered_tool_count",
+    *_DISCOVERY_COUNTS, "invest.discovery.phase",
+    "invest.selector.question_count", "invest.selector.batch_count", "invest.selector.scored_tool_count", "invest.selector.protocol",
 }
 _META = {"conversation_id", "message_id", "run_id", "user_id", "attempt", "mode"}
 
@@ -147,10 +155,73 @@ def _arguments(value, name, capture):
     return result
 
 
+_SELECTOR_FALLBACKS = {"budget_exhausted", "invalid_output", "no_verified_selection", "timeout",
+                      "request_or_catalog_error", "registration_empty"}
+_SELECTOR_EXCLUSIONS = {"contract_rejected", "already_active", "below_minimum",
+                        "equivalent_fields_function_parameters", "top_k_limit", "redundant_requirement"}
+
+
+def _selector_detail(value):
+    if not isinstance(value, str) or len(value) > 80000:
+        return None
+    try:
+        raw = json.loads(value)
+        if not isinstance(raw, dict):
+            return None
+        rows = raw.get("rankings", [])
+        selected = raw.get("selected", [])
+        registered = raw.get("registered", [])
+        exclusions = raw.get("exclusions", {})
+        def name_ok(name):
+            return isinstance(name, str) and re.fullmatch(r"(?:stock|index)_[a-zA-Z0-9_]{1,60}", name) is not None and not re.search(r"[A-Za-z0-9]{28,}", name)
+        if not isinstance(rows, list) or len(rows) > 392 or not all(
+            isinstance(row, list) and len(row) == 6 and name_ok(row[0])
+            and all(type(v) is int and 0 <= v <= 100 for v in row[2:])
+            and type(row[1]) in {int, float} and row[1] == (4*row[2]+3*row[3]+2*row[4]+row[5])/10
+            for row in rows
+        ):
+            return None
+        if not all(isinstance(items, list) and len(items) <= 10 and all(name_ok(n) for n in items)
+                   for items in (selected, registered)):
+            return None
+        if not isinstance(exclusions, dict) or len(exclusions) > 392 or not all(
+            name_ok(n) and r in _SELECTOR_EXCLUSIONS for n, r in exclusions.items()
+        ):
+            return None
+        return json.dumps({"rankings": rows, "selected": selected, "registered": registered,
+                           "exclusions": exclusions}, separators=(",", ":"))
+    except (ValueError, TypeError, RecursionError):
+        return None
+
+
+def _discovery_candidates(value):
+    if not isinstance(value, str) or len(value) > 10000:
+        return None
+    try:
+        rows = json.loads(value)
+        if not isinstance(rows, list) or len(rows) > 32:
+            return None
+        for i, row in enumerate(rows, 1):
+            if (not isinstance(row, dict) or set(row) != {"name", "rank", "score"}
+                    or not isinstance(row["name"], str)
+                    or not re.fullmatch(r"(?:stock|index)_[a-zA-Z0-9_]{1,60}", row["name"])
+                    or re.search(r"[A-Za-z0-9]{28,}", row["name"])
+                    or type(row["rank"]) is not int or row["rank"] != i
+                    or type(row["score"]) not in (int,float) or not 0 <= row["score"] <= 1000000):
+                return None
+        return json.dumps(rows, separators=(",", ":"))
+    except (ValueError, TypeError, RecursionError):
+        return None
+
+
 def _clean(span, cfg):
     raw = span.attributes or {}
     operation = raw.get("gen_ai.operation.name")
-    kind = {"invoke_agent": "agent", "chat": "generation", "execute_tool": "tool"}.get(operation)
+    kind = {"invoke_agent": "agent", "chat": "generation", "execute_tool": "tool",
+            "invest_run": "agent", "tool_selector": "generation", "jev_selector": "generation",
+            "jev_catalog_recall": "generation"}.get(operation)
+    if operation in _DISCOVERY_STAGES:
+        kind = "tool"
     if getattr(span.instrumentation_scope, "name", None) != "agentscope" or kind is None:
         return None
     attrs = {key: value for key, value in raw.items()
@@ -160,6 +231,22 @@ def _clean(span, cfg):
                  and re.fullmatch(r"(?:[a-f0-9]{32}|[a-f0-9-]{36})", value)
              ))}
     attrs["invest.span_type"] = kind
+    if operation in {"akshare_search", "jev_catalog_recall"}:
+        detail = _discovery_candidates(raw.get("invest.discovery.candidates"))
+        if detail is not None:
+            attrs["invest.discovery.candidates"] = detail
+    if operation in {"tool_selector", "jev_selector", "jev_catalog_recall"}:
+        for key in ("invest.selector.selection_success", "invest.selector.fallback_used"):
+            if type(raw.get(key)) is bool:
+                attrs[key] = raw[key]
+        if raw.get("invest.selector.selection_outcome") in {"selected","no_candidates","no_qualified_tools","technical_failure"}:
+            attrs["invest.selector.selection_outcome"] = raw["invest.selector.selection_outcome"]
+        reason = raw.get("invest.selector.fallback_reason")
+        if reason in _SELECTOR_FALLBACKS:
+            attrs["invest.selector.fallback_reason"] = reason
+        detail = _selector_detail(raw.get("invest.selector.detail"))
+        if detail:
+            attrs["invest.selector.detail"] = detail
     status = span.status
     if kind == "agent":
         for key in _META:
@@ -181,7 +268,7 @@ def _clean(span, cfg):
                                and type(attrs["gen_ai.usage." + key + "_tokens"]) is int
                                for key in ("input", "output")) else "unavailable"
         )
-    if kind == "tool":
+    if kind == "tool" and operation not in _DISCOVERY_STAGES:
         name = attrs.setdefault("gen_ai.tool.name", "unreported_tool")
         attrs["invest.tool_kind"] = "mcp" if isinstance(name, str) and name.startswith("mcp__") else "local"
         args = _arguments(raw.get("gen_ai.tool.call.arguments"), name, cfg.capture_tool_args)
@@ -195,7 +282,7 @@ def _clean(span, cfg):
                 status = Status(StatusCode.ERROR)
         attrs["invest.tool_args_summary"] = json.dumps(args)
         attrs["invest.tool_result_summary"] = json.dumps(result)
-    else:
+    elif operation not in _DISCOVERY_STAGES:
         for direction, detailed in (("input", cfg.capture_input), ("output", cfg.capture_output)):
             value = raw.get("gen_ai." + direction + "_messages")
             summary = {"chars": _length(value)}
@@ -302,6 +389,7 @@ def _setup(cfg):
 class _RunTracing(TracingMiddleware):
     def __init__(self, run):
         self.ids = {}
+        self.parent_context = None
         for key in ("conversation_id", "message_id", "run_id", "attempt"):
             value = getattr(run, key, None)
             if value is not None:
@@ -321,7 +409,7 @@ class _RunTracing(TracingMiddleware):
         # Like upstream middleware, never retain a context token across a yield.
         async with aclosing(super().on_reply(agent, input_kwargs, next_handler)) as upstream:
             while True:
-                outer = context.attach(context.Context())
+                outer = context.attach(self.parent_context if self.parent_context is not None else context.Context())
                 ids = _ids.set(self.ids)
                 try:
                     item = await anext(upstream)
@@ -381,3 +469,113 @@ def tracing_middlewares(run):
     with _init_lock:
         provider = _setup(TraceConfig.from_env())
     return [_RunTracing(run), _ToolState()] if provider is not None else []
+
+
+@contextmanager
+def selector_run_trace(ctx, chain):
+    """Explicit parent links; never attach a context token across a stream yield."""
+    tracer_middleware = next((m for m in chain if isinstance(m, _RunTracing)), None)
+    if (tracer_middleware is None
+            or not env_bool("INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED", False)):
+        yield
+        return
+    tracer = trace.get_tracer("agentscope", "2.0.12")
+    root = tracer.start_span("invest_run", context=context.Context(), attributes={
+        "gen_ai.operation.name": "invest_run", "gen_ai.agent.name": "research_run",
+        **tracer_middleware.ids,
+    })
+    parent = trace.set_span_in_context(root, context.Context())
+    previous = tracer_middleware.parent_context
+    tracer_middleware.parent_context = parent
+    ctx.selector_trace_context = parent
+    try:
+        yield
+    except BaseException:
+        root.set_status(Status(StatusCode.ERROR))
+        raise
+    finally:
+        root.end()
+        tracer_middleware.parent_context = previous
+        ctx.selector_trace_context = None
+
+
+@contextmanager
+def discovery_root(ctx, initial=True):
+    parent = getattr(ctx, "selector_trace_context", None) if initial else context.get_current()
+    if parent is None or not trace.get_current_span(parent).get_span_context().is_valid:
+        yield
+        return
+    with trace.get_tracer("agentscope", "2.0.12").start_as_current_span(
+            "tool_discovery", context=parent, attributes={
+                "gen_ai.operation.name": "tool_discovery",
+                "invest.discovery.phase": "initial" if initial else "extension"},
+            record_exception=False, set_status_on_exception=False) as span:
+        token = _discovery_parent.set(trace.set_span_in_context(span))
+        try:
+            yield
+            span.set_status(Status(StatusCode.OK))
+        except BaseException:
+            span.set_status(Status(StatusCode.ERROR))
+            raise
+        finally:
+            _discovery_parent.reset(token)
+
+
+@contextmanager
+def discovery_stage(ctx, name, initial):
+    parent = _discovery_parent.get()
+    if parent is None:
+        yield lambda *_: None
+        return
+    with trace.get_tracer("agentscope", "2.0.12").start_as_current_span(
+            name, context=parent, attributes={"gen_ai.operation.name": name,
+                "invest.discovery.phase": "initial" if initial else "extension"},
+            record_exception=False, set_status_on_exception=False) as span:
+        try:
+            yield span.set_attribute
+            failed = name == "jev_catalog_recall" and span.attributes.get("invest.selector.selection_success") is False
+            span.set_status(Status(StatusCode.ERROR if failed else StatusCode.OK))
+        except BaseException:
+            span.set_status(Status(StatusCode.ERROR))
+            raise
+
+
+@contextmanager
+def selector_trace(ctx, discovery):
+    parent = _discovery_parent.get() or getattr(ctx, "selector_trace_context", None)
+    if parent is None:
+        yield
+        return
+    span = trace.get_tracer("agentscope", "2.0.12").start_span(
+        "jev_selector", context=parent, attributes={"gen_ai.operation.name": "jev_selector",
+            "gen_ai.request.model": ctx.settings.investment_tool_selector_model})
+    try:
+        yield
+    finally:
+        info = discovery.selector or {}
+        for source, target in (("input_tool_count", "invest.selector.input_tool_count"),
+                               ("selected_tool_count", "invest.selector.selected_tool_count"),
+                               ("attempts", "invest.selector.attempts"),
+                               ("registered_tool_count", "invest.selector.registered_tool_count"),
+                               ("question_count", "invest.selector.question_count"),
+                               ("batch_count", "invest.selector.batch_count"),
+                               ("scored_tool_count", "invest.selector.scored_tool_count"),
+                               ("input_tokens", "gen_ai.usage.input_tokens"),
+                               ("output_tokens", "gen_ai.usage.output_tokens"),
+                               ("total_tokens", "gen_ai.usage.total_tokens")):
+            value = info.get(source)
+            if type(value) is int:
+                span.set_attribute(target, value)
+        if info.get("protocol") in {"decisions", "chat_completions"}:
+            span.set_attribute("invest.selector.protocol", info["protocol"])
+        if type(info.get("duration_ms")) in {int, float}:
+            span.set_attribute("invest.selector.duration_ms", round(info["duration_ms"]))
+        for key in ("selection_success", "fallback_used", "fallback_reason", "selection_outcome"):
+            if info.get(key) is not None:
+                span.set_attribute("invest.selector." + key, info[key])
+        span.set_attribute("invest.selector.detail", json.dumps({
+            key: info.get(key, [] if key != "exclusions" else {})
+            for key in ("rankings", "selected", "registered", "exclusions")
+        }, separators=(",", ":")))
+        span.set_status(Status(StatusCode.OK if info.get("selection_success") else StatusCode.ERROR))
+        span.end()

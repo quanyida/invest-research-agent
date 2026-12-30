@@ -21,7 +21,6 @@ from agent_service.agents.handoff import ServingAgent as Agent
 from agentscope.types import ReplyFinishedReason
 
 from agent_service.agents.context_budget import tool_result_budget
-from agent_service.agents.context_pruning import ContextPruningMiddleware
 from agent_service.agents.context_probe import ContextProbeMiddleware
 from agent_service.agents.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
 from agent_service.agents.turn_delivery import TurnDeliveryMiddleware
@@ -288,7 +287,6 @@ class AgentScopeRunner:
         issues = []
         repaired = False
         answer_source = "agent"
-        context_middleware = ContextPruningMiddleware(propagate_errors=True)
         recent_questions = [
             str(item.get_text_content())
             for item in recent_messages
@@ -348,73 +346,76 @@ class AgentScopeRunner:
                 history_info.get("handoff_row"), history_info.get("handoff_covered", 0),
                 history_gap_turns=history_info.get("history_gap_turns", 0),
             )
-            chain.extend([context_middleware, persistence, time_budget, delivery, probe])
-            toolkit = await ToolLoader().toolkit(ctx)
-            if discovery := getattr(toolkit, "financial_discovery", None):
-                from agent_service.tools.akshare.diagnostics import SelectionDiagnostics
-                from agent_service.tools.akshare.toolkit import ToolSchemaAudit
+            chain.extend([persistence, time_budget, delivery, probe])
+            from agent_service.agents.otel_tracing import selector_run_trace
+            with selector_run_trace(ctx, chain):
+                ctx.selector_history = tuple(recent_questions[-3:])
+                toolkit = await ToolLoader().toolkit(ctx)
+                if discovery := getattr(toolkit, "financial_discovery", None):
+                    from agent_service.tools.akshare.diagnostics import SelectionDiagnostics
+                    from agent_service.tools.akshare.toolkit import ToolSchemaAudit
 
-                dynamic_audit = ToolSchemaAudit(discovery)
-                selection_diagnostics = SelectionDiagnostics(toolkit.tool_groups)
-                chain.append(dynamic_audit)
-            mcp_governance = MCPGovernance(ctx)
-            agent = Agent(
-                name=profile.agent_name,
-                system_prompt=build_agent_system_prompt(ctx),
-                model=model,
-                state=AgentState(summary=HEADER + summary if summary else ""),
-                toolkit=toolkit,
-                context_config=self._context_config(),
-                react_config=self._react_config(ctx),
-                middlewares=chain,
-            )
-            agent.handoff = persistence
-            if recent_messages:
-                await agent.observe(recent_messages)
+                    dynamic_audit = ToolSchemaAudit(discovery)
+                    selection_diagnostics = SelectionDiagnostics(toolkit.tool_groups)
+                    chain.append(dynamic_audit)
+                mcp_governance = MCPGovernance(ctx)
+                agent = Agent(
+                    name=profile.agent_name,
+                    system_prompt=build_agent_system_prompt(ctx),
+                    model=model,
+                    state=AgentState(summary=HEADER + summary if summary else ""),
+                    toolkit=toolkit,
+                    context_config=self._context_config(),
+                    react_config=self._react_config(ctx),
+                    middlewares=chain,
+                )
+                agent.handoff = persistence
+                if recent_messages:
+                    await agent.observe(recent_messages)
 
-            async with asyncio.timeout(ctx.budget.timeout_seconds):
-                final_msg = None
-                finished_reason = None
-                question = UserMsg(name="user", content=run.question, metadata={"turn": int(ctx.turn)})
-                delivery.question_id = question.id
-                delivery.dump_messages("user_entry", [question], question_id=question.id)
-                async for item in agent.reply_stream(question, yield_final_msg=True):
-                    if isinstance(item, Msg):
-                        final_msg = item
-                        continue
-                    if isinstance(item, ReplyEndEvent):
-                        finished_reason = _reason_value(item.finished_reason)
-                    delivery.trace_tool_event(item)
-                    mcp_governance.observe(agent, item)
-                    if selection_diagnostics is not None:
-                        selection_diagnostics.observe(item, agent.state.tool_context.activated_groups)
-                        if getattr(item, "tool_call_name", None) == "reset_tools":
-                            dynamic_audit.activation_calls += 1
-                    progress_changed = False
-                    for event, data in bridge.handle(item):
-                        if event in {"tool_start", "tool_end"}:
-                            progress.observe(event, data, ctx.collector.records)
+                async with asyncio.timeout(ctx.budget.timeout_seconds):
+                    final_msg = None
+                    finished_reason = None
+                    question = UserMsg(name="user", content=run.question, metadata={"turn": int(ctx.turn)})
+                    delivery.question_id = question.id
+                    delivery.dump_messages("user_entry", [question], question_id=question.id)
+                    async for item in agent.reply_stream(question, yield_final_msg=True):
+                        if isinstance(item, Msg):
+                            final_msg = item
+                            continue
+                        if isinstance(item, ReplyEndEvent):
+                            finished_reason = _reason_value(item.finished_reason)
+                        delivery.trace_tool_event(item)
+                        mcp_governance.observe(agent, item)
+                        if selection_diagnostics is not None:
+                            selection_diagnostics.observe(item, agent.state.tool_context.activated_groups)
+                            if getattr(item, "tool_call_name", None) == "reset_tools":
+                                dynamic_audit.activation_calls += 1
+                        progress_changed = False
+                        for event, data in bridge.handle(item):
+                            if event in {"tool_start", "tool_end"}:
+                                progress.observe(event, data, ctx.collector.records)
+                                progress_changed = True
+                            yield (event, data)
+                        if isinstance(item, ToolResultEndEvent):
+                            progress.tool_finished(item.tool_call_id)
                             progress_changed = True
-                        yield (event, data)
-                    if isinstance(item, ToolResultEndEvent):
-                        progress.tool_finished(item.tool_call_id)
-                        progress_changed = True
-                    if progress_changed and (update := progress.changed()):
-                        yield (PROGRESS_EVENT, update)
+                        if progress_changed and (update := progress.changed()):
+                            yield (PROGRESS_EVENT, update)
 
-                reason = finished_reason or _reason_value(getattr(final_msg, "finished_reason", None))
-                if reason == ReplyFinishedReason.INTERRUPTED.value:
-                    raise TimeoutError("AGENT_FINISHED_INTERRUPTED")
-                # AgentScope performs a final tool-free call at the iteration limit.
-                if reason not in {ReplyFinishedReason.COMPLETED.value, ReplyFinishedReason.EXCEED_MAX_ITERS.value}:
-                    raise RuntimeError("AGENT_NOT_COMPLETED")
-                if bridge.llm_audits and bridge.llm_audits[-1]["finish_reason"] in {
-                    "interrupted", "length", "max_tokens", "content_filter", "error",
-                }:
-                    raise RuntimeError("MODEL_INCOMPLETE")
-                final_answer = _final_text(final_msg)
-                if final_msg is not None:
-                    delivery.dump_messages("final_reply", [final_msg], question_id=question.id)
+                    reason = finished_reason or _reason_value(getattr(final_msg, "finished_reason", None))
+                    if reason == ReplyFinishedReason.INTERRUPTED.value:
+                        raise TimeoutError("AGENT_FINISHED_INTERRUPTED")
+                    # AgentScope performs a final tool-free call at the iteration limit.
+                    if reason not in {ReplyFinishedReason.COMPLETED.value, ReplyFinishedReason.EXCEED_MAX_ITERS.value}:
+                        raise RuntimeError("AGENT_NOT_COMPLETED")
+                    if bridge.llm_audits and bridge.llm_audits[-1]["finish_reason"] in {
+                        "interrupted", "length", "max_tokens", "content_filter", "error",
+                    }:
+                        raise RuntimeError("MODEL_INCOMPLETE")
+                    final_answer = _final_text(final_msg)
+                    if final_msg is not None:
+                        delivery.dump_messages("final_reply", [final_msg], question_id=question.id)
 
         evidences = ctx.collector.public_evidences()
         errors = ctx.collector.error_messages()
@@ -444,11 +445,27 @@ class AgentScopeRunner:
                 "registered_tools": len(discovery.definitions),
                 "rejected_contracts": discovery.rejected_count,
                 "discovery_events": discovery.events,
+                "selector": discovery.selector,
                 "native_group_reset_calls": dynamic_audit.activation_calls,
                 "model_requests": dynamic_audit.rounds,
                 **selection_diagnostics.summary(ctx.collector.records, final_verify.cited_fact_ids),
             }
         usage = {**ctx.budget.snapshot(), **bridge.usage()}
+        if dynamic_audit is not None and discovery.selector is not None:
+            selector_cost = discovery.selector
+            real_main = selection_diagnostics.usage
+            main_total = (sum(row["input"] + row["output"] for row in real_main)
+                          if real_main and all(row["status"] == "available" for row in real_main) else None)
+            selector_total = selector_cost["total_tokens"]
+            # Keep the existing main-agent counters stable; this explicit aggregate never
+            # substitutes zeros for provider usage that was unavailable.
+            usage.update(selector_calls=selector_cost["attempts"],
+                         selector_input_tokens=selector_cost["input_tokens"],
+                         selector_output_tokens=selector_cost["output_tokens"],
+                         selector_total_tokens=selector_total,
+                         total_tokens_including_selector=(main_total + selector_total
+                             if main_total is not None and selector_total is not None else None),
+                         selector_duration_ms=selector_cost["duration_ms"])
         verdict = verify_payload(final_verify, final_answer, evidences, claims=claims)
         verdict["claim_checks"] = check_claims(
             claims, evidences, mode=final_verify.mode, tool_audits=tool_audits, run_id=run.run_id,
@@ -477,7 +494,9 @@ class AgentScopeRunner:
                 "fallback_triggered": False,
                 "answer_source": answer_source,
                 "context_compression": {
-                    **context_middleware.snapshot(),
+                    "tool_payload_pruning_enabled": False,
+                    "pruned_tool_results": 0,
+                    "pruned_chars": 0,
                     **(persistence.snapshot() if persistence else {}),
                 },
                 "context_prompt_probe": probe.snapshot(),
