@@ -63,20 +63,20 @@ async def evaluate(args):
     definitions, _ = official_registry()
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=args.checkout,
                                   text=True).strip()
-    rows = matrix()
+    rows = [row for row in matrix() if not args.scenario or row["scenario"] == args.scenario]
     if args.out.exists():
         raise ValueError("Use a new output path; do not overwrite evidence")
     lock = asyncio.Lock()
     limit = asyncio.Semaphore(args.jobs)
 
-    async def run_one(case, chat, conversation):
+    async def run_one(case, chat, conversation, user):
         maker = AgentScopeRunner()
         maker.settings = replace(maker.settings, memory_service_url="", user_profile_enabled=False)
         if not maker.settings.llm_api_key:
             raise RuntimeError("Real model credentials unavailable")
         model = maker._model()
         original = model._call_api
-        rounds, calls, delivered = [], [], []
+        rounds, calls, delivered, timeline = [], [], [], []
         async def measured(model_name, messages, tools=None, tool_choice=None, **kw):
             schemas = tools or []
             rounds.append({"tool_names": [s.get("function", {}).get("name") or s.get("name")
@@ -86,7 +86,7 @@ async def evaluate(args):
         object.__setattr__(model, "_call_api", measured)
         maker._model = lambda: model
         run = SimpleNamespace(question=case["question"], run_type="chat", conversation_id=conversation,
-                              message_id=uuid4(), request_id=uuid4(), run_id=uuid4(), user_id=uuid4())
+                              message_id=uuid4(), request_id=uuid4(), run_id=uuid4(), user_id=user)
         async def deliver(result):
             delivered.append(result)
             return False
@@ -99,25 +99,28 @@ async def evaluate(args):
                 async for event, data in maker.stream(run, chat=chat, deliver_result=deliver):
                     if event == "tool_start":
                         calls.append(data["tool"])
+                        timeline.append({"tool": data["tool"], "model_round": len(rounds),
+                                         "elapsed_ms": round((time.monotonic()-start)*1000)})
             result.update(common.score(case, delivered[-1], calls, rounds))
         except Exception as exc:
             result.update(status="benchmark_error", error_type=type(exc).__name__,
                           elapsed_ms=round((time.monotonic()-start)*1000), rounds=rounds,
                           model_rounds=len(rounds), tool_functions=calls)
+        result["tool_timeline"] = timeline
         return result
 
     async def task(case):
         async with limit:
-            conversation = uuid4()
+            conversation, user = uuid4(), uuid4()
             chat = ChatContext(history_source="benchmark", history_complete=True)
             prior = None
             if "prior" in case:
-                prior = await run_one(case["prior"], chat, conversation)
+                prior = await run_one(case["prior"], chat, conversation, user)
                 # Preserve real prior Run response, never invent history when it fails.
                 if prior.get("answer"):
                     chat.recent_turns = [{"turn": 1, "question": case["prior"]["question"],
                                           "answer": prior["answer"]}]
-            result = await run_one(case, chat, conversation)
+            result = await run_one(case, chat, conversation, user)
             result.update(id=case["id"], scenario=case["scenario"], arm=args.arm, commit=sha,
                           prior_run=prior)
             async with lock:
@@ -138,6 +141,7 @@ def main():
     p.add_argument("--port", type=int, default=18935)
     p.add_argument("--timeout", type=float, default=90)
     p.add_argument("--jobs", type=int, default=2)
+    p.add_argument("--scenario", choices=("covered", "multi", "followup"))
     asyncio.run(evaluate(p.parse_args()))
 
 
