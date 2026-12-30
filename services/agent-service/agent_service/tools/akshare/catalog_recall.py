@@ -21,9 +21,32 @@ NONE = "none"
 SHORTLIST_MAX = 12
 
 
-def enabled(settings):
-    return (os.getenv("INVESTMENT_TOOL_SELECTOR_CATALOG_ENABLED", "false").lower() == "true"
-            and settings.investment_tool_selector_model.startswith(("typesafe/", "codiv/openjev")))
+def enabled(settings, question="", history=()):
+    if (os.getenv("INVESTMENT_TOOL_SELECTOR_CATALOG_ENABLED", "false").lower() != "true"
+            or not settings.investment_tool_selector_model.startswith(("typesafe/", "codiv/openjev"))):
+        return False
+    mode = os.getenv("INVESTMENT_TOOL_SELECTOR_CATALOG_MODE", "all").lower()
+    if mode == "all":
+        return True  # opt-in experiment over all requests
+    if mode != "research":
+        return False
+    # Scope the rollout to open-ended research and context-dependent follow-ups.
+    # Exact interface requests / explicit data queries retain the established path.
+    if re.search(r"\b(?:stock|index)_[A-Za-z0-9_]+\b", question):
+        return False
+    research = bool(re.search(r"分析|复盘|评估|展望|研判|交叉验证|怎么看|price\s*in", question, re.I))
+    if _broad_statement_request(question) or research:
+        return True
+    return bool(history and len(question) <= 100 and not re.search(r"查询|查找|指定|列出|计算|求出", question))
+
+
+def fine_timeout(settings):
+    # Only the two-stage experiment receives a separate fine-stage budget.
+    try:
+        return min(12., max(float(settings.investment_tool_selector_timeout),
+                            float(os.getenv("INVESTMENT_TOOL_SELECTOR_CATALOG_FINE_TIMEOUT", "8"))))
+    except (TypeError, ValueError):
+        return settings.investment_tool_selector_timeout
 
 
 def _payload(model, question, history, verified, active=()):

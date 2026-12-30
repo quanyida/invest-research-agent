@@ -90,3 +90,17 @@ async def test_catalog_toolkit_registration_and_fallback(bridge, monkeypatch, mo
         if mode == "fine_failure":
             assert FINANCE not in d.active
     assert len(d.active) <= 5
+
+def test_research_rollout_keeps_existing_precise_benchmark_path(monkeypatch):
+    from agent_eval.dynamic_tools.tool_discovery_eval import cases
+    settings = replace(get_settings(), investment_tool_selector_model="typesafe/jev-latest")
+    monkeypatch.setenv("INVESTMENT_TOOL_SELECTOR_CATALOG_ENABLED", "true")
+    monkeypatch.setenv("INVESTMENT_TOOL_SELECTOR_CATALOG_MODE", "research")
+    q = "综合某公司的财报和相关机构研报分析未来预期"
+    assert catalog_recall.enabled(settings, q)
+    assert catalog_recall.enabled(settings, q + "并分析当前股价是否 price in 了预期")
+    assert catalog_recall.enabled(settings, "机构研报太少了，你弄多几份交叉验证下", (q,))
+    assert not catalog_recall.enabled(settings, "查询 stock_zh_a_hist_em 的结果", (q,))
+    assert all(not catalog_recall.enabled(settings, row["question"]) for row in cases())
+    monkeypatch.setenv("INVESTMENT_TOOL_SELECTOR_CATALOG_MODE", "all")
+    assert all(catalog_recall.enabled(settings, row["question"]) for row in cases())

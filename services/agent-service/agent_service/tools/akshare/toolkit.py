@@ -80,7 +80,7 @@ class RunFinancialTools:
             coarse = None
             if selected_mode:
                 from . import catalog_recall
-                if catalog_recall.enabled(self.ctx.settings):
+                if catalog_recall.enabled(self.ctx.settings, query, getattr(self.ctx, "selector_history", ())):
                     with discovery_stage(self.ctx, "jev_catalog_recall", initial) as span:
                         names, groups, scores, coarse = await catalog_recall.recall(
                             self.ctx, query, available, search_limit, tuple(self.active))
@@ -139,7 +139,8 @@ class RunFinancialTools:
                 selector_cap = min(5, cap, self.total_limit - len(self.active), self.ctx.settings.investment_tool_selector_top_k)
                 candidates = names
                 with selector_trace(self.ctx, self):
-                    names, self.selector = await select(self.ctx, available, selector_cap, candidates, tuple(self.active), groups)
+                    names, self.selector = await select(self.ctx, available, selector_cap, candidates, tuple(self.active), groups,
+                        **({"timeout_override": catalog_recall.fine_timeout(self.ctx.settings)} if use_catalog else {}))
                     if coarse is not None:
                         self.selector["retrieval_mode"] = "jev_catalog" if use_catalog else "akshare_fallback"
                     self.selector.update(recall=recall, search_ms=search_ms, need_groups=groups, lookup_count=lookup_count)

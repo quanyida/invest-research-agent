@@ -1,0 +1,1478 @@
+[
+  {
+    "case": "broad",
+    "duration_ms": 10047,
+    "usage": {
+      "input_tokens": 18458,
+      "output_tokens": 5730
+    },
+    "groups": [
+      {
+        "group": "market_attention",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.99
+          ],
+          [
+            "stock_comment_detail_zlkp_jgcyd_em",
+            0.01
+          ],
+          [
+            "stock_comment_detail_scrd_desire_em",
+            0
+          ],
+          [
+            "stock_comment_detail_scrd_focus_em",
+            0
+          ]
+        ],
+        "none": 0.99
+      },
+      {
+        "group": "realtime_board",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_board_concept_cons_em",
+            0
+          ],
+          [
+            "stock_board_concept_name_em",
+            0
+          ],
+          [
+            "stock_board_concept_spot_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "historical_board",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_board_concept_hist_em",
+            0
+          ],
+          [
+            "stock_board_concept_index_ths",
+            0
+          ],
+          [
+            "stock_board_industry_hist_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "company_reference",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.35
+          ],
+          [
+            "stock_info_a_code_name",
+            0.22
+          ],
+          [
+            "stock_zyjs_ths",
+            0.17
+          ],
+          [
+            "stock_profile_cninfo",
+            0.14
+          ]
+        ],
+        "none": 0.35
+      },
+      {
+        "group": "unknown",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.94
+          ],
+          [
+            "stock_gsrl_gsdt_em",
+            0.06
+          ],
+          [
+            "stock_board_concept_summary_ths",
+            0
+          ],
+          [
+            "stock_zh_a_new",
+            0
+          ]
+        ],
+        "none": 0.94
+      },
+      {
+        "group": "intraday_board",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_board_concept_hist_min_em",
+            0
+          ],
+          [
+            "stock_board_industry_hist_min_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "investor_relations",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.72
+          ],
+          [
+            "stock_irm_ans_cninfo",
+            0.27
+          ],
+          [
+            "stock_sns_sseinfo",
+            0.01
+          ],
+          [
+            "stock_irm_cninfo",
+            0
+          ]
+        ],
+        "none": 0.72
+      },
+      {
+        "group": "shareholder",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.78
+          ],
+          [
+            "stock_report_fund_hold",
+            0.1
+          ],
+          [
+            "stock_institute_hold",
+            0.05
+          ],
+          [
+            "stock_institute_hold_detail",
+            0.02
+          ]
+        ],
+        "none": 0.78
+      },
+      {
+        "group": "market_events",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.99
+          ],
+          [
+            "stock_lhb_stock_detail_date_em",
+            0.01
+          ],
+          [
+            "stock_board_change_em",
+            0
+          ],
+          [
+            "stock_calendar_suspend_baidu",
+            0
+          ]
+        ],
+        "none": 0.99
+      },
+      {
+        "group": "financial_reference",
+        "choice": "stock_financial_analysis_indicator_em",
+        "top": [
+          [
+            "stock_financial_analysis_indicator_em",
+            0.64
+          ],
+          [
+            "stock_financial_abstract",
+            0.12
+          ],
+          [
+            "stock_financial_analysis_indicator",
+            0.09
+          ],
+          [
+            "stock_yjkb_em",
+            0.06
+          ]
+        ],
+        "none": 0
+      },
+      {
+        "group": "financial_forecast",
+        "choice": "stock_profit_forecast_em",
+        "top": [
+          [
+            "stock_profit_forecast_em",
+            0.72
+          ],
+          [
+            "stock_profit_forecast_ths",
+            0.23
+          ],
+          [
+            "stock_rating_forecast_cninfo",
+            0.05
+          ],
+          [
+            "NONE",
+            0
+          ]
+        ],
+        "none": 0
+      },
+      {
+        "group": "disclosure_reference",
+        "choice": "stock_zh_a_disclosure_report_cninfo",
+        "top": [
+          [
+            "stock_zh_a_disclosure_report_cninfo",
+            0.35
+          ],
+          [
+            "stock_zh_kcb_report_em",
+            0.33
+          ],
+          [
+            "stock_individual_notice_report",
+            0.21
+          ],
+          [
+            "NONE",
+            0.05
+          ]
+        ],
+        "none": 0.05
+      },
+      {
+        "group": "financial_statement",
+        "choice": "stock_financial_report_sina",
+        "top": [
+          [
+            "stock_financial_report_sina",
+            0.65
+          ],
+          [
+            "stock_yjbb_em",
+            0.34
+          ],
+          [
+            "NONE",
+            0.01
+          ],
+          [
+            "stock_financial_hk_report_em",
+            0
+          ]
+        ],
+        "none": 0.01
+      },
+      {
+        "group": "issuance",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.99
+          ],
+          [
+            "stock_ipo_summary_cninfo",
+            0.01
+          ],
+          [
+            "stock_add_stock",
+            0
+          ],
+          [
+            "stock_allotment_cninfo",
+            0
+          ]
+        ],
+        "none": 0.99
+      },
+      {
+        "group": "financial_statement/资产负债表",
+        "choice": "stock_balance_sheet_by_report_em",
+        "top": [
+          [
+            "stock_balance_sheet_by_report_em",
+            0.85
+          ],
+          [
+            "stock_balance_sheet_by_yearly_em",
+            0.08
+          ],
+          [
+            "stock_zcfz_em",
+            0.03
+          ],
+          [
+            "stock_balance_sheet_ths",
+            0.02
+          ]
+        ],
+        "none": 0.01
+      },
+      {
+        "group": "financial_statement/利润表",
+        "choice": "stock_profit_sheet_by_report_em",
+        "top": [
+          [
+            "stock_profit_sheet_by_report_em",
+            0.57
+          ],
+          [
+            "stock_profit_sheet_by_quarterly_em",
+            0.29
+          ],
+          [
+            "stock_profit_sheet_by_yearly_em",
+            0.1
+          ],
+          [
+            "stock_lrb_em",
+            0.02
+          ]
+        ],
+        "none": 0
+      },
+      {
+        "group": "financial_statement/现金流量表",
+        "choice": "stock_cash_flow_sheet_by_report_em",
+        "top": [
+          [
+            "stock_cash_flow_sheet_by_report_em",
+            0.51
+          ],
+          [
+            "stock_cash_flow_sheet_by_quarterly_em",
+            0.32
+          ],
+          [
+            "stock_cash_flow_sheet_by_yearly_em",
+            0.14
+          ],
+          [
+            "stock_cash_flow_sheet_ths",
+            0.02
+          ]
+        ],
+        "none": 0.01
+      },
+      {
+        "group": "market_statistics",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_a_congestion_lg",
+            0
+          ],
+          [
+            "stock_a_high_low_statistics",
+            0
+          ],
+          [
+            "stock_account_statistics_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "capital_flow",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.98
+          ],
+          [
+            "stock_fund_flow_individual_ths",
+            0.02
+          ],
+          [
+            "stock_fund_flow_concept_ths",
+            0
+          ],
+          [
+            "stock_fund_flow_individual_rank_em",
+            0
+          ]
+        ],
+        "none": 0.98
+      },
+      {
+        "group": "exchange_rate_reference",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_sgt_reference_exchange_rate_sse",
+            0
+          ],
+          [
+            "stock_sgt_reference_exchange_rate_szse",
+            0
+          ],
+          [
+            "stock_sgt_settlement_exchange_rate_sse",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "market_reference",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_hk_ggt_components_em",
+            0
+          ],
+          [
+            "stock_margin_ratio_pa",
+            0
+          ],
+          [
+            "stock_margin_underlying_info_bse",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "intraday_flow",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_hsgt_fund_min_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "realtime_quote",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.96
+          ],
+          [
+            "stock_bid_ask_em",
+            0.01
+          ],
+          [
+            "stock_individual_spot_xq",
+            0.01
+          ],
+          [
+            "stock_kc_a_spot_em",
+            0.01
+          ]
+        ],
+        "none": 0.96
+      },
+      {
+        "group": "historical_flow",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.94
+          ],
+          [
+            "stock_fund_flow_individual_hist_em",
+            0.06
+          ],
+          [
+            "stock_fund_flow_concept_hist_em",
+            0
+          ],
+          [
+            "stock_fund_flow_market_em",
+            0
+          ]
+        ],
+        "none": 0.94
+      },
+      {
+        "group": "research_reference",
+        "choice": "stock_research_report_em",
+        "top": [
+          [
+            "stock_research_report_em",
+            0.98
+          ],
+          [
+            "stock_institute_recommend",
+            0.01
+          ],
+          [
+            "stock_institute_recommend_detail",
+            0.01
+          ],
+          [
+            "NONE",
+            0
+          ]
+        ],
+        "none": 0
+      },
+      {
+        "group": "dividend_reference",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.97
+          ],
+          [
+            "stock_fhps_em",
+            0.02
+          ],
+          [
+            "stock_fhps_detail_em",
+            0.01
+          ],
+          [
+            "stock_calendar_dividend_baidu",
+            0
+          ]
+        ],
+        "none": 0.97
+      },
+      {
+        "group": "corporate_event",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.6
+          ],
+          [
+            "stock_zdhtmx_em",
+            0.4
+          ],
+          [
+            "stock_cg_guarantee_cninfo",
+            0
+          ],
+          [
+            "stock_cg_lawsuit_cninfo",
+            0
+          ]
+        ],
+        "none": 0.6
+      },
+      {
+        "group": "esg_reference",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_esg_hz_sina",
+            0
+          ],
+          [
+            "stock_esg_msci_sina",
+            0
+          ],
+          [
+            "stock_esg_rft_sina",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "historical_quote",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.87
+          ],
+          [
+            "stock_zh_kcb_hist_sina",
+            0.08
+          ],
+          [
+            "stock_zh_a_hist_em",
+            0.05
+          ],
+          [
+            "stock_hk_hist_em",
+            0
+          ]
+        ],
+        "none": 0.87
+      },
+      {
+        "group": "intraday_quote",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_hk_hist_min_em",
+            0
+          ],
+          [
+            "stock_intraday_em",
+            0
+          ],
+          [
+            "stock_intraday_sina",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "valuation",
+        "choice": "stock_zh_valuation_baidu",
+        "top": [
+          [
+            "stock_zh_valuation_baidu",
+            0.73
+          ],
+          [
+            "stock_zh_valuation_comparison_em",
+            0.18
+          ],
+          [
+            "NONE",
+            0.08
+          ],
+          [
+            "stock_value_em",
+            0.01
+          ]
+        ],
+        "none": 0.08
+      },
+      {
+        "group": "news_reference",
+        "choice": "stock_news_em",
+        "top": [
+          [
+            "stock_news_em",
+            0.84
+          ],
+          [
+            "NONE",
+            0.16
+          ],
+          [
+            "stock_news_cjzc_em",
+            0
+          ],
+          [
+            "stock_news_global_cls",
+            0
+          ]
+        ],
+        "none": 0.16
+      }
+    ],
+    "count": 32
+  },
+  {
+    "case": "complex",
+    "duration_ms": 25016,
+    "error": "ReadTimeout",
+    "status": null
+  },
+  {
+    "case": "follow",
+    "duration_ms": 2515,
+    "usage": {
+      "input_tokens": 18478,
+      "output_tokens": 5682
+    },
+    "groups": [
+      {
+        "group": "market_attention",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_comment_detail_scrd_desire_em",
+            0
+          ],
+          [
+            "stock_comment_detail_scrd_focus_em",
+            0
+          ],
+          [
+            "stock_comment_detail_zhpj_lspf_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "realtime_board",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_board_concept_cons_em",
+            0
+          ],
+          [
+            "stock_board_concept_name_em",
+            0
+          ],
+          [
+            "stock_board_concept_spot_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "historical_board",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_board_concept_hist_em",
+            0
+          ],
+          [
+            "stock_board_concept_index_ths",
+            0
+          ],
+          [
+            "stock_board_industry_hist_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "company_reference",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_board_concept_info_ths",
+            0
+          ],
+          [
+            "stock_board_concept_name_ths",
+            0
+          ],
+          [
+            "stock_board_industry_name_ths",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "unknown",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_board_concept_summary_ths",
+            0
+          ],
+          [
+            "stock_gsrl_gsdt_em",
+            0
+          ],
+          [
+            "stock_zh_a_new",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "intraday_board",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_board_concept_hist_min_em",
+            0
+          ],
+          [
+            "stock_board_industry_hist_min_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "investor_relations",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.97
+          ],
+          [
+            "stock_irm_ans_cninfo",
+            0.03
+          ],
+          [
+            "stock_irm_cninfo",
+            0
+          ],
+          [
+            "stock_sns_sseinfo",
+            0
+          ]
+        ],
+        "none": 0.97
+      },
+      {
+        "group": "shareholder",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.99
+          ],
+          [
+            "stock_institute_hold_detail",
+            0.01
+          ],
+          [
+            "stock_cg_equity_mortgage_cninfo",
+            0
+          ],
+          [
+            "stock_circulate_stock_holder",
+            0
+          ]
+        ],
+        "none": 0.99
+      },
+      {
+        "group": "market_events",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_board_change_em",
+            0
+          ],
+          [
+            "stock_calendar_suspend_baidu",
+            0
+          ],
+          [
+            "stock_changes_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "financial_reference",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_financial_abstract",
+            0
+          ],
+          [
+            "stock_financial_analysis_indicator",
+            0
+          ],
+          [
+            "stock_financial_analysis_indicator_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "financial_forecast",
+        "choice": "stock_profit_forecast_em",
+        "top": [
+          [
+            "stock_profit_forecast_em",
+            0.63
+          ],
+          [
+            "stock_profit_forecast_ths",
+            0.18
+          ],
+          [
+            "stock_rating_forecast_cninfo",
+            0.16
+          ],
+          [
+            "NONE",
+            0.03
+          ]
+        ],
+        "none": 0.03
+      },
+      {
+        "group": "disclosure_reference",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.84
+          ],
+          [
+            "stock_zh_a_disclosure_relation_cninfo",
+            0.06
+          ],
+          [
+            "stock_zh_kcb_report_em",
+            0.06
+          ],
+          [
+            "stock_individual_notice_report",
+            0.03
+          ]
+        ],
+        "none": 0.84
+      },
+      {
+        "group": "financial_statement",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_financial_hk_report_em",
+            0
+          ],
+          [
+            "stock_financial_report_sina",
+            0
+          ],
+          [
+            "stock_financial_us_report_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "issuance",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_add_stock",
+            0
+          ],
+          [
+            "stock_allotment_cninfo",
+            0
+          ],
+          [
+            "stock_dxsyl_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "financial_statement/资产负债表",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_balance_sheet_by_report_delisted_em",
+            0
+          ],
+          [
+            "stock_balance_sheet_by_report_em",
+            0
+          ],
+          [
+            "stock_balance_sheet_by_yearly_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "financial_statement/利润表",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_lrb_em",
+            0
+          ],
+          [
+            "stock_profit_sheet_by_quarterly_em",
+            0
+          ],
+          [
+            "stock_profit_sheet_by_report_delisted_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "financial_statement/现金流量表",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_cash_flow_sheet_by_quarterly_em",
+            0
+          ],
+          [
+            "stock_cash_flow_sheet_by_report_delisted_em",
+            0
+          ],
+          [
+            "stock_cash_flow_sheet_by_report_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "market_statistics",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_a_congestion_lg",
+            0
+          ],
+          [
+            "stock_a_high_low_statistics",
+            0
+          ],
+          [
+            "stock_account_statistics_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "capital_flow",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_fund_flow_concept_ths",
+            0
+          ],
+          [
+            "stock_fund_flow_individual_rank_em",
+            0
+          ],
+          [
+            "stock_fund_flow_individual_ths",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "exchange_rate_reference",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_sgt_reference_exchange_rate_sse",
+            0
+          ],
+          [
+            "stock_sgt_reference_exchange_rate_szse",
+            0
+          ],
+          [
+            "stock_sgt_settlement_exchange_rate_sse",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "market_reference",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_hk_ggt_components_em",
+            0
+          ],
+          [
+            "stock_margin_ratio_pa",
+            0
+          ],
+          [
+            "stock_margin_underlying_info_bse",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "intraday_flow",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_hsgt_fund_min_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "realtime_quote",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_bid_ask_em",
+            0
+          ],
+          [
+            "stock_bj_a_spot_em",
+            0
+          ],
+          [
+            "stock_cy_a_spot_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "historical_flow",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_fund_flow_concept_hist_em",
+            0
+          ],
+          [
+            "stock_fund_flow_individual_hist_em",
+            0
+          ],
+          [
+            "stock_fund_flow_market_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "research_reference",
+        "choice": "stock_research_report_em",
+        "top": [
+          [
+            "stock_research_report_em",
+            0.97
+          ],
+          [
+            "stock_institute_recommend_detail",
+            0.02
+          ],
+          [
+            "stock_institute_recommend",
+            0.01
+          ],
+          [
+            "NONE",
+            0
+          ]
+        ],
+        "none": 0
+      },
+      {
+        "group": "dividend_reference",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_calendar_dividend_baidu",
+            0
+          ],
+          [
+            "stock_dividend_cninfo",
+            0
+          ],
+          [
+            "stock_fhps_detail_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "corporate_event",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_cg_guarantee_cninfo",
+            0
+          ],
+          [
+            "stock_cg_lawsuit_cninfo",
+            0
+          ],
+          [
+            "stock_repurchase_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "esg_reference",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_esg_hz_sina",
+            0
+          ],
+          [
+            "stock_esg_msci_sina",
+            0
+          ],
+          [
+            "stock_esg_rft_sina",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "historical_quote",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_hk_hist_em",
+            0
+          ],
+          [
+            "stock_hk_hist_sina",
+            0
+          ],
+          [
+            "stock_us_hist_em",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "intraday_quote",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            1
+          ],
+          [
+            "stock_hk_hist_min_em",
+            0
+          ],
+          [
+            "stock_intraday_em",
+            0
+          ],
+          [
+            "stock_intraday_sina",
+            0
+          ]
+        ],
+        "none": 1
+      },
+      {
+        "group": "valuation",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.96
+          ],
+          [
+            "stock_zh_valuation_baidu",
+            0.02
+          ],
+          [
+            "stock_zh_valuation_comparison_em",
+            0.02
+          ],
+          [
+            "stock_a_all_pb",
+            0
+          ]
+        ],
+        "none": 0.96
+      },
+      {
+        "group": "news_reference",
+        "choice": "NONE",
+        "top": [
+          [
+            "NONE",
+            0.82
+          ],
+          [
+            "stock_news_em",
+            0.18
+          ],
+          [
+            "stock_news_cjzc_em",
+            0
+          ],
+          [
+            "stock_news_global_cls",
+            0
+          ]
+        ],
+        "none": 0.82
+      }
+    ],
+    "count": 32
+  }
+]

@@ -359,7 +359,7 @@ async def _select_decisions(settings, question, history, rows, timeout, info, ac
     return scores
 
 
-async def select(ctx, verified, top_k, candidates, active=(), need_groups=()):
+async def select(ctx, verified, top_k, candidates, active=(), need_groups=(), *, timeout_override=None):
     """Return selected names and privacy-minimal diagnostics, never free-text model output."""
     s = ctx.settings
     started = perf_counter()
@@ -372,7 +372,8 @@ async def select(ctx, verified, top_k, candidates, active=(), need_groups=()):
             "output_tokens": None, "total_tokens": None}
     # Independent timeout shares remaining Run budget, with at most one format repair.
     remaining = max(0, ctx.budget.remaining())
-    timeout = min(s.investment_tool_selector_timeout, max(0, remaining - min(10, remaining * .2)))
+    timeout = min(s.investment_tool_selector_timeout if timeout_override is None else timeout_override,
+                  max(0, remaining - min(10, remaining * .2)))
     try:
         if not candidates:
             info.update(selection_success=True, fallback_used=False, selection_outcome="no_candidates")
