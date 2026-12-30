@@ -171,13 +171,53 @@ async def evaluate(args):
             print("Selector preflight fallback; per-case failures remain included", flush=True)
     discoveries={}
     search_traces={}
+    from contextlib import aclosing
+    from contextvars import ContextVar
+    from agentscope.event import ToolResultEndEvent
+    from agentscope.tool import Toolkit
+    from agent_service.domain.events import EventBridge
     from agent_service.tools.akshare.toolkit import RunFinancialTools
+
+    # Eval-only instrumentation. Native tool completions may drain several
+    # governance records at once, so use their actual collector steps instead
+    # of assigning the triggering native event's ID to every drained record.
+    native_call_id = ContextVar("selector_eval_native_call_id", default=None)
+    original_call = Toolkit.call_tool
+    async def identified_call(self, tool_call, *a, **kw):
+        async with aclosing(original_call(self,tool_call,*a,**kw)) as stream:
+            while True:
+                token=native_call_id.set(tool_call.id)
+                try:
+                    value=await anext(stream)
+                except StopAsyncIteration:
+                    return
+                finally:
+                    native_call_id.reset(token)
+                yield value
+    Toolkit.call_tool = identified_call
+
+    original_handle = EventBridge.handle
+    def identified_events(self,event):
+        pending = [r for r in self.collector.records if not r.emitted and r.is_primary] if isinstance(event,ToolResultEndEvent) else []
+        result = original_handle(self,event)
+        if isinstance(event,ToolResultEndEvent):
+            completions = [data for kind,data in result if kind=="tool_end"]
+            if pending and len(pending)==len(completions) and all(
+                (r.tool,r.status)==(data.get("tool"),data.get("status")) for r,data in zip(pending,completions)
+            ):
+                for record,data in zip(pending,completions):
+                    data.update(step=record.seq,args=record.args)
+            elif not pending and len(completions)==1:
+                completions[0]["tool_call_id"] = event.tool_call_id
+        return result
+    EventBridge.handle = identified_events
     original_activate=RunFinancialTools.activate
     async def tracked_activate(self,query,initial=False):
         # Eval-only recording of raw synthetic test queries. Production tracing
         # continues to emit only safe candidate names and counts.
         run_id=str(self.ctx.run.run_id)
         entry={"query":query, "phase":"initial" if initial else "extension",
+               "tool_call_id":native_call_id.get() if not initial else None,
                "active_before":list(self.active),"official_lookups":[]}
         search_traces.setdefault(run_id,[]).append(entry)
         original_lookup=self.lookup
@@ -242,11 +282,13 @@ async def evaluate(args):
                     async for event,payload in runner.stream(run,chat=chat,deliver_result=deliver):
                         if event in {"tool_start","tool_end"}:
                             timeline.append({"event":event,"tool":payload.get("tool"),"ms":round((time.monotonic()-start)*1000),
-                                             "round":len(rounds),"status":payload.get("status")})
+                                             "round":len(rounds),"status":payload.get("status"),
+                                             **{k:payload[k] for k in ("step","tool_call_id","args") if k in payload}})
                 result=delivered[-1]
                 meta=result.meta.get("dynamic_tool_groups",{})
                 costs=meta.get("selector")
                 provider_usage=meta.get("provider_token_usage",[])
+                evidence_by_step={r["step"]:r.get("evidence_ids",[]) for r in meta.get("tool_calls",[])}
                 main_tokens=(sum(u["input"]+u["output"] for u in provider_usage)
                              if provider_usage and all(u["status"]=="available" for u in provider_usage) else None)
                 selector_tokens=costs.get("total_tokens") if costs is not None else (0 if args.arm=="A" else None)
@@ -254,7 +296,9 @@ async def evaluate(args):
                            selector=costs,valid_arm=(args.arm=="A" or bool(costs and costs["selection_success"])),
                            main_tokens=main_tokens,selector_tokens=selector_tokens,
                            total_tokens=main_tokens+selector_tokens if main_tokens is not None and selector_tokens is not None else None,
-                           audits=[{k:r.get(k) for k in ("step","tool","args","status","latency_ms","error_code")} for r in result.tool_audits],
+                           audits=[{**{k:r.get(k) for k in ("step","tool","args","status","latency_ms","error_code")},
+                                    **({"evidence_ids":evidence_by_step[r["step"]]} if r["step"] in evidence_by_step else {})}
+                                   for r in result.tool_audits],
                            discovery_events=meta.get("discovery_events"))
             except Exception as e:
                 row.update(status="benchmark_error",error_type=type(e).__name__,valid_arm=False)

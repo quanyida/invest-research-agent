@@ -68,3 +68,47 @@ def test_discovery_eval_keeps_failed_runs_in_denominators():
     report=metrics([row])
     assert report["needs"]==1 and report["top20_recall"]==[0,1]
     assert report["data_satisfaction"]==[0,1] and report["runtime_registered_all_gaps"]==[0,1]
+
+def test_wrong_active_first_hit_does_not_hide_correct_second():
+    from types import SimpleNamespace
+    import pandas as pd
+    wrong="stock_sy_yq_em"; right="stock_sy_jz_em"
+    allowed,_=official_registry()
+    def lookup(*a,**kw):
+        return pd.DataFrame({"接口名":[wrong,right],"匹配分":[100,90]})
+    query="个股商誉减值明细 商誉减值"
+    names,_,active,_=recall_by_need(query,allowed,lookup,1,active=[wrong],extension=True)
+    assert names==[right] and not active
+    # Both explicit failure and actual recorded failure must permit recovery.
+    for q,records in [(query+" 原接口失败",()),(query,(SimpleNamespace(tool=right,status="error",evidence=None),)),
+                       (query,(SimpleNamespace(tool=right,status="ok",evidence={"source_raw_json":{"data":{"columns":["股票代码"],"rows":[{"股票代码":"600519"}]}}}),))]:
+        names,_,_,_=recall_by_need(q,allowed,lookup,1,active=[right],extension=True,records=records)
+        assert names==[wrong]
+    # Genuine known-compatible schema avoids redundant expansion.
+    names,_,active,_=recall_by_need(query,allowed,lookup,1,active=[right],extension=True)
+    assert not names and active==[right]
+
+
+def test_requirement_count_and_explicit_batch_limit():
+    from agent_service.tools.akshare.coverage import REQUIREMENT_BATCH_LIMIT
+    import pandas as pd
+    question="。".join("第"+str(i)+"项资产负债表" for i in range(12))
+    assert len(requirements(question))==12
+    allowed,_=official_registry()
+    diagnostics={}
+    names,_,_,calls=recall_by_need(question,allowed,lambda *a,**k:pd.DataFrame({"接口名":["stock_zcfz_em"],"匹配分":[20]}),20,diagnostics=diagnostics)
+    assert names==["stock_zcfz_em"] and calls<=2*REQUIREMENT_BATCH_LIMIT
+    assert diagnostics=={"requirement_count":12,"processed_requirement_count":8,"deferred_requirement_count":4,"requirements_truncated":True}
+
+def test_parameter_mismatch_and_failed_exact_name_discovery():
+    import pandas as pd
+    from types import SimpleNamespace
+    day="stock_zh_a_hist_em"; minute="stock_zh_a_hist_min_em"
+    allowed,_=official_registry()
+    def lookup(q,**kw):
+        return pd.DataFrame({"接口名":[day,minute],"匹配分":[100,90]})
+    names,_,_,_=recall_by_need(day+" period=5 分钟收盘",allowed,lookup,1,active=[day],extension=True)
+    assert names==[minute]
+    names,_,_,_=recall_by_need(day,allowed,lookup,1,active=[day],extension=True,
+                                 records=[SimpleNamespace(tool=day,status="error",evidence=None)])
+    assert names==[minute]

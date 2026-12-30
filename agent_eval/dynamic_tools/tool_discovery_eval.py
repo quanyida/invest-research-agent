@@ -60,6 +60,89 @@ def cases():
     return [json.loads(s) for s in DISCOVERY_CASES.read_text("utf8").splitlines() if s.strip()]
 
 
+
+def _agrees(event, audit):
+    """Identity alone never overrides conflicting name, status or arguments."""
+    return (event.get("tool"), event.get("status")) == (audit.get("tool"), audit.get("status")) and all(
+        event.get(key) is None or audit.get(key) is None or event[key] == audit[key]
+        for key in ("step", "tool_call_id", "args")
+    )
+
+
+def matched_audit_ends(timeline, audits):
+    """Join explicit identities first; legacy IDs are reconstructed conservatively.
+
+    The collector emits primary records in sequence order. For older exports,
+    require a complete one-to-one alignment of that ordered stream (ignoring
+    non-audited functions), consistent counts and any saved args. A lone
+    name/status match in an incomplete or contradictory stream proves nothing.
+    """
+    ends = [(i, item) for i, item in enumerate(timeline) if item.get("event") == "tool_end"]
+    matches, used, blocked = [], set(), set()
+    for audit in audits:
+        hits = [(i,e) for i,e in ends
+                if any(audit.get(k) is not None and audit[k] == e.get(k)
+                       for k in ("step","tool_call_id"))]
+        if not hits:
+            continue
+        blocked.add(id(audit))
+        if len(hits) == 1 and _agrees(hits[0][1], audit):
+            i, event = hits[0]
+            owners = [other for other in audits
+                      if any(event.get(k) is not None and event[k] == other.get(k)
+                             for k in ("step","tool_call_id"))]
+            if len(owners) == 1:
+                matches.append((i,audit))
+                used.add(i)
+    remaining = [a for a in audits if id(a) not in blocked]
+    names = {a.get("tool") for a in remaining}
+    legacy = [(i,e) for i,e in ends if i not in used and e.get("tool") in names
+              and not any(e.get(k) is not None for k in ("step","tool_call_id"))]
+    steps = [a.get("step") for a in remaining]
+    if (len(legacy) == len(remaining) and all(type(x) is int for x in steps)
+            and steps == sorted(set(steps))
+            and all(_agrees(e,a) for (_,e),a in zip(legacy,remaining))):
+        ordered = sorted(matches + [(i,a) for (i,_),a in zip(legacy,remaining)], key=lambda row: row[0])
+        ordered_steps = [a.get("step") for _,a in ordered]
+        if all(type(x) is int for x in ordered_steps) and ordered_steps == sorted(set(ordered_steps)):
+            return ordered
+    return sorted(matches, key=lambda row: row[0])
+
+
+def _extension_starts(timeline, extensions):
+    starts = [(i,t) for i,t in enumerate(timeline)
+              if t.get("event") == "tool_start" and t.get("tool") == "discover_financial_tools"]
+    result = {}
+    legacy = not any(t.get("tool_call_id") is not None for _,t in starts) and not any(
+        e.get("tool_call_id") is not None for e in extensions)
+    for j,e in enumerate(extensions):
+        call_id = e.get("tool_call_id")
+        hits = [(i,t) for i,t in starts if call_id is not None and t.get("tool_call_id")==call_id]
+        if (len(hits)==1 and sum(x.get("tool_call_id")==call_id for x in extensions)==1
+                and hits[0][1].get("args",{}).get("query",e["query"])==e["query"]):
+            result[j]=hits[0][0]
+        elif legacy and len(starts)==len(extensions):
+            i,t=starts[j]
+            if t.get("args",{}).get("query",e["query"])==e["query"]:
+                result[j]=i
+    return result
+
+
+def _verified_ids(fact, audit, want):
+    """Use only this call's evidence which actually returned the gold fixture row."""
+    valid = {str(row["evidence_id"]) for row in fact.get("matched_rows",[])
+             if row.get("evidence_id") and isinstance(row.get("data"),dict)
+             and want["field"] in row["data"] and equal(row["data"][want["field"]],want["value"])
+             and all(k in row["data"] and equal(row["data"][k],v) for k,v in want["labels"].items())}
+    valid &= {str(x) for x in fact.get("evidence_ids",[])}
+    if "evidence_ids" in audit:
+        return valid & {str(x) for x in audit.get("evidence_ids") or []}
+    # Legacy artifacts lack a per-call evidence list. Only bind evidence
+    # originally minted by the exact collector step; never infer reused IDs.
+    step=audit.get("step")
+    origin={e for e in valid if type(step) is int and re.fullmatch(r"E\d+-"+str(step),e)}
+    return origin if len(origin)==1 else set()
+
 def assess(run,spec):
     initial=(run.get("discovery_events") or [{}])[0]
     recalled={r["name"] for r in (run.get("selector") or {}).get("recall",[])}
@@ -95,15 +178,10 @@ def assess(run,spec):
     # row can establish that fact was already available before discovery.
     from agent_eval.dynamic_tools.benchmark import selected_interface
     catalog={r["name"]:r for r in json.loads(CATALOG.read_text("utf8"))["interfaces"]}
-    ends=[(i,t) for i,t in enumerate(run.get("timeline",[])) if t["event"]=="tool_end"]
-    matched_ends=[]
-    used=set()
-    for audit in run.get("audits",[]):
-        hit=next(((i,t) for i,t in ends if i not in used and
-                  t.get("tool")==audit.get("tool") and t.get("status")==audit.get("status")),None)
-        if hit:
-            used.add(hit[0]);matched_ends.append((hit[0],audit))
-    starts=[i for i,t in enumerate(run.get("timeline",[])) if t["event"]=="tool_start" and t.get("tool")=="discover_financial_tools"]
+    timeline=run.get("timeline",[])
+    matched_ends=matched_audit_ends(timeline,run.get("audits",[]))
+    starts=_extension_starts(timeline,extension)
+    base_facts=run.get("facts") or []
     for j,e in enumerate(extension):
         before=set(e["active_before"]);added=set(e.get("added",[]))
         required={n["correct_interface"] for n in spec["needs"]}
@@ -112,14 +190,20 @@ def assess(run,spec):
         repeated=explicit and not added and not re.search(r"失败|不匹配|缺少|替代|错误|不全|failed|missing",e["query"],re.I)
         useful=bool(added&missing)
         satisfied_before=[]
-        if j<len(starts):
-            for n in need_rows:
-                if not n["data_satisfied"]:continue
+        if j in starts:
+            cutoff=starts[j]
+            for n,fact in zip(need_rows,base_facts):
+                if not n["data_satisfied"] or fact.get("name")!=n["correct_interface"]:continue
                 defaults={p["name"]:p.get("default") for p in catalog[n["correct_interface"]]["parameters"] if p.get("default_known")}
                 for i,audit in matched_ends:
                     name,params=selected_interface(audit)
-                    if i<starts[j] and audit.get("status")=="ok" and name==n["correct_interface"] and all(
-                        (defaults|params).get(k)==v for k,v in n["params"].items()):
+                    ended_round=timeline[i].get("round")
+                    started_round=timeline[cutoff].get("round")
+                    same_round=ended_round is not None and started_round is not None and ended_round>=started_round
+                    if (i<cutoff and not same_round and audit.get("status")=="ok"
+                            and name==n["correct_interface"] and isinstance(params,dict)
+                            and all(equal((defaults|params).get(k),v) for k,v in n["params"].items())
+                            and _verified_ids(fact,audit,n)):
                         satisfied_before.append(n["need_id"]);break
         ext_rows.append({"query":e["query"],"missing_before":sorted(missing),"added":sorted(added),
                          "verified_needs_before":satisfied_before,

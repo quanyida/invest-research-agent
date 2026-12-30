@@ -137,8 +137,7 @@ async def test_single_repair_and_usage(monkeypatch):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("outputs,reason", [(["broken", "bad"], "invalid_output"),
                                             (["sleep"], "timeout"),
-                                            ([RuntimeError("SECRET")], "request_or_catalog_error"),
-                                            ([scored()], "no_verified_selection")])
+                                            ([RuntimeError("SECRET")], "request_or_catalog_error")])
 async def test_degrades_without_sensitive_errors(monkeypatch, outputs, reason):
     fake(monkeypatch, outputs)
     names, info = await selector.select(ctx(), {QUOTE}, 5, [QUOTE])
@@ -325,7 +324,8 @@ async def test_recall_cap_and_unverified_exclusion(monkeypatch):
 async def test_no_candidates_never_calls_jev(monkeypatch):
     calls = fake_decisions(monkeypatch)
     selected, info = await selector.select(decision_context(), {QUOTE}, 5, [])
-    assert not calls and not selected and info["fallback_used"]
+    assert not calls and not selected and not info["fallback_used"]
+    assert info["selection_outcome"]=="no_candidates"
 
 @pytest.mark.asyncio
 async def test_candidate_fallback_max_five_even_with_unbounded_settings(bridge, monkeypatch):
@@ -344,3 +344,83 @@ async def test_candidate_fallback_max_five_even_with_unbounded_settings(bridge, 
     d=tk.financial_discovery
     assert len(d.active)<=5 and list(d.active)==expected[:5]
     assert len(d.selector["recall"])<=20 and d.selector["fallback_used"]
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["low", "timeout", "invalid"])
+async def test_jev_empty_outcome_and_actual_registration(bridge, monkeypatch, mode):
+    async def decisions(*args, **kwargs):
+        rows=args[3]
+        if mode=="timeout":
+            raise TimeoutError()
+        if mode=="invalid":
+            raise ValueError("bad")
+        return [[r["name"],69,69,69,69] for r in rows]
+    monkeypatch.setattr(selector, "_select_decisions", decisions)
+    c=ctx_for()
+    c.run.question=QUOTE
+    c.settings=replace(get_settings(), investment_tool_selector_enabled=True,
+                       investment_tool_selector_model="typesafe/jev-latest")
+    tk=await ToolLoader().toolkit(c)
+    d=tk.financial_discovery
+    if mode=="low":
+        assert d.selector["selection_success"] and not d.selector["fallback_used"]
+        assert d.selector["selection_outcome"]=="no_qualified_tools"
+        assert d.selector["exclusions"][QUOTE]=="below_minimum"
+        assert not d.active and not d.selector["registered"]
+    else:
+        assert d.selector["selection_outcome"]=="technical_failure"
+        assert d.selector["fallback_reason"]==("timeout" if mode=="timeout" else "invalid_output")
+        assert d.selector["fallback_used"] and QUOTE in d.active
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cap",[1,2,3])
+@pytest.mark.parametrize("technical",[False,True])
+async def test_selector_respects_initial_limit_actual_registration(bridge,monkeypatch,cap,technical):
+    monkeypatch.setenv("INVESTMENT_DATA_TOOL_INITIAL_LIMIT",str(cap))
+    targets=(QUOTE,FINANCE,"stock_cash_flow_sheet_by_report_em")
+    fake(monkeypatch,[RuntimeError("technical") if technical else scored(targets)])
+    c=ctx_for()
+    c.run.question="。".join(targets)
+    c.settings=replace(get_settings(),investment_tool_selector_enabled=True,
+                       investment_tool_selector_model="test/chat-model",investment_tool_selector_top_k=5)
+    tk=await ToolLoader().toolkit(c)
+    assert len(tk.financial_discovery.active)==cap
+    assert len(tk.financial_discovery.selector["registered"])==cap
+    assert tk.financial_discovery.selector["fallback_used"] is technical
+
+@pytest.mark.asyncio
+async def test_pending_requirements_continuation(bridge,monkeypatch):
+    targets=[QUOTE,FINANCE,"stock_cash_flow_sheet_by_report_em","stock_zh_a_gdhs",
+             "stock_zcfz_em","stock_lrb_em","stock_sy_jz_em","stock_yysj_em","stock_jgdy_tj_em","stock_zygc_em"]
+    monkeypatch.setenv("INVESTMENT_DATA_TOOL_INITIAL_LIMIT","5")
+    fake(monkeypatch,[scored(tuple(targets))])
+    c=ctx_for()
+    c.run.question="。".join(targets)
+    c.settings=replace(get_settings(),investment_tool_selector_enabled=True,investment_tool_selector_model="test/chat-model")
+    tk=await ToolLoader().toolkit(c)
+    d=tk.financial_discovery
+    assert d.events[0]["requirements_truncated"] and d.events[0]["processed_requirement_count"]==8
+    assert d.pending_requirements==targets[8:]
+    assert c.financial_pending_requirements==2
+    chunk=await d._discover("continue_pending_requirements")
+    assert not d.pending_requirements and c.financial_pending_requirements==0
+    assert set(targets[8:])<=set(d.active)
+    assert d.events[-1]["processed_requirement_count"]==2
+    assert not d.events[-1]["requirements_truncated"]
+
+@pytest.mark.asyncio
+async def test_runtime_registers_correct_second_candidate_when_first_active_wrong(bridge,monkeypatch):
+    import pandas as pd
+    wrong="stock_sy_yq_em"; right="stock_sy_jz_em"
+    fake(monkeypatch,[scored((wrong,))])
+    c=ctx_for()
+    c.run.question=wrong
+    c.settings=replace(get_settings(),investment_tool_selector_enabled=True,investment_tool_selector_model="test/chat-model")
+    tk=await ToolLoader().toolkit(c)
+    discovery=tk.financial_discovery
+    assert wrong in discovery.active and right not in discovery.active
+    discovery.lookup=lambda *a,**k:pd.DataFrame({"接口名":[wrong,right],"匹配分":[100,90]})
+    agent=Agent(name="probe",system_prompt="probe",model=Script([]),toolkit=tk)
+    await invoke(agent,"discover_financial_tools",{"query":"个股商誉减值明细 商誉减值"})
+    assert {wrong,right} <= await active_wire(agent)
+    assert right in discovery.events[-1]["added"]

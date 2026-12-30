@@ -297,17 +297,18 @@ async def select(ctx, verified, top_k, candidates, active=(), need_groups=()):
     candidates = list(dict.fromkeys(n for n in candidates if n in verified))[:20]
     info = {"model": s.investment_tool_selector_model, "input_tool_count": len(candidates),
             "selected": [], "selection_success": False, "fallback_used": True,
+            "selection_outcome": "technical_failure",
             "attempts": 0, "usage_attempts": [], "input_tokens": None,
             "output_tokens": None, "total_tokens": None}
     # Independent timeout shares remaining Run budget, with at most one format repair.
     remaining = max(0, ctx.budget.remaining())
     timeout = min(s.investment_tool_selector_timeout, max(0, remaining - min(10, remaining * .2)))
     try:
+        if not candidates:
+            info.update(selection_success=True, fallback_used=False, selection_outcome="no_candidates")
+            return [], info
         if timeout <= .05:
             info["fallback_reason"] = "budget_exhausted"
-            return [], info
-        if not candidates:
-            info["fallback_reason"] = "no_verified_selection"
             return [], info
         by_name = {row["name"]: row for row in metadata()}
         rows = [by_name[name] for name in candidates]
@@ -332,9 +333,8 @@ async def select(ctx, verified, top_k, candidates, active=(), need_groups=()):
             names, rankings, exclusions = rank(scores, rows, verified, top_k,
                                                s.investment_tool_selector_min_score, question, active, need_groups)
             info.update(selected=names, rankings=rankings, exclusions=exclusions,
-                        selection_success=bool(names), fallback_used=not names)
-            if not names:
-                info["fallback_reason"] = "no_verified_selection"
+                        selection_success=True, fallback_used=False,
+                        selection_outcome="selected" if names else "no_qualified_tools")
             return names, info
         info["protocol"] = "chat_completions"
         async with asyncio.timeout(timeout):
@@ -368,9 +368,8 @@ async def select(ctx, verified, top_k, candidates, active=(), need_groups=()):
                     names, rankings, exclusions = rank(scores, rows, verified, top_k,
                                                        s.investment_tool_selector_min_score, question, active, need_groups)
                     info.update(selected=names, rankings=rankings, exclusions=exclusions,
-                                selection_success=bool(names), fallback_used=not names)
-                    if not names:
-                        info["fallback_reason"] = "no_verified_selection"
+                                selection_success=True, fallback_used=False,
+                                selection_outcome="selected" if names else "no_qualified_tools")
                     return names, info
     except TimeoutError:
         info["fallback_reason"] = "timeout"

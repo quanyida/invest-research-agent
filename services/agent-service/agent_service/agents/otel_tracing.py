@@ -29,7 +29,7 @@ from packages.env import env_bool
 log = logging.getLogger(__name__)
 _discovery_parent = ContextVar("invest_discovery_parent", default=None)
 _DISCOVERY_STAGES = {'tool_discovery', 'tool_deduplication', 'dynamic_tool_registration', 'akshare_search', 'official_contract_validation'}
-_DISCOVERY_COUNTS = {'invest.discovery.question_chars', 'invest.discovery.contract_failed', 'invest.discovery.selected_count', 'invest.discovery.registered_count', 'invest.discovery.duplicate_count', 'invest.discovery.candidate_count'}
+_DISCOVERY_COUNTS = {'invest.discovery.question_chars','invest.discovery.requirement_count','invest.discovery.processed_requirement_count','invest.discovery.deferred_requirement_count','invest.discovery.pending_requirement_count', 'invest.discovery.contract_failed', 'invest.discovery.selected_count', 'invest.discovery.registered_count', 'invest.discovery.duplicate_count', 'invest.discovery.candidate_count'}
 _ids = ContextVar("invest_trace_ids", default=None)
 _init_lock = Lock()
 _IDENTIFIER = re.compile(r"[A-Za-z0-9_./:-]{1,200}\Z")
@@ -238,6 +238,8 @@ def _clean(span, cfg):
         for key in ("invest.selector.selection_success", "invest.selector.fallback_used"):
             if type(raw.get(key)) is bool:
                 attrs[key] = raw[key]
+        if raw.get("invest.selector.selection_outcome") in {"selected","no_candidates","no_qualified_tools","technical_failure"}:
+            attrs["invest.selector.selection_outcome"] = raw["invest.selector.selection_outcome"]
         reason = raw.get("invest.selector.fallback_reason")
         if reason in _SELECTOR_FALLBACKS:
             attrs["invest.selector.fallback_reason"] = reason
@@ -566,7 +568,7 @@ def selector_trace(ctx, discovery):
             span.set_attribute("invest.selector.protocol", info["protocol"])
         if type(info.get("duration_ms")) in {int, float}:
             span.set_attribute("invest.selector.duration_ms", round(info["duration_ms"]))
-        for key in ("selection_success", "fallback_used", "fallback_reason"):
+        for key in ("selection_success", "fallback_used", "fallback_reason", "selection_outcome"):
             if info.get(key) is not None:
                 span.set_attribute("invest.selector." + key, info[key])
         span.set_attribute("invest.selector.detail", json.dumps({

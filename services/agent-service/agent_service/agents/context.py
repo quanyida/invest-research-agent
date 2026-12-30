@@ -155,6 +155,9 @@ def build_agent_system_prompt(ctx: Any) -> str:
     guidance = FINANCIAL_DISCOVERY_RULES
     if dynamic and getattr(getattr(ctx, "settings", None), "investment_tool_selector_enabled", False):
         guidance += "\n逐项核对已取回的字段、主体与期间。若某项失败或只返回预测/其他口径等不匹配字段，不要重复调用同一错误接口；用 discover_financial_tools 明确搜索该缺失指标和所需字段，说明为何需要替代。已成功取得的维度直接引用，不因后续其他工具失败丢弃。不要重搜完整原问题。"
+        pending = getattr(ctx, "financial_pending_requirements", 0)
+        if pending:
+            guidance += f"\n本轮初始化还有 {pending} 项明确需求待分批发现；调用 discover_financial_tools(query='continue_pending_requirements') 继续，直到没有待处理项或达到工具上限。"
     if profile_of(ctx).key != "research":
         return SYSTEM_PROMPT + ("\n\n" + guidance if dynamic else "")
 
