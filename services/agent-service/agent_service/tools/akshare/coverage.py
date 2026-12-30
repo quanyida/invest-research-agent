@@ -6,11 +6,11 @@ an executable name from a test fixture, a field label or the LLM.
 """
 from __future__ import annotations
 
-import json
 import re
 from functools import lru_cache
 
 from .selector import metadata
+from .active_scope import record_fits, scope_requested
 
 _ENDPOINT = re.compile(r"\b(?:stock|index)_[A-Za-z0-9_]{3,58}\b")
 _SENTENCE = re.compile(r"[。！？；;\n]+|(?<=[.!?])\s+")
@@ -115,28 +115,14 @@ def _active_fits(name, clause, fields, focused, exact, allowed, records):
     if row["field_contract_mode"] != "explicit" and fields:
         return False  # a union of variant fields cannot establish applicability
     prior=[r for r in records if r.tool==name]
-    if prior:
-        latest=prior[-1]
-        evidence=latest.evidence or {}
-        if latest.status!="ok" or evidence.get("empty_result"):
-            return False
-        if fields:
-            try:
-                raw=evidence.get("source_raw_json")
-                data=(json.loads(raw) if isinstance(raw,str) else raw)["data"]
-                columns={_normalized(c) for c in data.get("columns",[])}
-                columns.update(_normalized(c) for r in data.get("rows",[]) if isinstance(r,dict) for c in r)
-                rows=data.get("rows") or []
-                if not fields <= columns or not rows:
-                    return False
-                keys=data.get("columns") or []
-                values=[{_normalized(k):v for k,v in (r.items() if isinstance(r,dict) else zip(keys,r))}
-                        for r in rows if isinstance(r,(dict,list))]
-                if any(not any(r.get(f) is not None and r.get(f)!="" for r in values) for f in fields):
-                    return False
-            except (ValueError,TypeError,KeyError,AttributeError):
-                return False
-    return True
+    if not prior:
+        # Preserve the existing schema-only reminder for an unscoped request;
+        # a scoped request is never satisfied merely by registration.
+        return not scope_requested(clause,fields,focused,exact,row["description"])
+    # Use the latest result, preserving the existing failure/empty semantics.
+    # Never let an earlier result hide a newer mismatch or execution failure.
+    return record_fits(name,clause,fields,focused,exact,allowed[name],row["description"],
+                       prior[-1],report_category=row["category"]=="financial_statement")
 
 
 def recall_by_need(question, allowed, lookup, limit, *, active=(), extension=False,

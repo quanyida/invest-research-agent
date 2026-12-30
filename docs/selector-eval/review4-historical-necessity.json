@@ -1,0 +1,2996 @@
+{
+  "metrics": {
+    "cases": 30,
+    "needs": 60,
+    "initial_coverage": [
+      60,
+      60
+    ],
+    "top20_recall": [
+      60,
+      60
+    ],
+    "jev_recall": [
+      52,
+      60
+    ],
+    "runtime_found_all_gaps": [
+      0,
+      0
+    ],
+    "runtime_targeted_recall": [
+      0,
+      0
+    ],
+    "initial_selected_registration": [
+      52,
+      52
+    ],
+    "runtime_registered_all_gaps": [
+      0,
+      0
+    ],
+    "runtime_registration_success": [
+      0,
+      0
+    ],
+    "data_satisfaction": [
+      60,
+      60
+    ],
+    "repeat_active_exact": [
+      0,
+      11
+    ],
+    "ineffective_discovery": [
+      11,
+      11
+    ],
+    "confirmed_unnecessary": [
+      10,
+      11
+    ]
+  },
+  "cases": [
+    {
+      "id": "S02",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S02-N1",
+          "metric": "资产-货币资金",
+          "correct_interface": "stock_zcfz_em",
+          "dataset_title": "资产负债表",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20240331"
+          },
+          "field": "资产-货币资金",
+          "value": 107.11,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "股票代码": "600519",
+                "资产-货币资金": 107.11
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S01",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S01-N1",
+          "metric": "收盘",
+          "correct_interface": "stock_zh_a_hist_em",
+          "dataset_title": "沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "600519",
+            "period": "daily",
+            "start_date": "20240603",
+            "end_date": "20240603",
+            "adjust": ""
+          },
+          "field": "收盘",
+          "value": 102.37,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "收盘": 102.37
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S04",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S04-N1",
+          "metric": "商誉",
+          "correct_interface": "stock_sy_profile_em",
+          "dataset_title": "A股商誉市场概况",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {},
+          "field": "商誉",
+          "value": 111.85,
+          "labels": {
+            "报告期": "2024-12-31"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "报告期": "2024-12-31",
+                "商誉": 111.85
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S03",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S03-N1",
+          "metric": "净利润",
+          "correct_interface": "stock_lrb_em",
+          "dataset_title": "利润表",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20240331"
+          },
+          "field": "净利润",
+          "value": 109.48,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "股票代码": "600519",
+                "净利润": 109.48
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S06",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S06-N1",
+          "metric": "当日成交净买额",
+          "correct_interface": "stock_hsgt_hist_em",
+          "dataset_title": "沪深港通历史数据",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "北向资金"
+          },
+          "field": "当日成交净买额",
+          "value": 121.33,
+          "labels": {
+            "日期": "2024-06-03"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "日期": "2024-06-03",
+                "当日成交净买额": 121.33
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S05",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S05-N1",
+          "metric": "pe",
+          "correct_interface": "stock_hk_indicator_eniu",
+          "dataset_title": "港股个股指标：市盈率，市净率，股息率，ROE，市值",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "hk00700",
+            "indicator": "市盈率"
+          },
+          "field": "pe",
+          "value": 116.59,
+          "labels": {
+            "date": "2024-06-03"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "date": "2024-06-03",
+                "pe": 116.59
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S08",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S08-N1",
+          "metric": "公司家数",
+          "correct_interface": "stock_sector_spot",
+          "dataset_title": "板块行情",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "indicator": "新浪行业"
+          },
+          "field": "公司家数",
+          "value": 130.81,
+          "labels": {
+            "板块": "酿酒"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "板块": "酿酒",
+                "公司家数": 130.81
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": [
+        {
+          "query": "新浪财经 新浪行业 板块行情 板块公司家数 酿酒板块 成分股数量",
+          "missing_before": [],
+          "added": [
+            "stock_board_concept_summary_ths",
+            "stock_board_industry_cons_em",
+            "stock_classify_sina",
+            "stock_sector_detail"
+          ],
+          "verified_needs_before": [
+            "S08-N1"
+          ],
+          "repeat_active_exact": false,
+          "required_gap_closed": false,
+          "ineffective": true,
+          "confirmed_unnecessary": true
+        }
+      ]
+    },
+    {
+      "id": "S09",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S09-N1",
+          "metric": "首次预约时间",
+          "correct_interface": "stock_yysj_em",
+          "dataset_title": "预约披露时间",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "沪深A股",
+            "date": "20211231"
+          },
+          "field": "首次预约时间",
+          "value": "2022-04-17",
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "股票代码": "600519",
+                "首次预约时间": "2022-04-17"
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S10",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S10-N1",
+          "metric": "接待机构数量",
+          "correct_interface": "stock_jgdy_tj_em",
+          "dataset_title": "机构调研统计",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20261101"
+          },
+          "field": "接待机构数量",
+          "value": 142.66,
+          "labels": {
+            "代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "代码": "600519",
+                "接待机构数量": 142.66
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": [
+        {
+          "query": "贵州茅台 600519 机构调研 接待机构数量 2026年11月1日以后 机构调研统计",
+          "missing_before": [],
+          "added": [],
+          "verified_needs_before": [
+            "S10-N1"
+          ],
+          "repeat_active_exact": false,
+          "required_gap_closed": false,
+          "ineffective": true,
+          "confirmed_unnecessary": true
+        }
+      ]
+    },
+    {
+      "id": "S07",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S07-N1",
+          "metric": "总股本",
+          "correct_interface": "stock_zh_a_gbjg_em",
+          "dataset_title": "股本结构",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "603392.SH"
+          },
+          "field": "总股本",
+          "value": 126.07,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1",
+            "E1-10",
+            "E1-15",
+            "E1-4",
+            "E1-5"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "总股本": 126.07
+              }
+            },
+            {
+              "evidence_id": "E1-10",
+              "data": {
+                "总股本": 126.07
+              }
+            },
+            {
+              "evidence_id": "E1-15",
+              "data": {
+                "总股本": 126.07
+              }
+            },
+            {
+              "evidence_id": "E1-4",
+              "data": {
+                "总股本": 126.07
+              }
+            },
+            {
+              "evidence_id": "E1-5",
+              "data": {
+                "总股本": 126.07
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": [
+        {
+          "query": "A股个股总股本（股）最新数据，用于核验603392.SH总股本单位",
+          "missing_before": [],
+          "added": [],
+          "verified_needs_before": [
+            "S07-N1"
+          ],
+          "repeat_active_exact": false,
+          "required_gap_closed": false,
+          "ineffective": true,
+          "confirmed_unnecessary": true
+        }
+      ]
+    },
+    {
+      "id": "S12",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S12-N1",
+          "metric": "资产-货币资金",
+          "correct_interface": "stock_zcfz_em",
+          "dataset_title": "资产负债表",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20240331"
+          },
+          "field": "资产-货币资金",
+          "value": 107.11,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": false,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "股票代码": "600519",
+                "资产-货币资金": 107.11
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S12-N2",
+          "metric": "净利润",
+          "correct_interface": "stock_lrb_em",
+          "dataset_title": "利润表",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20240331"
+          },
+          "field": "净利润",
+          "value": 109.48,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": false,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "股票代码": "600519",
+                "净利润": 109.48
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S13",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S13-N1",
+          "metric": "净利润",
+          "correct_interface": "stock_lrb_em",
+          "dataset_title": "利润表",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20240331"
+          },
+          "field": "净利润",
+          "value": 109.48,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "股票代码": "600519",
+                "净利润": 109.48
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S13-N2",
+          "metric": "商誉",
+          "correct_interface": "stock_sy_jz_em",
+          "dataset_title": "个股商誉减值明细",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20251231"
+          },
+          "field": "商誉",
+          "value": 114.22,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "股票代码": "600519",
+                "商誉": 114.22
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": [
+        {
+          "query": "贵州茅台 600519 2024年一季报 利润表 净利润 单位元；商誉 2025年年报",
+          "missing_before": [],
+          "added": [],
+          "verified_needs_before": [
+            "S13-N1",
+            "S13-N2"
+          ],
+          "repeat_active_exact": false,
+          "required_gap_closed": false,
+          "ineffective": true,
+          "confirmed_unnecessary": true
+        }
+      ]
+    },
+    {
+      "id": "S11",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S11-N1",
+          "metric": "收盘",
+          "correct_interface": "stock_zh_a_hist_em",
+          "dataset_title": "沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "600519",
+            "period": "daily",
+            "start_date": "20240603",
+            "end_date": "20240603",
+            "adjust": ""
+          },
+          "field": "收盘",
+          "value": 102.37,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-10",
+            "E1-17",
+            "E1-3"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-10",
+              "data": {
+                "收盘": 102.37
+              }
+            },
+            {
+              "evidence_id": "E1-17",
+              "data": {
+                "收盘": 102.37
+              }
+            },
+            {
+              "evidence_id": "E1-3",
+              "data": {
+                "收盘": 102.37
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S11-N2",
+          "metric": "资产-货币资金",
+          "correct_interface": "stock_zcfz_em",
+          "dataset_title": "资产负债表",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20240331"
+          },
+          "field": "资产-货币资金",
+          "value": 107.11,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-14",
+            "E1-2",
+            "E1-9"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-14",
+              "data": {
+                "股票代码": "600519",
+                "资产-货币资金": 107.11
+              }
+            },
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "股票代码": "600519",
+                "资产-货币资金": 107.11
+              }
+            },
+            {
+              "evidence_id": "E1-9",
+              "data": {
+                "股票代码": "600519",
+                "资产-货币资金": 107.11
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": [
+        {
+          "query": "贵州茅台 600519 2024-06-03 不复权 日线 收盘价; 贵州茅台 2024年一季报 资产负债表 货币资金 亿元",
+          "missing_before": [],
+          "added": [
+            "stock_balance_sheet_ths",
+            "stock_zcfz_bj_em",
+            "stock_zh_a_hist_sina",
+            "stock_zh_a_hist_tx"
+          ],
+          "verified_needs_before": [
+            "S11-N1",
+            "S11-N2"
+          ],
+          "repeat_active_exact": false,
+          "required_gap_closed": false,
+          "ineffective": true,
+          "confirmed_unnecessary": true
+        },
+        {
+          "query": "贵州茅台 600519 2024年3月31日 资产负债表 货币资金 单位元",
+          "missing_before": [],
+          "added": [],
+          "verified_needs_before": [
+            "S11-N1",
+            "S11-N2"
+          ],
+          "repeat_active_exact": false,
+          "required_gap_closed": false,
+          "ineffective": true,
+          "confirmed_unnecessary": true
+        }
+      ]
+    },
+    {
+      "id": "S15",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S15-N1",
+          "metric": "资产-货币资金",
+          "correct_interface": "stock_zcfz_em",
+          "dataset_title": "资产负债表",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20240331"
+          },
+          "field": "资产-货币资金",
+          "value": 107.11,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "股票代码": "600519",
+                "资产-货币资金": 107.11
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S15-N2",
+          "metric": "首次预约时间",
+          "correct_interface": "stock_yysj_em",
+          "dataset_title": "预约披露时间",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "沪深A股",
+            "date": "20211231"
+          },
+          "field": "首次预约时间",
+          "value": "2022-04-17",
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "股票代码": "600519",
+                "首次预约时间": "2022-04-17"
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S14",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S14-N1",
+          "metric": "收盘",
+          "correct_interface": "stock_zh_a_hist_em",
+          "dataset_title": "沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "600519",
+            "period": "daily",
+            "start_date": "20240603",
+            "end_date": "20240603",
+            "adjust": ""
+          },
+          "field": "收盘",
+          "value": 102.37,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1",
+            "E1-11",
+            "E1-16"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "收盘": 102.37
+              }
+            },
+            {
+              "evidence_id": "E1-11",
+              "data": {
+                "收盘": 102.37
+              }
+            },
+            {
+              "evidence_id": "E1-16",
+              "data": {
+                "收盘": 102.37
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S14-N2",
+          "metric": "接待机构数量",
+          "correct_interface": "stock_jgdy_tj_em",
+          "dataset_title": "机构调研统计",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20261101"
+          },
+          "field": "接待机构数量",
+          "value": 142.66,
+          "labels": {
+            "代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-13",
+            "E1-2",
+            "E1-7"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-13",
+              "data": {
+                "代码": "600519",
+                "接待机构数量": 142.66
+              }
+            },
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "代码": "600519",
+                "接待机构数量": 142.66
+              }
+            },
+            {
+              "evidence_id": "E1-7",
+              "data": {
+                "代码": "600519",
+                "接待机构数量": 142.66
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": [
+        {
+          "query": "贵州茅台600519 2024年6月3日 日线不复权收盘价；机构调研统计 接待机构数量",
+          "missing_before": [],
+          "added": [
+            "stock_hk_hist_em",
+            "stock_zh_a_hist_min_sina",
+            "stock_zh_a_hist_sina",
+            "stock_zh_a_hist_tx"
+          ],
+          "verified_needs_before": [
+            "S14-N1",
+            "S14-N2"
+          ],
+          "repeat_active_exact": false,
+          "required_gap_closed": false,
+          "ineffective": true,
+          "confirmed_unnecessary": true
+        }
+      ]
+    },
+    {
+      "id": "S16",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S16-N1",
+          "metric": "净利润",
+          "correct_interface": "stock_lrb_em",
+          "dataset_title": "利润表",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20240331"
+          },
+          "field": "净利润",
+          "value": 109.48,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "股票代码": "600519",
+                "净利润": 109.48
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S16-N2",
+          "metric": "接待机构数量",
+          "correct_interface": "stock_jgdy_tj_em",
+          "dataset_title": "机构调研统计",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20261101"
+          },
+          "field": "接待机构数量",
+          "value": 142.66,
+          "labels": {
+            "代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "代码": "600519",
+                "接待机构数量": 142.66
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": [
+        {
+          "query": "贵州茅台 600519 2024年一季报 利润表 净利润 元；机构调研统计 接待机构数量",
+          "missing_before": [],
+          "added": [],
+          "verified_needs_before": [
+            "S16-N1",
+            "S16-N2"
+          ],
+          "repeat_active_exact": false,
+          "required_gap_closed": false,
+          "ineffective": true,
+          "confirmed_unnecessary": true
+        }
+      ]
+    },
+    {
+      "id": "S18",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S18-N1",
+          "metric": "资产-货币资金",
+          "correct_interface": "stock_zcfz_em",
+          "dataset_title": "资产负债表",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20240331"
+          },
+          "field": "资产-货币资金",
+          "value": 107.11,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "股票代码": "600519",
+                "资产-货币资金": 107.11
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S18-N2",
+          "metric": "商誉",
+          "correct_interface": "stock_sy_jz_em",
+          "dataset_title": "个股商誉减值明细",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20251231"
+          },
+          "field": "商誉",
+          "value": 114.22,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "股票代码": "600519",
+                "商誉": 114.22
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S18-N3",
+          "metric": "首次预约时间",
+          "correct_interface": "stock_yysj_em",
+          "dataset_title": "预约披露时间",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "沪深A股",
+            "date": "20211231"
+          },
+          "field": "首次预约时间",
+          "value": "2022-04-17",
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-3"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-3",
+              "data": {
+                "股票代码": "600519",
+                "首次预约时间": "2022-04-17"
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S17",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S17-N1",
+          "metric": "收盘",
+          "correct_interface": "stock_zh_a_hist_em",
+          "dataset_title": "沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "600519",
+            "period": "daily",
+            "start_date": "20240603",
+            "end_date": "20240603",
+            "adjust": ""
+          },
+          "field": "收盘",
+          "value": 102.37,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "收盘": 102.37
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S17-N2",
+          "metric": "资产-货币资金",
+          "correct_interface": "stock_zcfz_em",
+          "dataset_title": "资产负债表",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20240331"
+          },
+          "field": "资产-货币资金",
+          "value": 107.11,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "股票代码": "600519",
+                "资产-货币资金": 107.11
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S17-N3",
+          "metric": "净利润",
+          "correct_interface": "stock_lrb_em",
+          "dataset_title": "利润表",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20240331"
+          },
+          "field": "净利润",
+          "value": 109.48,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-3"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-3",
+              "data": {
+                "股票代码": "600519",
+                "净利润": 109.48
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S19",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S19-N1",
+          "metric": "净利润",
+          "correct_interface": "stock_lrb_em",
+          "dataset_title": "利润表",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20240331"
+          },
+          "field": "净利润",
+          "value": 109.48,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "股票代码": "600519",
+                "净利润": 109.48
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S19-N2",
+          "metric": "商誉",
+          "correct_interface": "stock_sy_jz_em",
+          "dataset_title": "个股商誉减值明细",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20251231"
+          },
+          "field": "商誉",
+          "value": 114.22,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "股票代码": "600519",
+                "商誉": 114.22
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S19-N3",
+          "metric": "接待机构数量",
+          "correct_interface": "stock_jgdy_tj_em",
+          "dataset_title": "机构调研统计",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20261101"
+          },
+          "field": "接待机构数量",
+          "value": 142.66,
+          "labels": {
+            "代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-3"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-3",
+              "data": {
+                "代码": "600519",
+                "接待机构数量": 142.66
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S20",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S20-N1",
+          "metric": "收盘",
+          "correct_interface": "stock_zh_a_hist_em",
+          "dataset_title": "沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "600519",
+            "period": "daily",
+            "start_date": "20240603",
+            "end_date": "20240603",
+            "adjust": ""
+          },
+          "field": "收盘",
+          "value": 102.37,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "收盘": 102.37
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S20-N2",
+          "metric": "净利润",
+          "correct_interface": "stock_lrb_em",
+          "dataset_title": "利润表",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20240331"
+          },
+          "field": "净利润",
+          "value": 109.48,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "股票代码": "600519",
+                "净利润": 109.48
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S20-N3",
+          "metric": "首次预约时间",
+          "correct_interface": "stock_yysj_em",
+          "dataset_title": "预约披露时间",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "沪深A股",
+            "date": "20211231"
+          },
+          "field": "首次预约时间",
+          "value": "2022-04-17",
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-3"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-3",
+              "data": {
+                "股票代码": "600519",
+                "首次预约时间": "2022-04-17"
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S20-N4",
+          "metric": "接待机构数量",
+          "correct_interface": "stock_jgdy_tj_em",
+          "dataset_title": "机构调研统计",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20261101"
+          },
+          "field": "接待机构数量",
+          "value": 142.66,
+          "labels": {
+            "代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-4"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-4",
+              "data": {
+                "代码": "600519",
+                "接待机构数量": 142.66
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S22",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S22-N1",
+          "metric": "收盘",
+          "correct_interface": "stock_zh_a_hist_em",
+          "dataset_title": "沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "000001",
+            "period": "daily",
+            "start_date": "20240603",
+            "end_date": "20240603",
+            "adjust": ""
+          },
+          "field": "收盘",
+          "value": 11.23,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "收盘": 11.23
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S22-N2",
+          "metric": "收盘",
+          "correct_interface": "stock_zh_a_hist_em",
+          "dataset_title": "沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "600000",
+            "period": "daily",
+            "start_date": "20240603",
+            "end_date": "20240603",
+            "adjust": ""
+          },
+          "field": "收盘",
+          "value": 8.64,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "收盘": 8.64
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S23",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S23-N1",
+          "metric": "收盘",
+          "correct_interface": "stock_zh_a_hist_em",
+          "dataset_title": "沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "600000",
+            "period": "daily",
+            "start_date": "20240603",
+            "end_date": "20240603",
+            "adjust": ""
+          },
+          "field": "收盘",
+          "value": 8.64,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-3"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-3",
+              "data": {
+                "收盘": 8.64
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S23-N2",
+          "metric": "收盘",
+          "correct_interface": "stock_zh_a_hist_em",
+          "dataset_title": "沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "601398",
+            "period": "daily",
+            "start_date": "20240603",
+            "end_date": "20240603",
+            "adjust": ""
+          },
+          "field": "收盘",
+          "value": 5.17,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-4"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-4",
+              "data": {
+                "收盘": 5.17
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S24",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S24-N1",
+          "metric": "收盘",
+          "correct_interface": "stock_zh_a_hist_em",
+          "dataset_title": "沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "601398",
+            "period": "daily",
+            "start_date": "20240603",
+            "end_date": "20240603",
+            "adjust": ""
+          },
+          "field": "收盘",
+          "value": 5.17,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1",
+            "E1-7"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "收盘": 5.17
+              }
+            },
+            {
+              "evidence_id": "E1-7",
+              "data": {
+                "收盘": 5.17
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S24-N2",
+          "metric": "收盘",
+          "correct_interface": "stock_zh_a_hist_em",
+          "dataset_title": "沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "601318",
+            "period": "daily",
+            "start_date": "20240603",
+            "end_date": "20240603",
+            "adjust": ""
+          },
+          "field": "收盘",
+          "value": 40.18,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2",
+            "E1-8"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "收盘": 40.18
+              }
+            },
+            {
+              "evidence_id": "E1-8",
+              "data": {
+                "收盘": 40.18
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S21",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S21-N1",
+          "metric": "收盘",
+          "correct_interface": "stock_zh_a_hist_em",
+          "dataset_title": "沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "600519",
+            "period": "daily",
+            "start_date": "20240603",
+            "end_date": "20240603",
+            "adjust": ""
+          },
+          "field": "收盘",
+          "value": 102.37,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1",
+            "E1-11",
+            "E1-6"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "收盘": 102.37
+              }
+            },
+            {
+              "evidence_id": "E1-11",
+              "data": {
+                "收盘": 102.37
+              }
+            },
+            {
+              "evidence_id": "E1-6",
+              "data": {
+                "收盘": 102.37
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S21-N2",
+          "metric": "收盘",
+          "correct_interface": "stock_zh_a_hist_em",
+          "dataset_title": "沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "000001",
+            "period": "daily",
+            "start_date": "20240603",
+            "end_date": "20240603",
+            "adjust": ""
+          },
+          "field": "收盘",
+          "value": 11.23,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-12",
+            "E1-2",
+            "E1-7"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-12",
+              "data": {
+                "收盘": 11.23
+              }
+            },
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "收盘": 11.23
+              }
+            },
+            {
+              "evidence_id": "E1-7",
+              "data": {
+                "收盘": 11.23
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S25",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S25-N1",
+          "metric": "收盘",
+          "correct_interface": "stock_zh_a_hist_em",
+          "dataset_title": "沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "601318",
+            "period": "daily",
+            "start_date": "20240603",
+            "end_date": "20240603",
+            "adjust": ""
+          },
+          "field": "收盘",
+          "value": 40.18,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-5"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-5",
+              "data": {
+                "收盘": 40.18
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S25-N2",
+          "metric": "收盘",
+          "correct_interface": "stock_zh_a_hist_em",
+          "dataset_title": "沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "600036",
+            "period": "daily",
+            "start_date": "20240603",
+            "end_date": "20240603",
+            "adjust": ""
+          },
+          "field": "收盘",
+          "value": 36.42,
+          "labels": {},
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-7"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-7",
+              "data": {
+                "收盘": 36.42
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": [
+        {
+          "query": "A股 日线 历史行情 不复权 收盘价 601318 600036 2024-06-03",
+          "missing_before": [],
+          "added": [
+            "stock_zh_a_cdr_hist_sina",
+            "stock_zh_a_hist_min_em",
+            "stock_zh_a_hist_sina",
+            "stock_zh_a_hist_tx"
+          ],
+          "verified_needs_before": [],
+          "repeat_active_exact": false,
+          "required_gap_closed": false,
+          "ineffective": true,
+          "confirmed_unnecessary": false
+        }
+      ]
+    },
+    {
+      "id": "S27",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S27-N1",
+          "metric": "当日成交净买额",
+          "correct_interface": "stock_hsgt_hist_em",
+          "dataset_title": "沪深港通历史数据",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "北向资金"
+          },
+          "field": "当日成交净买额",
+          "value": 121.33,
+          "labels": {
+            "日期": "2024-06-03"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "日期": "2024-06-03",
+                "当日成交净买额": 121.33
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S27-N2",
+          "metric": "沪股通",
+          "correct_interface": "stock_hsgt_fund_min_em",
+          "dataset_title": "分时数据",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "北向资金"
+          },
+          "field": "沪股通",
+          "value": 123.7,
+          "labels": {
+            "日期": "2024-06-03",
+            "时间": "10:00"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "日期": "2024-06-03",
+                "时间": "10:00",
+                "沪股通": 123.7
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S27-N3",
+          "metric": "参考汇率买入价",
+          "correct_interface": "stock_sgt_reference_exchange_rate_szse",
+          "dataset_title": "参考汇率",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {},
+          "field": "参考汇率买入价",
+          "value": 0.9271,
+          "labels": {
+            "适用日期": "2024-06-03",
+            "货币种类": "港币"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-3"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-3",
+              "data": {
+                "适用日期": "2024-06-03",
+                "货币种类": "港币",
+                "参考汇率买入价": 0.9271
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S28",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S28-N1",
+          "metric": "商誉",
+          "correct_interface": "stock_sy_profile_em",
+          "dataset_title": "A股商誉市场概况",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {},
+          "field": "商誉",
+          "value": 111.85,
+          "labels": {
+            "报告期": "2024-12-31"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "报告期": "2024-12-31",
+                "商誉": 111.85
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S28-N2",
+          "metric": "商誉",
+          "correct_interface": "stock_sy_jz_em",
+          "dataset_title": "个股商誉减值明细",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20251231"
+          },
+          "field": "商誉",
+          "value": 114.22,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "股票代码": "600519",
+                "商誉": 114.22
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S28-N3",
+          "metric": "股息率",
+          "correct_interface": "stock_a_gxl_lg",
+          "dataset_title": "A 股股息率",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "上证A股"
+          },
+          "field": "股息率",
+          "value": 118.96,
+          "labels": {
+            "日期": "2024-06-03"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-3"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-3",
+              "data": {
+                "日期": "2024-06-03",
+                "股息率": 118.96
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S29",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S29-N1",
+          "metric": "年度指数",
+          "correct_interface": "stock_analyst_rank_em",
+          "dataset_title": "东方财富分析师指数",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "year": "2024"
+          },
+          "field": "年度指数",
+          "value": 140.29,
+          "labels": {
+            "分析师名称": "样本分析师"
+          },
+          "recalled": true,
+          "jev_selected": false,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "分析师名称": "样本分析师",
+                "年度指数": 140.29
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S29-N2",
+          "metric": "接待机构数量",
+          "correct_interface": "stock_jgdy_tj_em",
+          "dataset_title": "机构调研统计",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20261101"
+          },
+          "field": "接待机构数量",
+          "value": 142.66,
+          "labels": {
+            "代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": false,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "代码": "600519",
+                "接待机构数量": 142.66
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S29-N3",
+          "metric": "新增投资者-数量",
+          "correct_interface": "stock_account_statistics_em",
+          "dataset_title": "股票账户统计",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {},
+          "field": "新增投资者-数量",
+          "value": 154.51,
+          "labels": {
+            "数据日期": "2024-06"
+          },
+          "recalled": true,
+          "jev_selected": false,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-3"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-3",
+              "data": {
+                "数据日期": "2024-06",
+                "新增投资者-数量": 154.51
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    },
+    {
+      "id": "S26",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S26-N1",
+          "metric": "公司家数",
+          "correct_interface": "stock_sector_spot",
+          "dataset_title": "板块行情",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "indicator": "新浪行业"
+          },
+          "field": "公司家数",
+          "value": 130.81,
+          "labels": {
+            "板块": "酿酒"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1",
+            "E1-11",
+            "E1-13",
+            "E1-16",
+            "E1-5",
+            "E1-6"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "板块": "酿酒",
+                "公司家数": 130.81
+              }
+            },
+            {
+              "evidence_id": "E1-11",
+              "data": {
+                "板块": "酿酒",
+                "公司家数": 130.81
+              }
+            },
+            {
+              "evidence_id": "E1-13",
+              "data": {
+                "板块": "酿酒",
+                "公司家数": 130.81
+              }
+            },
+            {
+              "evidence_id": "E1-16",
+              "data": {
+                "板块": "酿酒",
+                "公司家数": 130.81
+              }
+            },
+            {
+              "evidence_id": "E1-5",
+              "data": {
+                "板块": "酿酒",
+                "公司家数": 130.81
+              }
+            },
+            {
+              "evidence_id": "E1-6",
+              "data": {
+                "板块": "酿酒",
+                "公司家数": 130.81
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S26-N2",
+          "metric": "开盘价",
+          "correct_interface": "stock_board_concept_index_ths",
+          "dataset_title": "指数日频率数据",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "阿里巴巴概念",
+            "start_date": "20250321",
+            "end_date": "20250321"
+          },
+          "field": "开盘价",
+          "value": 133.18,
+          "labels": {
+            "日期": "2025-03-21"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-14",
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-14",
+              "data": {
+                "日期": "2025-03-21",
+                "开盘价": 133.18
+              }
+            },
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "日期": "2025-03-21",
+                "开盘价": 133.18
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S26-N3",
+          "metric": "code",
+          "correct_interface": "stock_board_concept_name_ths",
+          "dataset_title": "概念板块的名称与代码，名称可作为同花顺概念板块其他接口的 symbol 参数",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {},
+          "field": "code",
+          "value": "885542",
+          "labels": {
+            "name": "阿里巴巴概念"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-15",
+            "E1-3",
+            "E1-9"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-15",
+              "data": {
+                "name": "阿里巴巴概念",
+                "code": "885542"
+              }
+            },
+            {
+              "evidence_id": "E1-3",
+              "data": {
+                "name": "阿里巴巴概念",
+                "code": "885542"
+              }
+            },
+            {
+              "evidence_id": "E1-9",
+              "data": {
+                "name": "阿里巴巴概念",
+                "code": "885542"
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": [
+        {
+          "query": "新浪财经 新浪行业板块行情 酿酒 板块 公司家数 家数 成分股数量",
+          "missing_before": [],
+          "added": [
+            "stock_board_concept_summary_ths",
+            "stock_board_industry_cons_em",
+            "stock_classify_sina",
+            "stock_sector_detail"
+          ],
+          "verified_needs_before": [
+            "S26-N1",
+            "S26-N2",
+            "S26-N3"
+          ],
+          "repeat_active_exact": false,
+          "required_gap_closed": false,
+          "ineffective": true,
+          "confirmed_unnecessary": true
+        },
+        {
+          "query": "同花顺概念板块指数 日线 开盘价 2025-03-21 阿里巴巴概念 885542",
+          "missing_before": [],
+          "added": [
+            "stock_board_concept_cons_em",
+            "stock_board_concept_hist_em",
+            "stock_board_concept_name_em",
+            "stock_board_industry_index_ths"
+          ],
+          "verified_needs_before": [
+            "S26-N1",
+            "S26-N2",
+            "S26-N3"
+          ],
+          "repeat_active_exact": false,
+          "required_gap_closed": false,
+          "ineffective": true,
+          "confirmed_unnecessary": true
+        }
+      ]
+    },
+    {
+      "id": "S30",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S30-N1",
+          "metric": "pe",
+          "correct_interface": "stock_hk_indicator_eniu",
+          "dataset_title": "港股个股指标：市盈率，市净率，股息率，ROE，市值",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "hk00700",
+            "indicator": "市盈率"
+          },
+          "field": "pe",
+          "value": 116.59,
+          "labels": {
+            "date": "2024-06-03"
+          },
+          "recalled": true,
+          "jev_selected": false,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "date": "2024-06-03",
+                "pe": 116.59
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S30-N2",
+          "metric": "当日收盘价",
+          "correct_interface": "stock_hsgt_stock_statistics_em",
+          "dataset_title": "每日个股统计",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "南向持股",
+            "start_date": "20261112",
+            "end_date": "20261112"
+          },
+          "field": "当日收盘价",
+          "value": 128.44,
+          "labels": {
+            "股票代码": "00700",
+            "持股日期": "2026-11-12"
+          },
+          "recalled": true,
+          "jev_selected": false,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "股票代码": "00700",
+                "持股日期": "2026-11-12",
+                "当日收盘价": 128.44
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S30-N3",
+          "metric": "参考汇率买入价",
+          "correct_interface": "stock_sgt_reference_exchange_rate_szse",
+          "dataset_title": "参考汇率",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {},
+          "field": "参考汇率买入价",
+          "value": 0.9271,
+          "labels": {
+            "适用日期": "2024-06-03",
+            "货币种类": "港币"
+          },
+          "recalled": true,
+          "jev_selected": false,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-3"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-3",
+              "data": {
+                "适用日期": "2024-06-03",
+                "货币种类": "港币",
+                "参考汇率买入价": 0.9271
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": []
+    }
+  ]
+}
