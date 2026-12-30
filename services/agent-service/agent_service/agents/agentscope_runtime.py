@@ -21,7 +21,6 @@ from agent_service.agents.handoff import ServingAgent as Agent
 from agentscope.types import ReplyFinishedReason
 
 from agent_service.agents.context_budget import tool_result_budget
-from agent_service.agents.context_pruning import ContextPruningMiddleware
 from agent_service.agents.context_probe import ContextProbeMiddleware
 from agent_service.agents.time_budget import CONVERGENCE_SECONDS, TimeBudgetMiddleware
 from agent_service.agents.turn_delivery import TurnDeliveryMiddleware
@@ -288,7 +287,6 @@ class AgentScopeRunner:
         issues = []
         repaired = False
         answer_source = "agent"
-        context_middleware = ContextPruningMiddleware(propagate_errors=True)
         recent_questions = [
             str(item.get_text_content())
             for item in recent_messages
@@ -348,7 +346,7 @@ class AgentScopeRunner:
                 history_info.get("handoff_row"), history_info.get("handoff_covered", 0),
                 history_gap_turns=history_info.get("history_gap_turns", 0),
             )
-            chain.extend([context_middleware, persistence, time_budget, delivery, probe])
+            chain.extend([persistence, time_budget, delivery, probe])
             from agent_service.agents.otel_tracing import selector_run_trace
             with selector_run_trace(ctx, chain):
                 ctx.selector_history = tuple(recent_questions[-3:])
@@ -496,7 +494,9 @@ class AgentScopeRunner:
                 "fallback_triggered": False,
                 "answer_source": answer_source,
                 "context_compression": {
-                    **context_middleware.snapshot(),
+                    "tool_payload_pruning_enabled": False,
+                    "pruned_tool_results": 0,
+                    "pruned_chars": 0,
                     **(persistence.snapshot() if persistence else {}),
                 },
                 "context_prompt_probe": probe.snapshot(),
