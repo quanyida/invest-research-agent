@@ -96,6 +96,16 @@
       /^[a-z][a-z0-9_]{1,127}$/.test(e.source_interface || "") && e.presentation?.type === "table";
   }
 
+  function evidenceURL(e, item, file) {
+    // Old persisted/live event rows may still carry an official-doc example.
+    // Don't let source_items or a stale URL bypass the verified query-link marker.
+    if (!file && e.channel === "mcp" && e.source_kind === "structured" &&
+        String(e.source_provider || "").toLowerCase() === "akshare" && e.source_interface !== "read_document") {
+      return e.source_link_kind === "query_subject" ? webURL(e.source_url) : null;
+    }
+    return file?.target || webURL(item.url || e.source_url);
+  }
+
   function publicEvidence(e, versioned, file = documentSource(e, versioned), table = platformTable(e)) {
     if (["memory", "internal"].includes(e.source_kind) || ["memory", "internal"].includes(e.channel)) return false;
     if (e.empty_result || e.error_code || (e.status && !["ok", "success"].includes(e.status))) return false;
@@ -131,7 +141,7 @@
       const items = Array.isArray(e.source_items) && e.source_items.length ? e.source_items : [{}];
       for (const item of items) {
         if (!item || typeof item !== "object") continue;
-        const url = file?.target || webURL(item.url || e.source_url);
+        const url = evidenceURL(e, item, file);
         if (!url && !file && !table && !(versioned && e.source_type === "api")) continue;
         const key = file?.key || (versioned ? "source:" + e.source_id
           : table ? "investment-data:" + id : "url:" + url.href);
@@ -175,7 +185,7 @@
       const file = documentSource(e, versioned);
       if ((e.citation_id || e.id) !== ref || !publicEvidence(e, versioned, file)) continue;
       for (const item of e.source_items?.length ? e.source_items : [{}]) {
-        const url = file?.target || webURL(item.url || e.source_url);
+        const url = evidenceURL(e, item, file);
         const title = sourceTitle(item.title || e.source_document_title || e.source_title, url?.hostname || "已取得的资料");
         const page = url?.hash.match(/^#page=([1-9]\d*)$/)?.[1];
         const key = url?.href || title;

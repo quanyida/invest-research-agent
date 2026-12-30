@@ -206,3 +206,7 @@ Run 内同来源、同 locator、同原始内容复用先出现的 Evidence ID�
 `presentation` 可选，仅用于参考资料和引用弹窗，类型为 `article / document / table / text / json`。表格含 `columns: [{key,label}]`、`rows: (string|null)[][]` 与 `total_rows / returned_rows / displayed_rows / total_columns / truncated`。预览保存 JSON 数字原始字符，不做单位推断或换算。宽表可滚动。
 
 AKTools 预览在原始 MCP 返回仍在内存时生成。同一预览随 Evidence SSE 和历史 JSONB 传递；失败降级，旧证据不回填。完整 MCP 返回单独保存在本轮 Evidence JSONB 的 `source_raw_json`，不会随 SSE 或历史列表发送。它不是全量上游数据的承诺，因为请求可能分页。模型文本原限长与引用、核验、计算输入规则保持不变。
+
+### 金融数据中台结构化证据来源链接
+
+`get_data` 的 `source.source_url` 是可选的本次查询主体页面，而不是 AKShare 目录示例目标地址；仅当中台验证主体和路由后返回 `source.source_link_kind = "query_subject"`。Agent MCP adapter 通过 `source_link_kind` 传递到 Evidence，SSE、Evidence JSONB 和历史 API 共用该契约。不提供标记的旧中台结构化 AKShare URL 不应作为证据来源点击目标（包括旧 `source_items` URL）；历史公共投影和前端过滤均不改变原始持久化的证据、ID、引用、事实或数据表。新证据的查询主体链接只意味着该供应商对应公司的页面，不意味着实时页面与历史 API 快照完全一致。无可验证 URL 时仍显示数据来源名称、接口及表格。PDF、XLSX 等文档和网页搜索的真实来源 URL 与页码定位不受影响。

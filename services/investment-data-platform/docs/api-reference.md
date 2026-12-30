@@ -20,3 +20,6 @@
 `quality.status`：valid 表示返回有数据，empty 表示源没有数据；不等于事实已核验。工具异常通过 MCP isError 返回（例如 UNKNOWN_INTERFACE、INVALID_ARGUMENTS、UPSTREAM_FAILURE、BUSY、TIMEOUT）。`normal` 优先读缓存，`refresh` 不读缓存但更新它，`bypass` 不读也不更新缓存。来源与详情由接口文档/原记录标注，不将查询日期当作报告期。
 
 两种发现工具返回 document_reference，同时保留原始数据列；先拿 reference_id，再下载，不能传任意 URL。支持 PDF 和 XLSX，不读取旧版 .xls；[目录台账](akshare-stock-api-inventory.md)区分附件直链、公告网页和 AKShare 内部读取的数据文件。文档提取结果不会反向改变财务数据或 Claim。
+### 结构化数据的来源链接
+
+Catalog 的 `source_url` / `target_address` 来自固定 AKShare 文档，可能包含示例证券代码、日期或人员。它只用于接口文档发现，不能作为一次 `get_data` 的来源链接。运行时 `source.source_url` 只有在受支持的供应商页面路由、实际有效查询主体和完整返回行主体一致时才生成，且标记 `source.source_link_kind="query_subject"`；其他情况二者均为 `null`。链接定位到对应公司页面，不保证提供当次 API 快照或精确报告期表格。当前验证的路由是东方财富八个 A 股三大报表接口的财务分析页面及 `stock_zygc_em` 的经营分析页面；必须提供明确 SH/SZ 证券代码，未知市场、无主体标记、主体混淆、非单一证券、未核验路由不猜测。完整数据仍在缓存时进行一致性检查，分页和缓存命中不会带回旧文档示例 URL。原始接口文档、Source ID、PDF/研报/公告真实文档 URL 和原文定位不变。

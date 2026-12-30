@@ -73,6 +73,12 @@ def _investment_payload(raw, args, action):
     ):
         raise ValueError("Data platform document mismatch")
     url = canonical_url(source.get("url") or source.get("source_url"))
+    # The old get_data contract returned the catalog's example URL. Only a
+    # declared query-subject link is safe; read_document keeps its real URL.
+    link_kind = None
+    if action == "get_data":
+        url = canonical_url(source.get("source_url")) if source.get("source_link_kind") == "query_subject" else None
+        link_kind = "query_subject" if url else None
     title = str(source.get("title") or f"金融数据中台 / {interface}")[:240]
     base = {
         "source_title": title,
@@ -85,6 +91,8 @@ def _investment_payload(raw, args, action):
         "source_currency": source.get("currency"),
         "source_unit": source.get("unit"),
     }
+    if action == "get_data":
+        base["source_link_kind"] = link_kind
     return envelope, base
 
 

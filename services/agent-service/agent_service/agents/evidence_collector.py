@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 from packages.source_meta.source_registry import apply_source_naming
 from packages.source_meta.presentation import evidence_presentation
-from packages.source_meta.source_identity import document_display_fields, evidence_key, identify_source
+from packages.source_meta.source_identity import document_display_fields, evidence_key, identify_source, public_platform_source_links
 
 @dataclass
 class ToolOutcome:
@@ -362,7 +362,7 @@ def public_evidence_payload(evidence: dict[str, Any], fact_limit: int = 80) -> d
         payload.setdefault("source_url", first.get("url"))
         payload.setdefault("source_publisher", first.get("site"))
         payload.setdefault("source_published_at", first.get("published_at"))
-    return payload
+    return public_platform_source_links(payload)
 
 def _safe(value: Any, limit: int = 260) -> str:
     text = str(value if value is not None else "").replace("\r", " ").replace("\n", " ").strip()

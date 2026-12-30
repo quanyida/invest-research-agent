@@ -9,7 +9,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 SOURCE_FIELDS = (
     "source_identity_version", "source_type", "source_document_title",
-    "source_document_url", "source_provider", "source_interface",
+    "source_document_url", "source_provider", "source_interface", "source_link_kind",
     "source_query_sha256", "source_snapshot_sha256",
     "file_sha256", "file_version", "file_location", "document_id",
 )
@@ -47,6 +47,29 @@ def canonical_url(value, *, fragment=True):
         return urlunsplit((url.scheme, host, url.path or "/", url.query, url.fragment if fragment else ""))
     except ValueError:
         return None
+
+
+def public_platform_source_links(evidence):
+    """Legacy structured AKShare links were catalog examples, not verified subjects.
+
+    Sanitize only the public projection, never the original raw/persisted proof.
+    Canonical query-subject links from the platform may be reused; unmarked
+    historic links and source_items fallbacks cannot become clickable references.
+    """
+    if not (evidence.get("channel") == "mcp" and evidence.get("source_kind") == "structured"
+            and str(evidence.get("source_provider") or "").lower() == "akshare"
+            and evidence.get("source_interface") != "read_document"):
+        return evidence
+    payload = dict(evidence)
+    url = canonical_url(payload.get("source_url")) if payload.get("source_link_kind") == "query_subject" else None
+    payload["source_url"] = url
+    payload["source_link_kind"] = "query_subject" if url else None
+    if "source_document_url" in payload:
+        payload["source_document_url"] = None
+    if isinstance(payload.get("source_items"), list):
+        payload["source_items"] = [{**item, "url": url} if isinstance(item, dict) else item
+                                   for item in payload["source_items"]]
+    return payload
 
 
 def identify_source(evidence, tool, channel, args, scope):

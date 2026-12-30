@@ -174,3 +174,39 @@ async def test_platform_results_feed_existing_evidence_collector(platform, monke
     ref = await call("get_data", name="stock_fixture")
     assert ref.state == ToolResultState.SUCCESS and "fixture_ref" in ref.content[0].text
     assert ctx.collector.records[-1].evidence is None
+
+
+@pytest.mark.parametrize("trusted", [False, True])
+@pytest.mark.asyncio
+async def test_structured_source_link_roundtrip_preserves_raw_evidence(platform, monkeypatch, trusted):
+    from agentscope.message import ToolCallBlock
+    from uuid import uuid4
+    from agent_service.agents.evidence_collector import public_evidence_payload
+    from agent_service.infrastructure.events.persist import _evidence_row
+    from api_service.api.routes.conversations import _evidence_payload
+    monkeypatch.setenv("INVESTMENT_DATA_MCP_ENABLED", "true")
+    _, payloads = platform
+    wrong = "https://emweb.securities.eastmoney.com/PC_HSF10/NewFinanceAnalysis/Index?type=web&code=sh600519#lrb-0"
+    right = "https://emweb.securities.eastmoney.com/PC_HSF10/NewFinanceAnalysis/Index?code=SZ001270&type=web"
+    interface = "stock_profit_sheet_by_report_em"
+    response = envelope({"type": "table", "columns": ["SECUCODE", "SECURITY_CODE"],
+                         "rows": [{"SECUCODE": "001270.SZ", "SECURITY_CODE": "001270"}]}, interface=interface,
+                        source={"source_url": right if trusted else wrong,
+                                "source_link_kind": "query_subject" if trusted else None})
+    response["meta"]["parameters"] = {"symbol": "SZ001270"}
+    payloads["get_data"] = response
+    ctx = ctx_for()
+    agent = await agent_for(ctx)
+    request = ToolCallBlock(id="query", name="mcp__investment_data__get_data",
+                            input=json.dumps({"name": interface, "params": {"symbol": "SZ001270"}}))
+    _ = [part async for part in agent.toolkit.call_tool(request, agent.state)]
+    e = ctx.collector.records[-1].evidence
+    assert json.loads(e["source_raw_json"]) == response
+    stored = _evidence_row(uuid4(), uuid4(), uuid4(), e)
+    live, history = public_evidence_payload(e), _evidence_payload(stored, turn=1)
+    for item in (live, history):
+        assert item["source_url"] == (right if trusted else None)
+        assert item["source_link_kind"] == ("query_subject" if trusted else None)
+        assert item["presentation"]["type"] == "table"
+    assert live["citation_id"] == history["citation_id"]
+    assert json.loads(stored.payload["source_raw_json"]) == response
