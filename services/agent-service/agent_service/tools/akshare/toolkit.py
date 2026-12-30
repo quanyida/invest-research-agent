@@ -65,16 +65,26 @@ class RunFinancialTools:
                          if name not in self.ctx.allowed_tools and name not in self.ctx.mcp_policies}
             search_limit = min(20, self.ctx.settings.investment_tool_selector_candidates) if selected_mode else cap
             scores = {}
+            groups, already, lookup_count = [], [], 0
+            improved_mode = getattr(self.ctx.settings, "investment_tool_selector_enabled", False)
             def recorded_lookup(part, **kwargs):
                 rows = self.lookup(part, **kwargs)
                 for n, score in zip(rows["接口名"], rows["匹配分"]):
-                    if n in available:
+                    if n in self.definitions:
                         scores[n] = max(scores.get(n, 0), float(score))
                 return rows
             search_start = perf_counter()
             with discovery_stage(self.ctx, "akshare_search", initial) as span:
-                names, found = await asyncio.to_thread(discover, query, available, recorded_lookup, search_limit,
-                                                       exclude=self.active)
+                if improved_mode:
+                    from .coverage import recall_by_need
+                    search_allowed={**available, **{name:self.definitions[name] for name in self.active}}
+                    names,groups,already,lookup_count=await asyncio.to_thread(
+                        recall_by_need,query,search_allowed,recorded_lookup,search_limit,
+                        active=self.active,extension=not initial)
+                    found=len(names)
+                else:
+                    names, found = await asyncio.to_thread(discover, query, available, recorded_lookup, search_limit,
+                                                           exclude=self.active)
                 recall = [{"name": n, "rank": i+1, "score": scores.get(n, 0)} for i,n in enumerate(names)]
                 span("invest.discovery.candidates", json.dumps(recall, ensure_ascii=False))
                 span("invest.discovery.candidate_count", len(names))
@@ -86,8 +96,8 @@ class RunFinancialTools:
                 selector_cap = min(5, self.total_limit - len(self.active), self.ctx.settings.investment_tool_selector_top_k)
                 candidates = names
                 with selector_trace(self.ctx, self):
-                    names, self.selector = await select(self.ctx, available, selector_cap, candidates, tuple(self.active))
-                    self.selector.update(recall=recall, search_ms=search_ms)
+                    names, self.selector = await select(self.ctx, available, selector_cap, candidates, tuple(self.active), groups)
+                    self.selector.update(recall=recall, search_ms=search_ms, need_groups=groups, lookup_count=lookup_count)
                 if not names:
                     names = candidates[:selector_cap]
                 # The immutable definitions were already verified by official_registry.
@@ -138,6 +148,7 @@ class RunFinancialTools:
                                          fallback_reason="registration_empty")
             self.events.append({"phase": "initial" if initial else "extension", "candidate_count": found,
                                 "added": added, "active_count": len(self.active), "search_ms": search_ms, "recall": recall,
+                                "need_groups": groups, "already_active_candidates": already, "lookup_count": lookup_count,
                                 "elapsed_ms": round((perf_counter() - started) * 1000, 2)})
             return added, len(self.active) >= self.total_limit
 
@@ -150,6 +161,10 @@ class RunFinancialTools:
         except (ValueError, TypeError, OSError, KeyError) as exc:
             log.warning("Local financial interface search failed (%s)", type(exc).__name__)
             return ToolChunk(content=[TextBlock(text="接口发现失败，可使用兼容工具。")], state=ToolResultState.ERROR)
+        if not names and not capped and self.events and self.events[-1].get("already_active_candidates"):
+            return ToolChunk(content=[TextBlock(text="已注册相关接口：" +
+                            ", ".join(self.events[-1]["already_active_candidates"]) +
+                            "。请使用已有 Schema；若失败或缺字段，请明确所需数据及替代原因。")])
         if not names:
             message = "已达到本轮独立工具上限。" if capped else "未发现更多符合白名单和参数契约的工具。"
             return ToolChunk(content=[TextBlock(text=message + "可按需启用兼容取数；不要猜测参数。")])
@@ -158,7 +173,9 @@ class RunFinancialTools:
     def tool(self):
         return FunctionTool(
             self._discover, name=_DISCOVER,
-            description="当前工具缺少数据项时，按需求关键词发现更多独立金融工具。已有合适工具时直接调用，不必先搜索。",
+            description="当前工具缺少数据项时，按需求关键词发现更多独立金融工具。已有合适工具时直接调用，不必先搜索。" + (
+                "\u9700\u8981\u8865\u53d6\u65f6\u53ea\u641c\u7d22\u7f3a\u5931\u6307\u6807\u3001\u5e02\u573a\u3001\u671f\u95f4\u4e0e\u6240\u9700\u8fd4\u56de\u5b57\u6bb5\u3002\u82e5\u539f\u5de5\u5177\u5931\u8d25\u6216\u5b57\u6bb5\u4e0d\u5339\u914d\uff0c\u660e\u786e\u6307\u51fa\u7f3a\u53e3\uff0c\u52ff\u628a\u6574\u9898\u91cd\u53d1\u3002"
+                if getattr(self.ctx.settings, "investment_tool_selector_enabled", False) else ""),
             input_schema={"type": "object", "properties": {
                 "query": {"type": "string", "minLength": 2, "maxLength": 512,
                           "description": "数据项、市场及报告类型；可用逗号分隔多个需求。"},

@@ -152,8 +152,11 @@ def build_agent_system_prompt(ctx: Any) -> str:
     from agent_service.agents.profiles import profile_of
 
     dynamic = "discover_financial_tools" in getattr(ctx, "allowed_tools", ())
+    guidance = FINANCIAL_DISCOVERY_RULES
+    if dynamic and getattr(getattr(ctx, "settings", None), "investment_tool_selector_enabled", False):
+        guidance += "\n逐项核对已取回的字段、主体与期间。若某项失败或只返回预测/其他口径等不匹配字段，不要重复调用同一错误接口；用 discover_financial_tools 明确搜索该缺失指标和所需字段，说明为何需要替代。已成功取得的维度直接引用，不因后续其他工具失败丢弃。不要重搜完整原问题。"
     if profile_of(ctx).key != "research":
-        return SYSTEM_PROMPT + ("\n\n" + FINANCIAL_DISCOVERY_RULES if dynamic else "")
+        return SYSTEM_PROMPT + ("\n\n" + guidance if dynamic else "")
 
     blocks = [
         RESEARCH_SYSTEM_PROMPT,
@@ -166,5 +169,5 @@ def build_agent_system_prompt(ctx: Any) -> str:
     if "memory_search" not in getattr(ctx, "allowed_tools", []):
         blocks.remove(MEMORY_RULES)
     if dynamic:
-        blocks.append(FINANCIAL_DISCOVERY_RULES)
+        blocks.append(guidance)
     return "\n\n".join(block.strip() for block in blocks if block.strip())

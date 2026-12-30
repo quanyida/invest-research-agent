@@ -158,7 +158,7 @@ def _arguments(value, name, capture):
 _SELECTOR_FALLBACKS = {"budget_exhausted", "invalid_output", "no_verified_selection", "timeout",
                       "request_or_catalog_error", "registration_empty"}
 _SELECTOR_EXCLUSIONS = {"contract_rejected", "already_active", "below_minimum",
-                        "equivalent_fields_function_parameters", "top_k_limit"}
+                        "equivalent_fields_function_parameters", "top_k_limit", "redundant_requirement"}
 
 
 def _selector_detail(value):

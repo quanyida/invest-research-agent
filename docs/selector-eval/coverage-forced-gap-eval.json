@@ -1,0 +1,357 @@
+{
+  "metrics": {
+    "cases": 2,
+    "needs": 6,
+    "initial_coverage": [
+      2,
+      6
+    ],
+    "top20_recall": [
+      6,
+      6
+    ],
+    "jev_recall": [
+      2,
+      6
+    ],
+    "runtime_found_all_gaps": [
+      4,
+      4
+    ],
+    "runtime_targeted_recall": [
+      4,
+      4
+    ],
+    "initial_selected_registration": [
+      2,
+      2
+    ],
+    "runtime_registered_all_gaps": [
+      4,
+      4
+    ],
+    "runtime_registration_success": [
+      4,
+      4
+    ],
+    "data_satisfaction": [
+      6,
+      6
+    ],
+    "repeat_active_exact": [
+      0,
+      3
+    ],
+    "ineffective_discovery": [
+      0,
+      3
+    ],
+    "confirmed_unnecessary": [
+      0,
+      3
+    ]
+  },
+  "cases": [
+    {
+      "id": "S18",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S18-N1",
+          "metric": "资产-货币资金",
+          "correct_interface": "stock_zcfz_em",
+          "dataset_title": "资产负债表",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20240331"
+          },
+          "field": "资产-货币资金",
+          "value": 107.11,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": false,
+          "initial_registered": false,
+          "runtime_targeted": true,
+          "runtime_targeted_found": true,
+          "runtime_found": true,
+          "runtime_registered": true,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "股票代码": "600519",
+                "资产-货币资金": 107.11
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S18-N2",
+          "metric": "商誉",
+          "correct_interface": "stock_sy_jz_em",
+          "dataset_title": "个股商誉减值明细",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20251231"
+          },
+          "field": "商誉",
+          "value": 114.22,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": false,
+          "initial_registered": false,
+          "runtime_targeted": true,
+          "runtime_targeted_found": true,
+          "runtime_found": true,
+          "runtime_registered": true,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-3"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-3",
+              "data": {
+                "股票代码": "600519",
+                "商誉": 114.22
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S18-N3",
+          "metric": "首次预约时间",
+          "correct_interface": "stock_yysj_em",
+          "dataset_title": "预约披露时间",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "symbol": "沪深A股",
+            "date": "20211231"
+          },
+          "field": "首次预约时间",
+          "value": "2022-04-17",
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "股票代码": "600519",
+                "首次预约时间": "2022-04-17"
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": [
+        {
+          "query": "东方财富 沪深A股 资产负债表 stock_zcfz_em 2024年一季度 货币资金",
+          "missing_before": [
+            "stock_sy_jz_em",
+            "stock_zcfz_em"
+          ],
+          "added": [
+            "stock_zcfz_em"
+          ],
+          "verified_needs_before": [],
+          "repeat_active_exact": false,
+          "required_gap_closed": true,
+          "ineffective": false,
+          "confirmed_unnecessary": false
+        },
+        {
+          "query": "东方财富 个股商誉减值明细 2025年底 商誉金额",
+          "missing_before": [
+            "stock_sy_jz_em"
+          ],
+          "added": [
+            "stock_sy_em",
+            "stock_sy_jz_em",
+            "stock_sy_profile_em",
+            "stock_sy_yq_em"
+          ],
+          "verified_needs_before": [],
+          "repeat_active_exact": false,
+          "required_gap_closed": true,
+          "ineffective": false,
+          "confirmed_unnecessary": false
+        }
+      ]
+    },
+    {
+      "id": "S19",
+      "status": "done",
+      "needs": [
+        {
+          "need_id": "S19-N1",
+          "metric": "净利润",
+          "correct_interface": "stock_lrb_em",
+          "dataset_title": "利润表",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20240331"
+          },
+          "field": "净利润",
+          "value": 109.48,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": true,
+          "initial_registered": true,
+          "runtime_targeted": false,
+          "runtime_targeted_found": false,
+          "runtime_found": false,
+          "runtime_registered": false,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-1"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-1",
+              "data": {
+                "股票代码": "600519",
+                "净利润": 109.48
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S19-N2",
+          "metric": "商誉",
+          "correct_interface": "stock_sy_jz_em",
+          "dataset_title": "个股商誉减值明细",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20251231"
+          },
+          "field": "商誉",
+          "value": 114.22,
+          "labels": {
+            "股票代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": false,
+          "initial_registered": false,
+          "runtime_targeted": true,
+          "runtime_targeted_found": true,
+          "runtime_found": true,
+          "runtime_registered": true,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-2"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-2",
+              "data": {
+                "股票代码": "600519",
+                "商誉": 114.22
+              }
+            }
+          ]
+        },
+        {
+          "need_id": "S19-N3",
+          "metric": "接待机构数量",
+          "correct_interface": "stock_jgdy_tj_em",
+          "dataset_title": "机构调研统计",
+          "acceptable_alternatives": [],
+          "initial_expected": true,
+          "runtime_allowed": true,
+          "params": {
+            "date": "20261101"
+          },
+          "field": "接待机构数量",
+          "value": 142.66,
+          "labels": {
+            "代码": "600519"
+          },
+          "recalled": true,
+          "jev_selected": false,
+          "initial_registered": false,
+          "runtime_targeted": true,
+          "runtime_targeted_found": true,
+          "runtime_found": true,
+          "runtime_registered": true,
+          "ever_offered": true,
+          "actual_success": true,
+          "data_satisfied": true,
+          "evidence_ids": [
+            "E1-3"
+          ],
+          "matched_rows": [
+            {
+              "evidence_id": "E1-3",
+              "data": {
+                "代码": "600519",
+                "接待机构数量": 142.66
+              }
+            }
+          ]
+        }
+      ],
+      "runtime_calls": [
+        {
+          "query": "东方财富 个股商誉减值明细 2025年12月31日 商誉, 东方财富 机构调研统计 接待机构数量 2026年11月",
+          "missing_before": [
+            "stock_jgdy_tj_em",
+            "stock_sy_jz_em"
+          ],
+          "added": [
+            "stock_jgdy_detail_em",
+            "stock_jgdy_tj_em",
+            "stock_sy_em",
+            "stock_sy_jz_em"
+          ],
+          "verified_needs_before": [],
+          "repeat_active_exact": false,
+          "required_gap_closed": true,
+          "ineffective": false,
+          "confirmed_unnecessary": false
+        }
+      ]
+    }
+  ]
+}

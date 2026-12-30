@@ -99,7 +99,8 @@ def evaluate_facts(case,result,rounds):
     from agent_service.tools.akshare.catalog import load_definitions
     direct={d.name:d for d in load_definitions()}
     records={r["step"]:r for r in result.meta.get("dynamic_tool_groups",{}).get("tool_calls",[])}
-    ev_ids={str(e.get("citation_id") or e.get("id")) for e in result.evidences if not e.get("empty_result")}
+    by_id={str(e.get("citation_id") or e.get("id")):e for e in result.evidences if not e.get("empty_result")}
+    ev_ids=set(by_id)
     first=set(rounds[0]["tool_names"]) if rounds else set()
     offered={n for row in rounds for n in row["tool_names"]}
     text=mask_code(result.answer or "")
@@ -116,7 +117,11 @@ def evaluate_facts(case,result,rounds):
         ids={str(e) for audit in matched for e in records.get(audit["step"],{}).get("evidence_ids",[])} & ev_ids
         cited=any(common.has_value(clause,w["value"]) and bool(set(CITATION_RE.findall(clause)) & ids)
                   for clause in common.SEP.split(text))
-        facts.append({"name":w["name"],"params":w["params"],"initial":w["name"] in first,
+        from agent_eval.dynamic_tools.tool_discovery_eval import returned_fact
+        matching_rows=[{"evidence_id":e, "data": returned_fact(by_id[e],w)} for e in sorted(ids)]
+        facts.append({"name":w["name"],"params":w["params"], "field":w["field"],
+                      "data_satisfied":any(item["data"] is not None for item in matching_rows),
+                      "matched_rows":matching_rows,"initial":w["name"] in first,
                       "offered":w["name"] in offered,"successful":bool(matched),"evidence_ids":sorted(ids),
                       "value_correct":common.has_value(text,w["value"]),"cited_with_value":cited})
     return facts
@@ -132,7 +137,7 @@ async def evaluate(args):
         AKTOOLS_MCP_ENABLED="false", WEB_SEARCH_ENABLED="false", OBSERVABILITY_ENABLED="false",
         MEMORY_SERVICE_URL="", INVESTMENT_DATA_TOOL_INITIAL_LIMIT="6",INVESTMENT_DATA_TOOL_MAX_ACTIVE="14",
         INVESTMENT_TOOL_SELECTOR_ENABLED=str(args.arm!="A").lower(),INVESTMENT_TOOL_SELECTOR_MODEL="typesafe/jev-latest",
-        INVESTMENT_TOOL_SELECTOR_TOP_K="5", INVESTMENT_TOOL_SELECTOR_CANDIDATES="20",
+        INVESTMENT_TOOL_SELECTOR_TOP_K=str(args.selector_top_k), INVESTMENT_TOOL_SELECTOR_CANDIDATES="20",
         INVESTMENT_TOOL_SELECTOR_TIMEOUT="5", INVESTMENT_TOOL_SELECTOR_MIN_SCORE="70")
     if args.trace_port:
         os.environ.update(OBSERVABILITY_ENABLED="true", OTEL_EXPORTER_OTLP_ENDPOINT=f"http://127.0.0.1:{args.trace_port}")
@@ -154,17 +159,42 @@ async def evaluate(args):
             names=info.get("selected",[])
             print("reusing successful candidate preflight, actual per-Run selector remains live",flush=True)
         else:
-            from agent_service.tools.akshare.official import discover
+            from agent_service.tools.akshare.coverage import recall_by_need
             import akshare as ak
             question=common.read_jsonl(args.cases)[1]["question"]
-            candidates,_=await asyncio.to_thread(discover,question,definitions,ak.search,20)
+            candidates,groups,_,_=await asyncio.to_thread(recall_by_need,question,definitions,ak.search,20)
             names,info=await select(SimpleNamespace(settings=settings,run=SimpleNamespace(question=question),
-                                                   budget=Budget(120),selector_history=()),definitions,5,candidates)
+                                                   budget=Budget(120),selector_history=()),definitions,5,candidates,need_groups=groups)
         print("selector preflight",json.dumps({k:info.get(k) for k in
                  ("selection_success","fallback_reason","http_status","total_tokens","duration_ms")}),flush=True)
         if not names:
             print("Selector preflight fallback; per-case failures remain included", flush=True)
     discoveries={}
+    search_traces={}
+    from agent_service.tools.akshare.toolkit import RunFinancialTools
+    original_activate=RunFinancialTools.activate
+    async def tracked_activate(self,query,initial=False):
+        # Eval-only recording of raw synthetic test queries. Production tracing
+        # continues to emit only safe candidate names and counts.
+        run_id=str(self.ctx.run.run_id)
+        entry={"query":query, "phase":"initial" if initial else "extension",
+               "active_before":list(self.active),"official_lookups":[]}
+        search_traces.setdefault(run_id,[]).append(entry)
+        original_lookup=self.lookup
+        def traced(q,**kw):
+            frame=original_lookup(q,**kw)
+            entry["official_lookups"].append({"query":q,"rows":[{
+                "name":n,"score":float(score)} for n,score in zip(frame["接口名"],frame["匹配分"])]})
+            return frame
+        self.lookup=traced
+        try:
+            names,capped=await original_activate(self,query,initial)
+            entry.update(added=names,capped=capped)
+            return names,capped
+        finally:
+            self.lookup=original_lookup
+            entry["active_after"]=list(self.active)
+    RunFinancialTools.activate=tracked_activate
     original=ToolLoader.toolkit
     async def instrumented(self,ctx):
         tk=await original(self,ctx)
@@ -180,7 +210,7 @@ async def evaluate(args):
     limit=asyncio.Semaphore(args.jobs)
     lock=asyncio.Lock()
     rows=common.read_jsonl(args.cases)
-    if args.case_id: rows=[r for r in rows if r["id"]==args.case_id]
+    if args.case_id: rows=[r for r in rows if r["id"] in args.case_id]
     if args.limit: rows=rows[:args.limit]
     if not rows: raise ValueError("No matching case")
     if args.allow_fallback_smoke and len(rows)>1: raise ValueError("Fallback smoke must be a single case")
@@ -205,7 +235,7 @@ async def evaluate(args):
                 delivered.append(result)
                 return False
             row={"id":case["id"],"scenario":case["scenario"],"arm":args.arm,"model":runner.settings.llm_model,
-                 "target_count":len(case["want"]),"expected_names":[w["name"] for w in case["want"]],
+                 "run_id":str(run.run_id),"selector_top_k":args.selector_top_k,"target_count":len(case["want"]),"expected_names":[w["name"] for w in case["want"]],
                  "rounds":rounds,"timeline":timeline}
             try:
                 async with asyncio.timeout(args.timeout):
@@ -232,6 +262,7 @@ async def evaluate(args):
             if discovery is not None and "selector" not in row:
                 row.update(selector=discovery.selector,discovery_events=discovery.events,
                            selector_tokens=discovery.selector.get("total_tokens") if discovery.selector else None)
+            row["discovery_trace"]=search_traces.pop(str(run.run_id),[])
             actual=[x["ms"] for x in timeline if x["event"]=="tool_end" and x.get("status")=="ok"
                     and (str(x["tool"]).startswith(("stock_","index_")) or x["tool"]=="mcp__investment_data__get_data")]
             row["first_actual_data_ms"]=min(actual) if actual else None
@@ -304,7 +335,8 @@ def main():
     r.add_argument("--cases",type=Path,default=CASES);r.add_argument("--jobs",type=int,default=2)
     r.add_argument("--timeout",type=float,default=120);r.add_argument("--allow-fallback-smoke",action="store_true")
     r.add_argument("--trace-port",type=int,default=0)
-    r.add_argument("--case-id")
+    r.add_argument("--case-id",action="append")
+    r.add_argument("--selector-top-k",type=int,choices=range(1,6),default=5,help="Eval-only forced initial gap; default production cap is unchanged.")
     r.add_argument("--verified-catalog-probe",type=Path)
     r.set_defaults(run=lambda a:asyncio.run(evaluate(a)))
     q=sub.add_parser("summarize");q.add_argument("files",nargs="+",type=Path);q.set_defaults(run=summarize)

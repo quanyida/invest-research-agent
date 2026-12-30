@@ -329,7 +329,8 @@ async def test_no_candidates_never_calls_jev(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_candidate_fallback_max_five_even_with_unbounded_settings(bridge, monkeypatch):
-    from agent_service.tools.akshare.official import discover, official_registry
+    from agent_service.tools.akshare.official import official_registry
+    from agent_service.tools.akshare.coverage import recall_by_need
     import akshare as ak
     c=ctx_for()
     c.run.question=QUOTE
@@ -339,7 +340,7 @@ async def test_candidate_fallback_max_five_even_with_unbounded_settings(bridge, 
     fake(monkeypatch, [RuntimeError("private")])
     tk=await ToolLoader().toolkit(c)
     definitions,_=official_registry()
-    expected,_=discover(QUOTE,definitions,ak.search,20)
+    expected,_,_,_=recall_by_need(QUOTE,definitions,ak.search,20)
     d=tk.financial_discovery
     assert len(d.active)<=5 and list(d.active)==expected[:5]
     assert len(d.selector["recall"])<=20 and d.selector["fallback_used"]

@@ -109,7 +109,7 @@ def _near_duplicate(a, b):
     return SequenceMatcher(None, a["description"], b["description"], autojunk=False).ratio() >= .97
 
 
-def rank(scores, rows, verified, top_k, minimum, question, active=()):
+def rank(scores, rows, verified, top_k, minimum, question, active=(), need_groups=()):
     by_name = {r["name"]: r for r in rows}
     ranked = sorted(
         [(r[0], (4*r[1] + 3*r[2] + 2*r[3] + r[4])/10, *r[1:]) for r in scores],
@@ -133,22 +133,45 @@ def rank(scores, rows, verified, top_k, minimum, question, active=()):
     # Cannot manufacture a missing dimension or guarantee coverage when the model misranks.
     cutoff = eligible[min(top_k, len(eligible))-1][1] if eligible else 0
     chosen = [name for name, _ in eligible if name in question][:top_k]
-    domains = {by_name[name]["category"] for name in chosen}
-    for name, score in eligible:
-        category = by_name[name]["category"]
-        if len(chosen) < top_k and name not in chosen and score >= cutoff - 8 and category not in domains:
-            domains.add(category)
-            chosen.append(name)
-    for name, _ in eligible:
-        if len(chosen) >= top_k:
-            break
-        if name not in chosen:
-            chosen.append(name)
+    if need_groups:
+        eligible_scores=dict(eligible)
+        # Reserve at most one viable representative for each explicit need.
+        # A lexical first hit wins only if competitively scored; the model and
+        # threshold still decide viability. Shared near-top tools cover a pool.
+        for pool in need_groups:
+            if len(chosen)>=top_k:
+                break
+            if any(n in chosen for n in pool[:2]):
+                continue
+            options=[n for n in pool if n in eligible_scores and n not in chosen]
+            if options:
+                best=max(eligible_scores[n] for n in options)
+                chosen.append(next(n for n in options if eligible_scores[n]>=best-6))
+        # Additional high-confidence distinct categories only, not filler.
+        domains={by_name[n]["category"] for n in chosen}
+        for name,score in eligible:
+            if len(chosen)>=top_k:
+                break
+            category=by_name[name]["category"]
+            if name not in chosen and score>=max(85,minimum) and category not in domains:
+                chosen.append(name);domains.add(category)
+    else:
+        domains = {by_name[name]["category"] for name in chosen}
+        for name, score in eligible:
+            category = by_name[name]["category"]
+            if len(chosen) < top_k and name not in chosen and score >= cutoff - 8 and category not in domains:
+                domains.add(category)
+                chosen.append(name)
+        for name, _ in eligible:
+            if len(chosen) >= top_k:
+                break
+            if name not in chosen:
+                chosen.append(name)
     order = {r[0]: i for i, r in enumerate(ranked)}
     chosen.sort(key=order.__getitem__)
     for name, _ in eligible:
         if name not in chosen:
-            rejected[name] = "top_k_limit"
+            rejected[name] = "redundant_requirement" if need_groups and len(chosen)<top_k else "top_k_limit"
     return chosen, ranked, rejected
 
 
@@ -236,6 +259,8 @@ async def _select_decisions(settings, question, history, rows, timeout, info, ac
                     if not isinstance(usage, dict):
                         usage = {}
                     inp, out = usage.get("input_tokens"), usage.get("output_tokens")
+                    inp = inp if type(inp) is int and inp >= 0 else None
+                    out = out if type(out) is int and out >= 0 else None
                     info["usage_attempts"].append({
                         "batch": index,
                         "input_tokens": inp, "output_tokens": out,
@@ -264,7 +289,7 @@ async def _select_decisions(settings, question, history, rows, timeout, info, ac
     return scores
 
 
-async def select(ctx, verified, top_k, candidates, active=()):
+async def select(ctx, verified, top_k, candidates, active=(), need_groups=()):
     """Return selected names and privacy-minimal diagnostics, never free-text model output."""
     s = ctx.settings
     started = perf_counter()
@@ -290,7 +315,7 @@ async def select(ctx, verified, top_k, candidates, active=()):
         # Keep the exact full field lists for local duplicate detection. Send bounded
         # catalog descriptions/field previews (not schemas) to keep Decisions affordable.
         wire = [{**{k: v for k, v in row.items() if k != "field_contract_mode"},
-                 "description": row["description"][:120],
+                 "description": "-".join(dict.fromkeys(row["description"].split("-")))[:120],
                  "parameters_summary": [[p[0], p[1], p[2][:32]] for p in row["parameters_summary"]],
                  "return_fields": list(dict.fromkeys([f for f in row["return_fields"] if f in question] + row["return_fields"]))[:16]} for row in rows]
         history = [str(q)[:1000] for q in getattr(ctx, "selector_history", ())[-3:]]
@@ -305,7 +330,7 @@ async def select(ctx, verified, top_k, candidates, active=()):
                     info["fallback_reason"] = "invalid_output"
                     return [], info
             names, rankings, exclusions = rank(scores, rows, verified, top_k,
-                                               s.investment_tool_selector_min_score, question, active)
+                                               s.investment_tool_selector_min_score, question, active, need_groups)
             info.update(selected=names, rankings=rankings, exclusions=exclusions,
                         selection_success=bool(names), fallback_used=not names)
             if not names:
@@ -341,7 +366,7 @@ async def select(ctx, verified, top_k, candidates, active=()):
                         info["fallback_reason"] = "invalid_output"
                         return [], info
                     names, rankings, exclusions = rank(scores, rows, verified, top_k,
-                                                       s.investment_tool_selector_min_score, question, active)
+                                                       s.investment_tool_selector_min_score, question, active, need_groups)
                     info.update(selected=names, rankings=rankings, exclusions=exclusions,
                                 selection_success=bool(names), fallback_used=not names)
                     if not names:

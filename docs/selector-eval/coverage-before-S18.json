@@ -1,0 +1,2001 @@
+{
+  "case": {
+    "id": "S18",
+    "scenario": "company",
+    "question": "逐项查询贵州茅台不同研究维度，各事实提供原单位和对应引用。查询东方财富沪深A股2024年一季度资产负债表中贵州茅台（600519）的货币资金（指定接口 stock_zcfz_em）。回答只报告所查值，单位元，并在该事实后附数据来源引用。 查询东方财富2025年底个股商誉减值明细中贵州茅台（600519）的商誉金额。回答只报告所查值，单位元，并在该事实后附数据来源引用。 查询东方财富沪深A股2021年年报预约披露时间中贵州茅台（600519）的首次预约披露日（指定接口 stock_yysj_em）。回答只报告所查值，并在该事实后附数据来源引用。",
+    "want": [
+      {
+        "name": "stock_zcfz_em",
+        "params": {
+          "date": "20240331"
+        },
+        "field": "资产-货币资金",
+        "value": 107.11,
+        "labels": {
+          "股票代码": "600519"
+        }
+      },
+      {
+        "name": "stock_sy_jz_em",
+        "params": {
+          "date": "20251231"
+        },
+        "field": "商誉",
+        "value": 114.22,
+        "labels": {
+          "股票代码": "600519"
+        }
+      },
+      {
+        "name": "stock_yysj_em",
+        "params": {
+          "symbol": "沪深A股",
+          "date": "20211231"
+        },
+        "field": "首次预约时间",
+        "value": "2022-04-17",
+        "labels": {
+          "股票代码": "600519"
+        }
+      }
+    ]
+  },
+  "historical_run": {
+    "id": "S18",
+    "scenario": "company",
+    "arm": "C",
+    "model": "deepseek/deepseek-v4.1-flash-1214",
+    "target_count": 3,
+    "expected_names": [
+      "stock_zcfz_em",
+      "stock_sy_jz_em",
+      "stock_yysj_em"
+    ],
+    "rounds": [
+      {
+        "tool_names": [
+          "Skill",
+          "reset_tools",
+          "search_conversation_messages",
+          "calculate_evidence",
+          "conversation_search",
+          "conversation_read",
+          "mcp__investment_data__search_research_reports",
+          "mcp__investment_data__search_disclosures",
+          "mcp__investment_data__download_document",
+          "mcp__investment_data__grep_document",
+          "mcp__investment_data__read_document",
+          "discover_financial_tools",
+          "stock_sy_yq_em",
+          "stock_zcfz_em",
+          "stock_yysj_em"
+        ]
+      },
+      {
+        "tool_names": [
+          "Skill",
+          "reset_tools",
+          "search_conversation_messages",
+          "calculate_evidence",
+          "conversation_search",
+          "conversation_read",
+          "mcp__investment_data__search_research_reports",
+          "mcp__investment_data__search_disclosures",
+          "mcp__investment_data__download_document",
+          "mcp__investment_data__grep_document",
+          "mcp__investment_data__read_document",
+          "discover_financial_tools",
+          "stock_sy_yq_em",
+          "stock_zcfz_em",
+          "stock_yysj_em"
+        ]
+      },
+      {
+        "tool_names": [
+          "Skill",
+          "reset_tools",
+          "search_conversation_messages",
+          "calculate_evidence",
+          "conversation_search",
+          "conversation_read",
+          "mcp__investment_data__search_research_reports",
+          "mcp__investment_data__search_disclosures",
+          "mcp__investment_data__download_document",
+          "mcp__investment_data__grep_document",
+          "mcp__investment_data__read_document",
+          "discover_financial_tools",
+          "stock_sy_yq_em",
+          "stock_zcfz_em",
+          "stock_yysj_em"
+        ]
+      }
+    ],
+    "timeline": [
+      {
+        "event": "tool_start",
+        "tool": "stock_zcfz_em",
+        "ms": 6719,
+        "round": 1,
+        "status": null
+      },
+      {
+        "event": "tool_start",
+        "tool": "stock_sy_yq_em",
+        "ms": 6828,
+        "round": 1,
+        "status": null
+      },
+      {
+        "event": "tool_start",
+        "tool": "stock_yysj_em",
+        "ms": 6906,
+        "round": 1,
+        "status": null
+      },
+      {
+        "event": "tool_end",
+        "tool": "stock_zcfz_em",
+        "ms": 7297,
+        "round": 1,
+        "status": "ok"
+      },
+      {
+        "event": "tool_end",
+        "tool": "stock_sy_yq_em",
+        "ms": 7328,
+        "round": 1,
+        "status": "bad_request"
+      },
+      {
+        "event": "tool_end",
+        "tool": "stock_yysj_em",
+        "ms": 7390,
+        "round": 1,
+        "status": "ok"
+      },
+      {
+        "event": "tool_start",
+        "tool": "stock_sy_yq_em",
+        "ms": 13406,
+        "round": 2,
+        "status": null
+      },
+      {
+        "event": "tool_end",
+        "tool": "stock_sy_yq_em",
+        "ms": 13515,
+        "round": 2,
+        "status": "bad_request"
+      }
+    ],
+    "status": "done",
+    "answer": "## 查询结果\n\n**1）贵州茅台（600519）2024年一季报资产负债表中的货币资金（stock_zcfz_em，date=20240331）**\n\n接口返回的“资产-货币资金”为 **107.11**。该字段的文档标注单位为“元”，但把它填成“元”并不合理（货币资金不可能只有 107.11 元），量级显然对应“亿元”口径，也就是约 **107,110,000,000 元**，即约 1,071.1 亿元 [E1-1]。\n\n> 说明：我按接口原值 107.11 报告；单位存在口径疑问，建议以 2024 年一季报原文（合并资产负债表“货币资金”行）核对，不要直接把 107.11 当作“元”使用。\n\n**2）2025 年底商誉减值预期明细中贵州茅台（600519）的商誉金额（stock_sy_yq_em，date=20251231）**\n\n**未取到**：该接口两次调用均返回上游错误（INVESTMENT_DATA_UPSTREAM_ERROR），属于查询失败，不能视为“无商誉数据”或“无结果”，因此该项数值无法核实、不予报告。\n\n**3）2021 年年报预约披露时间中的首次预约披露日（stock_yysj_em，date=20211231，沪深A股）**\n\n首次预约披露日为 **2022-04-17**（“首次预约时间”字段，表格未返回变更次数与实际披露时间）[E1-3]。",
+    "facts": [
+      {
+        "name": "stock_zcfz_em",
+        "params": {
+          "date": "20240331"
+        },
+        "initial": true,
+        "offered": true,
+        "successful": true,
+        "evidence_ids": [
+          "E1-1"
+        ],
+        "value_correct": true,
+        "cited_with_value": true
+      },
+      {
+        "name": "stock_sy_jz_em",
+        "params": {
+          "date": "20251231"
+        },
+        "initial": false,
+        "offered": false,
+        "successful": false,
+        "evidence_ids": [],
+        "value_correct": false,
+        "cited_with_value": false
+      },
+      {
+        "name": "stock_yysj_em",
+        "params": {
+          "symbol": "沪深A股",
+          "date": "20211231"
+        },
+        "initial": true,
+        "offered": true,
+        "successful": true,
+        "evidence_ids": [
+          "E1-3"
+        ],
+        "value_correct": true,
+        "cited_with_value": true
+      }
+    ],
+    "selector": {
+      "model": "typesafe/jev-latest",
+      "input_tool_count": 20,
+      "selected": [
+        "stock_sy_yq_em",
+        "stock_zcfz_em",
+        "stock_yysj_em"
+      ],
+      "selection_success": true,
+      "fallback_used": false,
+      "attempts": 1,
+      "usage_attempts": [
+        {
+          "batch": 0,
+          "input_tokens": 9114,
+          "output_tokens": 1244,
+          "total_tokens": 10358
+        }
+      ],
+      "input_tokens": 9114,
+      "output_tokens": 1244,
+      "total_tokens": 10358,
+      "protocol": "decisions",
+      "question_count": 80,
+      "batch_count": 1,
+      "scored_tool_count": 20,
+      "mean_confidence": 0.696,
+      "rankings": [
+        [
+          "stock_sy_yq_em",
+          90.0,
+          90,
+          96,
+          78,
+          96
+        ],
+        [
+          "stock_zcfz_em",
+          88.7,
+          92,
+          96,
+          69,
+          93
+        ],
+        [
+          "stock_yysj_em",
+          88.1,
+          91,
+          92,
+          74,
+          93
+        ],
+        [
+          "stock_zcfz_bj_em",
+          30.4,
+          34,
+          20,
+          34,
+          40
+        ],
+        [
+          "stock_lhb_stock_detail_date_em",
+          16.6,
+          2,
+          32,
+          24,
+          14
+        ],
+        [
+          "stock_zh_a_hist_min_em",
+          14.3,
+          5,
+          19,
+          29,
+          8
+        ],
+        [
+          "stock_xgsglb_em",
+          9.7,
+          8,
+          11,
+          10,
+          12
+        ],
+        [
+          "stock_news_em",
+          9.1,
+          8,
+          11,
+          8,
+          10
+        ],
+        [
+          "stock_research_report_em",
+          7.5,
+          4,
+          11,
+          7,
+          12
+        ],
+        [
+          "stock_zdhtmx_em",
+          6.1,
+          2,
+          9,
+          9,
+          8
+        ],
+        [
+          "stock_zh_dupont_comparison_em",
+          6.1,
+          2,
+          13,
+          3,
+          8
+        ],
+        [
+          "stock_hsgt_hist_em",
+          5.6,
+          1,
+          12,
+          4,
+          8
+        ],
+        [
+          "stock_zh_a_gbjg_em",
+          5.4,
+          1,
+          12,
+          4,
+          6
+        ],
+        [
+          "stock_zh_a_new_em",
+          5.1,
+          0,
+          13,
+          3,
+          6
+        ],
+        [
+          "stock_zh_ab_comparison_em",
+          4.8,
+          1,
+          8,
+          8,
+          4
+        ],
+        [
+          "stock_zh_a_hist_em",
+          4.4,
+          1,
+          6,
+          7,
+          8
+        ],
+        [
+          "stock_zh_a_hist_sina",
+          4.3,
+          1,
+          8,
+          5,
+          5
+        ],
+        [
+          "stock_zh_valuation_comparison_em",
+          4.3,
+          2,
+          8,
+          2,
+          7
+        ],
+        [
+          "stock_hsgt_fund_flow_summary_em",
+          4.0,
+          1,
+          7,
+          5,
+          5
+        ],
+        [
+          "stock_zh_a_spot_em",
+          4.0,
+          1,
+          8,
+          2,
+          8
+        ]
+      ],
+      "exclusions": {
+        "stock_zcfz_bj_em": "below_minimum",
+        "stock_lhb_stock_detail_date_em": "below_minimum",
+        "stock_zh_a_hist_min_em": "below_minimum",
+        "stock_xgsglb_em": "below_minimum",
+        "stock_news_em": "below_minimum",
+        "stock_research_report_em": "below_minimum",
+        "stock_zdhtmx_em": "below_minimum",
+        "stock_zh_dupont_comparison_em": "below_minimum",
+        "stock_hsgt_hist_em": "below_minimum",
+        "stock_zh_a_gbjg_em": "below_minimum",
+        "stock_zh_a_new_em": "below_minimum",
+        "stock_zh_ab_comparison_em": "below_minimum",
+        "stock_zh_a_hist_em": "below_minimum",
+        "stock_zh_a_hist_sina": "below_minimum",
+        "stock_zh_valuation_comparison_em": "below_minimum",
+        "stock_hsgt_fund_flow_summary_em": "below_minimum",
+        "stock_zh_a_spot_em": "below_minimum"
+      },
+      "selected_tool_count": 3,
+      "duration_ms": 2774.71,
+      "recall": [
+        {
+          "name": "stock_zcfz_em",
+          "rank": 1,
+          "score": 129.6
+        },
+        {
+          "name": "stock_yysj_em",
+          "rank": 2,
+          "score": 139.2
+        },
+        {
+          "name": "stock_zcfz_bj_em",
+          "rank": 3,
+          "score": 133.6
+        },
+        {
+          "name": "stock_lhb_stock_detail_date_em",
+          "rank": 4,
+          "score": 128.8
+        },
+        {
+          "name": "stock_zh_a_hist_sina",
+          "rank": 5,
+          "score": 114.4
+        },
+        {
+          "name": "stock_zh_a_hist_min_em",
+          "rank": 6,
+          "score": 121.6
+        },
+        {
+          "name": "stock_zh_a_spot_em",
+          "rank": 7,
+          "score": 117.2
+        },
+        {
+          "name": "stock_zh_a_gbjg_em",
+          "rank": 8,
+          "score": 112.4
+        },
+        {
+          "name": "stock_zh_a_new_em",
+          "rank": 9,
+          "score": 106.8
+        },
+        {
+          "name": "stock_zh_ab_comparison_em",
+          "rank": 10,
+          "score": 45.6
+        },
+        {
+          "name": "stock_hsgt_hist_em",
+          "rank": 11,
+          "score": 105.6
+        },
+        {
+          "name": "stock_zh_dupont_comparison_em",
+          "rank": 12,
+          "score": 44.4
+        },
+        {
+          "name": "stock_zh_valuation_comparison_em",
+          "rank": 13,
+          "score": 43.6
+        },
+        {
+          "name": "stock_hsgt_fund_flow_summary_em",
+          "rank": 14,
+          "score": 43.6
+        },
+        {
+          "name": "stock_zdhtmx_em",
+          "rank": 15,
+          "score": 42.8
+        },
+        {
+          "name": "stock_research_report_em",
+          "rank": 16,
+          "score": 114.4
+        },
+        {
+          "name": "stock_sy_yq_em",
+          "rank": 17,
+          "score": 112.8
+        },
+        {
+          "name": "stock_news_em",
+          "rank": 18,
+          "score": 104.0
+        },
+        {
+          "name": "stock_xgsglb_em",
+          "rank": 19,
+          "score": 103.6
+        },
+        {
+          "name": "stock_zh_a_hist_em",
+          "rank": 20,
+          "score": 114.8
+        }
+      ],
+      "search_ms": 480.22,
+      "registered": [
+        "stock_sy_yq_em",
+        "stock_zcfz_em",
+        "stock_yysj_em"
+      ],
+      "registered_tool_count": 3
+    },
+    "valid_arm": true,
+    "main_tokens": 19126,
+    "selector_tokens": 10358,
+    "total_tokens": 29484,
+    "audits": [
+      {
+        "step": 1,
+        "tool": "stock_zcfz_em",
+        "args": {
+          "date": "20240331"
+        },
+        "status": "ok",
+        "latency_ms": 47,
+        "error_code": null
+      },
+      {
+        "step": 2,
+        "tool": "stock_sy_yq_em",
+        "args": {
+          "date": "20251231"
+        },
+        "status": "bad_request",
+        "latency_ms": 15,
+        "error_code": "INVESTMENT_DATA_UPSTREAM_ERROR"
+      },
+      {
+        "step": 3,
+        "tool": "stock_yysj_em",
+        "args": {
+          "date": "20211231",
+          "symbol": "沪深A股"
+        },
+        "status": "ok",
+        "latency_ms": 46,
+        "error_code": null
+      },
+      {
+        "step": 4,
+        "tool": "stock_sy_yq_em",
+        "args": {},
+        "status": "bad_request",
+        "latency_ms": 31,
+        "error_code": "INVESTMENT_DATA_UPSTREAM_ERROR"
+      }
+    ],
+    "discovery_events": [
+      {
+        "phase": "initial",
+        "candidate_count": 45,
+        "added": [
+          "stock_sy_yq_em",
+          "stock_zcfz_em",
+          "stock_yysj_em"
+        ],
+        "active_count": 3,
+        "search_ms": 480.22,
+        "recall": [
+          {
+            "name": "stock_zcfz_em",
+            "rank": 1,
+            "score": 129.6
+          },
+          {
+            "name": "stock_yysj_em",
+            "rank": 2,
+            "score": 139.2
+          },
+          {
+            "name": "stock_zcfz_bj_em",
+            "rank": 3,
+            "score": 133.6
+          },
+          {
+            "name": "stock_lhb_stock_detail_date_em",
+            "rank": 4,
+            "score": 128.8
+          },
+          {
+            "name": "stock_zh_a_hist_sina",
+            "rank": 5,
+            "score": 114.4
+          },
+          {
+            "name": "stock_zh_a_hist_min_em",
+            "rank": 6,
+            "score": 121.6
+          },
+          {
+            "name": "stock_zh_a_spot_em",
+            "rank": 7,
+            "score": 117.2
+          },
+          {
+            "name": "stock_zh_a_gbjg_em",
+            "rank": 8,
+            "score": 112.4
+          },
+          {
+            "name": "stock_zh_a_new_em",
+            "rank": 9,
+            "score": 106.8
+          },
+          {
+            "name": "stock_zh_ab_comparison_em",
+            "rank": 10,
+            "score": 45.6
+          },
+          {
+            "name": "stock_hsgt_hist_em",
+            "rank": 11,
+            "score": 105.6
+          },
+          {
+            "name": "stock_zh_dupont_comparison_em",
+            "rank": 12,
+            "score": 44.4
+          },
+          {
+            "name": "stock_zh_valuation_comparison_em",
+            "rank": 13,
+            "score": 43.6
+          },
+          {
+            "name": "stock_hsgt_fund_flow_summary_em",
+            "rank": 14,
+            "score": 43.6
+          },
+          {
+            "name": "stock_zdhtmx_em",
+            "rank": 15,
+            "score": 42.8
+          },
+          {
+            "name": "stock_research_report_em",
+            "rank": 16,
+            "score": 114.4
+          },
+          {
+            "name": "stock_sy_yq_em",
+            "rank": 17,
+            "score": 112.8
+          },
+          {
+            "name": "stock_news_em",
+            "rank": 18,
+            "score": 104.0
+          },
+          {
+            "name": "stock_xgsglb_em",
+            "rank": 19,
+            "score": 103.6
+          },
+          {
+            "name": "stock_zh_a_hist_em",
+            "rank": 20,
+            "score": 114.8
+          }
+        ],
+        "elapsed_ms": 3258.65
+      }
+    ],
+    "first_actual_data_ms": 7297,
+    "elapsed_ms": 18765
+  },
+  "historical_trace_id": "ad2009f3f86878ae16926446f47a35c7",
+  "historical_trace_spans": [
+    {
+      "trace_id": "ad2009f3f86878ae16926446f47a35c7",
+      "span_id": "ca69d38bd890b3aa",
+      "parent_span_id": null,
+      "span_name": "invest_run research_run",
+      "span_kind": "internal",
+      "span_type": "agent",
+      "start_ns": 1798614187748574500,
+      "end_ns": 1798614206506159100,
+      "status": "unset",
+      "attributes": {
+        "gen_ai.operation.name": "invest_run",
+        "gen_ai.agent.name": "research_run",
+        "invest.span_type": "agent",
+        "invest.message_id": "dd30a627-35da-4faa-bcc6-779ae59aaf07",
+        "invest.user_id": "956ff48598dd38b36cdd",
+        "invest.run_id": "ee270dda-c7a8-42a9-8c04-698a3ccc8f78",
+        "invest.conversation_id": "82a62785-76f8-415e-bfd9-bfa74f133339",
+        "invest.mode": "chat",
+        "invest.question_label": "年报 / 资产",
+        "invest.input_summary": "{\"chars\":0}",
+        "invest.output_summary": "{\"chars\":0}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      }
+    },
+    {
+      "trace_id": "ad2009f3f86878ae16926446f47a35c7",
+      "span_id": "e46885b9c38f922b",
+      "parent_span_id": "ca69d38bd890b3aa",
+      "span_name": "tool_discovery",
+      "span_kind": "internal",
+      "span_type": "tool",
+      "start_ns": 1798614187811619000,
+      "end_ns": 1798614191070788600,
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "tool_discovery",
+        "invest.discovery.phase": "initial",
+        "invest.span_type": "tool"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      }
+    },
+    {
+      "trace_id": "ad2009f3f86878ae16926446f47a35c7",
+      "span_id": "11e0870c2690a201",
+      "parent_span_id": "e46885b9c38f922b",
+      "span_name": "akshare_search",
+      "span_kind": "internal",
+      "span_type": "tool",
+      "start_ns": 1798614187812619400,
+      "end_ns": 1798614188292169800,
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "akshare_search",
+        "invest.discovery.phase": "initial",
+        "invest.discovery.candidate_count": 20,
+        "invest.discovery.question_chars": 274,
+        "invest.span_type": "tool",
+        "invest.discovery.candidates": "[{\"name\":\"stock_zcfz_em\",\"rank\":1,\"score\":129.6},{\"name\":\"stock_yysj_em\",\"rank\":2,\"score\":139.2},{\"name\":\"stock_zcfz_bj_em\",\"rank\":3,\"score\":133.6},{\"name\":\"stock_lhb_stock_detail_date_em\",\"rank\":4,\"score\":128.8},{\"name\":\"stock_zh_a_hist_sina\",\"rank\":5,\"score\":114.4},{\"name\":\"stock_zh_a_hist_min_em\",\"rank\":6,\"score\":121.6},{\"name\":\"stock_zh_a_spot_em\",\"rank\":7,\"score\":117.2},{\"name\":\"stock_zh_a_gbjg_em\",\"rank\":8,\"score\":112.4},{\"name\":\"stock_zh_a_new_em\",\"rank\":9,\"score\":106.8},{\"name\":\"stock_zh_ab_comparison_em\",\"rank\":10,\"score\":45.6},{\"name\":\"stock_hsgt_hist_em\",\"rank\":11,\"score\":105.6},{\"name\":\"stock_zh_dupont_comparison_em\",\"rank\":12,\"score\":44.4},{\"name\":\"stock_zh_valuation_comparison_em\",\"rank\":13,\"score\":43.6},{\"name\":\"stock_hsgt_fund_flow_summary_em\",\"rank\":14,\"score\":43.6},{\"name\":\"stock_zdhtmx_em\",\"rank\":15,\"score\":42.8},{\"name\":\"stock_research_report_em\",\"rank\":16,\"score\":114.4},{\"name\":\"stock_sy_yq_em\",\"rank\":17,\"score\":112.8},{\"name\":\"stock_news_em\",\"rank\":18,\"score\":104.0},{\"name\":\"stock_xgsglb_em\",\"rank\":19,\"score\":103.6},{\"name\":\"stock_zh_a_hist_em\",\"rank\":20,\"score\":114.8}]"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      }
+    },
+    {
+      "trace_id": "ad2009f3f86878ae16926446f47a35c7",
+      "span_id": "72a2bc11f9a9882d",
+      "parent_span_id": "e46885b9c38f922b",
+      "span_name": "jev_selector typesafe/jev-latest",
+      "span_kind": "internal",
+      "span_type": "generation",
+      "start_ns": 1798614188292169800,
+      "end_ns": 1798614191068788500,
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "jev_selector",
+        "gen_ai.request.model": "typesafe/jev-latest",
+        "invest.selector.input_tool_count": 20,
+        "invest.selector.selected_tool_count": 3,
+        "invest.selector.attempts": 1,
+        "invest.selector.question_count": 80,
+        "invest.selector.batch_count": 1,
+        "invest.selector.scored_tool_count": 20,
+        "gen_ai.usage.input_tokens": 9114,
+        "gen_ai.usage.output_tokens": 1244,
+        "gen_ai.usage.total_tokens": 10358,
+        "invest.selector.protocol": "decisions",
+        "invest.selector.duration_ms": 2775,
+        "invest.span_type": "generation",
+        "invest.selector.selection_success": true,
+        "invest.selector.fallback_used": false,
+        "invest.selector.detail": "{\"rankings\":[[\"stock_sy_yq_em\",90.0,90,96,78,96],[\"stock_zcfz_em\",88.7,92,96,69,93],[\"stock_yysj_em\",88.1,91,92,74,93],[\"stock_zcfz_bj_em\",30.4,34,20,34,40],[\"stock_lhb_stock_detail_date_em\",16.6,2,32,24,14],[\"stock_zh_a_hist_min_em\",14.3,5,19,29,8],[\"stock_xgsglb_em\",9.7,8,11,10,12],[\"stock_news_em\",9.1,8,11,8,10],[\"stock_research_report_em\",7.5,4,11,7,12],[\"stock_zdhtmx_em\",6.1,2,9,9,8],[\"stock_zh_dupont_comparison_em\",6.1,2,13,3,8],[\"stock_hsgt_hist_em\",5.6,1,12,4,8],[\"stock_zh_a_gbjg_em\",5.4,1,12,4,6],[\"stock_zh_a_new_em\",5.1,0,13,3,6],[\"stock_zh_ab_comparison_em\",4.8,1,8,8,4],[\"stock_zh_a_hist_em\",4.4,1,6,7,8],[\"stock_zh_a_hist_sina\",4.3,1,8,5,5],[\"stock_zh_valuation_comparison_em\",4.3,2,8,2,7],[\"stock_hsgt_fund_flow_summary_em\",4.0,1,7,5,5],[\"stock_zh_a_spot_em\",4.0,1,8,2,8]],\"selected\":[\"stock_sy_yq_em\",\"stock_zcfz_em\",\"stock_yysj_em\"],\"registered\":[],\"exclusions\":{\"stock_zcfz_bj_em\":\"below_minimum\",\"stock_lhb_stock_detail_date_em\":\"below_minimum\",\"stock_zh_a_hist_min_em\":\"below_minimum\",\"stock_xgsglb_em\":\"below_minimum\",\"stock_news_em\":\"below_minimum\",\"stock_research_report_em\":\"below_minimum\",\"stock_zdhtmx_em\":\"below_minimum\",\"stock_zh_dupont_comparison_em\":\"below_minimum\",\"stock_hsgt_hist_em\":\"below_minimum\",\"stock_zh_a_gbjg_em\":\"below_minimum\",\"stock_zh_a_new_em\":\"below_minimum\",\"stock_zh_ab_comparison_em\":\"below_minimum\",\"stock_zh_a_hist_em\":\"below_minimum\",\"stock_zh_a_hist_sina\":\"below_minimum\",\"stock_zh_valuation_comparison_em\":\"below_minimum\",\"stock_hsgt_fund_flow_summary_em\":\"below_minimum\",\"stock_zh_a_spot_em\":\"below_minimum\"}}",
+        "invest.token_usage": "available",
+        "invest.input_summary": "{\"chars\":0}",
+        "invest.output_summary": "{\"chars\":0}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      }
+    },
+    {
+      "trace_id": "ad2009f3f86878ae16926446f47a35c7",
+      "span_id": "54b675012d0b2c54",
+      "parent_span_id": "e46885b9c38f922b",
+      "span_name": "tool_deduplication",
+      "span_kind": "internal",
+      "span_type": "tool",
+      "start_ns": 1798614191069788600,
+      "end_ns": 1798614191069788600,
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "tool_deduplication",
+        "invest.discovery.phase": "initial",
+        "invest.discovery.selected_count": 3,
+        "invest.span_type": "tool"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      }
+    },
+    {
+      "trace_id": "ad2009f3f86878ae16926446f47a35c7",
+      "span_id": "5cb75009de229050",
+      "parent_span_id": "e46885b9c38f922b",
+      "span_name": "official_contract_validation",
+      "span_kind": "internal",
+      "span_type": "tool",
+      "start_ns": 1798614191069788600,
+      "end_ns": 1798614191070788600,
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "official_contract_validation",
+        "invest.discovery.phase": "initial",
+        "invest.discovery.contract_failed": 0,
+        "invest.span_type": "tool"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      }
+    },
+    {
+      "trace_id": "ad2009f3f86878ae16926446f47a35c7",
+      "span_id": "fd59d0cdbc6e9ab7",
+      "parent_span_id": "e46885b9c38f922b",
+      "span_name": "dynamic_tool_registration",
+      "span_kind": "internal",
+      "span_type": "tool",
+      "start_ns": 1798614191070788600,
+      "end_ns": 1798614191070788600,
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "dynamic_tool_registration",
+        "invest.discovery.phase": "initial",
+        "invest.discovery.registered_count": 3,
+        "invest.discovery.duplicate_count": 0,
+        "invest.span_type": "tool"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      }
+    },
+    {
+      "trace_id": "ad2009f3f86878ae16926446f47a35c7",
+      "span_id": "7d761566863a7ac6",
+      "parent_span_id": "ca69d38bd890b3aa",
+      "span_name": "invoke_agent invest_chat_agent",
+      "span_kind": "internal",
+      "span_type": "agent",
+      "start_ns": 1798614191073792000,
+      "end_ns": 1798614206506159100,
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "invoke_agent",
+        "gen_ai.agent.name": "invest_chat_agent",
+        "agentscope.agent.reply_id": "40436b24-66d7-4675-9ac8-f48d3038c8a4",
+        "invest.span_type": "agent",
+        "invest.input_summary": "{\"chars\":0}",
+        "invest.output_summary": "{\"chars\":0}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      }
+    },
+    {
+      "trace_id": "ad2009f3f86878ae16926446f47a35c7",
+      "span_id": "238964f2a86eb6a6",
+      "parent_span_id": "7d761566863a7ac6",
+      "span_name": "chat deepseek/deepseek-v4.1-flash-1214",
+      "span_kind": "internal",
+      "span_type": "generation",
+      "start_ns": 1798614191121580700,
+      "end_ns": 1798614194965963200,
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": "unknown",
+        "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+        "gen_ai.usage.input_tokens": 4256,
+        "gen_ai.usage.output_tokens": 306,
+        "agentscope.usage.cache_input_tokens": 3328,
+        "invest.span_type": "generation",
+        "invest.token_usage": "available",
+        "invest.input_summary": "{\"chars\":0}",
+        "invest.output_summary": "{\"chars\":0}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      }
+    },
+    {
+      "trace_id": "ad2009f3f86878ae16926446f47a35c7",
+      "span_id": "4e0983a10b60663f",
+      "parent_span_id": "7d761566863a7ac6",
+      "span_name": "execute_tool stock_zcfz_em",
+      "span_kind": "internal",
+      "span_type": "tool",
+      "start_ns": 1798614194987664900,
+      "end_ns": 1798614195037450000,
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "execute_tool",
+        "gen_ai.tool.call.id": "call_8fb3dc8340de480ea1be181c",
+        "gen_ai.tool.name": "stock_zcfz_em",
+        "invest.span_type": "tool",
+        "invest.tool_kind": "local",
+        "invest.tool.state": "success",
+        "invest.tool_args_summary": "{\"chars\":20}",
+        "invest.tool_result_summary": "{\"chars\":4796}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      }
+    },
+    {
+      "trace_id": "ad2009f3f86878ae16926446f47a35c7",
+      "span_id": "a0f2a7b4611a4690",
+      "parent_span_id": "7d761566863a7ac6",
+      "span_name": "execute_tool stock_sy_yq_em",
+      "span_kind": "internal",
+      "span_type": "tool",
+      "start_ns": 1798614195045311700,
+      "end_ns": 1798614195077473300,
+      "status": "error",
+      "attributes": {
+        "gen_ai.operation.name": "execute_tool",
+        "gen_ai.tool.call.id": "call_15f05aa888ea405391095db8",
+        "gen_ai.tool.name": "stock_sy_yq_em",
+        "invest.span_type": "tool",
+        "invest.tool_kind": "local",
+        "invest.tool.state": "error",
+        "invest.tool_args_summary": "{\"chars\":20}",
+        "invest.tool_result_summary": "{\"chars\":446}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      }
+    },
+    {
+      "trace_id": "ad2009f3f86878ae16926446f47a35c7",
+      "span_id": "9935657c20e2a354",
+      "parent_span_id": "7d761566863a7ac6",
+      "span_name": "execute_tool stock_yysj_em",
+      "span_kind": "internal",
+      "span_type": "tool",
+      "start_ns": 1798614195086742800,
+      "end_ns": 1798614195129074800,
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "execute_tool",
+        "gen_ai.tool.call.id": "call_3b67ba7422b84750bc940f96",
+        "gen_ai.tool.name": "stock_yysj_em",
+        "invest.span_type": "tool",
+        "invest.tool_kind": "local",
+        "invest.tool.state": "success",
+        "invest.tool_args_summary": "{\"chars\":38}",
+        "invest.tool_result_summary": "{\"chars\":3432}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      }
+    },
+    {
+      "trace_id": "ad2009f3f86878ae16926446f47a35c7",
+      "span_id": "22da7b2236658d9a",
+      "parent_span_id": "7d761566863a7ac6",
+      "span_name": "chat deepseek/deepseek-v4.1-flash-1214",
+      "span_kind": "internal",
+      "span_type": "generation",
+      "start_ns": 1798614195156961100,
+      "end_ns": 1798614201214667300,
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": "unknown",
+        "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+        "gen_ai.usage.input_tokens": 6633,
+        "gen_ai.usage.output_tokens": 523,
+        "agentscope.usage.cache_input_tokens": 1024,
+        "invest.span_type": "generation",
+        "invest.token_usage": "available",
+        "invest.input_summary": "{\"chars\":0}",
+        "invest.output_summary": "{\"chars\":0}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      }
+    },
+    {
+      "trace_id": "ad2009f3f86878ae16926446f47a35c7",
+      "span_id": "1daecc74c319978e",
+      "parent_span_id": "7d761566863a7ac6",
+      "span_name": "execute_tool stock_sy_yq_em",
+      "span_kind": "internal",
+      "span_type": "tool",
+      "start_ns": 1798614201226350900,
+      "end_ns": 1798614201259889800,
+      "status": "error",
+      "attributes": {
+        "gen_ai.operation.name": "execute_tool",
+        "gen_ai.tool.call.id": "call_bc831f1d233f457ab8b84732",
+        "gen_ai.tool.name": "stock_sy_yq_em",
+        "invest.span_type": "tool",
+        "invest.tool_kind": "local",
+        "invest.tool.state": "error",
+        "invest.tool_args_summary": "{\"chars\":2}",
+        "invest.tool_result_summary": "{\"chars\":446}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      }
+    },
+    {
+      "trace_id": "ad2009f3f86878ae16926446f47a35c7",
+      "span_id": "6ed447e1fe8f6ab5",
+      "parent_span_id": "7d761566863a7ac6",
+      "span_name": "chat deepseek/deepseek-v4.1-flash-1214",
+      "span_kind": "internal",
+      "span_type": "generation",
+      "start_ns": 1798614201290553600,
+      "end_ns": 1798614206505649700,
+      "status": "ok",
+      "attributes": {
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": "unknown",
+        "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+        "gen_ai.usage.input_tokens": 6742,
+        "gen_ai.usage.output_tokens": 666,
+        "agentscope.usage.cache_input_tokens": 3584,
+        "invest.span_type": "generation",
+        "invest.token_usage": "available",
+        "invest.input_summary": "{\"chars\":0}",
+        "invest.output_summary": "{\"chars\":0}"
+      },
+      "events": [],
+      "resource": {
+        "service.name": "invest-research-agent"
+      },
+      "scope": {
+        "name": "agentscope",
+        "version": "2.0.12"
+      }
+    }
+  ],
+  "deterministic_replay_query_lookups": [
+    {
+      "query": "stock_zcfz_em",
+      "results": [
+        {
+          "接口名": "stock_zcfz_em",
+          "类目": "stock",
+          "描述": "东方财富-数据中心-年报季报-业绩快报-资产负债表",
+          "有无文档": true,
+          "匹配分": 100.0
+        }
+      ]
+    },
+    {
+      "query": "stock_yysj_em",
+      "results": [
+        {
+          "接口名": "stock_yysj_em",
+          "类目": "stock",
+          "描述": "东方财富-数据中心-年报季报-预约披露时间",
+          "有无文档": true,
+          "匹配分": 100.0
+        }
+      ]
+    },
+    {
+      "query": "逐项查询贵州茅台不同研究维度",
+      "results": [
+        {
+          "接口名": "stock_a_high_low_statistics",
+          "类目": "stock",
+          "描述": "不同市场的创新高和新低的股票数量",
+          "有无文档": true,
+          "匹配分": 2.0
+        },
+        {
+          "接口名": "stock_zh_a_disclosure_report_cninfo",
+          "类目": "stock",
+          "描述": "巨潮资讯-首页-公告查询-信息披露公告",
+          "有无文档": true,
+          "匹配分": 2.0
+        },
+        {
+          "接口名": "stock_zh_a_disclosure_relation_cninfo",
+          "类目": "stock",
+          "描述": "巨潮资讯-首页-公告查询-信息披露调研",
+          "有无文档": true,
+          "匹配分": 2.0
+        },
+        {
+          "接口名": "stock_xgsglb_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-新股数据-新股申购-新股申购与中签查询",
+          "有无文档": true,
+          "匹配分": 2.0
+        },
+        {
+          "接口名": "stock_analyst_rank_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-研究报告-东方财富分析师指数",
+          "有无文档": true,
+          "匹配分": 2.0
+        },
+        {
+          "接口名": "stock_margin_ratio_pa",
+          "类目": "stock",
+          "描述": "融资融券-标的证券名单及保证金比例查询",
+          "有无文档": true,
+          "匹配分": 2.0
+        },
+        {
+          "接口名": "stock_buffett_index_lg",
+          "类目": "stock",
+          "描述": "乐估乐股-底部研究-巴菲特指标",
+          "有无文档": true,
+          "匹配分": 2.0
+        },
+        {
+          "接口名": "stock_analyst_detail_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-研究报告-东方财富分析师指数-分析师详情",
+          "有无文档": true,
+          "匹配分": 2.0
+        },
+        {
+          "接口名": "stock_profit_forecast_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-研究报告-盈利预测；该数据源网页端返回数据有异常，本接口已修复该异常",
+          "有无文档": true,
+          "匹配分": 2.0
+        },
+        {
+          "接口名": "stock_research_report_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-研究报告-个股研报",
+          "有无文档": true,
+          "匹配分": 2.0
+        },
+        {
+          "接口名": "stock_industry_clf_hist_sw",
+          "类目": "stock",
+          "描述": "申万宏源研究-行业分类-全部行业分类",
+          "有无文档": true,
+          "匹配分": 2.0
+        },
+        {
+          "接口名": "stock_profit_forecast_ths",
+          "类目": "stock",
+          "描述": "同花顺-盈利预测",
+          "有无文档": true,
+          "匹配分": 0.8
+        },
+        {
+          "接口名": "stock_rating_forecast_cninfo",
+          "类目": "stock",
+          "描述": "巨潮资讯-数据中心-评级预测-投资评级",
+          "有无文档": true,
+          "匹配分": 0.8
+        }
+      ]
+    },
+    {
+      "query": "各事实提供原单位",
+      "results": [
+        {
+          "接口名": "stock_sector_detail",
+          "类目": "stock",
+          "描述": "新浪行业-板块行情-成份详情，由于新浪网页提供的统计数据有误，部分行业数量大于统计数",
+          "有无文档": true,
+          "匹配分": 2.0
+        },
+        {
+          "接口名": "stock_gpzy_pledge_ratio_chinaclear",
+          "类目": "stock",
+          "描述": "中国证券登记结算有限责任公司-股票质押信息-股票质押比例；中登按周公布，每个自然周只提供最后一个交易日的数据",
+          "有无文档": true,
+          "匹配分": 2.0
+        },
+        {
+          "接口名": "stock_analyst_rank_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-研究报告-东方财富分析师指数",
+          "有无文档": true,
+          "匹配分": 0.8
+        },
+        {
+          "接口名": "stock_allotment_cninfo",
+          "类目": "stock",
+          "描述": "巨潮资讯-个股-配股实施方案",
+          "有无文档": true,
+          "匹配分": 0.8
+        }
+      ]
+    },
+    {
+      "query": "对应引用",
+      "results": [
+        {
+          "接口名": "stock_lhb_detail_daily_sina",
+          "类目": "stock",
+          "描述": "新浪财经-龙虎榜-每日详情",
+          "有无文档": true,
+          "匹配分": 1.0
+        }
+      ]
+    },
+    {
+      "query": "查询东方财富沪深A股2024年一季度资产负债表中贵州茅台（600519）的货币资金（指定接口 stock_zcfz_em）",
+      "results": [
+        {
+          "接口名": "stock_zcfz_em",
+          "类目": "stock",
+          "描述": "东方财富-数据中心-年报季报-业绩快报-资产负债表",
+          "有无文档": true,
+          "匹配分": 71.6
+        },
+        {
+          "接口名": "stock_zcfz_bj_em",
+          "类目": "stock",
+          "描述": "东方财富-数据中心-年报季报-业绩快报-资产负债表",
+          "有无文档": true,
+          "匹配分": 71.6
+        },
+        {
+          "接口名": "stock_lhb_stock_detail_date_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-龙虎榜单-指定股票历次登上龙虎榜的日期，可作为 stock_lhb_stock_detail_em 的 date 参数",
+          "有无文档": true,
+          "匹配分": 54.8
+        },
+        {
+          "接口名": "stock_zh_a_hist_sina",
+          "类目": "stock",
+          "描述": "新浪财经-沪深京 A 股及 ETF/LOF 的数据，历史数据按日频率更新；注意其中的 **sh689009** 为 CDR，请 通过 **ak.stock_zh_a_cdr_hist_sina** 接口获取；period 可选日线、周线、月线",
+          "有无文档": true,
+          "匹配分": 53.6
+        },
+        {
+          "接口名": "stock_zh_a_hist_min_em",
+          "类目": "stock",
+          "描述": "东方财富网-行情首页-沪深京 A 股-每日分时行情；该接口只能获取近期的分时数据，注意时间周期的设置",
+          "有无文档": true,
+          "匹配分": 52.8
+        },
+        {
+          "接口名": "stock_zh_a_spot_em",
+          "类目": "stock",
+          "描述": "东方财富网-沪深京 A 股-实时行情数据",
+          "有无文档": true,
+          "匹配分": 51.6
+        },
+        {
+          "接口名": "stock_zh_a_hist_em",
+          "类目": "stock",
+          "描述": "东方财富-沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "有无文档": true,
+          "匹配分": 50.8
+        },
+        {
+          "接口名": "stock_zh_a_gbjg_em",
+          "类目": "stock",
+          "描述": "东方财富-A股数据-股本结构",
+          "有无文档": true,
+          "匹配分": 49.6
+        },
+        {
+          "接口名": "stock_zh_a_st_em",
+          "类目": "stock",
+          "描述": "东方财富网-行情中心-沪深个股-风险警示板",
+          "有无文档": true,
+          "匹配分": 48.8
+        },
+        {
+          "接口名": "stock_zh_a_new_em",
+          "类目": "stock",
+          "描述": "东方财富网-行情中心-沪深个股-新股",
+          "有无文档": true,
+          "匹配分": 48.8
+        },
+        {
+          "接口名": "stock_zh_a_stop_em",
+          "类目": "stock",
+          "描述": "东方财富网-行情中心-沪深个股-两网及退市",
+          "有无文档": true,
+          "匹配分": 48.8
+        },
+        {
+          "接口名": "stock_sz_a_spot_em",
+          "类目": "stock",
+          "描述": "东方财富网-深 A 股-实时行情数据",
+          "有无文档": true,
+          "匹配分": 47.6
+        },
+        {
+          "接口名": "stock_zh_a_gdhs_detail_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-特色数据-股东户数详情",
+          "有无文档": true,
+          "匹配分": 46.8
+        },
+        {
+          "接口名": "stock_zh_a_hist_pre_min_em",
+          "类目": "stock",
+          "描述": "东方财富-股票行情-盘前数据",
+          "有无文档": true,
+          "匹配分": 46.8
+        },
+        {
+          "接口名": "stock_balance_sheet_by_report_em",
+          "类目": "stock",
+          "描述": "东方财富-股票-财务分析-资产负债表-按报告期",
+          "有无文档": true,
+          "匹配分": 46.8
+        },
+        {
+          "接口名": "stock_balance_sheet_by_yearly_em",
+          "类目": "stock",
+          "描述": "东方财富-股票-财务分析-资产负债表-按年度",
+          "有无文档": true,
+          "匹配分": 46.8
+        },
+        {
+          "接口名": "stock_balance_sheet_by_report_delisted_em",
+          "类目": "stock",
+          "描述": "东方财富-股票-财务分析-资产负债表-已退市股票-按报告期",
+          "有无文档": true,
+          "匹配分": 46.8
+        },
+        {
+          "接口名": "stock_zh_ah_spot_em",
+          "类目": "stock",
+          "描述": "东方财富网-行情中心-沪深港通-AH股比价-实时行情，延迟 15 分钟更新",
+          "有无文档": true,
+          "匹配分": 45.6
+        },
+        {
+          "接口名": "stock_zh_ab_comparison_em",
+          "类目": "stock",
+          "描述": "东方财富网-行情中心-沪深京个股-AB股比价-全部AB股比价",
+          "有无文档": true,
+          "匹配分": 45.6
+        },
+        {
+          "接口名": "stock_hsgt_hist_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-资金流向-沪深港通资金流向-沪深港通历史数据",
+          "有无文档": true,
+          "匹配分": 45.2
+        },
+        {
+          "接口名": "stock_zh_dupont_comparison_em",
+          "类目": "stock",
+          "描述": "东方财富-行情中心-同行比较-杜邦分析比较",
+          "有无文档": true,
+          "匹配分": 44.4
+        },
+        {
+          "接口名": "stock_zh_b_spot_em",
+          "类目": "stock",
+          "描述": "东方财富网-实时行情数据",
+          "有无文档": true,
+          "匹配分": 43.6
+        },
+        {
+          "接口名": "stock_zh_growth_comparison_em",
+          "类目": "stock",
+          "描述": "东方财富-行情中心-同行比较-成长性比较",
+          "有无文档": true,
+          "匹配分": 43.6
+        },
+        {
+          "接口名": "stock_zh_valuation_comparison_em",
+          "类目": "stock",
+          "描述": "东方财富-行情中心-同行比较-估值比较",
+          "有无文档": true,
+          "匹配分": 43.6
+        },
+        {
+          "接口名": "stock_sy_jz_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-特色数据-商誉-个股商誉减值明细",
+          "有无文档": true,
+          "匹配分": 43.6
+        },
+        {
+          "接口名": "stock_zt_pool_em",
+          "类目": "stock",
+          "描述": "东方财富网-行情中心-涨停板行情-涨停股池",
+          "有无文档": true,
+          "匹配分": 43.6
+        },
+        {
+          "接口名": "stock_zt_pool_dtgc_em",
+          "类目": "stock",
+          "描述": "东方财富网-行情中心-涨停板行情-跌停股池",
+          "有无文档": true,
+          "匹配分": 43.6
+        },
+        {
+          "接口名": "stock_hsgt_fund_flow_summary_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-资金流向-沪深港通资金流向",
+          "有无文档": true,
+          "匹配分": 43.6
+        },
+        {
+          "接口名": "stock_zh_kcb_report_em",
+          "类目": "stock",
+          "描述": "东方财富-科创板报告数据",
+          "有无文档": true,
+          "匹配分": 42.8
+        },
+        {
+          "接口名": "stock_zh_scale_comparison_em",
+          "类目": "stock",
+          "描述": "东方财富-行情中心-同行比较-公司规模",
+          "有无文档": true,
+          "匹配分": 42.8
+        },
+        {
+          "接口名": "stock_zygc_em",
+          "类目": "stock",
+          "描述": "东方财富网-个股-主营构成",
+          "有无文档": true,
+          "匹配分": 42.8
+        },
+        {
+          "接口名": "stock_zdhtmx_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-重大合同-重大合同明细",
+          "有无文档": true,
+          "匹配分": 42.8
+        }
+      ]
+    },
+    {
+      "query": "逐项查询贵州茅台不同研究维度，各事实提供原单位和对应引用。查询东方财富沪深A股2024年一季度资产负债表中贵州茅台（600519）的货币资金（指定接口 stock_zcfz_em）。回答只报告所查值，单位元，并在该事实后附数据来源引用。 查询东方财富2025年底个股商誉减值明细中贵州茅台（600519）的商誉金额。回答只报告所查值，单位元，并在该事实后附数据来源引用。 查询东方财富沪深A股2021年年报预约披露时间中贵州茅台（600519）的首次预约披露日（指定接口 stock_yysj_em）。回答只报告所查值，并在该事实后附数据来源引用。",
+      "results": [
+        {
+          "接口名": "stock_yysj_em",
+          "类目": "stock",
+          "描述": "东方财富-数据中心-年报季报-预约披露时间",
+          "有无文档": true,
+          "匹配分": 139.2
+        },
+        {
+          "接口名": "stock_zcfz_bj_em",
+          "类目": "stock",
+          "描述": "东方财富-数据中心-年报季报-业绩快报-资产负债表",
+          "有无文档": true,
+          "匹配分": 133.6
+        },
+        {
+          "接口名": "stock_zcfz_em",
+          "类目": "stock",
+          "描述": "东方财富-数据中心-年报季报-业绩快报-资产负债表",
+          "有无文档": true,
+          "匹配分": 129.6
+        },
+        {
+          "接口名": "stock_lhb_stock_detail_date_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-龙虎榜单-指定股票历次登上龙虎榜的日期，可作为 stock_lhb_stock_detail_em 的 date 参数",
+          "有无文档": true,
+          "匹配分": 128.8
+        },
+        {
+          "接口名": "stock_zh_a_hist_min_em",
+          "类目": "stock",
+          "描述": "东方财富网-行情首页-沪深京 A 股-每日分时行情；该接口只能获取近期的分时数据，注意时间周期的设置",
+          "有无文档": true,
+          "匹配分": 121.6
+        },
+        {
+          "接口名": "stock_sy_jz_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-特色数据-商誉-个股商誉减值明细",
+          "有无文档": true,
+          "匹配分": 118.8
+        },
+        {
+          "接口名": "stock_zh_a_spot_em",
+          "类目": "stock",
+          "描述": "东方财富网-沪深京 A 股-实时行情数据",
+          "有无文档": true,
+          "匹配分": 117.2
+        },
+        {
+          "接口名": "stock_zh_a_hist_em",
+          "类目": "stock",
+          "描述": "东方财富-沪深京 A 股日频率数据；历史行情数据按日频率更新，当日收盘价请在收盘后获取",
+          "有无文档": true,
+          "匹配分": 114.8
+        },
+        {
+          "接口名": "stock_zh_a_hist_sina",
+          "类目": "stock",
+          "描述": "新浪财经-沪深京 A 股及 ETF/LOF 的数据，历史数据按日频率更新；注意其中的 **sh689009** 为 CDR，请 通过 **ak.stock_zh_a_cdr_hist_sina** 接口获取；period 可选日线、周线、月线",
+          "有无文档": true,
+          "匹配分": 114.4
+        },
+        {
+          "接口名": "stock_research_report_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-研究报告-个股研报",
+          "有无文档": true,
+          "匹配分": 114.4
+        },
+        {
+          "接口名": "stock_sy_yq_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-特色数据-商誉-商誉减值预期明细",
+          "有无文档": true,
+          "匹配分": 112.8
+        },
+        {
+          "接口名": "stock_zh_a_gbjg_em",
+          "类目": "stock",
+          "描述": "东方财富-A股数据-股本结构",
+          "有无文档": true,
+          "匹配分": 112.4
+        },
+        {
+          "接口名": "stock_sy_profile_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-特色数据-商誉-A股商誉市场概况",
+          "有无文档": true,
+          "匹配分": 111.2
+        },
+        {
+          "接口名": "stock_analyst_rank_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-研究报告-东方财富分析师指数",
+          "有无文档": true,
+          "匹配分": 110.0
+        },
+        {
+          "接口名": "stock_zh_a_hist_pre_min_em",
+          "类目": "stock",
+          "描述": "东方财富-股票行情-盘前数据",
+          "有无文档": true,
+          "匹配分": 109.6
+        },
+        {
+          "接口名": "stock_sz_a_spot_em",
+          "类目": "stock",
+          "描述": "东方财富网-深 A 股-实时行情数据",
+          "有无文档": true,
+          "匹配分": 109.2
+        },
+        {
+          "接口名": "stock_lhb_yyb_detail_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-龙虎榜单-营业部历史交易明细-营业部交易明细",
+          "有无文档": true,
+          "匹配分": 108.0
+        },
+        {
+          "接口名": "stock_sy_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-特色数据-商誉-个股商誉明细",
+          "有无文档": true,
+          "匹配分": 107.2
+        },
+        {
+          "接口名": "stock_zh_a_st_em",
+          "类目": "stock",
+          "描述": "东方财富网-行情中心-沪深个股-风险警示板",
+          "有无文档": true,
+          "匹配分": 106.8
+        },
+        {
+          "接口名": "stock_zh_a_new_em",
+          "类目": "stock",
+          "描述": "东方财富网-行情中心-沪深个股-新股",
+          "有无文档": true,
+          "匹配分": 106.8
+        },
+        {
+          "接口名": "stock_zh_a_stop_em",
+          "类目": "stock",
+          "描述": "东方财富网-行情中心-沪深个股-两网及退市",
+          "有无文档": true,
+          "匹配分": 106.8
+        },
+        {
+          "接口名": "stock_zh_a_gdhs_detail_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-特色数据-股东户数详情",
+          "有无文档": true,
+          "匹配分": 106.8
+        },
+        {
+          "接口名": "stock_ebs_lg",
+          "类目": "stock",
+          "描述": "乐咕乐股-股债利差；沪深 300 的股债利差及其近 30 个月（2.5 年）的均线。上游自 2026 年 12 月起不再返回均线，均线由本接口按乐咕乐股网页的算法计算：取当日往前 30 个月（含边界日）至当日的股债利差求算术平均，保留 6 位小数，不足 30 个月时用已有的数据求平均",
+          "有无文档": true,
+          "匹配分": 106.8
+        },
+        {
+          "接口名": "stock_analyst_detail_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-研究报告-东方财富分析师指数-分析师详情",
+          "有无文档": true,
+          "匹配分": 106.8
+        },
+        {
+          "接口名": "stock_profit_forecast_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-研究报告-盈利预测；该数据源网页端返回数据有异常，本接口已修复该异常",
+          "有无文档": true,
+          "匹配分": 106.8
+        },
+        {
+          "接口名": "stock_hsgt_hist_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-资金流向-沪深港通资金流向-沪深港通历史数据",
+          "有无文档": true,
+          "匹配分": 105.6
+        },
+        {
+          "接口名": "stock_bj_a_spot_em",
+          "类目": "stock",
+          "描述": "东方财富网-京 A 股-实时行情数据",
+          "有无文档": true,
+          "匹配分": 105.2
+        },
+        {
+          "接口名": "stock_zh_kcb_report_em",
+          "类目": "stock",
+          "描述": "东方财富-科创板报告数据",
+          "有无文档": true,
+          "匹配分": 104.8
+        },
+        {
+          "接口名": "stock_balance_sheet_by_report_em",
+          "类目": "stock",
+          "描述": "东方财富-股票-财务分析-资产负债表-按报告期",
+          "有无文档": true,
+          "匹配分": 104.8
+        },
+        {
+          "接口名": "stock_balance_sheet_by_report_delisted_em",
+          "类目": "stock",
+          "描述": "东方财富-股票-财务分析-资产负债表-已退市股票-按报告期",
+          "有无文档": true,
+          "匹配分": 104.8
+        },
+        {
+          "接口名": "stock_news_em",
+          "类目": "stock",
+          "描述": "东方财富指定个股的新闻资讯数据",
+          "有无文档": true,
+          "匹配分": 104.0
+        },
+        {
+          "接口名": "stock_xgsglb_em",
+          "类目": "stock",
+          "描述": "东方财富网-数据中心-新股数据-新股申购-新股申购与中签查询",
+          "有无文档": true,
+          "匹配分": 103.6
+        }
+      ]
+    }
+  ],
+  "replay_recall": [
+    "stock_zcfz_em",
+    "stock_yysj_em",
+    "stock_zcfz_bj_em",
+    "stock_lhb_stock_detail_date_em",
+    "stock_zh_a_hist_sina",
+    "stock_zh_a_hist_min_em",
+    "stock_zh_a_spot_em",
+    "stock_zh_a_gbjg_em",
+    "stock_zh_a_new_em",
+    "stock_zh_ab_comparison_em",
+    "stock_hsgt_hist_em",
+    "stock_zh_dupont_comparison_em",
+    "stock_zh_valuation_comparison_em",
+    "stock_hsgt_fund_flow_summary_em",
+    "stock_zdhtmx_em",
+    "stock_research_report_em",
+    "stock_sy_yq_em",
+    "stock_news_em",
+    "stock_xgsglb_em",
+    "stock_zh_a_hist_em"
+  ],
+  "replay_matches_historical": true,
+  "target_contracts": [
+    {
+      "name": "stock_yysj_em",
+      "verified": true,
+      "description": "东方财富-数据中心-年报季报-预约披露时间",
+      "fields": [
+        "序号",
+        "股票代码",
+        "股票简称",
+        "首次预约时间",
+        "一次变更日期",
+        "二次变更日期",
+        "三次变更日期",
+        "实际披露时间"
+      ],
+      "parameters": [
+        {
+          "name": "symbol",
+          "type": "str",
+          "required": false,
+          "default": "沪深A股",
+          "default_known": true,
+          "default_expression": null,
+          "kind": "positional_or_keyword",
+          "doc_type": "str",
+          "description": "symbol=\"沪深A股\"; choice of {'沪深A股', '沪市A股', '科创板', '深市A股', '创业板', '京市A股', 'ST板'}"
+        },
+        {
+          "name": "date",
+          "type": "str",
+          "required": false,
+          "default": "20260930",
+          "default_known": true,
+          "default_expression": null,
+          "kind": "positional_or_keyword",
+          "doc_type": "str",
+          "description": "date=\"20200331\"; choice of {\"XXXX0331\", \"XXXX0630\", \"XXXX0930\", \"XXXX1231\"}；从 20081231 开始"
+        }
+      ]
+    },
+    {
+      "name": "stock_zcfz_em",
+      "verified": true,
+      "description": "东方财富-数据中心-年报季报-业绩快报-资产负债表",
+      "fields": [
+        "序号",
+        "股票代码",
+        "股票简称",
+        "资产-货币资金",
+        "资产-应收账款",
+        "资产-存货",
+        "资产-总资产",
+        "资产-总资产同比",
+        "负债-应付账款",
+        "负债-总负债",
+        "负债-预收账款",
+        "负债-总负债同比",
+        "资产负债率",
+        "股东权益合计",
+        "公告日期"
+      ],
+      "parameters": [
+        {
+          "name": "date",
+          "type": "str",
+          "required": false,
+          "default": "20240331",
+          "default_known": true,
+          "default_expression": null,
+          "kind": "positional_or_keyword",
+          "doc_type": "str",
+          "description": "date=\"20240331\"; choice of {\"XXXX0331\", \"XXXX0630\", \"XXXX0930\", \"XXXX1231\"}；从 20081231 开始"
+        }
+      ]
+    },
+    {
+      "name": "stock_sy_yq_em",
+      "verified": true,
+      "description": "东方财富网-数据中心-特色数据-商誉-商誉减值预期明细",
+      "fields": [
+        "序号",
+        "股票代码",
+        "股票简称",
+        "业绩变动原因",
+        "最新商誉报告期",
+        "最新一期商誉",
+        "上年商誉",
+        "预计净利润-下限",
+        "预计净利润-上限",
+        "业绩变动幅度-下限",
+        "业绩变动幅度-上限",
+        "上年度同期净利润",
+        "公告日期",
+        "交易市场"
+      ],
+      "parameters": [
+        {
+          "name": "date",
+          "type": "str",
+          "required": false,
+          "default": "20251231",
+          "default_known": true,
+          "default_expression": null,
+          "kind": "positional_or_keyword",
+          "doc_type": "str",
+          "description": "date=\"20251231\"；报告期，参见网页选项"
+        }
+      ]
+    },
+    {
+      "name": "stock_sy_jz_em",
+      "verified": true,
+      "description": "东方财富网-数据中心-特色数据-商誉-个股商誉减值明细",
+      "fields": [
+        "序号",
+        "股票代码",
+        "股票简称",
+        "商誉",
+        "商誉减值",
+        "商誉占净资产比例",
+        "商誉减值占净资产比例",
+        "净利润",
+        "商誉减值占净利润比例",
+        "公告日期",
+        "交易市场"
+      ],
+      "parameters": [
+        {
+          "name": "date",
+          "type": "str",
+          "required": false,
+          "default": "20251231",
+          "default_known": true,
+          "default_expression": null,
+          "kind": "positional_or_keyword",
+          "doc_type": "str",
+          "description": "date=\"20251231\"；报告期，参见网页选项"
+        }
+      ]
+    }
+  ],
+  "focused_diagnostic_search": [
+    {
+      "接口名": "stock_sy_jz_em",
+      "类目": "stock",
+      "描述": "东方财富网-数据中心-特色数据-商誉-个股商誉减值明细",
+      "有无文档": true,
+      "匹配分": 35.1
+    },
+    {
+      "接口名": "stock_sy_em",
+      "类目": "stock",
+      "描述": "东方财富网-数据中心-特色数据-商誉-个股商誉明细",
+      "有无文档": true,
+      "匹配分": 15.8
+    },
+    {
+      "接口名": "stock_sy_yq_em",
+      "类目": "stock",
+      "描述": "东方财富网-数据中心-特色数据-商誉-商誉减值预期明细",
+      "有无文档": true,
+      "匹配分": 15.3
+    },
+    {
+      "接口名": "stock_sy_profile_em",
+      "类目": "stock",
+      "描述": "东方财富网-数据中心-特色数据-商誉-A股商誉市场概况",
+      "有无文档": true,
+      "匹配分": 12.9
+    },
+    {
+      "接口名": "stock_dzjy_detail_em",
+      "类目": "stock",
+      "描述": "东方财富网-数据中心-大宗交易-个股大宗交易明细",
+      "有无文档": true,
+      "匹配分": 11.0
+    },
+    {
+      "接口名": "stock_research_report_em",
+      "类目": "stock",
+      "描述": "东方财富网-数据中心-研究报告-个股研报",
+      "有无文档": true,
+      "匹配分": 10.0
+    },
+    {
+      "接口名": "stock_sy_hy_em",
+      "类目": "stock",
+      "描述": "东方财富网-数据中心-特色数据-商誉-行业商誉",
+      "有无文档": true,
+      "匹配分": 9.3
+    },
+    {
+      "接口名": "stock_zh_a_st_em",
+      "类目": "stock",
+      "描述": "东方财富网-行情中心-沪深个股-风险警示板",
+      "有无文档": true,
+      "匹配分": 9.0
+    },
+    {
+      "接口名": "stock_zh_a_new_em",
+      "类目": "stock",
+      "描述": "东方财富网-行情中心-沪深个股-新股",
+      "有无文档": true,
+      "匹配分": 9.0
+    },
+    {
+      "接口名": "stock_zh_a_hist_tx",
+      "类目": "stock",
+      "描述": "腾讯证券-日频-股票历史数据；历史数据按日频率更新，当日收盘价请在收盘后获取",
+      "有无文档": true,
+      "匹配分": 9.0
+    }
+  ],
+  "historical_runtime_query": "unavailable: production trace stores only argument length and redacted summary, not raw query"
+}
