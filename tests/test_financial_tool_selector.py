@@ -424,3 +424,91 @@ async def test_runtime_registers_correct_second_candidate_when_first_active_wron
     await invoke(agent,"discover_financial_tools",{"query":"个股商誉减值明细 商誉减值"})
     assert {wrong,right} <= await active_wire(agent)
     assert right in discovery.events[-1]["added"]
+
+
+_STATEMENT_NAMES = [f"stock_{role}_sheet_by_{period}_em"
+                    for role in ("profit", "balance", "cash_flow") for period in ("report", "yearly")]
+
+
+def _statement_rows():
+    return [row for row in selector.metadata() if row["name"] in _STATEMENT_NAMES]
+
+
+@pytest.mark.parametrize("cap", [1, 2, 3, 5])
+def test_broad_report_pool_selects_distinct_statement_roles(cap):
+    rows = _statement_rows()
+    names = [row["name"] for row in rows]
+    scores = [[name, 82, 80, 80, 80] for name in names]
+    chosen, _, rejected = selector.rank(scores, rows, set(names), cap, 70,
+                                        "综合某公司财报和研报分析未来预期", need_groups=[names])
+    roles = [selector._statement_role(row) for row in rows if row["name"] in chosen]
+    assert len(chosen) == min(cap, 3) == len(set(roles))
+    if cap == 5:
+        assert all(rejected[n] == "redundant_requirement" for n in names if n not in chosen)
+
+
+def test_broad_report_pool_preserves_threshold_and_other_explicit_needs():
+    rows = _statement_rows() + [row for row in selector.metadata() if row["name"] == QUOTE]
+    names = [row["name"] for row in rows if row["name"] != QUOTE]
+    # Cash flow has a below-threshold aggregate; balance has high aggregate but relevance <70.
+    scores = [[row["name"], *([65, 100, 100, 100] if "balance" in row["name"] else
+                              [69, 69, 69, 69] if "cash_flow" in row["name"] else [85]*4)] for row in rows]
+    chosen, _, rejected = selector.rank(scores, rows, {r["name"] for r in rows}, 5, 70,
+                                        "综合分析财报，另查股价", need_groups=[names, [QUOTE]])
+    assert QUOTE in chosen and len(chosen) == 2
+    assert any("profit" in n for n in chosen)
+    assert all(rejected[n] == "below_minimum" for n in names if "cash_flow" in n or "balance" in n)
+
+
+@pytest.mark.parametrize("question", ["查询某公司2024年财报营业收入", "分析财报中的营业收入", "分析财报利润表"])
+def test_narrow_report_fact_does_not_expand_statement_pool(question):
+    rows = _statement_rows()
+    names = [row["name"] for row in rows]
+    scores = [[name, 95, 95, 95, 95] if "profit" in name else [name, 75, 75, 75, 75] for name in names]
+    chosen, _, _ = selector.rank(scores, rows, set(names), 5, 70,
+                                question, need_groups=[names])
+    assert len(chosen) == 1 and "profit" in chosen[0]
+
+
+def test_decisions_prompt_grades_evidence_component_and_unknown_fields():
+    row = _statement_rows()[0]
+    payload = selector._decision_payload("typesafe/jev-latest", "分析财报", [], [row])
+    instructions = {key: value["instructions"] for key, value in payload["questions"].items()}
+    assert "evidence requirement:" in instructions["q0_r"]
+    assert "NOT relevance mismatch" in instructions["q0_r"]
+    assert "Other statement roles cannot substitute" in instructions["q0_n"]
+    assert "indicated statement dimension" in instructions["q0_c"]
+    assert "Empty return_fields means unspecified metadata" in instructions["q0_s"]
+    assert all(value["criteria"] == ["None", "Weak", "Partial", "Strong", "Exact"] for value in payload["questions"].values())
+    assert payload["state"]["requested_evidence_dimensions"] == ["income/profit statement", "balance sheet", "cash flow statement"]
+    narrow = selector._decision_payload("typesafe/jev-latest", "分析财报中的营业收入", [], [row])
+    assert "requested_evidence_dimensions" not in narrow["state"]
+    assert "ANY requested component" in narrow["questions"]["q0_r"]["instructions"]
+    assert "Do not penalize overlapping alternatives here" in narrow["questions"]["q0_n"]["instructions"]
+    assert "ONE relevant evidence dimension" in narrow["questions"]["q0_c"]["instructions"]
+    unrelated = next(r for r in selector.metadata() if r["name"] == QUOTE)
+    other = selector._decision_payload("typesafe/jev-latest", "分析财报", [], [unrelated, row])
+    assert "evidence requirement:" not in other["questions"]["q0_r"]["instructions"]
+    assert "evidence requirement:" in other["questions"]["q1_r"]["instructions"]
+
+
+@pytest.mark.asyncio
+async def test_broad_report_real_official_recall_and_native_registration(bridge, monkeypatch):
+    from agent_service.tools.akshare.official import official_registry
+    from agent_service.tools.akshare.coverage import recall_by_need
+    import akshare as ak
+    question = "综合绿的财报和相关机构研报分析下未来预期"
+    allowed, _ = official_registry()
+    names, groups, _, _ = recall_by_need(question, allowed, ak.search, 20)
+    assert len(groups) == 1 and set(names) == set(_STATEMENT_NAMES)
+    # Real native registration, controlled scoring; live Decisions separately evaluated.
+    fake(monkeypatch, [scored(tuple(names), score=80)])
+    c = ctx_for()
+    c.run.question = question
+    c.settings = replace(get_settings(), investment_tool_selector_enabled=True, investment_tool_selector_model="test/chat-model")
+    tk = await ToolLoader().toolkit(c)
+    agent = Agent(name="probe", system_prompt="probe", model=Script([]), toolkit=tk)
+    selected = tk.financial_discovery.selector["selected"]
+    assert len(selected) == 3 and set(selected) == set(tk.financial_discovery.active)
+    assert set(selected) <= await active_wire(agent)
+    assert len({selector._statement_role(r) for r in _statement_rows() if r["name"] in selected}) == 3

@@ -109,6 +109,32 @@ def _near_duplicate(a, b):
     return SequenceMatcher(None, a["description"], b["description"], autojunk=False).ratio() >= .97
 
 
+def _statement_role(row):
+    """A financial-statement category is not a single evidence dimension.
+
+    Only classify a clearly named statement in the existing catalog description.
+    Annual/report-period versions of that statement share the same broad role;
+    unknown and ambiguous descriptions are not guessed.
+    """
+    if row["category"] != "financial_statement":
+        return None
+    roles = [label for label in ("利润表", "资产负债表", "现金流量表") if label in row["description"]]
+    return roles[0] if len(roles) == 1 else None
+
+
+def _broad_statement_request(question):
+    # Explicitly broad document analysis, rather than a single metric/statement
+    # lookup. Generic financial category alone is not a reason to add tools.
+    if any(term in question for term in ("只查询", "仅查询", "只需要", "仅需", "只提供", "仅提供", "只关注", "仅关注", "只看", "仅看")):
+        return False
+    if any(term in question for term in ("三大报表", "三张报表")):
+        return True
+    if any(term in question for term in ("利润表", "资产负债表", "现金流量表", "财报中", "财报里", "财务报表中")):
+        return False  # explicit statement or in-document field lookup
+    return (any(term in question for term in ("财报", "财务报表")) and
+            any(term in question for term in ("分析", "解读", "综合", "研究", "评估")))
+
+
 def rank(scores, rows, verified, top_k, minimum, question, active=(), need_groups=()):
     by_name = {r["name"]: r for r in rows}
     ranked = sorted(
@@ -147,6 +173,23 @@ def rank(scores, rows, verified, top_k, minimum, question, active=(), need_group
             if options:
                 best=max(eligible_scores[n] for n in options)
                 chosen.append(next(n for n in options if eligible_scores[n]>=best-6))
+        # A broad statement-analysis pool can cover several non-substitutable
+        # statements. First give every explicit need its original representative;
+        # then spend remaining slots on missing, independently scored roles.
+        # Unknown/low-scoring roles are never filled merely to complete a trio.
+        if _broad_statement_request(question):
+            covered = {_statement_role(by_name[n]) for n in chosen}
+            for pool in need_groups:
+                role_names = {n: _statement_role(by_name[n]) for n in pool if n in by_name}
+                if len({role for role in role_names.values() if role}) < 2:
+                    continue
+                for name, _ in eligible:  # already score-ordered, within the pool
+                    if len(chosen) >= top_k:
+                        break
+                    role = role_names.get(name)
+                    if role and role not in covered and name not in chosen:
+                        chosen.append(name)
+                        covered.add(role)
         # Additional high-confidence distinct categories only, not filler.
         domains={by_name[n]["category"] for n in chosen}
         for name,score in eligible:
@@ -179,19 +222,32 @@ def rank(scores, rows, verified, top_k, minimum, question, active=(), need_group
 # Model: https://docs.typesafe.ai/introduction/quickstart.md
 # The provider's score is a continuous expected position on the supplied
 # ordered rubric, not a generated 0-100 JSON field.
+# Decisions receives these per-question instructions, not the chat PROMPT.
+# Keep the original four dimensions, ordered rubric, score normalization and
+# thresholds; judge contribution to a requested evidence dimension independently.
 _DECISION_DIMENSIONS = (
-    ("r", "Question relevance"),
-    ("n", "Data necessity"),
-    ("c", "Distinct requirement coverage"),
-    ("s", "Parameter/field/period/market fit"),
+    ("r", "Relevance to ANY requested component, not entire question. Strong=direct evidence for one component; Exact=explicitly requested dataset; Weak/None=unrelated objective/entity/market"),
+    ("n", "Necessity of this KIND of data for a component, even with other tools. Strong=material evidence gap without it; Exact=indispensable. Do not penalize overlapping alternatives here"),
+    ("c", "Coverage of ONE relevant evidence dimension, not fraction of the whole question. Strong=substantial; Exact=complete for that dimension; Weak/None=tangential or irrelevant"),
+    ("s", "Fit to requested fields/parameters/period/market. Strong=documented purpose and parameters fit; Exact=required fields and scope confirmed. Empty return_fields means unspecified metadata, not missing data; never invent fields"),
 )
 _DECISION_LEVELS = ["None", "Weak", "Partial", "Strong", "Exact"]
 _DECISION_BATCH_SIZE = 20
 _DECISION_CONCURRENCY = 2
 
 
+# For a comprehensive financial-report question, identify required evidence
+# dimensions from the known report roles, not arbitrary interface names. Entity
+# resolution/parameter applicability is separate from dataset relevance.
+_STATEMENT_EVIDENCE_DIMENSIONS = {
+    "利润表": "income/profit statement",
+    "资产负债表": "balance sheet",
+    "现金流量表": "cash flow statement",
+}
+
+
 def _decision_payload(model, question, history, rows, active=()):
-    return {
+    payload = {
         "model": model,
         "state": {"question": question, "previous_user_questions": history, "already_active": list(active), "tools": rows},
         "questions": {
@@ -204,6 +260,20 @@ def _decision_payload(model, question, history, rows, active=()):
             for dimension, rubric in _DECISION_DIMENSIONS
         },
     }
+    if _broad_statement_request(question):
+        payload["state"]["requested_evidence_dimensions"] = list(_STATEMENT_EVIDENCE_DIMENSIONS.values())
+        for i, row in enumerate(rows):
+            role = _STATEMENT_EVIDENCE_DIMENSIONS.get(_statement_role(row))
+            if not role:
+                continue
+            prefix = f"tools[{i}], evidence requirement: {role}. "
+            payload["questions"][f"q{i}_r"]["instructions"] = prefix + (
+                "Judge DATASET relevance to this required report dimension, not ability to answer the entire question or resolve the company name. Strong = directly retrieves this statement; Exact = explicit exact dataset. An unresolved company alias, ticker, period or field list is a suitability uncertainty, NOT relevance mismatch; penalize explicit incompatible market or dataset.")
+            payload["questions"][f"q{i}_n"]["instructions"] = prefix + (
+                "Strong = this applicable statement supplies a foundational independent evidence dimension for comprehensive financial report analysis. Exact = expressly indispensable dataset. Other statement roles cannot substitute; overlapping annual/report versions are alternative candidates for the required dimension, not a reason to mark both unnecessary.")
+            payload["questions"][f"q{i}_c"]["instructions"] = prefix + (
+                "Strong = substantially covers the indicated statement dimension; Exact = covers the full indicated dimension. Do not score the fraction of the entire question. Weak/None = partial tangential or incompatible dataset.")
+    return payload
 
 
 def _decision_scores(response, payload, rows):
