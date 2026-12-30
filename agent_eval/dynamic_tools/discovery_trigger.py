@@ -64,6 +64,10 @@ async def evaluate(args):
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=args.checkout,
                                   text=True).strip()
     rows = [row for row in matrix() if not args.scenario or row["scenario"] == args.scenario]
+    if args.extra_followup:
+        cases = {r["id"]: r for r in common.read_jsonl(common.CASES)}
+        rows = [dict(cases["D08"], id="X-D23-D08", scenario="followup_missing",
+                     question="再补充一个指标，" + cases["D08"]["question"], prior=cases["D23"])]
     if args.out.exists():
         raise ValueError("Use a new output path; do not overwrite evidence")
     lock = asyncio.Lock()
@@ -142,6 +146,7 @@ def main():
     p.add_argument("--timeout", type=float, default=90)
     p.add_argument("--jobs", type=int, default=2)
     p.add_argument("--scenario", choices=("covered", "multi", "followup"))
+    p.add_argument("--extra-followup", action="store_true", help="Additional initially missing follow-up; not in original 20")
     asyncio.run(evaluate(p.parse_args()))
 
 
