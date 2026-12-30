@@ -218,7 +218,8 @@ def _clean(span, cfg):
     raw = span.attributes or {}
     operation = raw.get("gen_ai.operation.name")
     kind = {"invoke_agent": "agent", "chat": "generation", "execute_tool": "tool",
-            "invest_run": "agent", "tool_selector": "generation", "jev_selector": "generation"}.get(operation)
+            "invest_run": "agent", "tool_selector": "generation", "jev_selector": "generation",
+            "jev_catalog_recall": "generation"}.get(operation)
     if operation in _DISCOVERY_STAGES:
         kind = "tool"
     if getattr(span.instrumentation_scope, "name", None) != "agentscope" or kind is None:
@@ -230,11 +231,11 @@ def _clean(span, cfg):
                  and re.fullmatch(r"(?:[a-f0-9]{32}|[a-f0-9-]{36})", value)
              ))}
     attrs["invest.span_type"] = kind
-    if operation == "akshare_search":
+    if operation in {"akshare_search", "jev_catalog_recall"}:
         detail = _discovery_candidates(raw.get("invest.discovery.candidates"))
         if detail is not None:
             attrs["invest.discovery.candidates"] = detail
-    if operation in {"tool_selector", "jev_selector"}:
+    if operation in {"tool_selector", "jev_selector", "jev_catalog_recall"}:
         for key in ("invest.selector.selection_success", "invest.selector.fallback_used"):
             if type(raw.get(key)) is bool:
                 attrs[key] = raw[key]
@@ -532,7 +533,8 @@ def discovery_stage(ctx, name, initial):
             record_exception=False, set_status_on_exception=False) as span:
         try:
             yield span.set_attribute
-            span.set_status(Status(StatusCode.OK))
+            failed = name == "jev_catalog_recall" and span.attributes.get("invest.selector.selection_success") is False
+            span.set_status(Status(StatusCode.ERROR if failed else StatusCode.OK))
         except BaseException:
             span.set_status(Status(StatusCode.ERROR))
             raise

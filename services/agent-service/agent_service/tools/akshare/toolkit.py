@@ -77,32 +77,61 @@ class RunFinancialTools:
                         scores[n] = max(scores.get(n, 0), float(score))
                 return rows
             search_start = perf_counter()
-            with discovery_stage(self.ctx, "akshare_search", initial) as span:
-                if improved_mode:
-                    from .coverage import recall_by_need, requirements, REQUIREMENT_BATCH_LIMIT
-                    search_allowed={**available, **{name:self.definitions[name] for name in self.active}}
-                    continuing = not initial and query.strip() == _CONTINUE
-                    incoming = self.pending_requirements if continuing else requirements(query)
-                    pending = incoming[REQUIREMENT_BATCH_LIMIT:]
-                    if not continuing:
-                        pending = list(dict.fromkeys([p for p in [*self.pending_requirements, *pending] if p not in incoming[:REQUIREMENT_BATCH_LIMIT]]))
-                    names,groups,already,lookup_count=await asyncio.to_thread(
-                        recall_by_need,query,search_allowed,recorded_lookup,search_limit,
-                        active=self.active,extension=not initial,
-                        records=tuple(self.ctx.collector.records),clauses=incoming,diagnostics=requirement_info)
-                    self.pending_requirements = pending
-                    self.ctx.financial_pending_requirements = len(pending)
-                    requirement_info["pending_requirement_count"] = len(pending)
-                    for key in ("requirement_count", "processed_requirement_count", "deferred_requirement_count", "pending_requirement_count"):
-                        span("invest.discovery."+key, requirement_info[key])
-                    found=len(names)
-                else:
-                    names, found = await asyncio.to_thread(discover, query, available, recorded_lookup, search_limit,
-                                                           exclude=self.active)
-                recall = [{"name": n, "rank": i+1, "score": scores.get(n, 0)} for i,n in enumerate(names)]
-                span("invest.discovery.candidates", json.dumps(recall, ensure_ascii=False))
-                span("invest.discovery.candidate_count", len(names))
-                span("invest.discovery.question_chars", len(query))
+            coarse = None
+            if selected_mode:
+                from . import catalog_recall
+                if catalog_recall.enabled(self.ctx.settings):
+                    with discovery_stage(self.ctx, "jev_catalog_recall", initial) as span:
+                        names, groups, scores, coarse = await catalog_recall.recall(
+                            self.ctx, query, available, search_limit, tuple(self.active))
+                        span("invest.discovery.candidate_count", len(names))
+                        span("invest.discovery.question_chars", len(query))
+                        span("gen_ai.request.model", self.ctx.settings.investment_tool_selector_model)
+                        span("invest.selector.input_tool_count", coarse["catalog_count"])
+                        span("invest.selector.question_count", coarse["question_count"])
+                        span("invest.selector.attempts", coarse["attempts"])
+                        span("invest.selector.selected_tool_count", len(names))
+                        span("invest.selector.selection_success", coarse["outcome"] != "technical_failure")
+                        span("invest.selector.selection_outcome", coarse["outcome"])
+                        span("invest.selector.fallback_used", coarse["outcome"] == "technical_failure")
+                        for key in ("input_tokens", "output_tokens", "total_tokens"):
+                            if type(coarse[key]) is int:
+                                span("gen_ai.usage." + key, coarse[key])
+                        span("invest.discovery.candidates", json.dumps([
+                            {"name": n, "rank": i+1, "score": scores[n]} for i,n in enumerate(names)
+                        ], ensure_ascii=False))
+                    found = len(names)
+            use_catalog = coarse is not None and coarse["outcome"] != "technical_failure"
+            if use_catalog:
+                recall = [{"name": n, "rank": i+1, "score": scores[n]} for i,n in enumerate(names)]
+                requirement_info = {"retrieval_mode": "jev_catalog"}
+            else:
+                with discovery_stage(self.ctx, "akshare_search", initial) as span:
+                    if improved_mode:
+                        from .coverage import recall_by_need, requirements, REQUIREMENT_BATCH_LIMIT
+                        search_allowed={**available, **{name:self.definitions[name] for name in self.active}}
+                        continuing = not initial and query.strip() == _CONTINUE
+                        incoming = self.pending_requirements if continuing else requirements(query)
+                        pending = incoming[REQUIREMENT_BATCH_LIMIT:]
+                        if not continuing:
+                            pending = list(dict.fromkeys([p for p in [*self.pending_requirements, *pending] if p not in incoming[:REQUIREMENT_BATCH_LIMIT]]))
+                        names,groups,already,lookup_count=await asyncio.to_thread(
+                            recall_by_need,query,search_allowed,recorded_lookup,search_limit,
+                            active=self.active,extension=not initial,
+                            records=tuple(self.ctx.collector.records),clauses=incoming,diagnostics=requirement_info)
+                        self.pending_requirements = pending
+                        self.ctx.financial_pending_requirements = len(pending)
+                        requirement_info["pending_requirement_count"] = len(pending)
+                        for key in ("requirement_count", "processed_requirement_count", "deferred_requirement_count", "pending_requirement_count"):
+                            span("invest.discovery."+key, requirement_info[key])
+                        found=len(names)
+                    else:
+                        names, found = await asyncio.to_thread(discover, query, available, recorded_lookup, search_limit,
+                                                               exclude=self.active)
+                    recall = [{"name": n, "rank": i+1, "score": scores.get(n, 0)} for i,n in enumerate(names)]
+                    span("invest.discovery.candidates", json.dumps(recall, ensure_ascii=False))
+                    span("invest.discovery.candidate_count", len(names))
+                    span("invest.discovery.question_chars", len(query))
             search_ms = round((perf_counter() - search_start) * 1000, 2)
             if selected_mode:
                 from .selector import select
@@ -111,8 +140,26 @@ class RunFinancialTools:
                 candidates = names
                 with selector_trace(self.ctx, self):
                     names, self.selector = await select(self.ctx, available, selector_cap, candidates, tuple(self.active), groups)
+                    if coarse is not None:
+                        self.selector["retrieval_mode"] = "jev_catalog" if use_catalog else "akshare_fallback"
                     self.selector.update(recall=recall, search_ms=search_ms, need_groups=groups, lookup_count=lookup_count)
+                if coarse is not None:
+                    catalog_recall.merge_usage(self.selector, coarse)
                 if not names and self.selector.get("fallback_used"):
+                    if use_catalog:
+                        original_candidates = candidates
+                        with discovery_stage(self.ctx, "akshare_search", initial) as span:
+                            from .coverage import recall_by_need
+                            candidates, groups, _, lookup_count = await asyncio.to_thread(
+                                recall_by_need, query, available, recorded_lookup, search_limit,
+                                active=self.active, extension=False, records=tuple(self.ctx.collector.records))
+                            recall = [{"name": n, "rank": i+1, "score": scores.get(n, 0)}
+                                      for i,n in enumerate(candidates)]
+                            span("invest.discovery.candidate_count",len(candidates))
+                            span("invest.discovery.candidates",json.dumps(recall,ensure_ascii=False))
+                        self.selector.update(retrieval_mode="akshare_fallback", coarse_candidates=original_candidates,
+                                             recall=recall, need_groups=groups, lookup_count=lookup_count)
+                        found = len(candidates)
                     names = candidates[:selector_cap]
                 # The immutable definitions were already verified by official_registry.
                 with discovery_stage(self.ctx, "tool_deduplication", initial) as span:
