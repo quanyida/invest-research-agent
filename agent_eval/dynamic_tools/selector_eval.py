@@ -132,7 +132,8 @@ async def evaluate(args):
         AKTOOLS_MCP_ENABLED="false", WEB_SEARCH_ENABLED="false", OBSERVABILITY_ENABLED="false",
         MEMORY_SERVICE_URL="", INVESTMENT_DATA_TOOL_INITIAL_LIMIT="6",INVESTMENT_DATA_TOOL_MAX_ACTIVE="14",
         INVESTMENT_TOOL_SELECTOR_ENABLED=str(args.arm!="A").lower(),INVESTMENT_TOOL_SELECTOR_MODEL="typesafe/jev-latest",
-        INVESTMENT_TOOL_SELECTOR_TOP_K="10")
+        INVESTMENT_TOOL_SELECTOR_TOP_K="5", INVESTMENT_TOOL_SELECTOR_CANDIDATES="20",
+        INVESTMENT_TOOL_SELECTOR_TIMEOUT="5", INVESTMENT_TOOL_SELECTOR_MIN_SCORE="70")
     if args.trace_port:
         os.environ.update(OBSERVABILITY_ENABLED="true", OTEL_EXPORTER_OTLP_ENDPOINT=f"http://127.0.0.1:{args.trace_port}")
     from agent_service.agents.agentscope_runtime import AgentScopeRunner
@@ -147,18 +148,22 @@ async def evaluate(args):
         if args.verified_catalog_probe:
             info=json.loads(args.verified_catalog_probe.read_text("utf8"))
             if not (info.get("model")==settings.investment_tool_selector_model
-                    and info.get("selection_success") is True and info.get("scored_tool_count")==392
+                    and info.get("selection_success") is True and 0 < info.get("scored_tool_count",0)<=20
                     and info.get("protocol")=="decisions"):
                 raise ValueError("The provided catalog probe does not establish Decisions readiness")
             names=info.get("selected",[])
-            print("reusing successful full-catalog preflight, actual per-Run selector remains live",flush=True)
+            print("reusing successful candidate preflight, actual per-Run selector remains live",flush=True)
         else:
-            names,info=await select(SimpleNamespace(settings=settings,run=SimpleNamespace(question="查询贵州茅台营收"),
-                                                   budget=Budget(120),selector_history=()),definitions,10)
+            from agent_service.tools.akshare.official import discover
+            import akshare as ak
+            question=common.read_jsonl(args.cases)[1]["question"]
+            candidates,_=await asyncio.to_thread(discover,question,definitions,ak.search,20)
+            names,info=await select(SimpleNamespace(settings=settings,run=SimpleNamespace(question=question),
+                                                   budget=Budget(120),selector_history=()),definitions,5,candidates)
         print("selector preflight",json.dumps({k:info.get(k) for k in
                  ("selection_success","fallback_reason","http_status","total_tokens","duration_ms")}),flush=True)
-        if not names and not args.allow_fallback_smoke:
-            raise RuntimeError("Selector unavailable; B/C experiment cannot be valid")
+        if not names:
+            print("Selector preflight fallback; per-case failures remain included", flush=True)
     discoveries={}
     original=ToolLoader.toolkit
     async def instrumented(self,ctx):
@@ -279,6 +284,7 @@ def summarize(args):
             "discover_cases":[discovered_cases,len(rows)],"financial_calls":data_calls,"financial_latency_ms":data_latency,
             "main_model_rounds":sum(len(r["rounds"]) for r in rows),
             "selector_ms":{"mean":statistics.mean(selector_times) if selector_times else None,"observed":len(selector_times)},
+            "search_ms":{"mean":statistics.mean([e["search_ms"] for r in rows for e in r.get("discovery_events") or [] if e["phase"]=="initial"]) if any(e["phase"]=="initial" for r in rows for e in r.get("discovery_events") or []) else None},
             "first_actual_data_ms":avg("first_actual_data_ms"),
             "total_tokens":avg("total_tokens"),"selector_tokens":avg("selector_tokens"),"main_tokens":avg("main_tokens"),
             "p50_ms":statistics.median(elapsed),"p95_ms":elapsed[max(0,math.ceil(.95*len(elapsed))-1)],

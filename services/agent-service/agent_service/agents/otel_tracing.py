@@ -27,6 +27,9 @@ from opentelemetry.trace import ProxyTracerProvider, Status, StatusCode
 from packages.env import env_bool
 
 log = logging.getLogger(__name__)
+_discovery_parent = ContextVar("invest_discovery_parent", default=None)
+_DISCOVERY_STAGES = {'tool_discovery', 'tool_deduplication', 'dynamic_tool_registration', 'akshare_search', 'official_contract_validation'}
+_DISCOVERY_COUNTS = {'invest.discovery.question_chars', 'invest.discovery.contract_failed', 'invest.discovery.selected_count', 'invest.discovery.registered_count', 'invest.discovery.duplicate_count', 'invest.discovery.candidate_count'}
 _ids = ContextVar("invest_trace_ids", default=None)
 _init_lock = Lock()
 _IDENTIFIER = re.compile(r"[A-Za-z0-9_./:-]{1,200}\Z")
@@ -51,6 +54,7 @@ _SAFE = {
     "invest.selector.input_tool_count", "invest.selector.selected_tool_count",
     "invest.selector.attempts", "gen_ai.usage.total_tokens",
     "invest.selector.duration_ms", "invest.selector.registered_tool_count",
+    *_DISCOVERY_COUNTS, "invest.discovery.phase",
     "invest.selector.question_count", "invest.selector.batch_count", "invest.selector.scored_tool_count", "invest.selector.protocol",
 }
 _META = {"conversation_id", "message_id", "run_id", "user_id", "attempt", "mode"}
@@ -190,11 +194,33 @@ def _selector_detail(value):
         return None
 
 
+def _discovery_candidates(value):
+    if not isinstance(value, str) or len(value) > 10000:
+        return None
+    try:
+        rows = json.loads(value)
+        if not isinstance(rows, list) or len(rows) > 32:
+            return None
+        for i, row in enumerate(rows, 1):
+            if (not isinstance(row, dict) or set(row) != {"name", "rank", "score"}
+                    or not isinstance(row["name"], str)
+                    or not re.fullmatch(r"(?:stock|index)_[a-zA-Z0-9_]{1,60}", row["name"])
+                    or re.search(r"[A-Za-z0-9]{28,}", row["name"])
+                    or type(row["rank"]) is not int or row["rank"] != i
+                    or type(row["score"]) not in (int,float) or not 0 <= row["score"] <= 1000000):
+                return None
+        return json.dumps(rows, separators=(",", ":"))
+    except (ValueError, TypeError, RecursionError):
+        return None
+
+
 def _clean(span, cfg):
     raw = span.attributes or {}
     operation = raw.get("gen_ai.operation.name")
     kind = {"invoke_agent": "agent", "chat": "generation", "execute_tool": "tool",
-            "invest_run": "agent", "tool_selector": "generation"}.get(operation)
+            "invest_run": "agent", "tool_selector": "generation", "jev_selector": "generation"}.get(operation)
+    if operation in _DISCOVERY_STAGES:
+        kind = "tool"
     if getattr(span.instrumentation_scope, "name", None) != "agentscope" or kind is None:
         return None
     attrs = {key: value for key, value in raw.items()
@@ -204,7 +230,11 @@ def _clean(span, cfg):
                  and re.fullmatch(r"(?:[a-f0-9]{32}|[a-f0-9-]{36})", value)
              ))}
     attrs["invest.span_type"] = kind
-    if operation == "tool_selector":
+    if operation == "akshare_search":
+        detail = _discovery_candidates(raw.get("invest.discovery.candidates"))
+        if detail is not None:
+            attrs["invest.discovery.candidates"] = detail
+    if operation in {"tool_selector", "jev_selector"}:
         for key in ("invest.selector.selection_success", "invest.selector.fallback_used"):
             if type(raw.get(key)) is bool:
                 attrs[key] = raw[key]
@@ -235,7 +265,7 @@ def _clean(span, cfg):
                                and type(attrs["gen_ai.usage." + key + "_tokens"]) is int
                                for key in ("input", "output")) else "unavailable"
         )
-    if kind == "tool":
+    if kind == "tool" and operation not in _DISCOVERY_STAGES:
         name = attrs.setdefault("gen_ai.tool.name", "unreported_tool")
         attrs["invest.tool_kind"] = "mcp" if isinstance(name, str) and name.startswith("mcp__") else "local"
         args = _arguments(raw.get("gen_ai.tool.call.arguments"), name, cfg.capture_tool_args)
@@ -249,7 +279,7 @@ def _clean(span, cfg):
                 status = Status(StatusCode.ERROR)
         attrs["invest.tool_args_summary"] = json.dumps(args)
         attrs["invest.tool_result_summary"] = json.dumps(result)
-    else:
+    elif operation not in _DISCOVERY_STAGES:
         for direction, detailed in (("input", cfg.capture_input), ("output", cfg.capture_output)):
             value = raw.get("gen_ai." + direction + "_messages")
             summary = {"chars": _length(value)}
@@ -443,7 +473,6 @@ def selector_run_trace(ctx, chain):
     """Explicit parent links; never attach a context token across a stream yield."""
     tracer_middleware = next((m for m in chain if isinstance(m, _RunTracing)), None)
     if (tracer_middleware is None
-            or not getattr(ctx.settings, "investment_tool_selector_enabled", False)
             or not env_bool("INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED", False)):
         yield
         return
@@ -468,13 +497,53 @@ def selector_run_trace(ctx, chain):
 
 
 @contextmanager
+def discovery_root(ctx, initial=True):
+    parent = getattr(ctx, "selector_trace_context", None) if initial else context.get_current()
+    if parent is None or not trace.get_current_span(parent).get_span_context().is_valid:
+        yield
+        return
+    with trace.get_tracer("agentscope", "2.0.12").start_as_current_span(
+            "tool_discovery", context=parent, attributes={
+                "gen_ai.operation.name": "tool_discovery",
+                "invest.discovery.phase": "initial" if initial else "extension"},
+            record_exception=False, set_status_on_exception=False) as span:
+        token = _discovery_parent.set(trace.set_span_in_context(span))
+        try:
+            yield
+            span.set_status(Status(StatusCode.OK))
+        except BaseException:
+            span.set_status(Status(StatusCode.ERROR))
+            raise
+        finally:
+            _discovery_parent.reset(token)
+
+
+@contextmanager
+def discovery_stage(ctx, name, initial):
+    parent = _discovery_parent.get()
+    if parent is None:
+        yield lambda *_: None
+        return
+    with trace.get_tracer("agentscope", "2.0.12").start_as_current_span(
+            name, context=parent, attributes={"gen_ai.operation.name": name,
+                "invest.discovery.phase": "initial" if initial else "extension"},
+            record_exception=False, set_status_on_exception=False) as span:
+        try:
+            yield span.set_attribute
+            span.set_status(Status(StatusCode.OK))
+        except BaseException:
+            span.set_status(Status(StatusCode.ERROR))
+            raise
+
+
+@contextmanager
 def selector_trace(ctx, discovery):
-    parent = getattr(ctx, "selector_trace_context", None)
+    parent = _discovery_parent.get() or getattr(ctx, "selector_trace_context", None)
     if parent is None:
         yield
         return
     span = trace.get_tracer("agentscope", "2.0.12").start_span(
-        "tool_selector", context=parent, attributes={"gen_ai.operation.name": "tool_selector",
+        "jev_selector", context=parent, attributes={"gen_ai.operation.name": "jev_selector",
             "gen_ai.request.model": ctx.settings.investment_tool_selector_model})
     try:
         yield

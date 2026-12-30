@@ -1,0 +1,362 @@
+{
+  "A": {
+    "target": 60,
+    "covered": 44,
+    "missing": 16,
+    "recalled": 15,
+    "evidence": 57,
+    "strict": 24,
+    "done": 29,
+    "valid": 29,
+    "discover": 15,
+    "registered": 240,
+    "duplicates": 0,
+    "initial_registered": 180,
+    "maximum_initial": 6,
+    "fallback": {},
+    "errors": {
+      "TimeoutError": 1
+    },
+    "scenario_strict": {
+      "single": [
+        7,
+        10
+      ],
+      "company": [
+        9,
+        10
+      ],
+      "comparison": [
+        4,
+        5
+      ],
+      "complex": [
+        4,
+        5
+      ]
+    },
+    "main_tokens": {
+      "n": 29,
+      "mean": 29437.38,
+      "p50": 18408,
+      "p95": 92202,
+      "total": 853684
+    },
+    "selector_tokens": {
+      "n": 29,
+      "mean": 0,
+      "p50": 0,
+      "p95": 0,
+      "total": 0
+    },
+    "total_tokens": {
+      "n": 29,
+      "mean": 29437.38,
+      "p50": 18408,
+      "p95": 92202,
+      "total": 853684
+    },
+    "elapsed_ms": {
+      "n": 30,
+      "mean": 21422.87,
+      "p50": 12226.0,
+      "p95": 56453,
+      "total": 642686
+    },
+    "first_actual_data_ms": {
+      "n": 30,
+      "mean": 5233.8,
+      "p50": 4297.0,
+      "p95": 10907,
+      "total": 157014
+    },
+    "selector_ms": {
+      "n": 0,
+      "mean": null,
+      "p50": null,
+      "p95": null,
+      "total": null
+    },
+    "search_ms": {
+      "n": 30,
+      "mean": 454.36,
+      "p50": 378.6,
+      "p95": 1098.91,
+      "total": 13630.92
+    },
+    "recall_candidate_counts": {
+      "n": 0,
+      "mean": null,
+      "p50": null,
+      "p95": null,
+      "total": null
+    },
+    "registered_per_run": {
+      "n": 30,
+      "mean": 6,
+      "p50": 6.0,
+      "p95": 6,
+      "total": 180
+    }
+  },
+  "B": {
+    "target": 60,
+    "covered": 48,
+    "missing": 12,
+    "recalled": 0,
+    "evidence": 41,
+    "strict": 19,
+    "done": 27,
+    "valid": 26,
+    "discover": 0,
+    "registered": 59,
+    "duplicates": 0,
+    "initial_registered": 59,
+    "selector_success": 29,
+    "selector_attempts": 30,
+    "selector_le_10k": 11,
+    "selector_le_5s": 29,
+    "maximum_initial": 5,
+    "fallback": {
+      "timeout": 1
+    },
+    "errors": {
+      "TimeoutError": 3
+    },
+    "scenario_strict": {
+      "single": [
+        10,
+        10
+      ],
+      "company": [
+        4,
+        10
+      ],
+      "comparison": [
+        5,
+        5
+      ],
+      "complex": [
+        0,
+        5
+      ]
+    },
+    "main_tokens": {
+      "n": 27,
+      "mean": 21172.33,
+      "p50": 12043,
+      "p95": 75095,
+      "total": 571653
+    },
+    "selector_tokens": {
+      "n": 29,
+      "mean": 10082.69,
+      "p50": 10209,
+      "p95": 10552,
+      "total": 292398
+    },
+    "total_tokens": {
+      "n": 26,
+      "mean": 31523.27,
+      "p50": 21734.0,
+      "p95": 85529,
+      "total": 819605
+    },
+    "elapsed_ms": {
+      "n": 30,
+      "mean": 29319.77,
+      "p50": 15617.0,
+      "p95": 120047,
+      "total": 879593
+    },
+    "first_actual_data_ms": {
+      "n": 29,
+      "mean": 7685.34,
+      "p50": 6750,
+      "p95": 10578,
+      "total": 222875
+    },
+    "selector_ms": {
+      "n": 30,
+      "mean": 2589.71,
+      "p50": 2434.12,
+      "p95": 3805.75,
+      "total": 77691.18
+    },
+    "search_ms": {
+      "n": 30,
+      "mean": 375.71,
+      "p50": 328.19,
+      "p95": 784.97,
+      "total": 11271.44
+    },
+    "recall_candidate_counts": {
+      "n": 30,
+      "mean": 20,
+      "p50": 20.0,
+      "p95": 20,
+      "total": 600
+    },
+    "registered_per_run": {
+      "n": 30,
+      "mean": 1.97,
+      "p50": 1.5,
+      "p95": 4,
+      "total": 59
+    }
+  },
+  "C": {
+    "target": 60,
+    "covered": 48,
+    "missing": 12,
+    "recalled": 10,
+    "evidence": 57,
+    "strict": 26,
+    "done": 29,
+    "valid": 28,
+    "discover": 15,
+    "registered": 116,
+    "duplicates": 0,
+    "initial_registered": 59,
+    "selector_success": 29,
+    "selector_attempts": 30,
+    "selector_le_10k": 12,
+    "selector_le_5s": 29,
+    "maximum_initial": 5,
+    "fallback": {
+      "timeout": 1
+    },
+    "errors": {
+      "TimeoutError": 1
+    },
+    "scenario_strict": {
+      "single": [
+        8,
+        10
+      ],
+      "company": [
+        8,
+        10
+      ],
+      "comparison": [
+        5,
+        5
+      ],
+      "complex": [
+        5,
+        5
+      ]
+    },
+    "main_tokens": {
+      "n": 29,
+      "mean": 29000.1,
+      "p50": 20005,
+      "p95": 82448,
+      "total": 841003
+    },
+    "selector_tokens": {
+      "n": 29,
+      "mean": 10071.76,
+      "p50": 10209,
+      "p95": 10552,
+      "total": 292081
+    },
+    "total_tokens": {
+      "n": 28,
+      "mean": 39678.32,
+      "p50": 29838.0,
+      "p95": 93117,
+      "total": 1110993
+    },
+    "elapsed_ms": {
+      "n": 30,
+      "mean": 25592.7,
+      "p50": 18859.0,
+      "p95": 96937,
+      "total": 767781
+    },
+    "first_actual_data_ms": {
+      "n": 30,
+      "mean": 9627.63,
+      "p50": 6578.0,
+      "p95": 26844,
+      "total": 288829
+    },
+    "selector_ms": {
+      "n": 30,
+      "mean": 2491.15,
+      "p50": 2320.98,
+      "p95": 4121.96,
+      "total": 74734.52
+    },
+    "search_ms": {
+      "n": 30,
+      "mean": 378.42,
+      "p50": 324.12,
+      "p95": 723.96,
+      "total": 11352.539999999999
+    },
+    "recall_candidate_counts": {
+      "n": 30,
+      "mean": 20,
+      "p50": 20.0,
+      "p95": 20,
+      "total": 600
+    },
+    "registered_per_run": {
+      "n": 30,
+      "mean": 1.97,
+      "p50": 1.5,
+      "p95": 4,
+      "total": 59
+    }
+  },
+  "matched_all_usage": {
+    "A": {
+      "n": 23,
+      "mean": 21818.91,
+      "p50": 13466,
+      "p95": 64654,
+      "total": 501835
+    },
+    "B": {
+      "n": 23,
+      "mean": 28893.96,
+      "p50": 21251,
+      "p95": 59557,
+      "total": 664561
+    },
+    "C": {
+      "n": 23,
+      "mean": 33315.39,
+      "p50": 26539,
+      "p95": 69355,
+      "total": 766254
+    }
+  },
+  "matched_all_usage_ids": [
+    "S03",
+    "S04",
+    "S05",
+    "S06",
+    "S08",
+    "S09",
+    "S10",
+    "S11",
+    "S12",
+    "S13",
+    "S14",
+    "S15",
+    "S16",
+    "S18",
+    "S19",
+    "S22",
+    "S23",
+    "S24",
+    "S25",
+    "S26",
+    "S27",
+    "S28",
+    "S29"
+  ]
+}

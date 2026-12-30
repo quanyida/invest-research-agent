@@ -43,7 +43,7 @@ const asJson = (value:unknown) => JSON.stringify(value,null,2)
           <dt>Token Usage</dt><dd><code>{{ token.status }}</code></dd>
         </dl>
       </div>
-      <div v-if="attrs['gen_ai.operation.name'] === 'tool_selector'" class="inspector-group">
+      <div v-if="['tool_selector', 'jev_selector'].includes(String(attrs['gen_ai.operation.name']))" class="inspector-group">
         <h3>初始化 Tool Selector</h3>
         <dl class="definition-grid">
           <dt>调用协议</dt><dd>{{ show(attrs['invest.selector.protocol']) }}</dd>
@@ -52,14 +52,30 @@ const asJson = (value:unknown) => JSON.stringify(value,null,2)
           <dt>请求批次</dt><dd>{{ show(attrs['invest.selector.batch_count']) }}</dd>
           <dt>排序耗时</dt><dd>{{ show(attrs['invest.selector.duration_ms']) }} ms</dd>
           <dt>选中接口</dt><dd>{{ show(attrs['invest.selector.selected_tool_count']) }}</dd>
+          <template v-if="attrs['gen_ai.operation.name'] === 'tool_selector'">
           <dt>实际注册</dt><dd>{{ show(attrs['invest.selector.registered_tool_count']) }}</dd>
+          </template>
           <dt>总 Token</dt><dd>{{ attrs['gen_ai.usage.total_tokens'] ?? 'unavailable' }}</dd>
           <dt>成功 / 降级</dt><dd>{{ show(attrs['invest.selector.selection_success']) }} / {{ show(attrs['invest.selector.fallback_used']) }}</dd>
           <dt>降级原因</dt><dd>{{ show(attrs['invest.selector.fallback_reason']) }}</dd>
         </dl>
         <details><summary>目录评分、选中和排除原因</summary><pre>{{ summary('invest.selector.detail') }}</pre></details>
       </div>
-      <div v-if="kind === 'MCP' || kind === 'Local'" class="inspector-group">
+      <div v-if="attrs['invest.discovery.phase']" class="inspector-group">
+        <h3>Tool Discovery</h3>
+        <dl class="definition-grid">
+          <dt>Phase</dt><dd>{{ show(attrs['invest.discovery.phase']) }}</dd>
+          <template v-for="key in ['candidate_count', 'question_chars', 'selected_count', 'contract_failed', 'registered_count', 'duplicate_count']" :key="key">
+            <template v-if="attrs['invest.discovery.' + key] !== undefined">
+              <dt>{{ key }}</dt><dd>{{ show(attrs['invest.discovery.' + key]) }}</dd>
+            </template>
+          </template>
+        </dl>
+        <details v-if="attrs['invest.discovery.candidates']"><summary>AKShare candidates / rank / official match score</summary>
+          <pre>{{ summary('invest.discovery.candidates') }}</pre>
+        </details>
+      </div>
+      <div v-if="!attrs['invest.discovery.phase'] && (kind === 'MCP' || kind === 'Local')" class="inspector-group">
         <h3>工具调用 · {{ kind }}</h3>
         <dl class="definition-grid">
           <dt>完整名称</dt><dd><code>{{ attrs['gen_ai.tool.name'] || span.span_name }}</code></dd>

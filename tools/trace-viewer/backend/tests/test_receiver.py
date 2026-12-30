@@ -302,3 +302,25 @@ def test_selector_trace_receiver_validates_detail_and_names():
                        "invest.selector.detail": json.dumps(detail)}
     }])]), 5, b"test")
     assert "invest.selector.detail" not in rows[0]["attributes"]
+
+def test_discovery_trace_uses_only_valid_catalog_candidate_shape():
+    import json
+    from app.parser import parse
+    data=[{"name":"stock_zcfz_em","rank":1,"score":100.0}]
+    def run(rows):
+        out,_=parse(fixture([("invest-test","agentscope",[{"attributes":{
+            "gen_ai.operation.name":"akshare_search","invest.discovery.phase":"initial",
+            "invest.discovery.candidate_count":1,"invest.discovery.candidates":json.dumps(rows),
+            "raw_prompt":"DO_NOT_STORE"
+        }}])]),5,b"test")
+        return out[0]
+    valid=run(data)
+    assert valid["span_name"]=="akshare_search"
+    assert json.loads(valid["attributes"]["invest.discovery.candidates"])==data
+    assert valid["attributes"]["invest.discovery.phase"]=="initial"
+    assert "raw_prompt" not in valid["attributes"]
+    for malformed in ([{**data[0],"raw_text":"DO_NOT_STORE"}],
+                      [{**data[0],"name":"key/private"}],
+                      [{**data[0],"rank":0}],
+                      data*33):
+        assert "invest.discovery.candidates" not in run(malformed)["attributes"]

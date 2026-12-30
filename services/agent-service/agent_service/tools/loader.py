@@ -202,8 +202,8 @@ class ToolLoader:
             discovery.toolkit = toolkit
             question = getattr(getattr(ctx, "run", None), "question", "") or ""
             try:
-                from agent_service.agents.otel_tracing import selector_trace
-                with selector_trace(ctx, discovery):
+                from agent_service.agents.otel_tracing import discovery_root
+                with discovery_root(ctx):
                     await discovery.activate(question, initial=True)
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 log.warning("Initial official financial search failed (%s)", type(exc).__name__)

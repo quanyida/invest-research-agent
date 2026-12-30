@@ -48,6 +48,10 @@ class FakeClient:
             raise value
         if value == "sleep":
             await asyncio.sleep(3)
+        if isinstance(value, dict):
+            names={row["name"] for row in json.loads(kwargs["messages"][1]["content"])["tools"]}
+            value={**value, "scores":[row for row in value["scores"] if row[0] in names],
+                   "selections":[row for row in value["selections"] if row["name"] in names]}
         return SimpleNamespace(usage=SimpleNamespace(prompt_tokens=100, completion_tokens=50, total_tokens=150),
             choices=[SimpleNamespace(finish_reason="stop", message=SimpleNamespace(
                 content=json.dumps(value) if not isinstance(value, str) else value))])
@@ -111,13 +115,13 @@ def test_dedup_not_merely_category_and_top_k():
 @pytest.mark.asyncio
 async def test_client_reuse_and_history_and_real_usage(monkeypatch):
     calls = fake(monkeypatch, [scored((QUOTE, FINANCE))])
-    names, info = await selector.select(ctx(), {QUOTE, FINANCE}, 10)
+    names, info = await selector.select(ctx(), {QUOTE, FINANCE}, 5, [QUOTE, FINANCE])
     assert set(names) == {QUOTE, FINANCE}
     assert calls[0]["base_url"] == "https://example.invalid/v1"
     assert calls[0]["api_key"] == "test"
     assert calls[1]["model"] == "test/chat-model"
     payload = json.loads(calls[1]["messages"][1]["content"])
-    assert len(payload["tools"]) == 392 and payload["previous_user_questions"] == ["prior company"]
+    assert len(payload["tools"]) == 2 and payload["previous_user_questions"] == ["prior company"]
     assert info["total_tokens"] == 150 and info["attempts"] == 1
     assert "prior company" not in json.dumps(info) and "test" not in info["selected"]
 
@@ -125,7 +129,7 @@ async def test_client_reuse_and_history_and_real_usage(monkeypatch):
 @pytest.mark.asyncio
 async def test_single_repair_and_usage(monkeypatch):
     calls = fake(monkeypatch, ["broken", scored((QUOTE,))])
-    names, info = await selector.select(ctx(), {QUOTE}, 10)
+    names, info = await selector.select(ctx(), {QUOTE}, 5, [QUOTE])
     assert names == [QUOTE] and info["attempts"] == 2 and info["total_tokens"] == 300
     assert len(calls) == 3
 
@@ -137,7 +141,7 @@ async def test_single_repair_and_usage(monkeypatch):
                                             ([scored()], "no_verified_selection")])
 async def test_degrades_without_sensitive_errors(monkeypatch, outputs, reason):
     fake(monkeypatch, outputs)
-    names, info = await selector.select(ctx(), {QUOTE}, 10)
+    names, info = await selector.select(ctx(), {QUOTE}, 5, [QUOTE])
     assert not names and info["fallback_used"] and info["fallback_reason"] == reason
     assert "SECRET" not in json.dumps(info)
     if reason in {"request_or_catalog_error", "timeout"}:
@@ -148,7 +152,7 @@ async def test_degrades_without_sensitive_errors(monkeypatch, outputs, reason):
 async def test_toolkit_registers_selection_and_runtime_expansion(bridge, monkeypatch):
     fake(monkeypatch, [scored((QUOTE,))])
     c = ctx_for()
-    c.run.question = "some demand"
+    c.run.question = QUOTE
     c.settings = replace(get_settings(), investment_tool_selector_enabled=True, investment_tool_selector_model="test/chat-model")
     tk = await ToolLoader().toolkit(c)
     agent = Agent(name="test", system_prompt="test", model=Script([]), toolkit=tk)
@@ -182,19 +186,23 @@ async def test_same_trace_root_and_selector_privacy(bridge, captured, monkeypatc
                               memory_service_url="", user_profile_enabled=False)
     runner._model = lambda: Script([(QUOTE, {}), None])
     run = new_run()
+    run.question = QUOTE
     chat = SimpleNamespace(scope_messages=lambda: [], history_source="api",
                            history_complete=True, history_pages=0, recent_turns=[])
     async for _ in runner.stream(run, chat=chat):
         pass
     spans = captured.get_finished_spans()
     root = next(s for s in spans if s.name.startswith("invest_run"))
-    selected = next(s for s in spans if s.name.startswith("tool_selector"))
+    selected = next(s for s in spans if s.name.startswith("jev_selector"))
     reply = next(s for s in spans if s.name.startswith("invoke_agent"))
     assert selected.context.trace_id == reply.context.trace_id == root.context.trace_id
-    assert selected.parent.span_id == reply.parent.span_id == root.context.span_id
+    discovery = next(s for s in spans if s.name.startswith("tool_discovery"))
+    assert selected.parent.span_id == discovery.context.span_id
+    assert discovery.parent.span_id == reply.parent.span_id == root.context.span_id
+    assert {"akshare_search","official_contract_validation","dynamic_tool_registration"} <= {s.name.split()[0] for s in spans}
     assert selected.end_time <= reply.start_time
     detail = json.loads(selected.attributes["invest.selector.detail"])
-    assert len(detail["rankings"]) == 392 and detail["registered"] == [QUOTE]
+    assert 1 <= len(detail["rankings"]) <= 20 and detail["selected"] == [QUOTE]
     from opentelemetry.trace import StatusCode
     assert selected.status.status_code == StatusCode.OK
     assert selected.attributes["gen_ai.usage.total_tokens"] == 150
@@ -221,7 +229,7 @@ async def test_budget_exhausted_skips_remote_call(monkeypatch):
     calls = fake(monkeypatch, [scored((QUOTE,))])
     c = ctx()
     c.budget = Budget(0)
-    names, info = await selector.select(c, {QUOTE}, 10)
+    names, info = await selector.select(c, {QUOTE}, 5, [QUOTE])
     assert not names and not calls and info["fallback_reason"] == "budget_exhausted"
 
 
@@ -260,20 +268,20 @@ def fake_decisions(monkeypatch, malformed=False, status=200):
 
 
 @pytest.mark.asyncio
-async def test_decisions_all_392_by_four_and_exact_usage(monkeypatch):
+async def test_decisions_only_recalled_candidates_four_dimensions_and_exact_usage(monkeypatch):
     calls = fake_decisions(monkeypatch)
-    selected, info = await selector.select(decision_context(), {QUOTE}, 10)
+    selected, info = await selector.select(decision_context(), {QUOTE}, 5, [QUOTE])
     assert selected == [QUOTE]
-    assert info["protocol"] == "decisions" and info["scored_tool_count"] == 392
-    assert info["question_count"] == 1568 and info["batch_count"] == 4
-    assert info["attempts"] == 4 and info["total_tokens"] == 4800
+    assert info["protocol"] == "decisions" and info["scored_tool_count"] == 1
+    assert info["question_count"] == 4 and info["batch_count"] == 1
+    assert info["attempts"] == 1 and info["total_tokens"] == 1200
     requests = [x for x in calls if isinstance(x, tuple)]
-    assert len(requests) == 4
+    assert len(requests) == 1
     assert {url for url, _ in requests} == {"https://example.invalid/v1/decisions"}
     assert all(body["model"] == "typesafe/jev-latest" for _, body in requests)
     assert calls[0]["headers"] == {"Authorization": "Bearer test"}
     assert all(body["state"]["previous_user_questions"] == ["prior company"] for _, body in requests)
-    assert len({row["name"] for _, body in requests for row in body["state"]["tools"]}) == 392
+    assert len({row["name"] for _, body in requests for row in body["state"]["tools"]}) == 1
     assert info["rankings"][0] == (QUOTE, 95.0, 95, 95, 95, 95)
 
 
@@ -282,7 +290,7 @@ async def test_decisions_all_392_by_four_and_exact_usage(monkeypatch):
                                                       (False,400,"request_or_catalog_error")])
 async def test_decisions_partial_or_http_error_never_registers(monkeypatch, malformed, status, reason):
     fake_decisions(monkeypatch, malformed, status)
-    selected, info = await selector.select(decision_context(), {QUOTE}, 10)
+    selected, info = await selector.select(decision_context(), {QUOTE}, 5, [QUOTE])
     assert not selected and info["fallback_used"] and info["fallback_reason"] == reason
     if status == 400:
         assert info["http_status"] == 400 and info["total_tokens"] is None
@@ -299,3 +307,39 @@ def test_decisions_rejects_model_mismatch_and_out_of_range():
     response["answers"]["q0_r"]["score"] = 4.1
     with pytest.raises(ValueError):
         selector._decision_scores(response, payload, rows)
+
+
+@pytest.mark.asyncio
+async def test_recall_cap_and_unverified_exclusion(monkeypatch):
+    calls = fake_decisions(monkeypatch)
+    verified = [QUOTE] + [row["name"] for row in selector.metadata() if row["name"] != QUOTE][:25]
+    names, info = await selector.select(decision_context(), set(verified), 5, ["unverified", *verified, QUOTE])
+    assert names == [QUOTE]
+    assert info["input_tool_count"] == 20 and info["question_count"] == 80
+    request = calls[1][1]
+    assert [r["name"] for r in request["state"]["tools"]] == verified[:20]
+    assert all(set(r) == {"name","description","category","parameters_summary","return_fields"} for r in request["state"]["tools"])
+
+
+@pytest.mark.asyncio
+async def test_no_candidates_never_calls_jev(monkeypatch):
+    calls = fake_decisions(monkeypatch)
+    selected, info = await selector.select(decision_context(), {QUOTE}, 5, [])
+    assert not calls and not selected and info["fallback_used"]
+
+@pytest.mark.asyncio
+async def test_candidate_fallback_max_five_even_with_unbounded_settings(bridge, monkeypatch):
+    from agent_service.tools.akshare.official import discover, official_registry
+    import akshare as ak
+    c=ctx_for()
+    c.run.question=QUOTE
+    c.settings=replace(get_settings(), investment_tool_selector_enabled=True,
+                       investment_tool_selector_model="test/chat-model",
+                       investment_tool_selector_candidates=99, investment_tool_selector_top_k=99)
+    fake(monkeypatch, [RuntimeError("private")])
+    tk=await ToolLoader().toolkit(c)
+    definitions,_=official_registry()
+    expected,_=discover(QUOTE,definitions,ak.search,20)
+    d=tk.financial_discovery
+    assert len(d.active)<=5 and list(d.active)==expected[:5]
+    assert len(d.selector["recall"])<=20 and d.selector["fallback_used"]

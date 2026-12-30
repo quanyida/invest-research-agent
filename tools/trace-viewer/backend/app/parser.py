@@ -18,10 +18,10 @@ TAG_SET = frozenset("财报 年报 季报 利润 营收 资产 估值 行情 指
 CREDENTIAL = re.compile(r"(?i)(?:bearer|password|passwd|secret|credential|api[_-]?key|authorization|sk[-_]|gh[pousr]_|xox[bpars]-|AKIA|eyJ)")
 STATES = frozenset("ok success completed failed error failure cancelled interrupted denied timeout unset unavailable".split())
 GEN_OPS = {"invoke_agent": "agent", "chat": "generation", "execute_tool": "tool",
-           "invest_run": "agent", "tool_selector": "generation"}
+           "invest_run": "agent", "tool_selector": "generation", "jev_selector": "generation", **{k: "tool" for k in ('tool_discovery', 'akshare_search', 'tool_deduplication', 'official_contract_validation', 'dynamic_tool_registration')}}
 IDS = frozenset({"invest.run_id", "invest.conversation_id", "invest.message_id",
                  "gen_ai.tool.call.id", "agentscope.agent.reply_id"})
-COUNTS = frozenset({"invest.attempt", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens",
+COUNTS = frozenset({'invest.discovery.candidate_count','invest.discovery.question_chars','invest.discovery.selected_count','invest.discovery.contract_failed','invest.discovery.registered_count','invest.discovery.duplicate_count',"invest.attempt", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens",
                     "agentscope.usage.cache_input_tokens", "agentscope.usage.cache_creation_input_tokens",
                     "gen_ai.usage.total_tokens", "invest.selector.input_tool_count",
                     "invest.selector.selected_tool_count", "invest.selector.attempts",
@@ -31,7 +31,7 @@ IDENTS = frozenset({"gen_ai.agent.name", "gen_ai.request.model", "gen_ai.respons
                     "gen_ai.provider.name", "gen_ai.tool.name", "error.type", "exception.type", "invest.selector.protocol"})
 SUMMARY_KEYS = frozenset({"invest.tool_args_summary", "invest.tool_result_summary",
                           "invest.input_summary", "invest.output_summary"})
-SUMMARY_COUNTS = frozenset({"chars", "message_count", "field_count", "max_rows", "offset", "row_count", "result_count"})
+SUMMARY_COUNTS = frozenset({'invest.discovery.candidate_count','invest.discovery.question_chars','invest.discovery.selected_count','invest.discovery.contract_failed','invest.discovery.registered_count','invest.discovery.duplicate_count',"chars", "message_count", "field_count", "max_rows", "offset", "row_count", "result_count"})
 MAX_NS = 9_223_372_036_854_775_807
 MAX_FUTURE_NS = 300 * 10**9
 
@@ -121,6 +121,26 @@ def _selector_detail(value):
         return None
 
 
+def _discovery_candidates(value):
+    if not isinstance(value, str) or len(value) > 10000:
+        return None
+    try:
+        rows = json.loads(value)
+        if not isinstance(rows, list) or len(rows) > 32:
+            return None
+        for i, row in enumerate(rows, 1):
+            if (not isinstance(row, dict) or set(row) != {"name", "rank", "score"}
+                    or not isinstance(row["name"], str)
+                    or not re.fullmatch(r"(?:stock|index)_[a-zA-Z0-9_]{1,60}", row["name"])
+                    or re.search(r"[A-Za-z0-9]{28,}", row["name"])
+                    or type(row["rank"]) is not int or row["rank"] != i
+                    or type(row["score"]) not in (int,float) or not 0 <= row["score"] <= 1000000):
+                return None
+        return json.dumps(rows, separators=(",", ":"))
+    except (ValueError, TypeError, RecursionError):
+        return None
+
+
 def attrs(rows,user_hash_salt):
     values={r.key:scalar(r.value) for r in rows[:64]}
     result={}
@@ -148,12 +168,16 @@ def attrs(rows,user_hash_salt):
             cleaned=v
         elif k=="invest.question_label":
             cleaned=safe_label(v)
-        elif values.get("gen_ai.operation.name") == "tool_selector" and k in {"invest.selector.selection_success", "invest.selector.fallback_used"} and type(v) is bool:
+        elif values.get("gen_ai.operation.name") in {"tool_selector", "jev_selector"} and k in {"invest.selector.selection_success", "invest.selector.fallback_used"} and type(v) is bool:
             cleaned=v
-        elif values.get("gen_ai.operation.name") == "tool_selector" and k=="invest.selector.fallback_reason" and v in _SELECTOR_FALLBACKS:
+        elif values.get("gen_ai.operation.name") in {"tool_selector", "jev_selector"} and k=="invest.selector.fallback_reason" and v in _SELECTOR_FALLBACKS:
             cleaned=v
-        elif values.get("gen_ai.operation.name") == "tool_selector" and k=="invest.selector.detail":
+        elif values.get("gen_ai.operation.name") in {"tool_selector", "jev_selector"} and k=="invest.selector.detail":
             cleaned=_selector_detail(v)
+        elif k=="invest.discovery.phase" and v in {"initial","extension"}:
+            cleaned=v
+        elif k=="invest.discovery.candidates" and values.get("gen_ai.operation.name")=="akshare_search":
+            cleaned=_discovery_candidates(v)
         elif k in SUMMARY_KEYS:
             cleaned=summary(v,values.get("gen_ai.tool.name"))
         if cleaned is not None:

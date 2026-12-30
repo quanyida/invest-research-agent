@@ -57,21 +57,50 @@ class RunFinancialTools:
             cap = min(self.total_limit - len(self.active), self.initial_limit if initial else self.extension_limit)
             if cap <= 0:
                 return [], True
+            from agent_service.agents.otel_tracing import discovery_stage
             names = []
             found = 0
-            if initial and getattr(self.ctx.settings, "investment_tool_selector_enabled", False):
-                from .selector import select
-                selector_cap = min(self.total_limit - len(self.active), self.ctx.settings.investment_tool_selector_top_k)
-                # Exclude existing/other registered tools from the candidate set; keep the
-                # full catalog visible to the selector, never overwrite a registered tool.
-                available = {name: value for name, value in self.definitions.items()
-                             if name not in self.ctx.allowed_tools and name not in self.ctx.mcp_policies}
-                names, self.selector = await select(self.ctx, available, selector_cap)
-                found = len(names)
-            if not names:
-                # Original keyword search, exactly the existing cap and ranking.
-                names, found = await asyncio.to_thread(discover, query, self.definitions, self.lookup, cap,
+            selected_mode = initial and getattr(self.ctx.settings, "investment_tool_selector_enabled", False)
+            available = {name: value for name, value in self.definitions.items()
+                         if name not in self.ctx.allowed_tools and name not in self.ctx.mcp_policies}
+            search_limit = min(20, self.ctx.settings.investment_tool_selector_candidates) if selected_mode else cap
+            scores = {}
+            def recorded_lookup(part, **kwargs):
+                rows = self.lookup(part, **kwargs)
+                for n, score in zip(rows["接口名"], rows["匹配分"]):
+                    if n in available:
+                        scores[n] = max(scores.get(n, 0), float(score))
+                return rows
+            search_start = perf_counter()
+            with discovery_stage(self.ctx, "akshare_search", initial) as span:
+                names, found = await asyncio.to_thread(discover, query, available, recorded_lookup, search_limit,
                                                        exclude=self.active)
+                recall = [{"name": n, "rank": i+1, "score": scores.get(n, 0)} for i,n in enumerate(names)]
+                span("invest.discovery.candidates", json.dumps(recall, ensure_ascii=False))
+                span("invest.discovery.candidate_count", len(names))
+                span("invest.discovery.question_chars", len(query))
+            search_ms = round((perf_counter() - search_start) * 1000, 2)
+            if selected_mode:
+                from .selector import select
+                from agent_service.agents.otel_tracing import selector_trace
+                selector_cap = min(5, self.total_limit - len(self.active), self.ctx.settings.investment_tool_selector_top_k)
+                candidates = names
+                with selector_trace(self.ctx, self):
+                    names, self.selector = await select(self.ctx, available, selector_cap, candidates, tuple(self.active))
+                    self.selector.update(recall=recall, search_ms=search_ms)
+                if not names:
+                    names = candidates[:selector_cap]
+                # The immutable definitions were already verified by official_registry.
+                with discovery_stage(self.ctx, "tool_deduplication", initial) as span:
+                    names = list(dict.fromkeys(names))
+                    span("invest.discovery.selected_count", len(names))
+                with discovery_stage(self.ctx, "official_contract_validation", initial) as span:
+                    valid = [name for name in names if name in available and name in candidates]
+                    span("invest.discovery.contract_failed", len(names)-len(valid))
+                    if len(valid) != len(names):
+                        self.selector.update(selection_success=False, fallback_used=True, fallback_reason="registration_empty")
+                        valid = [name for name in candidates if name in available][:selector_cap]
+                    names = valid
             policy = self.ctx.mcp_policies[self.query.name]
             tools = []
             for name in names:
@@ -86,8 +115,12 @@ class RunFinancialTools:
                                                   message="Run-scoped read-only financial data tool"),
                     middlewares=[self.governance],
                 ))
+            with discovery_stage(self.ctx, "dynamic_tool_registration", initial) as span:
+                if tools:
+                    await self.toolkit.add_tool(tools)
+                span("invest.discovery.registered_count", len(tools))
+                span("invest.discovery.duplicate_count", len(names)-len(tools))
             if tools:
-                await self.toolkit.add_tool(tools)
                 for tool in tools:
                     name = tool.name
                     self.ctx.mcp_policies[name] = {**policy, "interface": name}
@@ -104,14 +137,16 @@ class RunFinancialTools:
                     self.selector.update(selection_success=False, fallback_used=True,
                                          fallback_reason="registration_empty")
             self.events.append({"phase": "initial" if initial else "extension", "candidate_count": found,
-                                "added": added, "active_count": len(self.active),
+                                "added": added, "active_count": len(self.active), "search_ms": search_ms, "recall": recall,
                                 "elapsed_ms": round((perf_counter() - started) * 1000, 2)})
             return added, len(self.active) >= self.total_limit
 
     async def _discover(self, query: str):
         """Discover missing independent financial tools by data need."""
         try:
-            names, capped = await self.activate(query)
+            from agent_service.agents.otel_tracing import discovery_root
+            with discovery_root(self.ctx, initial=False):
+                names, capped = await self.activate(query)
         except (ValueError, TypeError, OSError, KeyError) as exc:
             log.warning("Local financial interface search failed (%s)", type(exc).__name__)
             return ToolChunk(content=[TextBlock(text="接口发现失败，可使用兼容工具。")], state=ToolResultState.ERROR)
