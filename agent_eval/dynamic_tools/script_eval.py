@@ -37,6 +37,59 @@ def load(path):
     return [json.loads(l) for l in Path(path).read_text("utf-8").splitlines() if l.strip()]
 
 
+def percentile_reference_diagnostic(case, evidences, answer):
+    """Recompute from the fixed-case raw rows; a cited snapshot must cover
+    the entire expected sample, not merely contain the latest day's PE."""
+    from decimal import Decimal, InvalidOperation
+    from packages.citations import CITATION_RE, mask_code
+    from agent_eval.dynamic_tools import benchmark as common
+
+    def usable(row):
+        try:
+            d=row["数据日期"]; value=Decimal(str(row["PE(TTM)"]))
+            if isinstance(d,str) and value.is_finite() and value>0:
+                return d,value
+        except (KeyError,TypeError,InvalidOperation):
+            pass
+        return None
+
+    required={v[0] for row in case["fixture_rows"] if (v:=usable(row))}
+    aggregate={};sources={}
+    for e in evidences:
+        if e.get("source_interface")!=case["fixture_interface"] or not e.get("source_raw_json"):
+            continue
+        try:
+            payload=json.loads(e["source_raw_json"])
+            meta=payload["meta"]; params=meta["parameters"]
+            if meta["interface"]!=case["fixture_interface"] or any(params.get(k)!=v for k,v in case["fixture_params"].items()):
+                continue
+            columns=payload["data"].get("columns",[])
+            rows=payload["data"]["rows"]
+            values={}
+            for row in rows:
+                if isinstance(row,list) and len(row)==len(columns):row=dict(zip(columns,row))
+                v=usable(row)
+                if not v or v[0] not in required:continue
+                d,value=v
+                if d in aggregate and aggregate[d]!=value:
+                    return {"value":None,"cited_complete":False,"issues":["conflicting_sample"],"evidence_ids":[]}
+                aggregate[d]=value;values[d]=value
+            if e.get("id") and values:sources[e["id"]]=values
+        except (KeyError,ValueError,TypeError,AttributeError):
+            continue
+    if not required or set(aggregate)!=required:
+        return {"value":None,"cited_complete":False,"issues":["incomplete_sample"],"evidence_ids":[]}
+    last=aggregate[max(aggregate)]
+    rank=str((Decimal(sum(v<=last for v in aggregate.values()))*100/Decimal(len(aggregate))).quantize(Decimal("0.01")))
+    for clause in common.SEP.split(mask_code(answer or "")):
+        if not common.has_value(clause,case["derived_percentile"]):continue
+        ids=set(CITATION_RE.findall(clause)) & sources.keys()
+        cited={d:v for i in ids for d,v in sources[i].items()}
+        if cited==aggregate:
+            return {"value":rank,"cited_complete":True,"issues":[],"evidence_ids":sorted(ids)}
+    return {"value":rank,"cited_complete":False,"issues":["incomplete_or_absent_derived_citation"],"evidence_ids":[]}
+
+
 def generate_cases():
     source={v["id"]:v for v in load(SOURCE_PATH)}
     # One independently specified synthetic row covers the official "other"
@@ -208,27 +261,23 @@ async def run(args):
             no_finance=not expected_scripts and not meta.get("activations",[]) and not actual_scripts
             strict=bool(facts) and all(f["data_satisfied"] and f["value_correct"] and f["cited_with_value"] for f in facts)
             if case.get("no_finance"):strict=no_finance and result.status=="done"
-            derived=None
+            derived=None;derived_diagnostic=None;legacy_percentile_strict=None
             if "derived_percentile" in case:
+                # Keep the earlier reference-only predicate separately for
+                # historical comparisons. It incorrectly rejected valid
+                # non-first citations and could accept a last-day-only source.
                 from packages.citations import CITATION_RE,mask_code
                 from agent_eval.dynamic_tools import benchmark as common
-                from decimal import Decimal
-                values=[]
-                for e in result.evidences:
-                    if e.get("source_interface")!="stock_value_em" or not e.get("source_raw_json"):continue
-                    payload=json.loads(e["source_raw_json"])
-                    for row in payload.get("data",{}).get("rows",[]):
-                        if row.get("PE(TTM)") is not None:values.append((row["数据日期"],Decimal(str(row["PE(TTM)"]))))
-                if values:
-                    latest=max(values)[1]
-                    derived=str((Decimal(sum(v<=latest for _,v in values))*100/Decimal(len(values))).quantize(Decimal("0.01")))
                 ids={f["evidence_ids"][0] for f in facts if f["evidence_ids"]}
-                cited=any(common.has_value(clause,case["derived_percentile"]) and set(CITATION_RE.findall(clause))&ids
+                old_cited=any(common.has_value(clause,case["derived_percentile"]) and set(CITATION_RE.findall(clause))&ids
                           for clause in common.SEP.split(mask_code(result.answer or "")))
-                strict=bool(strict and derived==str(case["derived_percentile"]) and selected and cited)
+                derived_diagnostic=percentile_reference_diagnostic(case,result.evidences,result.answer)
+                derived=derived_diagnostic["value"]
+                legacy_percentile_strict=bool(strict and derived==str(case["derived_percentile"]) and selected and old_cited)
+                strict=bool(strict and derived==str(case["derived_percentile"]) and selected and derived_diagnostic["cited_complete"])
             record.update(status=result.status,answer=result.answer,facts=facts,expected_scripts=expected_scripts,
                           actual_scripts=sorted(actual_scripts),script_selection=bool(selected or no_finance),
-                          independently_derived=derived,
+                          independently_derived=derived,derived_diagnostic=derived_diagnostic,legacy_percentile_strict=legacy_percentile_strict,
                           strict=strict,
                           old_strict=bool(facts) and all(f["value_correct"] and f["cited_with_value"] for f in facts),
                           evidence=result.evidences,tool_audits=result.tool_audits,
