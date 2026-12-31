@@ -126,7 +126,7 @@ def _active_fits(name, clause, fields, focused, exact, allowed, records):
 
 
 def recall_by_need(question, allowed, lookup, limit, *, active=(), extension=False,
-                   records=(), clauses=None, diagnostics=None):
+                   records=(), clauses=None, diagnostics=None, precise=False, preferred_groups=()):
     """Return candidate IDs, per-need pools and active matches, no raw questions.
 
     Each pool reserves its strongest full-clause and catalog-label search hit.
@@ -175,6 +175,23 @@ def recall_by_need(question, allowed, lookup, limit, *, active=(), extension=Fal
             threshold=max(4,ranked[0][1]*.55) if ranked else 4
             pools.append([n for n,score in ranked if score>=threshold][:6])
         combined=list(dict.fromkeys(n for i in range(max((len(p) for p in pools),default=0)) for p in pools if i<len(p) for n in [p[i]]))
+        # Runtime local navigation supplies candidates, never execution authority.
+        # The official search must still confirm an exact candidate not returned
+        # by semantic search, and only the verified registry can register it.
+        ranks = []
+        if precise and not exact_only:
+            from .reference_search import rank_candidates
+            ranks = [r for r in rank_candidates(clause, groups=preferred_groups, allowed=allowed)
+                     if _parameters_fit(clause, allowed[r[1]], _contract_rows()[r[1]])]
+            if ranks:
+                top = ranks[0][1]
+                if top not in combined and ranks[0][0] >= 25:
+                    frame = lookup(top, limit=16, category="stock", documented_only=True)
+                    lookup_count += 1
+                    if top in set(frame["接口名"]):
+                        combined.append(top)
+                order = {r[1]: i for i,r in enumerate(ranks)}
+                combined.sort(key=lambda n: order.get(n, len(order)))
         # Only block expansion on positive catalog/parameter fit and no
         # recorded failure or field mismatch. Unknown suitability allows recall.
         fields=_requested_fields(clause,_contract_rows()) if extension and any(n in active for n in combined) else _requested_fields(clause,combined)
@@ -187,6 +204,15 @@ def recall_by_need(question, allowed, lookup, limit, *, active=(), extension=Fal
         if extension and fields:
             # Explicit target fields outrank superficially similar alternatives.
             remaining.sort(key=lambda n:not fields <= {_normalized(f) for f in _contract_rows().get(n,{}).get("return_fields",[])})
+        if precise and ranks and remaining and not exact and not _RETRY.search(clause):
+            # Start with one clearly relevant verified tool per specific need.
+            # For ambiguous or broad needs keep alternative candidates. The
+            # model may expand after observing a mismatch/empty/failed result.
+            if remaining[0] == ranks[0][1] and ranks[0][0] >= 35:
+                score = ranks[0][0]
+                runner_up = ranks[1][0] if len(ranks)>1 else 0
+                if score >= runner_up * 1.10:
+                    remaining = remaining[:1]
         if remaining:
             need_pools.append(remaining)
     selected=[]

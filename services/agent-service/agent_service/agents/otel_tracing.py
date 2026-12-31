@@ -56,6 +56,7 @@ _SAFE = {
     "invest.selector.duration_ms", "invest.selector.registered_tool_count",
     *_DISCOVERY_COUNTS, "invest.discovery.phase", "invest.skill.metadata_count",
     "invest.selector.question_count", "invest.selector.batch_count", "invest.selector.scored_tool_count", "invest.selector.protocol",
+    "invest.skill.result_bytes", "invest.discovery.actual_lookup_count", "invest.discovery.lookup_cache_hits",
 }
 _META = {"conversation_id", "message_id", "run_id", "user_id", "attempt", "mode"}
 
@@ -286,6 +287,11 @@ def _clean(span, cfg):
         reference = raw.get("invest.skill.reference")
         if reference in ("interface-index.md", "data-guide.md"):
             attrs["invest.skill.reference"] = reference
+        if type(raw.get("invest.skill.reused")) is bool:
+            attrs["invest.skill.reused"] = raw["invest.skill.reused"]
+        candidates = _safe_list(raw.get("invest.skill.candidates"), _interface_name, 8)
+        if candidates is not None:
+            attrs["invest.skill.candidates"] = json.dumps(candidates)
         status_value = raw.get("invest.skill.status")
         if status_value in ("success", "error"):
             attrs["invest.skill.status"] = status_value

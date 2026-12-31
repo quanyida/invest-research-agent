@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from time import perf_counter
 
-from agentscope.message import TextBlock, ToolResultState
+from agentscope.message import TextBlock, ToolResultBlock, ToolResultState
 from agentscope.middleware import MiddlewareBase
 from agentscope.permission import PermissionBehavior, PermissionDecision
 from agentscope.tool import FunctionTool, ToolChunk, ToolResponse
@@ -14,6 +14,7 @@ from opentelemetry import trace
 from opentelemetry.trace import Status, StatusCode
 
 from .catalog import GROUP_SKILLS
+from .reference_search import render_reference
 
 FINANCIAL_SKILL_NAMES = frozenset(GROUP_SKILLS.values())
 REFERENCES = ("interface-index.md", "data-guide.md")
@@ -49,6 +50,12 @@ def _read_reference(folder, reference):
     return data.decode("utf-8")
 
 
+def _output_text(output):
+    if isinstance(output, str):
+        return output
+    return "".join(b.text for b in output if isinstance(b, TextBlock))
+
+
 class FinancialSkillAudit(MiddlewareBase):
     """Observe AgentScope's actual tool execution, never synthesize activation."""
 
@@ -57,25 +64,53 @@ class FinancialSkillAudit(MiddlewareBase):
         self.activated = set()
         self.events = []
         self.metadata_names = None
+        self.allowed = None
+        self.reference_cache = {}
+        self.previous_reads = {}
 
-    async def read_reference(self, skill: str, reference: str):
+    async def read_reference(self, skill: str, reference: str, query: str = "",
+                             limit: int = 4, offset: int = 0, scope: str = "skill"):
         if skill not in self.paths or reference not in REFERENCES:
             return _error("未知或未启用的金融 Skill / reference。")
         if skill not in self.activated:
-            return _error("请先调用 Skill 读取对应 SKILL.md，再按需读取 reference。")
+            return _error("请先调用 Skill 读取对应 SKILL.md。")
+        if (not isinstance(query, str) or len(query) > 512 or type(limit) is not int
+                or not 1 <= limit <= 8 or type(offset) is not int or not 0 <= offset <= 392
+                or scope not in {"skill", "all"}):
+            return _error("检索参数不合法。")
+        if reference == "interface-index.md" and not query.strip():
+            return _error("请提供具体数据需求 query；索引按需检索，不返回完整清单。")
+        key = (skill, reference, query.strip(), limit, offset, scope)
         try:
-            text = await asyncio.to_thread(_read_reference, self.paths[skill], reference)
+            if key not in self.reference_cache:
+                # Validate the deployed reference's path and size before using
+                # its matching, complete catalog mapping; never expose raw index.
+                source = await asyncio.to_thread(_read_reference, self.paths[skill], reference)
+                if reference == "interface-index.md":
+                    group = next(g for g, name in GROUP_SKILLS.items() if name == skill)
+                    text, names = await asyncio.to_thread(render_reference, query, group,
+                        scope=scope, limit=limit, offset=offset, allowed=self.allowed)
+                else:
+                    text, names = source, []
+                if len(self.reference_cache) >= 64:
+                    self.reference_cache.pop(next(iter(self.reference_cache)))
+                self.reference_cache[key] = (text, names)
+            text, names = self.reference_cache[key]
         except (OSError, ValueError, UnicodeError):
-            return _error("参考资料不可读取；请使用现有工具和官方契约。")
-        return ToolChunk(content=[TextBlock(text=text)])
+            return _error("参考资料不可读取，请使用现有工具和官方契约。")
+        return ToolChunk(content=[TextBlock(text=text)], metadata={"candidate_names": names})
 
     def tool(self):
         return FunctionTool(
             self.read_reference, name=REFERENCE_TOOL,
-            description="读取已激活的官方 AKShare 分类 Skill 的部署内接口索引或口径指南；仅当需要更具体资料时使用。不是文件系统搜索、取数或工具注册。",
+            description="按需检索已激活 Skill 的接口候选（query 必填），或读取领域指南；已有工具不必查索引。不注册工具。",
             input_schema={"type": "object", "properties": {
                 "skill": {"type": "string", "enum": sorted(self.paths)},
                 "reference": {"type": "string", "enum": list(REFERENCES)},
+                "query": {"type": "string", "maxLength": 512, "description": "具体指标、市场或接口名"},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 8, "default": 4},
+                "offset": {"type": "integer", "minimum": 0, "maximum": 392, "default": 0},
+                "scope": {"type": "string", "enum": ["skill", "all"], "default": "skill"},
             }, "required": ["skill", "reference"], "additionalProperties": False},
             is_read_only=True, is_concurrency_safe=True,
             permission=PermissionDecision(behavior=PermissionBehavior.ALLOW, message="Deployed read-only skill reference"),
@@ -117,6 +152,14 @@ class FinancialSkillAudit(MiddlewareBase):
             return
         start = perf_counter()
         stage = "body_read" if name == "Skill" else "reference_read"
+        key = (name, skill, reference, json.dumps({k: args.get(k, default) for k,default in
+            (("query",""),("limit",4),("offset",0),("scope","skill"))}, sort_keys=True, ensure_ascii=False))
+        previous = self.previous_reads.get(key)
+        retained = previous is not None and any(
+            block.id == previous[0] and _output_text(block.output) == previous[1]
+            for msg in agent.state.context for block in msg.content
+            if isinstance(block, ToolResultBlock)
+        )
         final_state = None
         async for item in next_handler(**input_kwargs):
             if isinstance(item, ToolResponse):
@@ -124,17 +167,31 @@ class FinancialSkillAudit(MiddlewareBase):
                 success = final_state == ToolResultState.SUCCESS
                 if stage == "body_read" and success:
                     self.activated.add(skill)
-                event = {"skill": skill, "stage": stage,
+                output = _output_text(item.content)
+                reused = success and retained and output == previous[1]
+                if reused:
+                    item = item.model_copy(update={"content": [TextBlock(text="本 Run 已读取相同资料，前一条完整结果仍在上下文；直接复用。")]})
+                elif success:
+                    if len(self.previous_reads) >= 64:
+                        self.previous_reads.pop(next(iter(self.previous_reads)))
+                    self.previous_reads[key] = (call.id, output)
+                event = {"skill": skill, "stage": stage, "reused": bool(reused),
+                         "result_bytes": len(_output_text(item.content).encode("utf8")),
+                         "token_usage_status": "unavailable",
                          "tool_call_id": call.id, "status": "success" if success else "error",
                          "elapsed_ms": round((perf_counter() - start) * 1000, 2)}
                 if stage == "reference_read":
                     event["reference"] = reference
+                    event["candidate_names"] = item.metadata.get("candidate_names", [])
                 self.events.append(event)
                 span = trace.get_current_span()
                 span.set_attribute("invest.skill.name", skill)
                 span.set_attribute("invest.skill.stage", stage)
                 if stage == "reference_read":
                     span.set_attribute("invest.skill.reference", reference)
+                    span.set_attribute("invest.skill.candidates", json.dumps(event["candidate_names"]))
+                span.set_attribute("invest.skill.result_bytes", event["result_bytes"])
+                span.set_attribute("invest.skill.reused", bool(reused))
                 span.set_attribute("invest.skill.status", event["status"])
             yield item
 
@@ -145,5 +202,6 @@ class FinancialSkillAudit(MiddlewareBase):
             "activated_skills": sorted(self.activated),
             "body_read_count": sum(e["stage"] == "body_read" for e in successes),
             "reference_read_count": sum(e["stage"] == "reference_read" for e in successes),
+            "duplicate_reads_reused": sum(bool(e.get("reused")) for e in successes),
             "skill_events": list(self.events),
         }

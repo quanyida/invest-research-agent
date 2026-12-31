@@ -190,6 +190,7 @@ async def run(args):
                           old_strict=bool(facts) and all(f["value_correct"] and f["cited_with_value"] for f in facts),
                           evidence=result.evidences,tool_audits=result.tool_audits,
                           discovery_events=meta.get("discovery_events",[]),skill_audit=meta.get("skill_audit"),
+                          stage_payload_rounds=meta.get("model_requests",[]),
                           selector=costs,selector_calls=0 if args.arm=="skill" else costs.get("attempts") if costs else None,
                           selector_tokens=sel,main_tokens=main,total_tokens=None if main is None or sel is None else main+sel,
                           real_usage=usage,selector_ms=0 if args.arm=="skill" else costs.get("duration_ms") if costs else None)

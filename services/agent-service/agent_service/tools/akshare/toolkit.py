@@ -7,11 +7,12 @@ import os
 from time import perf_counter
 
 from agentscope.middleware import MiddlewareBase
-from agentscope.message import TextBlock, ToolResultState
+from agentscope.message import TextBlock, ToolCallBlock, ToolResultBlock, ToolResultState
 from agentscope.permission import PermissionBehavior, PermissionDecision
 from agentscope.tool import FunctionTool, ToolChunk, ToolGroup
 
 from .official import official_registry
+from .catalog import GROUP_SKILLS
 
 
 log = logging.getLogger(__name__)
@@ -49,6 +50,7 @@ class RunFinancialTools:
         self.skill_audit = None
         self.selector = None  # compatibility for historical eval consumers; never executed
         self.pending_requirements = []
+        self.search_cache = {}
         self.lock = asyncio.Lock()
         self.total_limit = _limit("INVESTMENT_DATA_TOOL_MAX_ACTIVE", 14, 1, 32)
         self.extension_limit = _limit("INVESTMENT_DATA_TOOL_EXTENSION_LIMIT", 4, 1, self.total_limit)
@@ -69,12 +71,23 @@ class RunFinancialTools:
                          if name not in self.ctx.allowed_tools and name not in self.ctx.mcp_policies}
             search_allowed = {**available, **{name: self.definitions[name] for name in self.active}}
             scores, search_terms = {}, []
+            lookup_hits = 0
+            actual_lookups = 0
             skills = sorted(self.skill_audit.activated) if self.skill_audit else []
             requirement_info = {}
             def recorded_lookup(part, **kwargs):
+                nonlocal lookup_hits, actual_lookups
                 # Keep only safe catalog vocabulary, never the raw user query.
                 search_terms.append(safe_discovery_terms(part, self.definitions))
-                rows = self.lookup(part, **kwargs)
+                key = (part.strip(), tuple(sorted(kwargs.items())))
+                if key not in self.search_cache:
+                    if len(self.search_cache) >= 128:
+                        self.search_cache.pop(next(iter(self.search_cache)))
+                    self.search_cache[key] = self.lookup(part, **kwargs)
+                    actual_lookups += 1
+                else:
+                    lookup_hits += 1
+                rows = self.search_cache[key]
                 for n, score in zip(rows["接口名"], rows["匹配分"]):
                     if n in search_allowed:
                         scores[n] = max(scores.get(n, 0), float(score))
@@ -96,7 +109,8 @@ class RunFinancialTools:
                 names, groups, already, lookup_count = await asyncio.to_thread(
                     recall_by_need, query, search_allowed, recorded_lookup, cap,
                     active=self.active, extension=True, records=tuple(self.ctx.collector.records),
-                    clauses=batch, diagnostics=requirement_info)
+                    clauses=batch, diagnostics=requirement_info, precise=True,
+                    preferred_groups=[g for g, skill in GROUP_SKILLS.items() if skill in skills])
                 requirement_info.update(requirement_count=len(incoming),
                     processed_requirement_count=len(batch),
                     deferred_requirement_count=len(incoming)-len(batch),
@@ -111,6 +125,8 @@ class RunFinancialTools:
                 span("invest.discovery.candidates", json.dumps(recall, ensure_ascii=False))
                 span("invest.discovery.candidate_count", len(scores))
                 span("invest.discovery.lookup_count", lookup_count)
+                span("invest.discovery.actual_lookup_count", actual_lookups)
+                span("invest.discovery.lookup_cache_hits", lookup_hits)
                 span("invest.discovery.question_chars", len(query))
                 span("invest.discovery.search_terms", json.dumps(search_terms, ensure_ascii=False))
                 span("invest.skill.names", json.dumps(skills))
@@ -160,7 +176,7 @@ class RunFinancialTools:
             added = [tool.name for tool in tools]
             self.events.append({"phase": "extension", "candidate_count": found, "added": added,
                                 "active_count": len(self.active), "search_ms": search_ms, "recall": recall,
-                                "need_groups": groups, "already_active_candidates": already, "lookup_count": lookup_count,
+                                "need_groups": groups, "already_active_candidates": already, "lookup_count": lookup_count, "actual_lookup_count": actual_lookups, "lookup_cache_hits": lookup_hits,
                                 "search_terms": search_terms, "activated_skills": skills,
                                 **requirement_info,
                                 "elapsed_ms": round((perf_counter() - started) * 1000, 2)})
@@ -191,12 +207,10 @@ class RunFinancialTools:
     def tool(self):
         return FunctionTool(
             self._discover, name=_DISCOVER,
-            description="当前工具缺少数据项时，优先传入已核对的准确 AKShare 接口名（多个逗号分隔）；未知名称、多个指标或候选不适用时先读相关 Skill 的 interface-index.md，按目标字段、市场和期间确认再发现。"
-                        "有适用工具直接调用；失败或字段/口径不匹配时才针对缺口补充发现。"
-                        "不要重搜整题或整个 Skill 分类。若有待分批需求，query=continue_pending_requirements 继续。",
+            description="缺数据时发现独立金融工具：已知准确接口名直接使用；否则输入具体指标、市场及口径，程序本地检索。多项独立需求用分号分隔，可同轮发现。仅候选歧义时另查索引。已有适用工具直接调用；失败或口径不符才补充。待分批需求用 continue_pending_requirements。",
             input_schema={"type": "object", "properties": {
                 "query": {"type": "string", "minLength": 2, "maxLength": 512,
-                          "description": "优先准确接口名（多个逗号分隔）；未知时先用相关 Skill 索引核对，再按具体数据项、市场及报告类型发现。"},
+                          "description": "准确接口名（逗号分隔）或具体数据需求（分号分隔）；不需要完整问题。"},
             }, "required": ["query"], "additionalProperties": False},
             is_read_only=True, is_concurrency_safe=False,
             permission=PermissionDecision(behavior=PermissionBehavior.ALLOW, message="Local catalog only"),
@@ -232,6 +246,54 @@ class ToolSchemaAudit(MiddlewareBase):
         self.rounds = []
         self.activation_calls = 0
 
+    @staticmethod
+    def _bytes(value):
+        return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+    def _payload_sizes(self, messages, tools, active):
+        from .skill_reference import FINANCIAL_SKILL_NAMES, REFERENCE_TOOL
+        import re
+        stages = dict.fromkeys(("skill_metadata", "skill_body", "reference", "discovery",
+                                "dynamic_tool_schema", "financial_tool_result"), 0)
+        # Classify the content in the actual AgentScope outbound model request.
+        # These are payload sizes, not tokenizer estimates or full HTTP bytes.
+        for msg in messages:
+            if getattr(msg, "role", None) == "system":
+                system = msg.get_text_content() or ""
+                for name in FINANCIAL_SKILL_NAMES:
+                    m = re.search(r"<skill>\s*<name>"+re.escape(name)+r"</name>.*?</skill>", system, re.S)
+                    if m:
+                        stages["skill_metadata"] += len(m.group(0).encode("utf8"))
+            for b in getattr(msg, "content", []) or []:
+                name = getattr(b, "name", None)
+                if isinstance(b, ToolCallBlock) and name == _DISCOVER:
+                    stages["discovery"] += len(b.input.encode("utf8"))
+                if not isinstance(b, ToolResultBlock):
+                    continue
+                if name == "Skill":
+                    # Count only known financial Skill responses via call IDs;
+                    # no raw content is retained.
+                    audit = self.discovery.skill_audit
+                    if not audit or not any(e["tool_call_id"]==b.id and e["stage"]=="body_read" for e in audit.events):
+                        continue
+                    stage = "skill_body"
+                elif name == REFERENCE_TOOL:
+                    stage = "reference"
+                elif name == _DISCOVER:
+                    stage = "discovery"
+                elif name in self.discovery.active or (isinstance(name, str) and name.startswith(_PLATFORM_PREFIX) and name not in {_PLATFORM_PREFIX+"search_interfaces", _PLATFORM_PREFIX+"describe_interface"}):
+                    stage = "financial_tool_result"
+                else:
+                    continue
+                output = b.output
+                if isinstance(output, str):
+                    stages[stage] += len(output.encode("utf8"))
+                else:
+                    stages[stage] += self._bytes([o.model_dump(mode="json") for o in output])
+        stages["dynamic_tool_schema"] = self._bytes([t for t in tools if t.get("function",{}).get("name") in active]) if active else 0
+        return {name: {"payload_bytes": size, "tokens": None, "token_usage_status": "unavailable"}
+                for name,size in stages.items()}
+
     async def on_model_call(self, agent, input_kwargs, next_handler):
         tools = input_kwargs.get("tools") or []
         names = [x.get("function", {}).get("name") for x in tools]
@@ -243,5 +305,6 @@ class ToolSchemaAudit(MiddlewareBase):
             "dynamic_schema_count": len(active),
             "schema_bytes": len(json.dumps(tools, ensure_ascii=False, separators=(",", ":")).encode("utf-8")),
             "schema_token_status": "unavailable",
+            "stage_payloads": self._payload_sizes(input_kwargs.get("messages") or [], tools, active),
         })
         return await next_handler(**input_kwargs)

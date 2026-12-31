@@ -206,6 +206,7 @@ class ToolLoader:
             from agent_service.tools.akshare.skill_reference import FinancialSkillAudit, SKILL_METADATA_TEMPLATE
 
             skill_audit = FinancialSkillAudit(ctx.skill_paths)
+            skill_audit.allowed = discovery.definitions
             if skill_audit.paths:
                 local.append(skill_audit.tool())
                 toolkit_kwargs["skill_instruction_template"] = SKILL_METADATA_TEMPLATE

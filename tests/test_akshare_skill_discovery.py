@@ -49,7 +49,7 @@ def test_nine_immutable_official_mappings_and_all_reference_indexes():
         assert set(entries) == {n for n,f in expected.items() if f==group+".md"}
         assert all(defs[n].group == group for n in entries)
         assert "不得" in doc.content and "discover_financial_tools" in doc.content
-        assert "先调用 `read_financial_skill_reference`" in doc.content
+        assert "read_financial_skill_reference" in doc.content and "query=" in doc.content
         assert "准确接口名" in doc.content and "interface-index.md" in doc.content
         assert len(guide) >= 150  # actual domain guidance
         all_names.extend(entries)
@@ -109,7 +109,7 @@ async def run_script(actions, *, history=(), question="查询财务"):
 async def test_single_skill_reference_discovery_evidence_and_trace(bridge,captured):
     result,model=await run_script([
         ("Skill",{"skill":FIN_SKILL}),
-        (REFERENCE_TOOL,{"skill":FIN_SKILL,"reference":"interface-index.md"}),
+        (REFERENCE_TOOL,{"skill":FIN_SKILL,"reference":"interface-index.md","query":FINANCE}),
         ("discover_financial_tools",{"query":FINANCE}),
         (FINANCE,{"symbol":"SH600519"}),
         None,
@@ -208,7 +208,7 @@ async def test_reference_allowlist_requires_successful_activation_and_rejects_sy
         link.symlink_to(other)
     except OSError:
         pytest.skip("Symlink creation restricted")
-    assert (await audit.read_reference(FIN_SKILL,"interface-index.md")).state==ToolResultState.ERROR
+    assert (await audit.read_reference(FIN_SKILL,"interface-index.md",query=FINANCE)).state==ToolResultState.ERROR
 
 @pytest.mark.asyncio
 async def test_existing_matching_tool_can_serve_next_need_without_second_discovery(bridge):
@@ -245,3 +245,69 @@ async def test_runtime_extension_cap_defers_remaining_explicit_needs(bridge,monk
     assert len(d.active)==4 and d.pending_requirements==targets[4:]
     await d._discover("continue_pending_requirements")
     assert set(d.active)==set(targets) and not d.pending_requirements
+
+@pytest.mark.asyncio
+async def test_reference_is_precise_paged_and_run_bound():
+    root = Path(__file__).resolve().parents[1] / "services/agent-service/agent_service/tools/skill"
+    audit = FinancialSkillAudit([root / FIN_SKILL, root / QUOTE_SKILL])
+    audit.activated.add(FIN_SKILL)
+    assert (await audit.read_reference(FIN_SKILL, "interface-index.md")).state==ToolResultState.ERROR
+    one = await audit.read_reference(FIN_SKILL, "interface-index.md", "利润表 净利润", limit=2)
+    two = await audit.read_reference(FIN_SKILL, "interface-index.md", "利润表 净利润", limit=2,offset=2)
+    assert one.state!=ToolResultState.ERROR and one.metadata["candidate_names"]
+    assert len(one.metadata["candidate_names"])<=2
+    assert not set(one.metadata["candidate_names"]) & set(two.metadata["candidate_names"])
+    assert len(one.content[0].text.encode("utf8")) < 4096
+    cross = await audit.read_reference(FIN_SKILL, "interface-index.md", "stock_bid_ask_em",scope="all")
+    assert cross.metadata["candidate_names"][0]=="stock_bid_ask_em"
+    assert (await audit.read_reference(QUOTE_SKILL, "interface-index.md", "盘口")).state==ToolResultState.ERROR
+    assert (await audit.read_reference(FIN_SKILL, "interface-index.md", "净利润",limit=200)).state==ToolResultState.ERROR
+    another=FinancialSkillAudit([root/FIN_SKILL])
+    assert not another.reference_cache and not another.activated
+
+@pytest.mark.asyncio
+async def test_repeat_reference_reuses_only_retained_result(bridge):
+    result, _=await run_script([
+        ("Skill",{"skill":FIN_SKILL}),
+        (REFERENCE_TOOL,{"skill":FIN_SKILL,"reference":"interface-index.md","query":FINANCE}),
+        (REFERENCE_TOOL,{"skill":FIN_SKILL,"reference":"interface-index.md","query":FINANCE}),
+        ("discover_financial_tools",{"query":FINANCE}),
+        (FINANCE,{"symbol":"SH600519"}),
+        None,
+    ])
+    audit=result.meta["dynamic_tool_groups"]["skill_audit"]
+    assert audit["duplicate_reads_reused"]==1
+    reqs=result.meta["dynamic_tool_groups"]["model_requests"]
+    assert any(r["stage_payloads"]["skill_metadata"]["payload_bytes"]>0 for r in reqs)
+    assert all(r["stage_payloads"]["reference"]["tokens"] is None for r in reqs)
+    assert any(r["stage_payloads"]["financial_tool_result"]["payload_bytes"]>0 for r in reqs)
+
+@pytest.mark.asyncio
+async def test_direct_semantic_discovery_no_index_required(bridge):
+    result, model = await run_script([
+        ("Skill",{"skill":FIN_SKILL}),
+        ("discover_financial_tools",{"query":"东方财富沪深A股利润表 净利润"}),
+        ("stock_lrb_em",{"date":"20240331"}),None,
+    ])
+    meta=result.meta["dynamic_tool_groups"]
+    assert "stock_lrb_em" in meta["discovery_events"][0]["added"]
+    assert meta["skill_audit"]["reference_read_count"]==0
+    assert "stock_lrb_em" in model.wire_names[2]
+
+def test_local_rank_prefers_specific_fields_without_hard_group_boundary():
+    from agent_service.tools.akshare.reference_search import rank_candidates
+    rows=rank_candidates("东方财富沪深A股利润表净利润", groups=("stock_quote",))
+    assert rows[0][1]=="stock_lrb_em" and rows[0][2]=="stock_finance"
+    rows=rank_candidates("stock_bid_ask_em",groups=("stock_finance",))
+    assert rows[0][1]=="stock_bid_ask_em"
+
+@pytest.mark.asyncio
+async def test_repeat_skill_body_still_uses_native_viewer(bridge):
+    result,_=await run_script([
+        ("Skill",{"skill":QUOTE_SKILL}),
+        ("Skill",{"skill":QUOTE_SKILL}),
+        None,
+    ],question="查询行情")
+    audit=result.meta["dynamic_tool_groups"]["skill_audit"]
+    assert audit["body_read_count"]==2 and audit["duplicate_reads_reused"]==1
+    assert audit["activated_skills"]==[QUOTE_SKILL]
