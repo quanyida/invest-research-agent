@@ -31,12 +31,11 @@ async def agent_for(ctx):
 
 
 SERVER = "investment_data"
-TOOL_PARAMETERS = {
-    "search_interfaces": ["query", "limit"], "describe_interface": ["name"],
-    "get_data": ["name", "params", "offset", "max_rows", "cache_mode"],
-    "search_research_reports": ["symbol"], "search_disclosures": ["params"],
-    "download_document": ["reference_id"], "grep_document": ["document_id", "query", "limit"],
-    "read_document": ["document_id", "start", "end", "char_offset"],
+from agent_service.tools.financial_scripts.contracts import BUSINESS_ENDPOINTS,PREFIX
+TOOL_PARAMETERS = {n:["request","offset","limit","refresh"] for n in sorted(BUSINESS_ENDPOINTS)} | {
+    "search_documents":["symbol","kind","published_from","published_to","market","category","keyword","institution","offset","limit","refresh"],
+    "download_document":["reference_id"],"grep_document":["document_id","query","limit"],
+    "read_document":["document_id","start","end","char_offset"],
 }
 NAMES = {"mcp__investment_data__" + name for name in TOOL_PARAMETERS}
 
@@ -49,6 +48,23 @@ def envelope(data, *, interface, source=None, status="valid"):
         "quality": {"status": status, "warnings": []},
         "source": {"provider": "AKShare", "interface": interface} | (source or {}),
     }
+
+
+def business_payload(endpoint,params,part,result=None,view="company_history"):
+    """Build a deterministic platform contract fixture, not a fake Evidence ID."""
+    import hashlib
+    rows=part["data"]["rows"]
+    part["meta"].setdefault("parameters",{})
+    part["meta"]["snapshot_id"]=hashlib.sha256(json.dumps(rows,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+    indices=list(range(len(rows)))
+    part["data"].update(source_row_indices=indices,source_total_rows=len(rows))
+    part["meta"]["projection_sha256"]=hashlib.sha256(json.dumps([indices,rows],sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
+    if result is None:
+        result={"status":"ok","records":[{"values":r,"source_ref":"source_1","source_row_index":i,"scope":"matched"} for i,r in enumerate(rows)],
+                "source_refs":["source_1"],"issues":[]}
+    return {"contract":"business_query_v1","endpoint":endpoint,"view":view,"request":params,"result":result,
+            "parts":[{"ref":"source_1","envelope":part}],
+            "reads":[{"interface":part["meta"]["interface"],"status":"ok","snapshot_id":part["meta"]["snapshot_id"],"cache_hit":False}]}
 
 
 @pytest.fixture
@@ -84,7 +100,7 @@ def platform(monkeypatch):
 
     def sdk(mcp):
         assert mcp.is_stateful is False
-        assert mcp.enable_tools == [n for n in TOOL_PARAMETERS if n not in {"search_interfaces","describe_interface"}]
+        assert mcp.enable_tools == list(TOOL_PARAMETERS)
         return Client()
 
     monkeypatch.setattr(MCPClient, "_create_sdk_client", sdk)
@@ -129,8 +145,9 @@ async def test_platform_results_feed_existing_evidence_collector(platform, monke
 
     monkeypatch.setenv("INVESTMENT_DATA_MCP_ENABLED", "true")
     _, payloads = platform
-    payloads["get_data"] = envelope({"type": "table", "columns": ["净利润"], "rows": [{"净利润": 42}]},
-                                    interface="stock_fixture")
+    params={"symbol":"600519","statement":"income"}
+    table_part=envelope({"type":"table","columns":["净利润"],"rows":[{"净利润":42}]},interface="stock_fixture")
+    payloads["get_financial_statements"]=business_payload("get_financial_statements",params,table_part)
     payloads["read_document"] = envelope(
         {"type": "document_excerpt", "document_id": "doc_01", "next_position": 3, "sections": [
             {"text": "第一条原文", "page": 1, "locator": "page:1"},
@@ -144,14 +161,14 @@ async def test_platform_results_feed_existing_evidence_collector(platform, monke
     agent = await agent_for(ctx)
 
     async def call(action, **args):
-        if action=="get_data":
+        if action=="get_financial_statements":
             return await _internal_query(ctx,agent,args)
         name = f"mcp__investment_data__{action}"
         request = ToolCallBlock(id=f"call_{action}", name=name, input=json.dumps(args))
         return [part async for part in agent.toolkit.call_tool(request, agent.state)][-1]
 
     report = await call("read_document", document_id="doc_01")
-    structured = await call("get_data", name="stock_fixture")
+    structured = await call("get_financial_statements",request={"view":"company_history",**params})
     await call("grep_document", document_id="doc_01", query="原文")
     assert report.state == structured.state == ToolResultState.SUCCESS
     first, second, table, grep = [r.evidence for r in ctx.collector.records]
@@ -163,17 +180,17 @@ async def test_platform_results_feed_existing_evidence_collector(platform, monke
     assert table["source_interface"] == "stock_fixture" and table["source_raw_json"]
     assert table["id"] in structured.content[0].text
     assert grep is None
-    payloads["get_data"] = envelope({
+    payloads["search_documents"] = envelope({
         "type": "document_reference", "references": [{"title": "披露文件", "reference_id": "fixture_ref"}],
     }, interface="stock_fixture")
-    ref = await call("get_data", name="stock_fixture")
+    ref = await call("search_documents",symbol="600519",kind="announcement",published_from="20240101",published_to="20241231")
     assert ref.state == ToolResultState.SUCCESS and "fixture_ref" in ref.content[0].text
     assert ctx.collector.records[-1].evidence is None
 
 
 async def _internal_query(ctx,agent,args):
     from agent_service.tools.mcp.middleware import MCPGovernance
-    native=agent.toolkit.financial_scripts.query
+    native=agent.toolkit.financial_scripts.queries[PREFIX+"get_financial_statements"]
     assert await agent.toolkit.get_tool(native.name) is None
     async def next_handler(**kwargs):yield await native.call(**kwargs)
     return [c async for c in MCPGovernance(ctx,internal_tools={native.name}).on_tool_call(native,args,next_handler)][-1]
@@ -197,10 +214,11 @@ async def test_structured_source_link_roundtrip_preserves_raw_evidence(platform,
                         source={"source_url": right if trusted else wrong,
                                 "source_link_kind": "query_subject" if trusted else None})
     response["meta"]["parameters"] = {"symbol": "SZ001270"}
-    payloads["get_data"] = response
+    params={"symbol":"001270","statement":"income"}
+    payloads["get_financial_statements"]=business_payload("get_financial_statements",params,response)
     ctx = ctx_for()
     agent = await agent_for(ctx)
-    await _internal_query(ctx,agent,{"name":interface,"params":{"symbol":"SZ001270"}})
+    await _internal_query(ctx,agent,{"request":{"view":"company_history",**params}})
     e = ctx.collector.records[-1].evidence
     assert json.loads(e["source_raw_json"]) == response
     stored = _evidence_row(uuid4(), uuid4(), uuid4(), e)
@@ -211,3 +229,22 @@ async def test_structured_source_link_roundtrip_preserves_raw_evidence(platform,
         assert item["presentation"]["type"] == "table"
     assert live["citation_id"] == history["citation_id"]
     assert json.loads(stored.payload["source_raw_json"]) == response
+
+@pytest.mark.parametrize("mutation",["view","projection","record","reference"])
+@pytest.mark.asyncio
+async def test_business_source_integrity_fails_before_collection(platform,monkeypatch,mutation):
+    from agentscope.message import ToolResultState
+    monkeypatch.setenv("INVESTMENT_DATA_MCP_ENABLED","true")
+    _,payloads=platform
+    params={"symbol":"600519","statement":"income"}
+    part=envelope({"type":"table","columns":["value"],"rows":[{"value":42}]},interface="stock_fixture")
+    response=business_payload("get_financial_statements",params,part)
+    if mutation=="view":response["view"]="period_snapshot"
+    elif mutation=="projection":part["data"]["rows"][0]["value"]=43
+    elif mutation=="record":response["result"]["records"][0]["values"]={"value":99}
+    else:response["result"]["records"][0]["source_ref"]="source_99"
+    payloads["get_financial_statements"]=response
+    ctx=ctx_for();agent=await agent_for(ctx)
+    result=await _internal_query(ctx,agent,{"request":{"view":"company_history",**params}})
+    assert result.state==ToolResultState.ERROR
+    assert not any(r.evidence and r.evidence.get("id") for r in ctx.collector.records)

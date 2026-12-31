@@ -719,9 +719,33 @@ mcp:
     timeout_seconds: settings.tool_timeout_seconds
     retry: 0
   tools:
-  - name: get_data
-  - name: search_research_reports
-  - name: search_disclosures
+  - name: get_board_members
+  - name: get_boards
+  - name: get_business_segments
+  - name: get_capital_flow
+  - name: get_company_profile
+  - name: get_connect_holdings
+  - name: get_corporate_events
+  - name: get_earnings_updates
+  - name: get_esg_ratings
+  - name: get_exchange_rates
+  - name: get_financial_indicators
+  - name: get_financial_statements
+  - name: get_margin_financing
+  - name: get_market_signals
+  - name: get_market_statistics
+  - name: get_order_book
+  - name: get_ownership_events
+  - name: get_quotes
+  - name: get_research_activity
+  - name: get_research_forecasts
+  - name: get_shareholders
+  - name: get_trade_events
+  - name: get_trade_ticks
+  - name: get_valuation
+  - name: search_news
+  - name: search_securities
+  - name: search_documents
   - name: download_document
   - name: grep_document
   - name: read_document

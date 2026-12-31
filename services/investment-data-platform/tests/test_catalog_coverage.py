@@ -61,7 +61,7 @@ def test_interface_schema_native_dispatch_and_envelope_offline(row, live_signatu
     provider = AKShareProvider(module=SimpleNamespace(**{row["name"]: stand_in}))
     svc = DataService(catalog, provider, cache)
     assert row["example_params"] is not None
-    result = svc.get_data(row["name"], row["example_params"], max_rows=1, cache_mode="bypass")
+    result = svc.read_adapter_page(row["name"], row["example_params"], max_rows=1, cache_mode="bypass")
     assert calls == [row["example_params"]]
     assert result["quality"]["status"] == "valid" and result["meta"]["cache"]["hit"] is False
     assert result["source"]["interface"] == result["meta"]["interface"] == row["name"]
@@ -125,7 +125,7 @@ def test_interface_specific_return_contract_offline(row, catalog_service):
             return raw
         stand_in.__signature__ = actual_signature
         svc = DataService(catalog, AKShareProvider(SimpleNamespace(**{row["name"]: stand_in})), cache)
-        result = svc.get_data(row["name"], call_params, cache_mode="bypass")
+        result = svc.read_adapter_page(row["name"], call_params, cache_mode="bypass")
         check = result["quality"]["contract"]
         assert check["expected_type"] == expected
         assert check["type_status"] == ("unknown" if expected == "unknown" else "match")

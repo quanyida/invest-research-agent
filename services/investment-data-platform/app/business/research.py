@@ -1,9 +1,9 @@
-from agent_service.tools.financial_scripts.common import *
+from app.business.common import *
 async def institution_research(c,symbol,start_date,fields=None):
     code=ticker(symbol);d=require_day(start_date)
-    return display(await collect(c,"stock_jgdy_tj_em",{"date":d},[by_code(code)],fields or (),stop_exact=True),fields=fields)
+    return display(await collect(c,"stock_jgdy_tj_em",{"date":d},[by_code(code)],fields or ()),fields=fields)
 async def analyst_rank(c,year,rank=1):
-    data=await collect(c,"stock_analyst_rank_em",{"year":year},max_pages=1)
+    data=await collect(c,"stock_analyst_rank_em",{"year":year})
     rows=data.records
     matched=[r for r in rows if str(r["values"].get("序号"))==str(rank)]
     if not matched and rank==1 and len(rows)==1:

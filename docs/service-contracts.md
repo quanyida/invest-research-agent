@@ -209,8 +209,9 @@ AKTools 预览在原始 MCP 返回仍在内存时生成。同一预览随 Eviden
 
 ### 金融数据中台结构化证据来源链接
 
-`get_data` 的 `source.source_url` 是可选的本次查询主体页面，而不是 AKShare 目录示例目标地址；仅当中台验证主体和路由后返回 `source.source_link_kind = "query_subject"`。Agent MCP adapter 通过 `source_link_kind` 传递到 Evidence，SSE、Evidence JSONB 和历史 API 共用该契约。不提供标记的旧中台结构化 AKShare URL 不应作为证据来源点击目标（包括旧 `source_items` URL）；历史公共投影和前端过滤均不改变原始持久化的证据、ID、引用、事实或数据表。新证据的查询主体链接只意味着该供应商对应公司的页面，不意味着实时页面与历史 API 快照完全一致。无可验证 URL 时仍显示数据来源名称、接口及表格。PDF、XLSX 等文档和网页搜索的真实来源 URL 与页码定位不受影响。
+业务来源包的 `source.source_url` 是可选的本次查询主体页面，而不是 AKShare 目录示例目标地址；仅当中台验证主体和路由后返回 `source.source_link_kind = "query_subject"`。Agent MCP adapter 通过 `source_link_kind` 传递到 Evidence，SSE、Evidence JSONB 和历史 API 共用该契约。不提供标记的旧中台结构化 AKShare URL 不应作为证据来源点击目标（包括旧 `source_items` URL）；历史公共投影和前端过滤均不改变原始持久化的证据、ID、引用、事实或数据表。新证据的查询主体链接只意味着该供应商对应公司的页面，不意味着实时页面与历史 API 快照完全一致。无可验证 URL 时仍显示数据来源名称、接口及表格。PDF、XLSX 等文档和网页搜索的真实来源 URL 与页码定位不受影响。
 
 ### 金融业务 Skill Script 契约（REQ-AGENT-039）
 
-run_financial_skill(requests=[{skill,script,params}])，每项须先实际成功读取已部署Skill，固定Schema校验；不新增API/DB，不向模型暴露底层get_data。每项返回status、records（values/labels/citation/evidence_id/scope）、evidence_ids、issues、complete/display_truncated；原始Evidence JSONB不变。meta.financial_script_runtime记录实际激活、Script、底层接口、审计step和Evidence ID及真实Usage。历史RunResult和SSE、Evidence、ClaimChecker、Receipt兼容。[业务脚本](financial-skill-scripts.md)。
+run_financial_skill(requests=[{skill,script,params}])，每项须先实际成功读取已部署Skill，固定Schema校验；不新增API/DB，不向模型暴露中台原生结构化业务MCP工具；旧通用get_data已移除。每项返回status、records（values/labels/citation/evidence_id/scope）、evidence_ids、issues、complete/display_truncated；原始Evidence JSONB不变。meta.financial_script_runtime记录实际激活、Script、底层接口、审计step和Evidence ID及真实Usage。历史RunResult和SSE、Evidence、ClaimChecker、Receipt兼容。[业务脚本](financial-skill-scripts.md)。
+\n### 金融中台业务查询边界（REQ-AGENT-040）\n\n中台 MCP 30 个端点，26 个结构化业务查询采用 business_query_v1 的 result/parts/reads；Agent 的唯一执行工具按生成契约调用，source_ref/source_row_index 在 Run 内绑定真实 Evidence ID。旧底层透传及 Agent 业务转换文件移除。原始源缓存与分页、字段投影解耦；历史证据存实际原始片段及来源快照摘要。详见 [中台契约](../services/investment-data-platform/docs/api-reference.md)。\n

@@ -7,7 +7,10 @@ import logging
 import os
 from pathlib import Path
 import time
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
+from app.business.contracts import FAMILIES, request_type
+from app.business.query import execute as execute_business
+from app.business.documents import search_documents as query_documents
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -26,11 +29,7 @@ Query = Annotated[str, Field(min_length=1, max_length=250)]
 MAX_JOBS = 4
 LOG = logging.getLogger(__name__)
 
-DISCOVERY = {
-    "stock_research_report_em": ("报告PDF链接", "报告名称", "股票代码", "股票简称", "日期"),
-    "stock_zh_a_disclosure_report_cninfo": ("公告链接", "公告标题", "代码", "简称", "公告时间"),
-    "stock_zh_a_disclosure_relation_cninfo": ("公告链接", "公告标题", "代码", "简称", "公告时间"),
-}
+
 
 
 class BoundedCalls:
@@ -70,59 +69,33 @@ def build_app(root: Path, *, catalog=None, provider=None, document_service=None,
     mcp = MCPServer("investment-data-platform")
     read_only = ToolAnnotations(readOnlyHint=True, openWorldHint=True)
 
-    def locate(result, interface):
-        fields = DISCOVERY.get(interface)
-        if not fields:
-            return result
-        url, title, code, company, released = fields
-        refs = []
-        for row in result["data"].get("rows", []):
-            if not isinstance(row, dict) or not row.get(url):
-                continue
-            try:
-                refs.append(docs.register({"url": row[url], "title": row.get(title), "symbol": row.get(code),
-                                           "company_name": row.get(company), "report_date": row.get(released),
-                                           "source": "eastmoney" if interface == "stock_research_report_em" else "cninfo",
-                                           "interface": interface}))
-            except DocumentError as exc:
-                LOG.warning("reference_rejected interface=%s error_code=%s", interface, exc.code)
-                result["quality"]["warnings"].append("DOCUMENT_REFERENCE_REJECTED")
-        raw_data = {key: value for key, value in result["data"].items() if key != "type"}
-        # Keep the workflow-critical IDs ahead of the potentially wide original rows.
-        result["data"] = {"type": "document_reference", "references": refs, **raw_data}
-        return result
+    def register_business(endpoint):
+        # MCPServer 2.3.0 uses the actual callable annotation to generate
+        # the Pydantic input schema. Every variant forbids extra properties.
+        async def query(request, offset: Offset = 0, limit: Limit = 24, refresh: bool = False) -> dict:
+            values=request.model_dump(exclude_unset=True)
+            route=FAMILIES[endpoint].get(values.pop("view"))
+            if route is None:
+                raise ToolError("INVALID_ARGUMENTS: unknown business view")
+            return await jobs.call(execute_business, data, endpoint, route.spec, values,
+                                   offset=offset, limit=limit, refresh=refresh)
+        query.__annotations__["request"]=request_type(endpoint)
+        mcp.add_tool(query, name=endpoint, description="Typed financial business query: "+endpoint,
+                     annotations=read_only)
 
-    def query_data(name, params, offset, max_rows, cache_mode):
-        return locate(data.get_data(name, params, offset, max_rows, cache_mode), name)
+    for endpoint in FAMILIES:
+        register_business(endpoint)
 
     @mcp.tool(annotations=read_only)
-    async def search_interfaces(query: Annotated[str, Field(max_length=250)] = "", limit: Limit = 20) -> dict:
-        """Search the complete pinned AKShare stock catalog by interface or keyword."""
-        return catalog.search(query, limit)
-
-    @mcp.tool(annotations=read_only)
-    async def describe_interface(name: Query) -> dict:
-        """Describe one exact interface: source, documented parameters, defaults and return fields."""
-        try:
-            return catalog.get(name)
-        except DataError as exc:
-            raise ToolError(f"{exc.code}: {exc.detail}") from None
-
-    @mcp.tool(annotations=read_only)
-    async def get_data(name: Query, params: dict[str, Any], offset: Offset = 0,
-                       max_rows: Rows = 40, cache_mode: str = "normal") -> dict:
-        """Call a single allowlisted official interface; describe its parameters first. Page without truncating the cache."""
-        return await jobs.call(query_data, name, params, offset, max_rows, cache_mode)
-
-    @mcp.tool(annotations=read_only)
-    async def search_research_reports(symbol: Query) -> dict:
-        """Find Eastmoney individual-stock research reports. Returns reference_id values for download."""
-        return await jobs.call(query_data, "stock_research_report_em", {"symbol": symbol}, 0, 40, "normal")
-
-    @mcp.tool(annotations=read_only)
-    async def search_disclosures(params: dict[str, Any]) -> dict:
-        """Find CNInfo disclosure files. Use stock_zh_a_disclosure_report_cninfo's documented params."""
-        return await jobs.call(query_data, "stock_zh_a_disclosure_report_cninfo", params, 0, 40, "normal")
+    async def search_documents(symbol: Query, kind: Literal["research_report","announcement","investor_activity"],
+                               published_from: Query, published_to: Query, market: Literal["A","HK"]="A",
+                               category: str | None = None, keyword: str | None = None,
+                               institution: str | None = None, offset: Offset = 0, limit: Limit = 5,
+                               refresh: bool = False) -> dict:
+        """Search trusted document references by subject and publication period before sorting/pagination."""
+        return await jobs.call(query_documents, data, docs, symbol, kind, published_from, published_to,
+                               market=market, category=category, keyword=keyword, institution=institution,
+                               offset=offset, limit=limit, refresh=refresh)
 
     @mcp.tool(annotations=read_only)
     async def download_document(reference_id: Query) -> dict:
@@ -148,7 +121,7 @@ def build_app(root: Path, *, catalog=None, provider=None, document_service=None,
     app = mcp.streamable_http_app(stateless_http=True, json_response=True, max_request_body_size=32768)
 
     async def health(_request):
-        return JSONResponse({"status": "ok", "catalog_sha": catalog.commit, "interfaces": len(catalog.entries)})
+        return JSONResponse({"status": "ok", "catalog_sha": catalog.commit, "interfaces": len(catalog.entries), "business_tools": len(FAMILIES)+4})
     app.add_route("/health", health, methods=["GET"])
     return app
 

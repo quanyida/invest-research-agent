@@ -59,9 +59,9 @@ def test_fresh_cache_and_page_are_query_specific(tmp_path):
         exchange, code = symbol[:2].upper(), symbol[2:]
         return pd.DataFrame([record(code, exchange), record(code, exchange)])
     service = DataService(catalog, AKShareProvider(SimpleNamespace(**{NAME: read})), Cache(tmp_path / "cache"))
-    first = service.get_data(NAME, {}, max_rows=1)
-    second = service.get_data(NAME, {"symbol": "SZ001270"}, offset=1, max_rows=1)
-    third = service.get_data(NAME, {"symbol": "SH600519"})
+    first = service.read_adapter_page(NAME, {}, max_rows=1)
+    second = service.read_adapter_page(NAME, {"symbol": "SZ001270"}, offset=1, max_rows=1)
+    third = service.read_adapter_page(NAME, {"symbol": "SH600519"})
     assert first["source"]["source_url"] == second["source"]["source_url"] == RIGHT
     assert all(r["source"]["source_link_kind"] == "query_subject" for r in (first, second, third))
     assert second["meta"]["cache"]["hit"] and not first["meta"]["cache"]["hit"]
@@ -76,6 +76,6 @@ def test_wrong_row_outside_requested_page_cannot_hide_subject_mismatch(tmp_path)
     def read(symbol: str):
         return pd.DataFrame([record(), record("600519", "SH")])
     service = DataService(catalog, AKShareProvider(SimpleNamespace(**{NAME: read})), Cache(tmp_path / "cache"))
-    out = service.get_data(NAME, {"symbol": "SZ001270"}, max_rows=1)
+    out = service.read_adapter_page(NAME, {"symbol": "SZ001270"}, max_rows=1)
     assert out["data"]["rows"][0]["SECURITY_CODE"] == "001270"
     assert out["source"]["source_url"] is None and out["source"]["source_link_kind"] is None

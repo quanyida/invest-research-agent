@@ -1,4 +1,7 @@
 import json
+import asyncio,hashlib,sys
+from copy import deepcopy
+from pathlib import Path
 from dataclasses import replace
 from types import SimpleNamespace
 import pytest
@@ -13,18 +16,46 @@ from tests.test_dynamic_akshare_runtime import Script,call
 from tests.test_investment_data_mcp import ctx_for,TOOL_PARAMETERS,envelope
 from tests.test_otel_tracing import captured,new_run
 
+# Actual platform business implementation at the native MCP boundary;
+# only the raw provider data is fixed.
+PLATFORM=Path(__file__).resolve().parents[1]/"services/investment-data-platform"
+sys.path.insert(0,str(PLATFORM))
+from app.business.contracts import FAMILIES,ROUTES
+from app.business.query import execute as execute_business
+from app.data import DataError
+
 @pytest.fixture
 def script_bridge(monkeypatch):
     monkeypatch.setenv("INVESTMENT_DATA_MCP_ENABLED","true")
     monkeypatch.setenv("INVESTMENT_DATA_MCP_URL","http://127.0.0.1:8093/mcp")
-    monkeypatch.setenv("INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED","true") # retired setting cannot revive old path
+    monkeypatch.setenv("INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED","true")
     monkeypatch.setenv("AKTOOLS_MCP_ENABLED","false")
     monkeypatch.setenv("WEB_SEARCH_ENABLED","false")
     import akshare as ak
     def forbidden(*a,**kw):raise AssertionError("runtime AKShare discovery prohibited")
     monkeypatch.setattr(ak,"search",forbidden)
     calls=[]
-    datasets={}
+    class FixtureRows(dict):pass
+    datasets=FixtureRows();datasets.business_calls=[]
+    cache={}
+    class SnapshotData:
+        def snapshot(self,interface,params,cache_mode):
+            key=(interface,json.dumps(params,sort_keys=True))
+            if cache_mode=="normal" and key in cache:
+                body=deepcopy(cache[key]);body["meta"]["cache"]["hit"]=True;return body
+            arguments={"name":interface,"params":params,"offset":0,"max_rows":100000,"cache_mode":cache_mode}
+            calls.append(arguments)
+            raw=datasets.get(interface)
+            if raw is None:raise DataError("UPSTREAM_FAILURE","fixture failure")
+            rows=raw if isinstance(raw,list) else raw(arguments)
+            if rows is None:raise DataError("UPSTREAM_FAILURE","fixture failure")
+            body=envelope({"type":"table","columns":list(rows[0]) if rows else [],"rows":deepcopy(rows)},interface=interface,status="valid" if rows else "empty")
+            body["meta"]["parameters"]=params
+            body["meta"]["cache"]["ttl_seconds"]=1800
+            body["meta"]["snapshot_id"]=hashlib.sha256(json.dumps([interface,params,rows,len(calls)],ensure_ascii=False,sort_keys=True).encode()).hexdigest()
+            if rows and not body["quality"]["warnings"]:cache[key]=deepcopy(body)
+            return body
+    data=SnapshotData()
     class Client:
         async def __aenter__(self):return self
         async def __aexit__(self,*args):pass
@@ -32,19 +63,14 @@ def script_bridge(monkeypatch):
             return SimpleNamespace(tools=[Tool(name=n,description=n,inputSchema={"type":"object","properties":{p:{} for p in props}},
                 annotations=ToolAnnotations(readOnlyHint=True)) for n,props in TOOL_PARAMETERS.items()])
         async def call_tool(self,name,*,arguments,**kw):
-            assert name=="get_data"
-            calls.append(arguments)
-            interface=arguments["name"];raw=datasets.get(interface)
-            if raw is None:
-                return SimpleNamespace(content=[TextContent(type="text",text="upstream failed")],structured_content=None,is_error=True)
-            rows=raw if isinstance(raw,list) else raw(arguments)
-            if rows is None:
-                return SimpleNamespace(content=[TextContent(type="text",text="upstream failed")],structured_content=None,is_error=True)
-            offset=arguments.get("offset",0);selected=rows[offset:offset+arguments["max_rows"]]
-            body=envelope({"type":"table","columns":list(rows[0]) if rows else [],"rows":selected,
-                "page":{"total_rows":len(rows),"returned_rows":len(selected),"offset":offset,"truncated":offset>0 or offset+len(selected)<len(rows)}},interface=interface)
-            body["meta"]["parameters"]=arguments["params"]
-            body["meta"]["cache"]["ttl_seconds"]=1800
+            assert name in FAMILIES
+            datasets.business_calls.append((name,deepcopy(arguments)))
+            request=dict(arguments["request"]);view=request.pop("view")
+            try:
+                body=await asyncio.to_thread(execute_business,data,name,FAMILIES[name][view].spec,request,
+                    offset=arguments.get("offset",0),limit=arguments.get("limit",24),refresh=arguments.get("refresh",False))
+            except DataError as exc:
+                return SimpleNamespace(content=[TextContent(type="text",text=exc.code)],structured_content=None,is_error=True)
             return SimpleNamespace(content=[TextContent(type="text",text=json.dumps(body,ensure_ascii=False))],structured_content=None,is_error=False)
     monkeypatch.setattr(MCPClient,"_create_sdk_client",lambda _:Client())
     return calls,datasets
@@ -75,10 +101,10 @@ def req(skill,script,params):return (TOOL,{"requests":[{"skill":skill,"script":s
 def test_deployment_contracts_no_392_wrapper():
     from agent_service.tools.akshare.official import official_registry
     configured=scripts();assert set(configured)==set(SKILL_NAMES) and len(configured)==9
-    assert sum(len(x) for x in configured.values())==28
-    endpoints={n for ss in configured.values() for spec in ss.values() for n in spec.interfaces}
-    allowed,_=official_registry()
-    assert endpoints<=set(allowed) and len(endpoints)<50
+    assert sum(len(x) for x in configured.values())==46
+    endpoints={spec.endpoint for ss in configured.values() for spec in ss.values()}
+    assert endpoints==set(FAMILIES) and len(endpoints)==26
+    assert {n for r in ROUTES for n in r.spec.interfaces}<=set(official_registry()[0])
 
 @pytest.mark.asyncio
 async def test_native_skill_to_governed_script_and_no_dynamic_tools(script_bridge,captured):
@@ -121,11 +147,13 @@ async def test_same_round_activation_and_script_serial(script_bridge):
 async def test_pagination_filters_and_source_conflict(script_bridge):
     calls,rows=script_bridge
     rows["stock_lrb_em"]=[{"股票代码":f"{i:06}","净利润":1} for i in range(500)]+[{"股票代码":"600519","净利润":999}]
-    result,model=await execute([("Skill",{"skill":"stock-financial"}),req("stock-financial","period_statement",{"symbol":"600519","date":"20240331","statement":"income","fields":["净利润"]}),None],answer="净利润 999 元 [E1-2]。")
-    assert len(calls)==2 and calls[1]["offset"]==500
-    assert "[E1-2]" in result.answer
-    assert any('"净利润": 999' in x and "E1-2" in x for x in model.outputs)
-    assert result.meta["financial_script_runtime"]["executions"][0]["evidence_ids"]==["E1-1","E1-2"]
+    result,model=await execute([("Skill",{"skill":"stock-financial"}),req("stock-financial","period_statement",{"symbol":"600519","date":"20240331","statement":"income","fields":["净利润"]}),None],answer="净利润 999 元 [E1-1]。")
+    assert len(calls)==1
+    assert "[E1-1]" in result.answer
+    assert any('"净利润": 999' in x and "E1-1" in x for x in model.outputs)
+    assert result.meta["financial_script_runtime"]["executions"][0]["evidence_ids"]==["E1-1"]
+    evidence=json.loads(result.evidences[0]["source_raw_json"])
+    assert evidence["data"]["source_row_indices"]==[500] and len(evidence["data"]["rows"])==1
 
 @pytest.mark.asyncio
 async def test_historical_valuation_and_percentile(script_bridge):
@@ -134,7 +162,7 @@ async def test_historical_valuation_and_percentile(script_bridge):
     result,model=await execute([("Skill",{"skill":"stock-valuation"}),req("stock-valuation","historical_valuation",{"symbol":"600519","start_date":"20240603","measures":["PE_TTM"]}),
         req("stock-valuation","valuation_percentile",{"symbol":"600519","start_date":"20240603","end_date":"20240605","measures":["PE_TTM"]}),None],answer="历史PE 10 倍 [E1-1]；分位66.67%。")
     assert len(calls)==1
-    assert result.meta["financial_script_runtime"]["executions"][1]["reads"][0]["reused"] is True
+    assert result.meta["financial_script_runtime"]["executions"][1]["reads"][0]["cache_hit"] is True
     assert any("66.67" in x and "not a Calculation Receipt" in x for x in model.outputs)
 
 @pytest.mark.asyncio
@@ -167,7 +195,7 @@ async def test_fixed_business_routes_preserve_raw_data(script_bridge,skill,name,
 
 
 def test_wrong_market():
-    from agent_service.tools.financial_scripts.common import ticker
+    from app.business.common import ticker
     for raw in ("SH000001","SZ600519"):
         with pytest.raises(ValueError):ticker(raw)
 
@@ -190,11 +218,10 @@ async def test_run_snapshot_reuses_original_evidence_across_projections(script_b
         req("stock-financial","period_statement",{**q,"fields":["净利润"]}),
         req("stock-financial","period_statement",{**q,"fields":["营业总收入"]}),None])
     x,y=result.meta["financial_script_runtime"]["executions"]
-    assert len(calls)==1 and x["evidence_ids"]==y["evidence_ids"]==["E1-1"]
-    assert x["reads"][0]["upstream_executed"] is True
-    assert y["reads"][0]["reused"] is True and y["reads"][0]["upstream_executed"] is False
-    assert y["reads"][0]["steps"]==x["reads"][0]["steps"]
-    assert len(result.evidences)==1
+    assert len(calls)==1 and x["evidence_ids"]==["E1-1"] and y["evidence_ids"]==["E1-2"]
+    assert x["reads"][0]["upstream_executed"] and y["reads"][0]["cache_hit"]
+    assert len(result.evidences)==2 and result.evidences[0]["source_id"]==result.evidences[1]["source_id"]
+    assert len(rows.business_calls)==2
 
 @pytest.mark.asyncio
 async def test_explicit_refresh_replaces_snapshot_and_realtime_is_run_snapshot(script_bridge):
@@ -239,14 +266,15 @@ async def test_latest_company_statement_cross_period_snapshot_keeps_evidence(scr
         question="综合铖昌科技最新或者最近半年的财报，并比较上年同期")
     assert len(calls)==1 and calls[0]["params"]=={"symbol":"SZ001270"}
     ex=result.meta["financial_script_runtime"]["executions"]
-    assert [e["evidence_ids"] for e in ex]==[["E1-1"]]*3
-    assert [e["reads"][0]["reused"] for e in ex]==[False,True,True]
-    assert all(e["status"]=="ok" for e in ex) and len(result.evidences)==1
+    assert [e["evidence_ids"] for e in ex]==[["E1-1"],["E1-2"],["E1-3"]]
+    assert [e["reads"][0]["cache_hit"] for e in ex]==[False,True,True]
+    assert all(e["status"]=="ok" for e in ex) and len(result.evidences)==3
+    assert len({e["source_id"] for e in result.evidences})==1
     assert any("314851791.26" in x for x in model.outputs)
     assert any("215967262.08" in x for x in model.outputs)
     assert any("306100000" in x for x in model.outputs)
     traces=[s for s in captured.get_finished_spans() if s.attributes.get("gen_ai.operation.name")=="financial_script_data"]
-    assert len(traces)==3 and sum(s.attributes.get("invest.script.reused",False) for s in traces)==2
+    assert len(traces)==3 and len(rows.business_calls)==3
 
 
 @pytest.mark.asyncio
@@ -263,13 +291,14 @@ async def test_current_valuation_and_percentile_share_all_pages_no_terminal_empt
         req("stock-valuation","current_valuation",base),
         req("stock-valuation","valuation_percentile",{**base,"start_date":days[0].strftime("%Y%m%d"),"end_date":days[-1].strftime("%Y%m%d")}),None],
         question="最新估值以及历史PE/PB分位")
-    assert [x["offset"] for x in calls]==[0,500,1000]
+    assert [x["offset"] for x in calls]==[0] and len(rows.business_calls)==2
     ex=result.meta["financial_script_runtime"]["executions"]
     assert [e["status"] for e in ex]==["ok","ok"]
-    assert ex[0]["evidence_ids"]==ex[1]["evidence_ids"]==["E1-1","E1-2","E1-3"]
-    assert len(result.evidences)==3
-    assert all(rd["upstream_executed"] for rd in ex[0]["reads"])
-    assert all(rd["reused"] and not rd["upstream_executed"] for rd in ex[1]["reads"])
+    assert ex[0]["evidence_ids"]==["E1-1"] and ex[1]["evidence_ids"]==["E1-2"]
+    assert len(result.evidences)==2
+    assert len(json.loads(result.evidences[0]["source_raw_json"])["data"]["rows"])==1
+    assert len(json.loads(result.evidences[1]["source_raw_json"])["data"]["rows"])==1113
+    assert all(rd["cache_hit"] for rd in ex[1]["reads"])
     assert any('"sample_size": 1113' in x or '\\"sample_size\\": 1113' in x for x in model.outputs)
 
 
@@ -302,7 +331,7 @@ async def test_snapshot_no_eviction_and_no_cross_run_reuse(script_bridge):
     assert ex[-1]["reads"][0]["reused"] and ex[-1]["evidence_ids"]==ex[0]["evidence_ids"]
     assert len({json.dumps(x["params"],sort_keys=True) for x in calls})==17
     next_run,_=await execute([("Skill",{"skill":"stock-financial"}),(TOOL,{"requests":[params(0)]}),None])
-    assert len(calls)==18
+    assert len(calls)==17 and len(rows.business_calls)==18
     assert not next_run.meta["financial_script_runtime"]["executions"][0]["reads"][0]["reused"]
 
 @pytest.mark.asyncio
@@ -321,10 +350,11 @@ async def test_refresh_replaces_all_pages_for_same_provider_query(script_bridge)
     refreshed=(TOOL,{"requests":[{**q[1]["requests"][0],"refresh":True}]})
     percentile=req("stock-valuation","valuation_percentile",{"symbol":"001270","measures":["PE_TTM"],"start_date":days[0].strftime("%Y%m%d"),"end_date":days[-1].strftime("%Y%m%d")})
     result,_=await execute([("Skill",{"skill":"stock-valuation"}),q,refreshed,percentile,None],question="最新估值")
-    assert [(c["offset"],c["cache_mode"]) for c in calls]==[(0,"normal"),(500,"normal"),(0,"refresh"),(500,"normal")]
+    assert [(c["offset"],c["cache_mode"]) for c in calls]==[(0,"normal"),(0,"refresh")]
     x,y,z=result.meta["financial_script_runtime"]["executions"]
-    assert x["evidence_ids"]!=y["evidence_ids"]==z["evidence_ids"]
-    assert len(y["evidence_ids"])==2 and all(rd["reused"] for rd in z["reads"])
+    assert x["evidence_ids"]!=y["evidence_ids"]!=z["evidence_ids"]
+    assert len(y["evidence_ids"])==1 and all(rd["cache_hit"] for rd in z["reads"])
+    assert y["reads"][0]["snapshot_id"]==z["reads"][0]["snapshot_id"]
 
 
 @pytest.mark.asyncio

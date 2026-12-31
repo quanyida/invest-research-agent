@@ -31,7 +31,7 @@ async def smoke(root):
 
                     entry = await call("describe_interface", name="stock_research_report_em")
                     assert entry["name"] == "stock_research_report_em"
-                    found = await call("search_research_reports", symbol="688155")
+                    found = await call("search_documents", symbol="688155",kind="research_report",published_from="20260101",published_to="20261231",limit=5)
                     assert found["data"]["type"] == "document_reference"
                     refs = found["data"]["references"]
                     assert len(refs) >= 1

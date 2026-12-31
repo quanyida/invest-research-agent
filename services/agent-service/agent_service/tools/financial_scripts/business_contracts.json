@@ -1,0 +1,2105 @@
+[
+  {
+    "skill": "stock-quote",
+    "name": "historical_quote",
+    "endpoint": "get_quotes",
+    "view": "history",
+    "description": "指定证券日/周/月历史行情；单日只传同一天；明确复权",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码；美股 ticker 自动解析供应商标识，亦可传已知市场ID.代码"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "A",
+            "HK",
+            "US"
+          ],
+          "description": "A股/港股/美股",
+          "default": "A"
+        },
+        "period": {
+          "type": "string",
+          "enum": [
+            "daily",
+            "weekly",
+            "monthly"
+          ],
+          "description": "",
+          "default": "daily"
+        },
+        "adjust": {
+          "type": "string",
+          "enum": [
+            "",
+            "qfq",
+            "hfq"
+          ],
+          "description": "空=不复权、qfq前、hfq后",
+          "default": ""
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "开盘",
+              "收盘",
+              "最高",
+              "最低",
+              "成交量",
+              "成交额",
+              "涨跌幅",
+              "涨跌额",
+              "振幅",
+              "换手率",
+              "open",
+              "close",
+              "high",
+              "low",
+              "volume",
+              "amount",
+              "change_pct",
+              "turnover"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-quote",
+    "name": "order_book",
+    "endpoint": "get_order_book",
+    "view": "level",
+    "description": "A股五档盘口的买卖价格或数量，例如卖一价格 side=sell,level=1",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码；美股 ticker 自动解析供应商标识，亦可传已知市场ID.代码"
+        },
+        "side": {
+          "type": "string",
+          "enum": [
+            "buy",
+            "sell"
+          ],
+          "description": "",
+          "default": "sell"
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "default": 1
+        },
+        "measure": {
+          "type": "string",
+          "enum": [
+            "price",
+            "volume"
+          ],
+          "description": "",
+          "default": "price"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-quote",
+    "name": "current_quote",
+    "endpoint": "get_quotes",
+    "view": "latest",
+    "description": "A/H/美股最新可得行情快照，按证券代码过滤；可能有交易所延迟",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码；美股 ticker 自动解析供应商标识，亦可传已知市场ID.代码"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "A",
+            "HK",
+            "US"
+          ],
+          "description": "A股/港股/美股",
+          "default": "A"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "last_price",
+              "open",
+              "high",
+              "low",
+              "previous_close",
+              "volume",
+              "amount",
+              "change_pct",
+              "最新价",
+              "涨跌幅",
+              "涨跌额",
+              "今开",
+              "昨收",
+              "成交量",
+              "成交额",
+              "总市值",
+              "流通市值",
+              "市盈率-动态",
+              "市净率",
+              "最高",
+              "最低"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-valuation",
+    "name": "historical_valuation",
+    "endpoint": "get_valuation",
+    "view": "history",
+    "description": "个股指定日期或区间估值，PE/PB可在一个请求组合；亿牛网港股PE用 source=eniu、measures=[PE]",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A股6位、港股5位、美股ticker"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "A",
+            "HK",
+            "US"
+          ],
+          "description": "",
+          "default": "A"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "eastmoney",
+            "baidu",
+            "eniu"
+          ],
+          "description": "指定来源必须尊重：A东财，美股/港股百度；亿牛网仅港股",
+          "default": "auto"
+        },
+        "measures": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "PE",
+              "PE_TTM",
+              "PE_STATIC",
+              "PB",
+              "PCF",
+              "PS",
+              "MARKET_CAP",
+              "DIVIDEND",
+              "ROE"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-valuation",
+    "name": "current_valuation",
+    "endpoint": "get_valuation",
+    "view": "latest",
+    "description": "个股最新可得估值PE/PB，标注源数据日期，非实时保证",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A股6位、港股5位、美股ticker"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "A",
+            "HK",
+            "US"
+          ],
+          "description": "",
+          "default": "A"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "eastmoney",
+            "baidu",
+            "eniu"
+          ],
+          "description": "指定来源必须尊重：A东财，美股/港股百度；亿牛网仅港股",
+          "default": "auto"
+        },
+        "measures": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "PE",
+              "PE_TTM",
+              "PE_STATIC",
+              "PB",
+              "PCF",
+              "PS",
+              "MARKET_CAP",
+              "DIVIDEND",
+              "ROE"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-valuation",
+    "name": "valuation_percentile",
+    "endpoint": "get_valuation",
+    "view": "percentile",
+    "description": "指定历史区间PE/PB分位：完整原始序列、剔除null/非正数、同日冲突拒绝；输出样本和方法（非计算凭证）",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A股6位、港股5位、美股ticker"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "A",
+            "HK",
+            "US"
+          ],
+          "description": "",
+          "default": "A"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "eastmoney",
+            "baidu",
+            "eniu"
+          ],
+          "description": "指定来源必须尊重：A东财，美股/港股百度；亿牛网仅港股",
+          "default": "auto"
+        },
+        "measures": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "PE",
+              "PE_TTM",
+              "PE_STATIC",
+              "PB",
+              "PCF",
+              "PS",
+              "MARKET_CAP",
+              "DIVIDEND",
+              "ROE"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date",
+        "end_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-valuation",
+    "name": "industry_valuation",
+    "endpoint": "get_valuation",
+    "view": "industry",
+    "description": "巨潮行业静态市盈率，行业名称和日期，区分加权/中位/算术平均",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "industry": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "行业名称"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "classification": {
+          "type": "string",
+          "enum": [
+            "证监会行业分类",
+            "国证行业分类"
+          ],
+          "description": "",
+          "default": "证监会行业分类"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "静态市盈率-加权平均",
+              "静态市盈率-中位数",
+              "静态市盈率-算术平均",
+              "公司数量",
+              "总市值-静态",
+              "净利润-静态"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        }
+      },
+      "required": [
+        "industry",
+        "date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-valuation",
+    "name": "market_dividend_yield",
+    "endpoint": "get_valuation",
+    "view": "market_dividend_yield",
+    "description": "乐咕乐股A股市场历史股息率，不是个股股息率",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "market": {
+          "type": "string",
+          "enum": [
+            "上证A股",
+            "深证A股",
+            "创业板",
+            "科创板"
+          ],
+          "description": ""
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        }
+      },
+      "required": [
+        "market",
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-valuation",
+    "name": "market_valuation",
+    "endpoint": "get_valuation",
+    "view": "market",
+    "description": "乐咕乐股主板市场历史PE或PB，不同市场与个股区分",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "market": {
+          "type": "string",
+          "enum": [
+            "上证",
+            "深证",
+            "创业板",
+            "科创版"
+          ],
+          "description": ""
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "measure": {
+          "type": "string",
+          "enum": [
+            "PE",
+            "PB"
+          ],
+          "description": "",
+          "default": "PE"
+        }
+      },
+      "required": [
+        "market",
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-financial",
+    "name": "period_statement",
+    "endpoint": "get_financial_statements",
+    "view": "period_snapshot",
+    "description": "东方财富指定报告期全市场报表，按股票代码找原行；用于季度利润、货币资金和现金流，不能混个股历年报表",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A股六位代码"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "报告期末日期"
+        },
+        "statement": {
+          "type": "string",
+          "enum": [
+            "income",
+            "balance",
+            "cash_flow"
+          ],
+          "description": "利润表/资产负债表/现金流量表"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "沪深A股",
+            "京市A股"
+          ],
+          "description": "",
+          "default": "沪深A股"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "货币资金",
+              "总资产",
+              "经营活动现金流量净额",
+              "总负债",
+              "序号",
+              "股票代码",
+              "股票简称",
+              "净利润",
+              "净利润同比",
+              "营业总收入",
+              "营业总收入同比",
+              "营业总支出-营业支出",
+              "营业总支出-销售费用",
+              "营业总支出-管理费用",
+              "营业总支出-财务费用",
+              "营业总支出-营业总支出",
+              "营业利润",
+              "利润总额",
+              "公告日期",
+              "资产-货币资金",
+              "资产-应收账款",
+              "资产-存货",
+              "资产-总资产",
+              "资产-总资产同比",
+              "负债-应付账款",
+              "负债-总负债",
+              "负债-预收账款",
+              "负债-总负债同比",
+              "资产负债率",
+              "股东权益合计",
+              "净现金流-净现金流",
+              "净现金流-同比增长",
+              "经营性现金流-现金流量净额",
+              "经营性现金流-净现金流占比",
+              "投资性现金流-现金流量净额",
+              "投资性现金流-净现金流占比",
+              "融资性现金流-现金流量净额",
+              "融资性现金流-净现金流占比",
+              "total_operating_revenue",
+              "operating_revenue",
+              "net_profit_parent",
+              "net_profit",
+              "total_assets",
+              "total_liabilities",
+              "cash",
+              "operating_cash_flow",
+              "investing_cash_flow",
+              "financing_cash_flow"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        }
+      },
+      "required": [
+        "symbol",
+        "date",
+        "statement"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-financial",
+    "name": "company_statement",
+    "endpoint": "get_financial_statements",
+    "view": "company_history",
+    "description": "个股财务三表，A/H/US按明确报告口径查询原表；不替代全市场业绩表",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "statement": {
+          "type": "string",
+          "enum": [
+            "income",
+            "balance",
+            "cash_flow"
+          ],
+          "description": "利润表/资产负债表/现金流量表"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "A",
+            "HK",
+            "US"
+          ],
+          "description": "",
+          "default": "A"
+        },
+        "period_basis": {
+          "type": "string",
+          "enum": [
+            "reported",
+            "annual",
+            "single_quarter",
+            "cumulative"
+          ],
+          "description": "",
+          "default": "reported"
+        },
+        "report_scope": {
+          "type": "string",
+          "enum": [
+            "as_reported",
+            "consolidated",
+            "parent"
+          ],
+          "description": "来源未证明合并或母公司口径时拒绝",
+          "default": "as_reported"
+        },
+        "metric_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "港美股长表原始项目名称"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "标准或原始报表列名"
+          }
+        }
+      },
+      "required": [
+        "symbol",
+        "statement"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-financial",
+    "name": "goodwill",
+    "endpoint": "get_financial_indicators",
+    "view": "goodwill",
+    "description": "个股商誉减值明细（商誉金额不是商誉减值）",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A股六位代码"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "报告期末"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "商誉",
+              "商誉减值",
+              "商誉占净资产比例",
+              "商誉减值占净资产比例",
+              "净利润",
+              "商誉减值占净利润比例"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        }
+      },
+      "required": [
+        "symbol",
+        "date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-financial",
+    "name": "disclosure_schedule",
+    "endpoint": "get_earnings_updates",
+    "view": "schedule",
+    "description": "东方财富年报季报预约披露时间，首次预约/变更/实际披露日分别保留",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A股六位代码"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "报告期末"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "沪深A股",
+            "沪市A股",
+            "科创板",
+            "深市A股",
+            "创业板",
+            "京市A股",
+            "ST板"
+          ],
+          "description": "",
+          "default": "沪深A股"
+        }
+      },
+      "required": [
+        "symbol",
+        "date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-flow",
+    "name": "connect_holdings",
+    "endpoint": "get_connect_holdings",
+    "view": "holdings",
+    "description": "沪深港通每日个股持股统计（南向港股、北向A股），含当日收盘价",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "南向持股",
+            "北向持股",
+            "沪股通持股",
+            "深股通持股"
+          ],
+          "description": ""
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "当日收盘价",
+              "当日涨跌幅",
+              "持股数量",
+              "持股市值",
+              "持股数量占发行股百分比"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        }
+      },
+      "required": [
+        "symbol",
+        "direction",
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-flow",
+    "name": "connect_flow",
+    "endpoint": "get_capital_flow",
+    "view": "connect",
+    "description": "沪深港通历史成交净买额和资金流向（方向严格区分）",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "type": "string",
+          "enum": [
+            "北向资金",
+            "沪股通",
+            "深股通",
+            "南向资金",
+            "港股通沪",
+            "港股通深"
+          ],
+          "description": ""
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "当日成交净买额",
+              "买入成交额",
+              "卖出成交额",
+              "当日资金流入",
+              "当日余额",
+              "历史累计净买额",
+              "持股市值"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        }
+      },
+      "required": [
+        "direction",
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-flow",
+    "name": "exchange_rate",
+    "endpoint": "get_exchange_rates",
+    "view": "connect_reference",
+    "description": "深交所深港通港股通参考汇率，指定适用日及买/卖方向",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "side": {
+          "type": "string",
+          "enum": [
+            "buy",
+            "sell"
+          ],
+          "description": "",
+          "default": "buy"
+        }
+      },
+      "required": [
+        "date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-flow",
+    "name": "individual_flow",
+    "endpoint": "get_capital_flow",
+    "view": "individual",
+    "description": "A股个股历史资金流，按日期筛选",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A股代码"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "fields": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "实际资金流字段"
+          }
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-holder",
+    "name": "shareholder_count",
+    "endpoint": "get_shareholders",
+    "view": "count",
+    "description": "查询指定日期股东户数及变化",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A股代码"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        }
+      },
+      "required": [
+        "symbol",
+        "date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-holder",
+    "name": "holder_statistics",
+    "endpoint": "get_shareholders",
+    "view": "holding_statistics",
+    "description": "指定报告期十大股东持股统计，不混同沪深港通个股持股",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "holder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "股东名称，可选"
+        }
+      },
+      "required": [
+        "date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-board",
+    "name": "concept_index",
+    "endpoint": "get_quotes",
+    "view": "concept_history",
+    "description": "同花顺概念板块指数指定交易日/区间，点位不是个股价格",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "concept": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "官方概念板块名"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "开盘价",
+              "最高价",
+              "最低价",
+              "收盘价",
+              "成交量",
+              "成交额"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        }
+      },
+      "required": [
+        "concept",
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-board",
+    "name": "concept_snapshot",
+    "endpoint": "get_boards",
+    "view": "concept_profile",
+    "description": "同花顺概念板块当前信息，项目如涨跌幅",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "concept": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": ""
+        },
+        "item": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": ""
+        }
+      },
+      "required": [
+        "concept"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-board",
+    "name": "industry_quote",
+    "endpoint": "get_quotes",
+    "view": "industry_latest",
+    "description": "新浪行业板块行情、公司家数等，按板块名定位",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "industry": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "官方新浪行业名称"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "公司家数",
+              "平均价格",
+              "涨跌幅",
+              "总成交量",
+              "总成交额"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        }
+      },
+      "required": [
+        "industry"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-board",
+    "name": "industry_history",
+    "endpoint": "get_quotes",
+    "view": "industry_history",
+    "description": "东方财富行业板块日线历史",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "industry": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": ""
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "开盘",
+              "收盘",
+              "最高",
+              "最低",
+              "涨跌幅",
+              "成交量",
+              "成交额"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        }
+      },
+      "required": [
+        "industry",
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-research",
+    "name": "institution_research",
+    "endpoint": "get_research_activity",
+    "view": "institution_visit",
+    "description": "东方财富机构调研统计，自指定起始日期查询某公司接待机构数量",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A股代码"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "接待机构数量",
+              "接待日期",
+              "公告日期",
+              "接待方式",
+              "接待地点"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-research",
+    "name": "analyst_rank",
+    "endpoint": "get_research_activity",
+    "view": "analyst_rank",
+    "description": "东方财富指定年份分析师指数排行榜，按序号定位；缺序号不得声称榜首已证实",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "year": {
+          "type": "string",
+          "pattern": "^20\\d{2}$"
+        },
+        "rank": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "default": 1
+        }
+      },
+      "required": [
+        "year"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-issuance",
+    "name": "ipo_return",
+    "endpoint": "get_corporate_events",
+    "view": "ipo_return",
+    "description": "东方财富打新收益率表：发行价、发行规模、中签率和上市日期",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "股票代码"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "发行价",
+              "最新价",
+              "网上-发行中签率",
+              "网下-配售中签率",
+              "总发行数量",
+              "首日涨幅",
+              "上市日期"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-issuance",
+    "name": "ipo_subscription",
+    "endpoint": "get_corporate_events",
+    "view": "ipo_subscription",
+    "description": "同花顺新股申购与中签明细",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": ""
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "全部A股",
+            "沪市主板",
+            "深市主板",
+            "创业板",
+            "科创板",
+            "京市主板"
+          ],
+          "description": "",
+          "default": "全部A股"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-other",
+    "name": "technical_breakout",
+    "endpoint": "get_market_signals",
+    "view": "technical_breakout",
+    "description": "同花顺技术选股创新高名单：前期高点/日期，指定月、半年、一年或历史新高",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A股代码"
+        },
+        "window": {
+          "type": "string",
+          "enum": [
+            "创月新高",
+            "半年新高",
+            "一年新高",
+            "历史新高"
+          ],
+          "description": "",
+          "default": "创月新高"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "前期高点",
+              "前期高点日期",
+              "最新价",
+              "换手率",
+              "涨跌幅"
+            ]
+          },
+          "description": "所需指标；不填则提供可用原始字段"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-quote",
+    "name": "search_securities",
+    "endpoint": "search_securities",
+    "view": "match",
+    "description": "A股证券代码、名称搜索",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "keyword": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": ""
+        }
+      },
+      "required": [
+        "keyword"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-financial",
+    "name": "company_profile",
+    "endpoint": "get_company_profile",
+    "view": "profile",
+    "description": "A股或港股公司概况",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "A",
+            "HK"
+          ],
+          "description": "",
+          "default": "A"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-financial",
+    "name": "business_segments",
+    "endpoint": "get_business_segments",
+    "view": "composition",
+    "description": "主营构成及报告期数据",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "classification": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": ""
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "已支持的业务或原始字段"
+          }
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-quote",
+    "name": "trade_ticks",
+    "endpoint": "get_trade_ticks",
+    "view": "latest_session",
+    "description": "A股最近可得交易日逐笔成交",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-quote",
+    "name": "market_statistics",
+    "endpoint": "get_market_statistics",
+    "view": "exchange_summary",
+    "description": "交易所市场统计；上交所最新、深交所指定日期",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "exchange": {
+          "type": "string",
+          "enum": [
+            "SH",
+            "SZ"
+          ],
+          "description": ""
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        }
+      },
+      "required": [
+        "exchange"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-financial",
+    "name": "financial_indicators",
+    "endpoint": "get_financial_indicators",
+    "view": "indicators",
+    "description": "指定报告期主要财务指标",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "已支持的业务或原始字段"
+          }
+        },
+        "period_basis": {
+          "type": "string",
+          "enum": [
+            "reported",
+            "annual",
+            "single_quarter"
+          ],
+          "description": "",
+          "default": "reported"
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-financial",
+    "name": "earnings_updates",
+    "endpoint": "get_earnings_updates",
+    "view": "announcement",
+    "description": "公司业绩预告或快报，不能当作正式财报",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "forecast",
+            "flash"
+          ],
+          "description": ""
+        }
+      },
+      "required": [
+        "symbol",
+        "date",
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-flow",
+    "name": "margin_financing",
+    "endpoint": "get_margin_financing",
+    "view": "security",
+    "description": "指定日期个股两融明细",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        }
+      },
+      "required": [
+        "symbol",
+        "date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-flow",
+    "name": "trade_events",
+    "endpoint": "get_trade_events",
+    "view": "security_events",
+    "description": "个股龙虎榜或大宗交易",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "dragon_tiger",
+            "block_trade"
+          ],
+          "description": ""
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date",
+        "end_date",
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-holder",
+    "name": "top_holders",
+    "endpoint": "get_shareholders",
+    "view": "top_holders",
+    "description": "指定期十大股东或十大流通股东",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "all",
+            "free_float"
+          ],
+          "description": "",
+          "default": "all"
+        }
+      },
+      "required": [
+        "symbol",
+        "date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-holder",
+    "name": "ownership_events",
+    "endpoint": "get_ownership_events",
+    "view": "ownership",
+    "description": "股权质押公告或限售解禁",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "pledge",
+            "unlock"
+          ],
+          "description": ""
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date",
+        "end_date",
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-board",
+    "name": "board_list",
+    "endpoint": "get_boards",
+    "view": "list",
+    "description": "行业或概念板块列表",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "concept",
+            "industry"
+          ],
+          "description": ""
+        },
+        "keyword": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": ""
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-board",
+    "name": "board_members",
+    "endpoint": "get_board_members",
+    "view": "members",
+    "description": "行业或概念成分股",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "concept",
+            "industry"
+          ],
+          "description": ""
+        },
+        "board": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": ""
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        }
+      },
+      "required": [
+        "kind",
+        "board"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-research",
+    "name": "company_news",
+    "endpoint": "search_news",
+    "view": "company",
+    "description": "个股新闻标题、真实链接、发布日期",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "keyword": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": ""
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-research",
+    "name": "research_forecasts",
+    "endpoint": "get_research_forecasts",
+    "view": "consensus",
+    "description": "机构盈利预测汇总（非实际财务数据）",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "eps",
+            "profit"
+          ],
+          "description": "",
+          "default": "eps"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-research",
+    "name": "investor_qa",
+    "endpoint": "get_research_activity",
+    "view": "investor_qa",
+    "description": "互动易提问和回答（按提问日期）",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date",
+        "end_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-issuance",
+    "name": "corporate_events",
+    "endpoint": "get_corporate_events",
+    "view": "corporate",
+    "description": "重大合同、分红及回购事件，分红按报告期，其余按公告日期",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "contract",
+            "dividend",
+            "buyback"
+          ],
+          "description": ""
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date",
+        "end_date",
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-other",
+    "name": "esg_ratings",
+    "endpoint": "get_esg_ratings",
+    "view": "sina_hz",
+    "description": "秩鼎ESG评级",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date",
+        "end_date"
+      ],
+      "additionalProperties": false
+    }
+  }
+]

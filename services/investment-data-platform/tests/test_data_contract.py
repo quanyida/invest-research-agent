@@ -78,8 +78,8 @@ def test_contract_mismatch_warns_and_is_not_cached(tmp_path):
         return pd.DataFrame({"错误字段": [1]})
     svc = DataService(SimpleNamespace(get=lambda _: entry, commit="test"),
                       AKShareProvider(SimpleNamespace(stock_test=fetch)), Cache(tmp_path))
-    a = svc.get_data("stock_test", {})
-    b = svc.get_data("stock_test", {})
+    a = svc.read_adapter_page("stock_test", {})
+    b = svc.read_adapter_page("stock_test", {})
     assert a["quality"]["status"] == "valid"  # Envelope validity != field contract validity.
     assert b["quality"]["warnings"] == ["RETURN_FIELDS_CONTRACT_MISMATCH"]
     assert not a["meta"]["cache"]["hit"] and not b["meta"]["cache"]["hit"] and len(calls) == 2

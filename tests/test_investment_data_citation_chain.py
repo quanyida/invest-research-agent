@@ -9,7 +9,7 @@ from agentscope.model import ChatResponse
 
 from agent_service.agents.agentscope_runtime import AgentScopeRunner
 from tests.test_dynamic_akshare_runtime import Script, call
-from tests.test_investment_data_mcp import envelope, platform  # noqa: F401
+from tests.test_investment_data_mcp import envelope, platform, business_payload  # noqa: F401
 from tests.test_otel_tracing import new_run
 
 DIRECT = "stock_profit_sheet_by_report_em"
@@ -25,12 +25,15 @@ async def test_investment_evidence_reaches_answer_with_same_reference(direct, tr
     monkeypatch.setenv("INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED", "true" if direct else "false")
     monkeypatch.setenv("WEB_SEARCH_ENABLED", "false")
     _, payloads = platform
-    payloads["get_data"] = envelope(
+    table_part = envelope(
         {"type": "table", "columns": ["报告期", "营业总收入"], "rows": [
             {"报告期": "2025-12-31", "营业总收入": 4200000000}]},
         interface=DIRECT, source={"source_url": URL, "source_link_kind": "query_subject" if trusted else None,
                                   "currency": "CNY", "unit": "元", "reporting_scope": "consolidated"},
     )
+
+    params={"symbol":"SH600519","statement":"income"}
+    payloads["get_financial_statements"]=business_payload("get_financial_statements",params,table_part)
 
     from agent_service.tools.financial_scripts.runtime import TOOL,HIDDEN
     request=(TOOL,{"requests":[{"skill":"stock-financial","script":"company_statement",

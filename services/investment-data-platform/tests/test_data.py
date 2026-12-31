@@ -32,10 +32,10 @@ def fixture(tmp_path):
 
 def test_pagination_full_cache_defaults_and_different_inputs(fixture):
     svc, calls, _ = fixture
-    a = svc.get_data("stock_probe", {}, offset=2, max_rows=3)
-    b = svc.get_data("stock_probe", {"symbol": "600519"}, offset=40, max_rows=10)
-    c = svc.get_data("stock_probe", {"symbol": "600001"})
-    d = svc.get_data("stock_alternative", {"symbol": "600519"})
+    a = svc.read_adapter_page("stock_probe", {}, offset=2, max_rows=3)
+    b = svc.read_adapter_page("stock_probe", {"symbol": "600519"}, offset=40, max_rows=10)
+    c = svc.read_adapter_page("stock_probe", {"symbol": "600001"})
+    d = svc.read_adapter_page("stock_alternative", {"symbol": "600519"})
     assert not a["meta"]["cache"]["hit"] and b["meta"]["cache"]["hit"]
     assert not c["meta"]["cache"]["hit"] and not d["meta"]["cache"]["hit"]
     assert a["data"]["page"] == {"total_rows": 50, "offset": 2, "returned_rows": 3, "truncated": True}
@@ -46,19 +46,19 @@ def test_pagination_full_cache_defaults_and_different_inputs(fixture):
 
 def test_cache_expiration_refresh_and_bypass(fixture):
     svc, calls, clock = fixture
-    svc.get_data("stock_probe", {})
+    svc.read_adapter_page("stock_probe", {})
     clock[0] += 61
-    assert not svc.get_data("stock_probe", {})["meta"]["cache"]["hit"]
-    assert not svc.get_data("stock_probe", {}, cache_mode="refresh")["meta"]["cache"]["hit"]
-    assert not svc.get_data("stock_probe", {}, cache_mode="bypass")["meta"]["cache"]["hit"]
-    assert svc.get_data("stock_probe", {})["meta"]["cache"]["hit"]
+    assert not svc.read_adapter_page("stock_probe", {})["meta"]["cache"]["hit"]
+    assert not svc.read_adapter_page("stock_probe", {}, cache_mode="refresh")["meta"]["cache"]["hit"]
+    assert not svc.read_adapter_page("stock_probe", {}, cache_mode="bypass")["meta"]["cache"]["hit"]
+    assert svc.read_adapter_page("stock_probe", {})["meta"]["cache"]["hit"]
     assert len(calls) == 4
 
 
 def test_equal_concurrent_requests_only_fetch_once(fixture):
     svc, calls, _ = fixture
     with ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(lambda _: svc.get_data("stock_probe", {}), range(8)))
+        results = list(pool.map(lambda _: svc.read_adapter_page("stock_probe", {}), range(8)))
     assert len(calls) == 1
     assert sum(x["meta"]["cache"]["hit"] for x in results) == 7
 
@@ -73,11 +73,11 @@ def test_invalid_empty_and_safe_upstream_error(fixture, caplog):
         ("stock_error", {}, "UPSTREAM_FAILURE"),
     ):
         with pytest.raises(DataError) as e:
-            svc.get_data(name, params)
+            svc.read_adapter_page(name, params)
         assert e.value.code == code
         assert "secret fixture" not in str(e.value)
-    assert svc.get_data("stock_empty", {})["quality"]["status"] == "empty"
-    assert not svc.get_data("stock_empty", {})["meta"]["cache"]["hit"]
+    assert svc.read_adapter_page("stock_empty", {})["quality"]["status"] == "empty"
+    assert not svc.read_adapter_page("stock_empty", {})["meta"]["cache"]["hit"]
     assert not calls and "secret fixture" not in caplog.text
 
 
@@ -96,7 +96,7 @@ def test_single_retry_for_socket_failure(fixture):
             raise ConnectionError("private provider details")
         return [{"value": 7}]
     svc.provider._module.stock_probe = transient
-    result = svc.get_data("stock_probe", {})
+    result = svc.read_adapter_page("stock_probe", {})
     assert result["data"]["rows"] == [{"value": 7}]
     assert len(calls) == 2
 
@@ -109,10 +109,10 @@ def test_history_uses_longer_ttl_and_preserves_original_fields(fixture):
         "cache_policy": "historical_quote",
     }
     svc.provider._module.stock_zh_a_hist = svc.provider._module.stock_probe
-    result = svc.get_data("stock_zh_a_hist", {})
+    result = svc.read_adapter_page("stock_zh_a_hist", {})
     assert result["data"]["type"] == "time_series"
     assert "date" in result["data"]["columns"]
-    assert result["meta"]["cache"]["ttl_seconds"] > svc.get_data("stock_probe", {})["meta"]["cache"]["ttl_seconds"]
+    assert result["meta"]["cache"]["ttl_seconds"] > svc.read_adapter_page("stock_probe", {})["meta"]["cache"]["ttl_seconds"]
 
 def test_intraday_time_keeps_local_clock_without_inventing_timezone():
     df = pd.DataFrame({"time": pd.to_datetime(["2026-12-29 09:30:01", None]).time})
