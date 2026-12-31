@@ -34,7 +34,9 @@ T=1_760_000_000_000_000_001
 def add_attr(obj,key,value):
     attr=obj.attributes.add()
     attr.key=key
-    if type(value) is int:
+    if type(value) is bool:
+        attr.value.bool_value=value
+    elif type(value) is int:
         attr.value.int_value=value
     else:
         attr.value.string_value=value

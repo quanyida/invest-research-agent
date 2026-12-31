@@ -253,7 +253,7 @@ class ToolSchemaAudit(MiddlewareBase):
     def _payload_sizes(self, messages, tools, active):
         from .skill_reference import FINANCIAL_SKILL_NAMES, REFERENCE_TOOL
         import re
-        stages = dict.fromkeys(("skill_metadata", "skill_body", "reference", "discovery",
+        stages = dict.fromkeys(("skill_metadata", "skill_body", "reference", "discovery_input", "discovery_output",
                                 "dynamic_tool_schema", "financial_tool_result"), 0)
         # Classify the content in the actual AgentScope outbound model request.
         # These are payload sizes, not tokenizer estimates or full HTTP bytes.
@@ -267,7 +267,7 @@ class ToolSchemaAudit(MiddlewareBase):
             for b in getattr(msg, "content", []) or []:
                 name = getattr(b, "name", None)
                 if isinstance(b, ToolCallBlock) and name == _DISCOVER:
-                    stages["discovery"] += len(b.input.encode("utf8"))
+                    stages["discovery_input"] += len(b.input.encode("utf8"))
                 if not isinstance(b, ToolResultBlock):
                     continue
                 if name == "Skill":
@@ -280,7 +280,7 @@ class ToolSchemaAudit(MiddlewareBase):
                 elif name == REFERENCE_TOOL:
                     stage = "reference"
                 elif name == _DISCOVER:
-                    stage = "discovery"
+                    stage = "discovery_output"
                 elif name in self.discovery.active or (isinstance(name, str) and name.startswith(_PLATFORM_PREFIX) and name not in {_PLATFORM_PREFIX+"search_interfaces", _PLATFORM_PREFIX+"describe_interface"}):
                     stage = "financial_tool_result"
                 else:

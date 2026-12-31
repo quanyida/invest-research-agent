@@ -281,6 +281,8 @@ async def test_repeat_reference_reuses_only_retained_result(bridge):
     assert any(r["stage_payloads"]["skill_metadata"]["payload_bytes"]>0 for r in reqs)
     assert all(r["stage_payloads"]["reference"]["tokens"] is None for r in reqs)
     assert any(r["stage_payloads"]["financial_tool_result"]["payload_bytes"]>0 for r in reqs)
+    assert any(r["stage_payloads"]["skill_body"]["payload_bytes"]>0 for r in reqs)
+    assert any(r["stage_payloads"]["discovery_input"]["payload_bytes"]>0 and r["stage_payloads"]["discovery_output"]["payload_bytes"]>0 for r in reqs)
 
 @pytest.mark.asyncio
 async def test_direct_semantic_discovery_no_index_required(bridge):
