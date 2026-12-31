@@ -1,0 +1,492 @@
+{
+  "validation_type": "AgentScope 2.0.12 native Reply, scripted model and deterministic MCP fixture; not real-model acceptance",
+  "run_id": null,
+  "trace_id": "ea49672d55e255624fe28724e2932d6a",
+  "model_schema_rounds": [
+    [
+      "Skill",
+      "calculate_evidence",
+      "conversation_read",
+      "conversation_search",
+      "discover_financial_tools",
+      "mcp__investment_data__download_document",
+      "mcp__investment_data__grep_document",
+      "mcp__investment_data__read_document",
+      "mcp__investment_data__search_disclosures",
+      "mcp__investment_data__search_research_reports",
+      "read_financial_skill_reference",
+      "reset_tools",
+      "search_conversation_messages"
+    ],
+    [
+      "Skill",
+      "calculate_evidence",
+      "conversation_read",
+      "conversation_search",
+      "discover_financial_tools",
+      "mcp__investment_data__download_document",
+      "mcp__investment_data__grep_document",
+      "mcp__investment_data__read_document",
+      "mcp__investment_data__search_disclosures",
+      "mcp__investment_data__search_research_reports",
+      "read_financial_skill_reference",
+      "reset_tools",
+      "search_conversation_messages"
+    ],
+    [
+      "Skill",
+      "calculate_evidence",
+      "conversation_read",
+      "conversation_search",
+      "discover_financial_tools",
+      "mcp__investment_data__download_document",
+      "mcp__investment_data__grep_document",
+      "mcp__investment_data__read_document",
+      "mcp__investment_data__search_disclosures",
+      "mcp__investment_data__search_research_reports",
+      "read_financial_skill_reference",
+      "reset_tools",
+      "search_conversation_messages"
+    ],
+    [
+      "Skill",
+      "calculate_evidence",
+      "conversation_read",
+      "conversation_search",
+      "discover_financial_tools",
+      "mcp__investment_data__download_document",
+      "mcp__investment_data__grep_document",
+      "mcp__investment_data__read_document",
+      "mcp__investment_data__search_disclosures",
+      "mcp__investment_data__search_research_reports",
+      "read_financial_skill_reference",
+      "reset_tools",
+      "search_conversation_messages",
+      "stock_profit_sheet_by_report_em"
+    ],
+    [
+      "Skill",
+      "calculate_evidence",
+      "conversation_read",
+      "conversation_search",
+      "discover_financial_tools",
+      "mcp__investment_data__download_document",
+      "mcp__investment_data__grep_document",
+      "mcp__investment_data__read_document",
+      "mcp__investment_data__search_disclosures",
+      "mcp__investment_data__search_research_reports",
+      "read_financial_skill_reference",
+      "reset_tools",
+      "search_conversation_messages",
+      "stock_profit_sheet_by_report_em"
+    ]
+  ],
+  "skill_audit": {
+    "metadata_names": [
+      "akshare-stock-board",
+      "akshare-stock-financial",
+      "akshare-stock-flow",
+      "akshare-stock-holder",
+      "akshare-stock-issuance",
+      "akshare-stock-other",
+      "akshare-stock-quote",
+      "akshare-stock-research",
+      "akshare-stock-valuation"
+    ],
+    "activated_skills": [
+      "akshare-stock-financial"
+    ],
+    "body_read_count": 1,
+    "reference_read_count": 1,
+    "skill_events": [
+      {
+        "skill": "akshare-stock-financial",
+        "stage": "body_read",
+        "tool_call_id": "e10dfe7a52e040fd9a01191014c22b81",
+        "status": "success",
+        "elapsed_ms": 6.27
+      },
+      {
+        "skill": "akshare-stock-financial",
+        "stage": "reference_read",
+        "tool_call_id": "9732e203fd34429a84702c111a54265e",
+        "status": "success",
+        "elapsed_ms": 4.19,
+        "reference": "interface-index.md"
+      }
+    ]
+  },
+  "discovery_events": [
+    {
+      "phase": "extension",
+      "candidate_count": 1,
+      "added": [
+        "stock_profit_sheet_by_report_em"
+      ],
+      "active_count": 1,
+      "search_ms": 42.05,
+      "recall": [
+        {
+          "name": "stock_profit_sheet_by_report_em",
+          "rank": 1,
+          "score": 100.0
+        }
+      ],
+      "need_groups": [
+        [
+          "stock_profit_sheet_by_report_em"
+        ]
+      ],
+      "already_active_candidates": [],
+      "lookup_count": 1,
+      "search_terms": [
+        [
+          "stock_profit_sheet_by_report_em"
+        ]
+      ],
+      "activated_skills": [
+        "akshare-stock-financial"
+      ],
+      "requirement_count": 1,
+      "processed_requirement_count": 1,
+      "deferred_requirement_count": 0,
+      "requirements_truncated": false,
+      "pending_requirement_count": 0,
+      "elapsed_ms": 50.33
+    }
+  ],
+  "evidence_ids": [
+    "E1-1"
+  ],
+  "spans": [
+    {
+      "name": "invest_run research_run",
+      "span_id": "378eefd9d4bfd1e2",
+      "parent_span_id": null,
+      "start_ns": 1798691720766943855,
+      "end_ns": 1798691721280769136,
+      "duration_ms": 513.83,
+      "status": "UNSET",
+      "attributes": {
+        "gen_ai.operation.name": "invest_run",
+        "gen_ai.agent.name": "research_run",
+        "invest.span_type": "agent",
+        "invest.mode": "chat",
+        "invest.conversation_id": "18268614-ee17-471d-a82f-4be4f3b53ec5",
+        "invest.run_id": "78b38798-4b31-4a52-a6b2-6b5d661b4bb6",
+        "invest.user_id": "0f54cb7929810662407b05506ae00c5c374a2132610c1107dc22be54c4a505cc",
+        "invest.message_id": "f0851db7-d42a-443c-8565-bd6c5f39f651",
+        "invest.input_summary": "{\"chars\": 0}",
+        "invest.output_summary": "{\"chars\": 0}"
+      }
+    },
+    {
+      "name": "invoke_agent invest_chat_agent",
+      "span_id": "a6e0e8a7e155810b",
+      "parent_span_id": "378eefd9d4bfd1e2",
+      "start_ns": 1798691721031007469,
+      "end_ns": 1798691721280638111,
+      "duration_ms": 249.63,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "invoke_agent",
+        "gen_ai.agent.name": "invest_chat_agent",
+        "agentscope.agent.reply_id": "0d8c6e192c03435297795d05d6d0b10a",
+        "invest.span_type": "agent",
+        "invest.input_summary": "{\"chars\": 0}",
+        "invest.output_summary": "{\"chars\": 0}"
+      }
+    },
+    {
+      "name": "chat script",
+      "span_id": "6d6a967208dd7535",
+      "parent_span_id": "a6e0e8a7e155810b",
+      "start_ns": 1798691721064047933,
+      "end_ns": 1798691721064562026,
+      "duration_ms": 0.51,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": "unknown",
+        "gen_ai.request.model": "script",
+        "invest.span_type": "generation",
+        "invest.token_usage": "unavailable",
+        "invest.input_summary": "{\"chars\": 0}",
+        "invest.output_summary": "{\"chars\": 0}"
+      }
+    },
+    {
+      "name": "skill_metadata",
+      "span_id": "b9c8b92dca39dc7c",
+      "parent_span_id": "6d6a967208dd7535",
+      "start_ns": 1798691721064292395,
+      "end_ns": 1798691721064315410,
+      "duration_ms": 0.02,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "skill_metadata",
+        "invest.skill.metadata_count": 9,
+        "invest.span_type": "tool",
+        "invest.skill.stage": "metadata",
+        "invest.skill.names": "[\"akshare-stock-board\", \"akshare-stock-financial\", \"akshare-stock-flow\", \"akshare-stock-holder\", \"akshare-stock-issuance\", \"akshare-stock-other\", \"akshare-stock-quote\", \"akshare-stock-research\", \"akshare-stock-valuation\"]"
+      }
+    },
+    {
+      "name": "execute_tool Skill",
+      "span_id": "3feee6712e4a9840",
+      "parent_span_id": "a6e0e8a7e155810b",
+      "start_ns": 1798691721080165640,
+      "end_ns": 1798691721086841326,
+      "duration_ms": 6.68,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "execute_tool",
+        "gen_ai.tool.call.id": "e10dfe7a52e040fd9a01191014c22b81",
+        "gen_ai.tool.name": "Skill",
+        "invest.span_type": "tool",
+        "invest.skill.name": "akshare-stock-financial",
+        "invest.skill.stage": "body_read",
+        "invest.skill.status": "success",
+        "invest.tool_kind": "local",
+        "invest.tool.state": "success",
+        "invest.tool_args_summary": "{\"chars\": 36, \"field_count\": 1}",
+        "invest.tool_result_summary": "{\"chars\": 1202, \"state\": \"success\"}"
+      }
+    },
+    {
+      "name": "chat script",
+      "span_id": "77ce192bda2ecdef",
+      "parent_span_id": "a6e0e8a7e155810b",
+      "start_ns": 1798691721105292145,
+      "end_ns": 1798691721105563007,
+      "duration_ms": 0.27,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": "unknown",
+        "gen_ai.request.model": "script",
+        "invest.span_type": "generation",
+        "invest.token_usage": "unavailable",
+        "invest.input_summary": "{\"chars\": 0}",
+        "invest.output_summary": "{\"chars\": 0}"
+      }
+    },
+    {
+      "name": "execute_tool read_financial_skill_reference",
+      "span_id": "dcde59912c13724a",
+      "parent_span_id": "a6e0e8a7e155810b",
+      "start_ns": 1798691721113932046,
+      "end_ns": 1798691721118439725,
+      "duration_ms": 4.51,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "execute_tool",
+        "gen_ai.tool.call.id": "9732e203fd34429a84702c111a54265e",
+        "gen_ai.tool.name": "read_financial_skill_reference",
+        "invest.span_type": "tool",
+        "invest.skill.name": "akshare-stock-financial",
+        "invest.skill.stage": "reference_read",
+        "invest.skill.reference": "interface-index.md",
+        "invest.skill.status": "success",
+        "invest.tool_kind": "local",
+        "invest.tool.state": "success",
+        "invest.tool_args_summary": "{\"chars\": 71, \"field_count\": 2}",
+        "invest.tool_result_summary": "{\"chars\": 11367, \"state\": \"success\"}"
+      }
+    },
+    {
+      "name": "chat script",
+      "span_id": "b75cd1d9323beb6a",
+      "parent_span_id": "a6e0e8a7e155810b",
+      "start_ns": 1798691721137400991,
+      "end_ns": 1798691721137720215,
+      "duration_ms": 0.32,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": "unknown",
+        "gen_ai.request.model": "script",
+        "invest.span_type": "generation",
+        "invest.token_usage": "unavailable",
+        "invest.input_summary": "{\"chars\": 0}",
+        "invest.output_summary": "{\"chars\": 0}"
+      }
+    },
+    {
+      "name": "execute_tool discover_financial_tools",
+      "span_id": "337c13fd30cb549b",
+      "parent_span_id": "a6e0e8a7e155810b",
+      "start_ns": 1798691721146684267,
+      "end_ns": 1798691721201142548,
+      "duration_ms": 54.46,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "execute_tool",
+        "gen_ai.tool.call.id": "6eb171e55fcf473dadd9a3c13b299a9c",
+        "gen_ai.tool.name": "discover_financial_tools",
+        "invest.span_type": "tool",
+        "invest.tool_kind": "local",
+        "invest.tool.state": "success",
+        "invest.tool_args_summary": "{\"chars\": 44, \"field_count\": 1}",
+        "invest.tool_result_summary": "{\"chars\": 275, \"state\": \"success\"}"
+      }
+    },
+    {
+      "name": "tool_discovery",
+      "span_id": "2113c25c236467aa",
+      "parent_span_id": "337c13fd30cb549b",
+      "start_ns": 1798691721150119074,
+      "end_ns": 1798691721200539142,
+      "duration_ms": 50.42,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "tool_discovery",
+        "invest.discovery.phase": "extension",
+        "invest.span_type": "tool"
+      }
+    },
+    {
+      "name": "akshare_search",
+      "span_id": "5509cbc765d9d158",
+      "parent_span_id": "2113c25c236467aa",
+      "start_ns": 1798691721157306840,
+      "end_ns": 1798691721198894111,
+      "duration_ms": 41.59,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "akshare_search",
+        "invest.discovery.phase": "extension",
+        "invest.discovery.requirement_count": 1,
+        "invest.discovery.processed_requirement_count": 1,
+        "invest.discovery.deferred_requirement_count": 0,
+        "invest.discovery.pending_requirement_count": 0,
+        "invest.discovery.candidate_count": 1,
+        "invest.discovery.lookup_count": 1,
+        "invest.discovery.question_chars": 31,
+        "invest.span_type": "tool",
+        "invest.discovery.candidates": "[{\"name\":\"stock_profit_sheet_by_report_em\",\"rank\":1,\"score\":100.0}]",
+        "invest.skill.names": "[\"akshare-stock-financial\"]",
+        "invest.discovery.search_terms": "[[\"stock_profit_sheet_by_report_em\"]]"
+      }
+    },
+    {
+      "name": "tool_deduplication",
+      "span_id": "46a6bbaa0fce1b65",
+      "parent_span_id": "2113c25c236467aa",
+      "start_ns": 1798691721199472410,
+      "end_ns": 1798691721199499620,
+      "duration_ms": 0.03,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "tool_deduplication",
+        "invest.discovery.phase": "extension",
+        "invest.discovery.selected_count": 1,
+        "invest.discovery.duplicate_count": 0,
+        "invest.span_type": "tool"
+      }
+    },
+    {
+      "name": "official_contract_validation",
+      "span_id": "145f265a08265373",
+      "parent_span_id": "2113c25c236467aa",
+      "start_ns": 1798691721200180671,
+      "end_ns": 1798691721200217575,
+      "duration_ms": 0.04,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "official_contract_validation",
+        "invest.discovery.phase": "extension",
+        "invest.discovery.contract_failed": 0,
+        "invest.discovery.selected_count": 1,
+        "invest.span_type": "tool"
+      }
+    },
+    {
+      "name": "independent_tool_generation",
+      "span_id": "c6c468acad40a736",
+      "parent_span_id": "2113c25c236467aa",
+      "start_ns": 1798691721200293879,
+      "end_ns": 1798691721200334168,
+      "duration_ms": 0.04,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "independent_tool_generation",
+        "invest.discovery.phase": "extension",
+        "invest.discovery.generated_count": 1,
+        "invest.span_type": "tool"
+      }
+    },
+    {
+      "name": "dynamic_tool_registration",
+      "span_id": "5213068ee52f411d",
+      "parent_span_id": "2113c25c236467aa",
+      "start_ns": 1798691721200383912,
+      "end_ns": 1798691721200416611,
+      "duration_ms": 0.03,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "dynamic_tool_registration",
+        "invest.discovery.phase": "extension",
+        "invest.discovery.registered_count": 1,
+        "invest.discovery.duplicate_count": 0,
+        "invest.span_type": "tool",
+        "invest.discovery.registered": "[\"stock_profit_sheet_by_report_em\"]"
+      }
+    },
+    {
+      "name": "chat script",
+      "span_id": "575c7102ebad79c4",
+      "parent_span_id": "a6e0e8a7e155810b",
+      "start_ns": 1798691721224077281,
+      "end_ns": 1798691721224560297,
+      "duration_ms": 0.48,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": "unknown",
+        "gen_ai.request.model": "script",
+        "invest.span_type": "generation",
+        "invest.token_usage": "unavailable",
+        "invest.input_summary": "{\"chars\": 0}",
+        "invest.output_summary": "{\"chars\": 0}"
+      }
+    },
+    {
+      "name": "execute_tool stock_profit_sheet_by_report_em",
+      "span_id": "a835cba52abf89e3",
+      "parent_span_id": "a6e0e8a7e155810b",
+      "start_ns": 1798691721243305513,
+      "end_ns": 1798691721258668781,
+      "duration_ms": 15.36,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "execute_tool",
+        "gen_ai.tool.call.id": "5d979bcf6ae24e20a770c771b92c90b0",
+        "gen_ai.tool.name": "stock_profit_sheet_by_report_em",
+        "invest.span_type": "tool",
+        "invest.tool_kind": "local",
+        "invest.tool.state": "success",
+        "invest.tool_args_summary": "{\"chars\": 22, \"field_count\": 1}",
+        "invest.tool_result_summary": "{\"chars\": 834, \"state\": \"success\"}"
+      }
+    },
+    {
+      "name": "chat script",
+      "span_id": "07359d5a6b1cb65b",
+      "parent_span_id": "a6e0e8a7e155810b",
+      "start_ns": 1798691721279470979,
+      "end_ns": 1798691721279769663,
+      "duration_ms": 0.3,
+      "status": "OK",
+      "attributes": {
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": "unknown",
+        "gen_ai.request.model": "script",
+        "invest.span_type": "generation",
+        "invest.token_usage": "unavailable",
+        "invest.input_summary": "{\"chars\": 0}",
+        "invest.output_summary": "{\"chars\": 0}"
+      }
+    }
+  ]
+}
