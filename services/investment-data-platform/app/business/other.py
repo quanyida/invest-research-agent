@@ -1,4 +1,4 @@
-from app.business.common import *
+from .common import *
 async def technical_breakout(c,symbol,window="创月新高",fields=None):
     code=ticker(symbol)
     return display(await collect(c,"stock_rank_cxg_ths",{"symbol":window},[by_code(code)],fields or ()),fields=fields)

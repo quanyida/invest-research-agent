@@ -18,11 +18,17 @@ from tests.test_otel_tracing import captured,new_run
 
 # Actual platform business implementation at the native MCP boundary;
 # only the raw provider data is fixed.
-PLATFORM=Path(__file__).resolve().parents[1]/"services/investment-data-platform"
-sys.path.insert(0,str(PLATFORM))
-from app.business.contracts import FAMILIES,ROUTES
-from app.business.query import execute as execute_business
-from app.data import DataError
+# The standalone data platform and Trace Viewer both have an "app" package.
+# Load the platform under a test-only namespace, never replace sys.modules["app"].
+import importlib.util
+PLATFORM=Path(__file__).resolve().parents[1]/"services/investment-data-platform/app"
+_package=importlib.util.spec_from_file_location("_business_test_platform",PLATFORM/"__init__.py",submodule_search_locations=[str(PLATFORM)])
+_module=importlib.util.module_from_spec(_package)
+sys.modules["_business_test_platform"]=_module
+_package.loader.exec_module(_module)
+from _business_test_platform.business.contracts import FAMILIES,ROUTES
+from _business_test_platform.business.query import execute as execute_business
+from _business_test_platform.data import DataError
 
 @pytest.fixture
 def script_bridge(monkeypatch):
@@ -195,7 +201,7 @@ async def test_fixed_business_routes_preserve_raw_data(script_bridge,skill,name,
 
 
 def test_wrong_market():
-    from app.business.common import ticker
+    from _business_test_platform.business.common import ticker
     for raw in ("SH000001","SZ600519"):
         with pytest.raises(ValueError):ticker(raw)
 

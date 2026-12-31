@@ -155,3 +155,37 @@ def test_bare_us_ticker_resolved_server_side(tmp_path):
     assert got["reads"][0]["interface"]=="stock_us_spot_em"
     latest=query(svc,"get_quotes","latest",symbol="MSFT",market="US",fields=["last_price"])
     assert latest["result"]["records"][0]["values"]["最新价"]==99 and len(calls)==2
+
+def test_sort_financial_periods_before_pagination(tmp_path):
+    def profit(symbol:str="SH600519"):
+        return pd.DataFrame([{"REPORT_DATE":d,"SECURITY_CODE":"001270","TOTAL_OPERATE_INCOME":i}
+                             for i,d in enumerate(("2024-12-31","2026-09-30","2025-12-31"))])
+    svc=service(tmp_path,stock_profit_sheet_by_report_em=profit)
+    got=query(svc,"get_financial_statements","company_history",symbol="001270",statement="income",
+              fields=["total_operating_revenue"],_options={"limit":1})
+    assert got["result"]["records"][0]["labels"]["REPORT_DATE"]=="2026-09-30"
+    assert got["result"]["page"]["total_rows"]==3
+    assert got["parts"][0]["envelope"]["data"]["source_row_indices"]==[1]
+
+def test_hk_historical_rows_cannot_override_requested_subject(tmp_path):
+    def hist(symbol:str="00700",period:str="daily",start_date:str="19700101",end_date:str="22220101",adjust:str=""):
+        names=[f["name"] for f in Catalog(CAT).get("stock_hk_hist_em")["response_fields"]]
+        return pd.DataFrame([{**{k:0 for k in names},"日期":"2026-06-01","股票代码":"00593","收盘":99}])
+    svc=service(tmp_path,stock_hk_hist_em=hist)
+    result=query(svc,"get_quotes","history",symbol="00700",market="HK",start_date="20260601",fields=["close"])
+    assert result["result"]["status"]=="no_match" and not result["parts"]
+
+def test_standard_announcement_category_routes_and_unknown_rejected(tmp_path):
+    calls=[]
+    def disclosure(symbol:str="000001",market:str="沪深京",keyword:str="",category:str="",
+                   start_date:str="20230618",end_date:str="20231219"):
+        calls.append(category)
+        return pd.DataFrame([{"代码":symbol,"简称":"目标","公告标题":"年度报告","公告时间":"2026-04-30",
+                              "公告链接":"https://static.cninfo.com.cn/finalpage/2026-04-30/1234567890.PDF"}])
+    svc=service(tmp_path,stock_zh_a_disclosure_report_cninfo=disclosure)
+    docs=DocumentService(tmp_path/"docs")
+    result=search_documents(svc,docs,"001270","announcement","20260101","20260501",category="annual_report")
+    assert calls==["年报"] and len(result["data"]["references"])==1
+    with pytest.raises(DataError):
+        search_documents(svc,docs,"001270","announcement","20260101","20260501",category="unknown")
+    assert calls==["年报"]

@@ -1,4 +1,4 @@
-from app.business.common import *
+from .common import *
 TABLES={"income":"stock_lrb_em","balance":"stock_zcfz_em","cash_flow":"stock_xjll_em"}
 COMPANY={"income":"stock_profit_sheet_by_report_em","balance":"stock_balance_sheet_by_report_em","cash_flow":"stock_cash_flow_sheet_by_report_em"}
 ANNUAL={"income":"stock_profit_sheet_by_yearly_em","balance":"stock_balance_sheet_by_yearly_em","cash_flow":"stock_cash_flow_sheet_by_yearly_em"}
@@ -78,7 +78,7 @@ async def company_statement(c,symbol,statement,start_date=None,end_date=None,fie
         first=require_day(start_date);filters.append(by_date(first,first,date_fields))
     elif end_date:
         last=require_day(end_date);filters.append(by_date("19000101",last,date_fields))
-    data=await collect(c,endpoint,params,filters,names or ())
+    data=await collect(c,endpoint,params,filters,names or (),order_by=date_fields,descending=True)
     out=display(data,fields=names)
     out["period_basis"]=period_basis;out["report_scope"]=report_scope;out["market"]=market
     return mark_metrics(out,COMPANY[statement],fields) if market=="A" else out

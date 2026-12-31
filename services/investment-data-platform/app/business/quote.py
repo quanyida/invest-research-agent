@@ -1,4 +1,4 @@
-from app.business.common import *
+from .common import *
 HIST={"A":"stock_zh_a_hist_em","HK":"stock_hk_hist_em","US":"stock_us_hist_em"}
 SPOT={"A":"stock_zh_a_spot_em","HK":"stock_hk_spot_em","US":"stock_us_spot_em"}
 QUOTE_FIELDS={"open":"开盘","close":"收盘","high":"最高","low":"最低","volume":"成交量","amount":"成交额","change_pct":"涨跌幅","turnover":"换手率"}
@@ -19,14 +19,15 @@ class USCode:
     wanted:str
     keys:tuple=("代码","股票代码","证券代码")
     kind:str="text"
+    required:bool=True
     def match(self,row):
         values=[row[k] for k in self.keys if present(row.get(k))]
-        return bool(values) and all(us_symbol_matches(v,self.wanted) for v in values)
+        return all(us_symbol_matches(v,self.wanted) for v in values) if values else not self.required
 
 async def resolve_us_symbol(c,code):
     if re.match(r"^\d+\.",code):return code
     page=await c.read("stock_us_spot_em",{})
-    if page.error:raise ValueError("us_symbol_resolution_failed")
+    if page.error or not page.metadata_verified:raise ValueError("us_symbol_resolution_failed")
     candidates={str(row["代码"]) for row,_ in page.rows if row.get("代码") and us_symbol_matches(row["代码"],code)}
     if len(candidates)!=1:raise ValueError("us_symbol_unresolved_or_ambiguous")
     return next(iter(candidates))
@@ -36,9 +37,11 @@ async def historical_quote(c,symbol,start_date,end_date=None,market="A",period="
     if market=="US":code=await resolve_us_symbol(c,code)
     filters=[by_date(start,end,bind=start==end)]
     if market=="A":filters.append(by_code(code,bind=True))
+    elif market=="HK":filters.append(bound_code(code))
+    else:filters.append(USCode(code,required=False))
     names=business_fields(fields,QUOTE_FIELDS)
     d=await collect(c,HIST[market],{"symbol":code,"start_date":start,"end_date":end,"period":period,"adjust":adjust},
-                    filters,names or ())
+                    filters,names or (),order_by=("日期","date","交易日期"))
     result=display(d,fields=names);result["metric_fields"]={m:QUOTE_FIELDS.get(m,m) for m in (fields or [])};return result
 async def order_book(c,symbol,side="sell",level=1,measure="price"):
     code=ticker(symbol);label=f"{side}_{level}"+("_vol" if measure=="volume" else "")

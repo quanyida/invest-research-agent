@@ -1,12 +1,22 @@
 """Trusted document search: filter before sort, deduplication and pagination."""
-from app.data import DataError
-from app.documents import DocumentError
-from app.business.common import date_key, interval, ticker
+from ..data import DataError
+from ..documents import DocumentError
+from .common import date_key, interval, ticker
 
 MAPPING={
  "research_report":("stock_research_report_em","报告PDF链接","报告名称","股票代码","股票简称","日期","eastmoney"),
  "announcement":("stock_zh_a_disclosure_report_cninfo","公告链接","公告标题","代码","简称","公告时间","cninfo"),
  "investor_activity":("stock_zh_a_disclosure_relation_cninfo","公告链接","公告标题","代码","简称","公告时间","cninfo"),
+}
+
+ANNOUNCEMENT_CATEGORIES={
+ "annual_report":"年报","interim_report":"半年报","quarter1":"一季报","quarter3":"三季报",
+ "earnings_forecast":"业绩预告","dividend":"权益分派","board":"董事会","supervisory_board":"监事会",
+ "shareholders_meeting":"股东大会","operations":"日常经营","corporate_governance":"公司治理",
+ "intermediary_report":"中介报告","ipo":"首发","secondary_offering":"增发","equity_incentive":"股权激励",
+ "rights_issue":"配股","unlock":"解禁","corporate_bond":"公司债","convertible_bond":"可转债",
+ "other_financing":"其他融资","ownership_change":"股权变动","correction":"补充更正","clarification":"澄清致歉",
+ "risk_warning":"风险提示","special_treatment":"特别处理和退市","delisting_period":"退市整理期",
 }
 
 def search_documents(data,docs,symbol,kind,published_from,published_to,*,market="A",category=None,
@@ -27,7 +37,11 @@ def search_documents(data,docs,symbol,kind,published_from,published_to,*,market=
             raise DataError("INVALID_ARGUMENTS","Filter does not apply to this document kind")
         params={"symbol":code,"market":"沪深京" if market=="A" else "港股","start_date":a,"end_date":b}
         if kind=="announcement":
-            if category is not None:params["category"]=category
+            if category is not None:
+                normalized=ANNOUNCEMENT_CATEGORIES.get(category,category)
+                if normalized not in ANNOUNCEMENT_CATEGORIES.values():
+                    raise DataError("INVALID_ARGUMENTS","Unknown business announcement category")
+                params["category"]=normalized
             if keyword is not None:params["keyword"]=keyword
     raw=data.snapshot(name,params,"refresh" if refresh else "normal")
     rows=raw["data"].get("rows",[])

@@ -117,12 +117,21 @@ class BoundDate(Filter):
         if not any(k in row and present(row[k]) for k in self.keys):return True
         return super().match(row)
 
+@dataclass(frozen=True)
+class BoundTicker(Filter):
+    """Single-symbol upstream query proves the target when no code column
+    is returned; a contradictory source code always fails."""
+    def match(self,row):
+        if not any(k in row and present(row[k]) for k in self.keys):return True
+        return super().match(row)
+
 def bound_report_date(d):
     return BoundDate(("REPORT_DATE","报告期","报告日期","报告期末"),(d,d),"date")
 
 CODE=("股票代码","证券代码","代码","symbol","SECURITY_CODE","SECUCODE")
 DATE=("日期","date","数据日期","交易日期","交易日","时间","持股日期","适用日期","报告期","REPORT_DATE","报告日期","报告期末","变动日期")
 def by_code(code,bind=False):return Filter(CODE,code,"ticker",bind)
+def bound_code(code):return BoundTicker(CODE,code,"ticker")
 def by_date(start,end=None,keys=DATE,bind=False):return Filter(tuple(keys),(start,end or start),"date",bind)
 
 @dataclass
@@ -145,7 +154,7 @@ class DataSet:
     raw_count:int=0
     errors:list=field(default_factory=list)
 
-async def collect(client,interface,params,filters=(),fields=(),*,latest_by=None):
+async def collect(client,interface,params,filters=(),fields=(),*,latest_by=None,order_by=(),descending=False):
     """Scan the complete cached provider snapshot, then project matching rows.
     """
     out=DataSet(interface,offset=client.offset,limit=client.limit)
@@ -164,6 +173,10 @@ async def collect(client,interface,params,filters=(),fields=(),*,latest_by=None)
     if latest_by:
         latest=max((date_key(row.get(latest_by)) for row,_,_ in matched if date_key(row.get(latest_by))),default=None)
         matched=[(row,ref,matches) for row,ref,matches in matched if latest and date_key(row.get(latest_by))==latest]
+    if order_by:
+        def date_order(item):
+            return next((date_key(item[0].get(k)) for k in order_by if date_key(item[0].get(k))),"")
+        matched.sort(key=date_order,reverse=descending)
     for row,ref,matches in matched:
         values={f:row[f] for f in fields if f in row} if fields else default_values(interface,row)
         if fields and not any(present(values.get(f)) for f in fields):

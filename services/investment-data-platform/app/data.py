@@ -20,8 +20,8 @@ from uuid import uuid4
 import pandas as pd
 from requests.exceptions import ConnectionError as ProviderConnectionError, Timeout as ProviderTimeout
 
-from app.data_contract import assess, warnings_for
-from app.source_links import LINK_KIND, query_source_url
+from .data_contract import assess, warnings_for
+from .source_links import LINK_KIND, query_source_url
 
 LOG = logging.getLogger(__name__)
 IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]+$")

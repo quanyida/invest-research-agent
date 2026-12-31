@@ -1,4 +1,4 @@
-from app.business.common import *
+from .common import *
 async def shareholder_count(c,symbol,date):
     code=ticker(symbol);d=require_day(date)
     return display(await collect(c,"stock_zh_a_gdhs",{"symbol":d},[by_code(code)]))

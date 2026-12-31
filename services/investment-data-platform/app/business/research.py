@@ -1,4 +1,4 @@
-from app.business.common import *
+from .common import *
 async def institution_research(c,symbol,start_date,fields=None):
     code=ticker(symbol);d=require_day(start_date)
     return display(await collect(c,"stock_jgdy_tj_em",{"date":d},[by_code(code)],fields or ()),fields=fields)

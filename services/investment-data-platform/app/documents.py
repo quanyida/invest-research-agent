@@ -18,7 +18,7 @@ from pathlib import Path
 from uuid import uuid4
 from urllib.parse import urlsplit, urlunsplit
 
-from app.download import UnsafeAddress, open_pinned_https
+from .download import UnsafeAddress, open_pinned_https
 
 from .document_storage import publish_staged, regular_stat, stored_file_matches
 

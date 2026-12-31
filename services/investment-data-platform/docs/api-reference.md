@@ -32,7 +32,7 @@
 
 ## 文档搜索与读取
 
-search_documents(symbol,kind,published_from,published_to,market="A",category?,keyword?,institution?,offset=0,limit=5,refresh=false)：kind 为 research_report / announcement / investor_activity。先验证主体、发布日期、允许的类型/机构/关键字，再按日期降序去重和分页；原始来源限定范围无法覆盖请求时不得宣称完整市场覆盖。只有可信注册 reference_id 可以下载；检索不是 PDF 正文证据。
+search_documents(symbol,kind,published_from,published_to,market="A",category?,keyword?,institution?,offset=0,limit=5,refresh=false)：kind 为 research_report / announcement / investor_activity。公告 category 支持 annual_report、interim_report、quarter1、quarter3、earnings_forecast、dividend、risk_warning 等业务类型（同义的已验证中文分类也支持）。先验证主体、发布日期、允许的类型/机构/关键字，再按日期降序去重和分页；原始来源限定范围无法覆盖请求时不得宣称完整市场覆盖。只有可信注册 reference_id 可以下载；检索不是 PDF 正文证据。
 download_document(reference_id)、grep_document(document_id,query,limit)、read_document(document_id,start,end,char_offset) 保持原契约和页码定位。PDF/XLSX 安全边界及DNS、版本、原始文件缓存不改变。
 
 ### 结构化数据的来源链接

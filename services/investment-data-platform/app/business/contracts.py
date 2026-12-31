@@ -6,8 +6,8 @@ from functools import lru_cache
 from typing import Annotated, Literal, Union
 from pydantic import ConfigDict, Field, create_model
 from jsonschema import Draft202012Validator, ValidationError
-from app.data import DataError
-from app.business import quote, valuation, financial, flow, holder, board, research, issuance, other, extra
+from ..data import DataError
+from . import quote, valuation, financial, flow, holder, board, research, issuance, other, extra
 
 # A view is an explicitly typed business variant. No upstream endpoint or
 # arbitrary params are accepted from the caller.

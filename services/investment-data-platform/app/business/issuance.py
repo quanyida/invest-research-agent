@@ -1,4 +1,4 @@
-from app.business.common import *
+from .common import *
 async def ipo_return(c,symbol,fields=None):
     code=ticker(symbol)
     return display(await collect(c,"stock_dxsyl_em",{},[by_code(code)],fields or ()),fields=fields)

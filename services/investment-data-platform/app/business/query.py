@@ -9,8 +9,8 @@ import asyncio
 from copy import deepcopy
 from hashlib import sha256
 
-from app.data import DataError, dumps
-from app.business.common import SourceRead
+from ..data import DataError, dumps
+from .common import SourceRead
 
 MAX_RESPONSE_BYTES = 900_000
 MAX_SOURCE_READS = 12
@@ -121,7 +121,7 @@ class SnapshotClient:
         return response
 
 def execute(data, endpoint, spec, query, *, offset=0, limit=24, refresh=False):
-    from app.business.contracts import validate_request,FAMILIES
+    from .contracts import validate_request,FAMILIES
     views=[view for view,r in FAMILIES.get(endpoint,{}).items() if r.spec is spec]
     if len(views)!=1:raise DataError("INVALID_ROUTE","Business spec is not bound to endpoint")
     params=validate_request(spec,query)

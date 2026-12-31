@@ -1,4 +1,4 @@
-from app.business.common import *
+from .common import *
 async def concept_index(c,concept,start_date,end_date=None,fields=None):
     start,end=interval(start_date,end_date)
     return display(await collect(c,"stock_board_concept_index_ths",{"symbol":concept,"start_date":start,"end_date":end},[by_date(start,end)],fields or ()),fields=fields)

@@ -1,4 +1,5 @@
-from app.business.common import *
+from .common import *
+from .quote import USCode
 from datetime import date
 from decimal import Decimal
 
@@ -26,6 +27,7 @@ def baidu_period(market,start):
 async def series(c,symbol,market,source,measures,start=None,end=None,latest=False):
     code=ticker(symbol,market);src=source_for(market,source);want=measures or ["PE_TTM" if src!="eniu" else "PE"]
     filters=[by_date(start,end)] if start else []
+    filters.append(USCode(code,required=False) if market=="US" else bound_code(code))
     results=[]
     if src=="eastmoney":
         if any(m not in EM for m in want):raise ValueError("unsupported_valuation_metric")

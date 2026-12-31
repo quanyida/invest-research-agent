@@ -1,5 +1,5 @@
 """Additional, explicitly mapped business views, not generic upstream passthrough."""
-from app.business.common import *
+from .common import *
 
 SYM=text("证券代码")
 FIELD={"type":"array","minItems":1,"maxItems":12,"uniqueItems":True,"items":text("已支持的业务或原始字段")}
