@@ -42,6 +42,7 @@ def script_bridge(monkeypatch):
             body=envelope({"type":"table","columns":list(rows[0]) if rows else [],"rows":selected,
                 "page":{"total_rows":len(rows),"returned_rows":len(selected),"offset":offset,"truncated":offset+len(selected)<len(rows)}},interface=interface)
             body["meta"]["parameters"]=arguments["params"]
+            body["meta"]["cache"]["ttl_seconds"]=1800
             return SimpleNamespace(content=[TextContent(type="text",text=json.dumps(body,ensure_ascii=False))],structured_content=None,is_error=False)
     monkeypatch.setattr(MCPClient,"_create_sdk_client",lambda _:Client())
     return calls,datasets
@@ -130,7 +131,8 @@ async def test_historical_valuation_and_percentile(script_bridge):
     rows["stock_value_em"]=[{"数据日期":"2024-06-03","PE(TTM)":10},{"数据日期":"2024-06-04","PE(TTM)":30},{"数据日期":"2024-06-05","PE(TTM)":20}]
     result,model=await execute([("Skill",{"skill":"stock-valuation"}),req("stock-valuation","historical_valuation",{"symbol":"600519","start_date":"20240603","measures":["PE_TTM"]}),
         req("stock-valuation","valuation_percentile",{"symbol":"600519","start_date":"20240603","end_date":"20240605","measures":["PE_TTM"]}),None],answer="历史PE 10 倍 [E1-1]；分位66.67%。")
-    assert len(calls)==2
+    assert len(calls)==1
+    assert result.meta["financial_script_runtime"]["executions"][1]["reads"][0]["reused"] is True
     assert any("66.67" in x and "not a Calculation Receipt" in x for x in model.outputs)
 
 @pytest.mark.asyncio
@@ -174,4 +176,43 @@ async def test_mismatched_subject_is_not_projected(script_bridge):
     result,model=await execute([("Skill",{"skill":"stock-financial"}),req("stock-financial","period_statement",{"symbol":"600519","date":"20240331","statement":"income","fields":["净利润"]}),None])
     assert len(calls)==1
     assert result.meta["financial_script_runtime"]["executions"][0]["status"]=="no_match"
-    assert all("999" not in x for x in model.outputs)
+    assert all('"净利润": 999' not in x and '\\"净利润\\": 999' not in x for x in model.outputs)
+    assert any('"records": []' in x or '\\"records\\": []' in x for x in model.outputs)
+
+@pytest.mark.asyncio
+async def test_run_snapshot_reuses_original_evidence_across_projections(script_bridge):
+    calls,rows=script_bridge
+    rows["stock_lrb_em"]=[{"股票代码":"600519","净利润":25,"营业总收入":100}]
+    q={"symbol":"600519","date":"20240331","statement":"income"}
+    result,model=await execute([("Skill",{"skill":"stock-financial"}),
+        req("stock-financial","period_statement",{**q,"fields":["净利润"]}),
+        req("stock-financial","period_statement",{**q,"fields":["营业总收入"]}),None])
+    x,y=result.meta["financial_script_runtime"]["executions"]
+    assert len(calls)==1 and x["evidence_ids"]==y["evidence_ids"]==["E1-1"]
+    assert x["reads"][0]["upstream_executed"] is True
+    assert y["reads"][0]["reused"] is True and y["reads"][0]["upstream_executed"] is False
+    assert y["reads"][0]["steps"]==x["reads"][0]["steps"]
+    assert len(result.evidences)==1
+
+@pytest.mark.asyncio
+async def test_explicit_refresh_and_realtime_not_memoized(script_bridge):
+    calls,rows=script_bridge
+    rows["stock_zh_a_hist_em"]=[{"日期":"2024-06-03","股票代码":"600519","收盘":42}]
+    rows["stock_bid_ask_em"]=[{"item":"sell_1","value":42}]
+    q=req("stock-quote","historical_quote",{"symbol":"600519","start_date":"20240603"})
+    refresh=(TOOL,{"requests":[{**q[1]["requests"][0],"refresh":True}]})
+    live=req("stock-quote","order_book",{"symbol":"600519"})
+    result,_=await execute([("Skill",{"skill":"stock-quote"}),q,refresh,live,live,None])
+    assert [x["name"] for x in calls]==["stock_zh_a_hist_em","stock_zh_a_hist_em","stock_bid_ask_em","stock_bid_ask_em"]
+    assert calls[1]["cache_mode"]=="refresh"
+    assert all(not rd.get("reused") for ex in result.meta["financial_script_runtime"]["executions"] for rd in ex["reads"])
+
+@pytest.mark.asyncio
+async def test_percentile_rejects_missing_requested_history_boundary(script_bridge):
+    calls,rows=script_bridge
+    rows["stock_value_em"]=[{"数据日期":"2024-06-03","PE(TTM)":10},{"数据日期":"2024-06-05","PE(TTM)":20}]
+    result,model=await execute([("Skill",{"skill":"stock-valuation"}),
+        req("stock-valuation","valuation_percentile",{"symbol":"600519","start_date":"20230101","end_date":"20240605"}),None])
+    assert len(calls)==1
+    assert result.meta["financial_script_runtime"]["executions"][0]["status"]=="insufficient"
+    assert any("historical_coverage_boundary_unproven" in x for x in model.outputs)

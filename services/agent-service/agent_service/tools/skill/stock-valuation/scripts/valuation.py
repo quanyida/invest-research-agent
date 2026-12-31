@@ -95,10 +95,17 @@ async def valuation_percentile(c,symbol,start_date,end_date,market="A",source="a
                 dated[d]=(v,row["evidence_id"])
             if not ds.complete or ds.errors or conflict or not dated or any(r["scope"]!="matched" for r in ds.records):
                 issues.append(metric+":historical_sample_not_verifiable");continue
-            latest=max(dated);value=dated[latest][0];n=len(dated)
+            first,latest=min(dated),max(dated)
+            # Provider paging completeness is not proof of coverage of an
+            # arbitrary requested interval. Refuse obviously missing edges.
+            from datetime import datetime
+            delta=lambda left,right:(datetime.strptime(right,"%Y%m%d")-datetime.strptime(left,"%Y%m%d")).days
+            if delta(start,first)>10 or delta(latest,end)>10:
+                issues.append(metric+":historical_coverage_boundary_unproven");continue
+            value=dated[latest][0];n=len(dated)
             rank=Decimal(sum(v<=value for v,_ in dated.values()))*100/Decimal(n)
             result.append({"metric":metric,"as_of":latest,"latest":str(value),"percentile":str(rank.quantize(Decimal("0.01"))),
-                "sample_size":n,"excluded_nonpositive_or_null":excluded,"requested_start":start,"requested_end":end,
+                "sample_size":n,"sample_start":first,"sample_end":latest,"excluded_nonpositive_or_null":excluded,"requested_start":start,"requested_end":end,
                 "source_field":field,"evidence_ids":list(dict.fromkeys(e for _,e in dated.values())),
                 "citations":[f"[{e}]" for e in dict.fromkeys(e for _,e in dated.values()) if e],
                 "method":"100 * count(valid historical values <= latest) / count(valid values)",

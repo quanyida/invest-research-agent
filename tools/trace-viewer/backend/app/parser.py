@@ -155,6 +155,8 @@ def _script_attribute(key,value):
         return value if isinstance(value,str) and value in _SCRIPT_INTERFACES else None
     if key=="invest.script.status":
         return value if isinstance(value,str) and value in {"ok","partial","failed","insufficient","no_match"} else None
+    if key=="invest.script.reused":
+        return value if type(value) is bool else None
     if key=="invest.script.evidence_ids":
         try:
             ids=json.loads(value) if isinstance(value,str) and len(value)<4096 else None

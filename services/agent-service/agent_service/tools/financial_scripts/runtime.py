@@ -4,7 +4,10 @@ import asyncio,importlib,json,logging
 from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
-from time import perf_counter
+from time import perf_counter,monotonic
+from datetime import date, datetime, timezone
+from collections import OrderedDict
+import re
 from agentscope.middleware import MiddlewareBase
 from agentscope.message import TextBlock, ToolResultState
 from agentscope.permission import PermissionBehavior, PermissionDecision
@@ -14,7 +17,7 @@ from opentelemetry import trace
 from opentelemetry.trace import Status,StatusCode
 from agent_service.agents.budget import BudgetExceeded
 from agent_service.tools.mcp.middleware import MCPGovernance
-from .common import Page,definitions,catalog
+from .common import Page,definitions,catalog,date_key
 log=logging.getLogger(__name__)
 TOOL="run_financial_skill"
 DATA_TOOL="mcp__investment_data__get_data"
@@ -52,15 +55,49 @@ def scripts():
     return out
 
 class ScriptClient:
-    def __init__(self,ctx,query,spec):
+    def __init__(self,ctx,query,spec,snapshots=None,refresh=False):
         self.ctx,self.query,self.spec=ctx,query,spec
+        self.snapshots=snapshots if snapshots is not None else OrderedDict()
+        self.refresh=refresh;self.refreshed=set()
         self.governance=MCPGovernance(ctx,internal_tools={DATA_TOOL});self.reads=[]
+
+    def _cache_allowed(self,interface,params):
+        if self.refresh or self.spec.name.startswith("current_") or re.search(r"实时|最新|刷新|重新获取|重新查询",str(getattr(self.ctx.run,"question",""))):
+            return False
+        cat=catalog()[interface]["data_category"]
+        if cat not in {"historical_quote","historical_flow","historical_board","financial_statement",
+                       "financial_reference","disclosure_reference","valuation","research_reference","shareholder"}:
+            return False
+        dates=[date_key(v) for k,v in params.items() if k in {"date","start_date","end_date","report_date","report_period"}]
+        if cat in {"historical_quote","financial_statement"} and not dates:
+            return False
+        if dates and not all(d and d<date.today().strftime("%Y%m%d") for d in dates):
+            return False
+        return True
     async def page(self,interface,params,*,offset=0):
         if interface not in self.spec.interfaces or type(offset) is not int or not 0<=offset<=6000 or len(self.reads)>=16:
             return Page([],[],False,None,0,"script_resource_or_interface_limit")
         try:Draft202012Validator(definitions()[interface].parameters_schema()).validate(params)
         except ValidationError:return Page([],[],False,None,0,"invalid_provider_parameters")
-        args={"name":interface,"params":params,"offset":offset,"max_rows":500,"cache_mode":"normal"}
+        key=(interface,json.dumps(params,ensure_ascii=False,sort_keys=True,separators=(",",":")),offset)
+        do_refresh=self.refresh and key[:2] not in self.refreshed
+        if do_refresh:
+            self.refreshed.add(key[:2])
+            for k in list(self.snapshots):
+                if k[:2]==key[:2]:del self.snapshots[k]
+        cache_allowed=self._cache_allowed(interface,params)
+        if cache_allowed and key in self.snapshots:
+            expires,cached,steps=self.snapshots[key]
+            if expires>monotonic():
+                self.reads.append({"interface":interface,"status":"ok","steps":steps,"evidence_ids":cached.evidence_ids,
+                    "elapsed_ms":0,"reused":True,"upstream_executed":False})
+                with trace.get_tracer("agentscope","2.0.12").start_as_current_span("financial_script_data",attributes={
+                    "gen_ai.operation.name":"financial_script_data","gen_ai.tool.name":interface,
+                    "invest.script.interface":interface,"invest.script.status":"ok","invest.script.reused":True,
+                    "invest.script.evidence_ids":json.dumps(cached.evidence_ids)},record_exception=False,set_status_on_exception=False) as span:
+                    span.set_status(Status(StatusCode.OK))
+                return cached
+        args={"name":interface,"params":params,"offset":offset,"max_rows":500,"cache_mode":"refresh" if do_refresh else "normal"}
         async def native(**kwargs):yield await self.query.call(**kwargs)
         before=len(self.ctx.collector.records);started=perf_counter()
         with trace.get_tracer("agentscope","2.0.12").start_as_current_span("financial_script_data",
@@ -72,7 +109,7 @@ class ScriptClient:
             ids=list(dict.fromkeys(r.evidence["id"] for r in recs if (r.evidence or {}).get("id")))
             state="ok" if chunk and chunk.state==ToolResultState.SUCCESS else "failed"
             self.reads.append({"interface":interface,"status":state,"steps":[r.seq for r in recs],
-                "evidence_ids":ids,"elapsed_ms":round((perf_counter()-started)*1000,2)})
+                "evidence_ids":ids,"elapsed_ms":round((perf_counter()-started)*1000,2),"reused":False,"upstream_executed":True})
             span.set_attribute("invest.script.status",state);span.set_attribute("invest.script.evidence_ids",json.dumps(ids))
             span.set_status(Status(StatusCode.OK if state=="ok" else StatusCode.ERROR))
             if state!="ok":return Page([],ids,False,None,0,next((r.error_code for r in recs if r.error_code),"upstream_failed"))
@@ -95,7 +132,7 @@ class ScriptClient:
             return Page([],ids,False,None,len(rows),"provider_parameter_mismatch")
         quality=raw.get("quality") or {};contract=quality.get("contract") or {}
         verified=(isinstance(observed,dict) and all(k in observed and observed[k]==v for k,v in params.items())
-                  and not quality.get("warnings") and contract.get("type_status")!="mismatch"
+                  and quality.get("status")=="valid" and not quality.get("warnings") and contract.get("type_status")!="mismatch"
                   and contract.get("field_status") not in {"mismatch","unresolved_variant"})
         page=data.get("page")
         if not isinstance(page,dict):return Page(rows,ids,False,None,len(rows),metadata_verified=verified)
@@ -103,13 +140,29 @@ class ScriptClient:
         if type(count) is not int or count!=len(rows) or page.get("offset")!=offset or type(total) is not int or total<offset+count:
             return Page(rows,ids,False,None,len(rows),metadata_verified=verified)
         complete=(offset+count==total and page.get("truncated") is False)
-        return Page(rows,ids,complete,None if complete or not count else offset+count,len(rows),metadata_verified=verified)
+        page_result=Page(rows,ids,complete,None if complete or not count else offset+count,len(rows),metadata_verified=verified)
+        ttl=(meta.get("cache") or {}).get("ttl_seconds")
+        # Reuse only until the original provider snapshot expires, not for
+        # another complete TTL from a cache hit.
+        lifetime=0
+        if type(ttl) is int and ttl>0:
+            try:
+                fetched=datetime.fromisoformat(meta["retrieved_at"].replace("Z","+00:00"))
+                age=(datetime.now(timezone.utc)-fetched).total_seconds()
+                if fetched.tzinfo and age>=0:lifetime=max(0,min(90,ttl-age))
+            except (KeyError,TypeError,ValueError,AttributeError):
+                pass
+        if cache_allowed and verified and rows and ids and lifetime>0:
+            self.snapshots[key]=(monotonic()+lifetime,page_result,[rec.seq for rec in recs])
+            self.snapshots.move_to_end(key)
+            if len(self.snapshots)>16:self.snapshots.popitem(last=False)
+        return page_result
 
 class FinancialSkillRuntime(MiddlewareBase):
     def __init__(self,ctx,query):
         self.ctx,self.query=ctx,query
         self.available={name:spec for name,spec in scripts().items() if name in ctx.allowed_skills}
-        self.activated=set();self.activations=[];self.executions=[];self.rounds=[]
+        self.activated=set();self.activations=[];self.executions=[];self.rounds=[];self.snapshots=OrderedDict()
     @staticmethod
     def error(code):return {"status":"failed","issues":[code],"records":[],"evidence_ids":[]}
     async def execute(self,requests):
@@ -136,7 +189,7 @@ class FinancialSkillRuntime(MiddlewareBase):
             else:
                 try:
                     Draft202012Validator(spec.schema).validate(params)
-                    client=ScriptClient(self.ctx,self.query,spec);remaining=self.ctx.budget.remaining()
+                    client=ScriptClient(self.ctx,self.query,spec,self.snapshots,refresh=req.get("refresh") is True);remaining=self.ctx.budget.remaining()
                     ceiling=float(getattr(self.ctx.settings,"tool_timeout_seconds",30))
                     with trace.get_tracer("agentscope","2.0.12").start_as_current_span("financial_script",attributes={
                         "gen_ai.operation.name":"financial_script","gen_ai.tool.name":name,"invest.script.skill":skill,"invest.script.name":name},
@@ -154,6 +207,11 @@ class FinancialSkillRuntime(MiddlewareBase):
                     log.warning("Financial script failed (%s)",type(exc).__name__);result=self.error("SCRIPT_FAILED")
             if client and result.get("status")=="failed":
                 result["evidence_ids"]=list(dict.fromkeys(eid for read in client.reads for eid in read["evidence_ids"]))
+            if client:
+                reuse=list(dict.fromkeys(eid for read in client.reads if read.get("reused") for eid in read["evidence_ids"]))
+                if reuse:
+                    result["reused_evidence_ids"]=reuse
+                    result["reuse_note"]="同Run相同查询的历史快照；不是新的独立来源或校验。如用户明确需要刷新，可用 refresh=true。"
             safe_skill=skill if skill in self.available else None
             entry={"skill":safe_skill,"script":name if spec else None,"status":result["status"],"tool_call_id":_call_id.get(),
                    "reads":client.reads if client else [],"evidence_ids":result.get("evidence_ids",[]),
@@ -176,7 +234,8 @@ class FinancialSkillRuntime(MiddlewareBase):
             description="执行已成功读取的金融 Skill 中明确列出的业务 Script，按指南参数填写 requests。可同时提交多个不同业务需求。禁止底层接口名、任意路径或 Python 代码。",
             input_schema={"type":"object","properties":{"requests":{"type":"array","minItems":1,"maxItems":8,"items":{
                 "type":"object","properties":{"skill":{"type":"string","enum":sorted(self.available)},
-                "script":{"type":"string","pattern":r"^[a-z][a-z0-9_]{0,63}$"},"params":{"type":"object","maxProperties":20}},
+                "script":{"type":"string","pattern":r"^[a-z][a-z0-9_]{0,63}$"},"params":{"type":"object","maxProperties":20},
+                "refresh":{"type":"boolean","description":"仅明确要求重新从上游获取时为 true"}},
                 "required":["skill","script","params"],"additionalProperties":False}}},"required":["requests"],"additionalProperties":False},
             is_read_only=True,is_concurrency_safe=False,
             permission=PermissionDecision(behavior=PermissionBehavior.ALLOW,message="Deployed Run-bound read-only business script"))
