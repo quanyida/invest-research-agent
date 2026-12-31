@@ -147,65 +147,10 @@ async def test_degrades_without_sensitive_errors(monkeypatch, outputs, reason):
         assert info["total_tokens"] is None
 
 
-@pytest.mark.asyncio
-async def test_toolkit_registers_selection_and_runtime_expansion(bridge, monkeypatch):
-    fake(monkeypatch, [scored((QUOTE,))])
-    c = ctx_for()
-    c.run.question = QUOTE
-    c.settings = replace(get_settings(), investment_tool_selector_enabled=True, investment_tool_selector_model="test/chat-model")
-    tk = await ToolLoader().toolkit(c)
-    agent = Agent(name="test", system_prompt="test", model=Script([]), toolkit=tk)
-    assert tk.financial_discovery.selector["selection_success"]
-    assert QUOTE in await active_wire(agent)
-    assert FINANCE not in await active_wire(agent)
-    await invoke(agent, "discover_financial_tools", {"query": FINANCE})
-    assert {QUOTE, FINANCE} <= await active_wire(agent)
-    assert tk.financial_discovery.selector["attempts"] == 1
-    await invoke(agent, "discover_financial_tools", {"query": FINANCE})
-    assert len(tk.financial_discovery.active) == len(set(tk.financial_discovery.active))
 
 
-@pytest.mark.asyncio
-async def test_toolkit_fallback_to_keyword_when_request_fails(bridge, monkeypatch):
-    fake(monkeypatch, [RuntimeError("private")])
-    c = ctx_for()
-    c.run.question = QUOTE
-    c.settings = replace(get_settings(), investment_tool_selector_enabled=True, investment_tool_selector_model="test/chat-model")
-    tk = await ToolLoader().toolkit(c)
-    assert QUOTE in tk.financial_discovery.active
-    assert tk.financial_discovery.selector["fallback_used"]
-    assert tk.financial_discovery.selector["total_tokens"] is None
 
 
-@pytest.mark.asyncio
-async def test_same_trace_root_and_selector_privacy(bridge, captured, monkeypatch):
-    fake(monkeypatch, [scored((QUOTE,))])
-    runner = AgentScopeRunner()
-    runner.settings = replace(runner.settings, investment_tool_selector_enabled=True, investment_tool_selector_model="test/chat-model",
-                              memory_service_url="", user_profile_enabled=False)
-    runner._model = lambda: Script([(QUOTE, {}), None])
-    run = new_run()
-    run.question = QUOTE
-    chat = SimpleNamespace(scope_messages=lambda: [], history_source="api",
-                           history_complete=True, history_pages=0, recent_turns=[])
-    async for _ in runner.stream(run, chat=chat):
-        pass
-    spans = captured.get_finished_spans()
-    root = next(s for s in spans if s.name.startswith("invest_run"))
-    selected = next(s for s in spans if s.name.startswith("jev_selector"))
-    reply = next(s for s in spans if s.name.startswith("invoke_agent"))
-    assert selected.context.trace_id == reply.context.trace_id == root.context.trace_id
-    discovery = next(s for s in spans if s.name.startswith("tool_discovery"))
-    assert selected.parent.span_id == discovery.context.span_id
-    assert discovery.parent.span_id == reply.parent.span_id == root.context.span_id
-    assert {"akshare_search","official_contract_validation","dynamic_tool_registration"} <= {s.name.split()[0] for s in spans}
-    assert selected.end_time <= reply.start_time
-    detail = json.loads(selected.attributes["invest.selector.detail"])
-    assert 1 <= len(detail["rankings"]) <= 20 and detail["selected"] == [QUOTE]
-    from opentelemetry.trace import StatusCode
-    assert selected.status.status_code == StatusCode.OK
-    assert selected.attributes["gen_ai.usage.total_tokens"] == 150
-    assert SECRET not in json.dumps(dict(selected.attributes))
 
 
 
@@ -327,103 +272,10 @@ async def test_no_candidates_never_calls_jev(monkeypatch):
     assert not calls and not selected and not info["fallback_used"]
     assert info["selection_outcome"]=="no_candidates"
 
-@pytest.mark.asyncio
-async def test_candidate_fallback_max_five_even_with_unbounded_settings(bridge, monkeypatch):
-    from agent_service.tools.akshare.official import official_registry
-    from agent_service.tools.akshare.coverage import recall_by_need
-    import akshare as ak
-    c=ctx_for()
-    c.run.question=QUOTE
-    c.settings=replace(get_settings(), investment_tool_selector_enabled=True,
-                       investment_tool_selector_model="test/chat-model",
-                       investment_tool_selector_candidates=99, investment_tool_selector_top_k=99)
-    fake(monkeypatch, [RuntimeError("private")])
-    tk=await ToolLoader().toolkit(c)
-    definitions,_=official_registry()
-    expected,_,_,_=recall_by_need(QUOTE,definitions,ak.search,20)
-    d=tk.financial_discovery
-    assert len(d.active)<=5 and list(d.active)==expected[:5]
-    assert len(d.selector["recall"])<=20 and d.selector["fallback_used"]
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize("mode", ["low", "timeout", "invalid"])
-async def test_jev_empty_outcome_and_actual_registration(bridge, monkeypatch, mode):
-    async def decisions(*args, **kwargs):
-        rows=args[3]
-        if mode=="timeout":
-            raise TimeoutError()
-        if mode=="invalid":
-            raise ValueError("bad")
-        return [[r["name"],69,69,69,69] for r in rows]
-    monkeypatch.setattr(selector, "_select_decisions", decisions)
-    c=ctx_for()
-    c.run.question=QUOTE
-    c.settings=replace(get_settings(), investment_tool_selector_enabled=True,
-                       investment_tool_selector_model="typesafe/jev-latest")
-    tk=await ToolLoader().toolkit(c)
-    d=tk.financial_discovery
-    if mode=="low":
-        assert d.selector["selection_success"] and not d.selector["fallback_used"]
-        assert d.selector["selection_outcome"]=="no_qualified_tools"
-        assert d.selector["exclusions"][QUOTE]=="below_minimum"
-        assert not d.active and not d.selector["registered"]
-    else:
-        assert d.selector["selection_outcome"]=="technical_failure"
-        assert d.selector["fallback_reason"]==("timeout" if mode=="timeout" else "invalid_output")
-        assert d.selector["fallback_used"] and QUOTE in d.active
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize("cap",[1,2,3])
-@pytest.mark.parametrize("technical",[False,True])
-async def test_selector_respects_initial_limit_actual_registration(bridge,monkeypatch,cap,technical):
-    monkeypatch.setenv("INVESTMENT_DATA_TOOL_INITIAL_LIMIT",str(cap))
-    targets=(QUOTE,FINANCE,"stock_cash_flow_sheet_by_report_em")
-    fake(monkeypatch,[RuntimeError("technical") if technical else scored(targets)])
-    c=ctx_for()
-    c.run.question="。".join(targets)
-    c.settings=replace(get_settings(),investment_tool_selector_enabled=True,
-                       investment_tool_selector_model="test/chat-model",investment_tool_selector_top_k=5)
-    tk=await ToolLoader().toolkit(c)
-    assert len(tk.financial_discovery.active)==cap
-    assert len(tk.financial_discovery.selector["registered"])==cap
-    assert tk.financial_discovery.selector["fallback_used"] is technical
 
-@pytest.mark.asyncio
-async def test_pending_requirements_continuation(bridge,monkeypatch):
-    targets=[QUOTE,FINANCE,"stock_cash_flow_sheet_by_report_em","stock_zh_a_gdhs",
-             "stock_zcfz_em","stock_lrb_em","stock_sy_jz_em","stock_yysj_em","stock_jgdy_tj_em","stock_zygc_em"]
-    monkeypatch.setenv("INVESTMENT_DATA_TOOL_INITIAL_LIMIT","5")
-    fake(monkeypatch,[scored(tuple(targets))])
-    c=ctx_for()
-    c.run.question="。".join(targets)
-    c.settings=replace(get_settings(),investment_tool_selector_enabled=True,investment_tool_selector_model="test/chat-model")
-    tk=await ToolLoader().toolkit(c)
-    d=tk.financial_discovery
-    assert d.events[0]["requirements_truncated"] and d.events[0]["processed_requirement_count"]==8
-    assert d.pending_requirements==targets[8:]
-    assert c.financial_pending_requirements==2
-    chunk=await d._discover("continue_pending_requirements")
-    assert not d.pending_requirements and c.financial_pending_requirements==0
-    assert set(targets[8:])<=set(d.active)
-    assert d.events[-1]["processed_requirement_count"]==2
-    assert not d.events[-1]["requirements_truncated"]
 
-@pytest.mark.asyncio
-async def test_runtime_registers_correct_second_candidate_when_first_active_wrong(bridge,monkeypatch):
-    import pandas as pd
-    wrong="stock_sy_yq_em"; right="stock_sy_jz_em"
-    fake(monkeypatch,[scored((wrong,))])
-    c=ctx_for()
-    c.run.question=wrong
-    c.settings=replace(get_settings(),investment_tool_selector_enabled=True,investment_tool_selector_model="test/chat-model")
-    tk=await ToolLoader().toolkit(c)
-    discovery=tk.financial_discovery
-    assert wrong in discovery.active and right not in discovery.active
-    discovery.lookup=lambda *a,**k:pd.DataFrame({"接口名":[wrong,right],"匹配分":[100,90]})
-    agent=Agent(name="probe",system_prompt="probe",model=Script([]),toolkit=tk)
-    await invoke(agent,"discover_financial_tools",{"query":"个股商誉减值明细 商誉减值"})
-    assert {wrong,right} <= await active_wire(agent)
-    assert right in discovery.events[-1]["added"]
 
 
 _STATEMENT_NAMES = [f"stock_{role}_sheet_by_{period}_em"
@@ -490,25 +342,3 @@ def test_decisions_prompt_grades_evidence_component_and_unknown_fields():
     other = selector._decision_payload("typesafe/jev-latest", "分析财报", [], [unrelated, row])
     assert "evidence requirement:" not in other["questions"]["q0_r"]["instructions"]
     assert "evidence requirement:" in other["questions"]["q1_r"]["instructions"]
-
-
-@pytest.mark.asyncio
-async def test_broad_report_real_official_recall_and_native_registration(bridge, monkeypatch):
-    from agent_service.tools.akshare.official import official_registry
-    from agent_service.tools.akshare.coverage import recall_by_need
-    import akshare as ak
-    question = "综合绿的财报和相关机构研报分析下未来预期"
-    allowed, _ = official_registry()
-    names, groups, _, _ = recall_by_need(question, allowed, ak.search, 20)
-    assert len(groups) == 1 and set(names) == set(_STATEMENT_NAMES)
-    # Real native registration, controlled scoring; live Decisions separately evaluated.
-    fake(monkeypatch, [scored(tuple(names), score=80)])
-    c = ctx_for()
-    c.run.question = question
-    c.settings = replace(get_settings(), investment_tool_selector_enabled=True, investment_tool_selector_model="test/chat-model")
-    tk = await ToolLoader().toolkit(c)
-    agent = Agent(name="probe", system_prompt="probe", model=Script([]), toolkit=tk)
-    selected = tk.financial_discovery.selector["selected"]
-    assert len(selected) == 3 and set(selected) == set(tk.financial_discovery.active)
-    assert set(selected) <= await active_wire(agent)
-    assert len({selector._statement_role(r) for r in _statement_rows() if r["name"] in selected}) == 3

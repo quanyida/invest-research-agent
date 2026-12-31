@@ -326,7 +326,7 @@ class AgentScopeRunner:
             )
 
         persistence = None
-        dynamic_audit = None
+        financial_scripts = None
         selection_diagnostics = None
         if ctx.plan.unsupported:
             final_answer = unsupported_answer(ctx.plan.note)
@@ -351,13 +351,10 @@ class AgentScopeRunner:
             with selector_run_trace(ctx, chain):
                 ctx.selector_history = tuple(recent_questions[-3:])
                 toolkit = await ToolLoader().toolkit(ctx)
-                if discovery := getattr(toolkit, "financial_discovery", None):
+                if financial_scripts := getattr(toolkit,"financial_scripts",None):
                     from agent_service.tools.akshare.diagnostics import SelectionDiagnostics
-                    from agent_service.tools.akshare.toolkit import ToolSchemaAudit
-
-                    dynamic_audit = ToolSchemaAudit(discovery)
                     selection_diagnostics = SelectionDiagnostics(toolkit.tool_groups)
-                    chain.append(dynamic_audit)
+                    chain.append(financial_scripts)
                 mcp_governance = MCPGovernance(ctx)
                 agent = Agent(
                     name=profile.agent_name,
@@ -389,8 +386,6 @@ class AgentScopeRunner:
                         mcp_governance.observe(agent, item)
                         if selection_diagnostics is not None:
                             selection_diagnostics.observe(item, agent.state.tool_context.activated_groups)
-                            if getattr(item, "tool_call_name", None) == "reset_tools":
-                                dynamic_audit.activation_calls += 1
                         progress_changed = False
                         for event, data in bridge.handle(item):
                             if event in {"tool_start", "tool_end"}:
@@ -437,35 +432,18 @@ class AgentScopeRunner:
             quality, issues, repaired = guard.answer_quality, guard.quality_issues, guard.repaired
         tool_audits = ctx.collector.audits()
         llm_audits = list(bridge.llm_audits)
-        if dynamic_audit is not None:
-            selection_diagnostics.group_by_tool.update(discovery.active)
-            for audit, schemas in zip(llm_audits, dynamic_audit.rounds):
-                audit["tool_schemas"] = schemas
-            meta["dynamic_tool_groups"] = {
-                "registered_tools": len(discovery.definitions),
-                "rejected_contracts": discovery.rejected_count,
-                "discovery_events": discovery.events,
-                "selector": discovery.selector,
-                "native_group_reset_calls": dynamic_audit.activation_calls,
-                "model_requests": dynamic_audit.rounds,
+        if financial_scripts is not None:
+            meta["financial_script_runtime"] = {
+                **financial_scripts.summary(),
                 **selection_diagnostics.summary(ctx.collector.records, final_verify.cited_fact_ids),
             }
         usage = {**ctx.budget.snapshot(), **bridge.usage()}
-        if dynamic_audit is not None and discovery.selector is not None:
-            selector_cost = discovery.selector
-            real_main = selection_diagnostics.usage
-            main_total = (sum(row["input"] + row["output"] for row in real_main)
-                          if real_main and all(row["status"] == "available" for row in real_main) else None)
-            selector_total = selector_cost["total_tokens"]
-            # Keep the existing main-agent counters stable; this explicit aggregate never
-            # substitutes zeros for provider usage that was unavailable.
-            usage.update(selector_calls=selector_cost["attempts"],
-                         selector_input_tokens=selector_cost["input_tokens"],
-                         selector_output_tokens=selector_cost["output_tokens"],
-                         selector_total_tokens=selector_total,
-                         total_tokens_including_selector=(main_total + selector_total
-                             if main_total is not None and selector_total is not None else None),
-                         selector_duration_ms=selector_cost["duration_ms"])
+        if financial_scripts is not None:
+            real_main=selection_diagnostics.usage
+            main_total=(sum(u["input"]+u["output"] for u in real_main)
+                        if real_main and all(u["status"]=="available" for u in real_main) else None)
+            usage.update(selector_calls=0,selector_total_tokens=0,
+                         total_tokens_including_selector=main_total,selector_duration_ms=0)
         verdict = verify_payload(final_verify, final_answer, evidences, claims=claims)
         verdict["claim_checks"] = check_claims(
             claims, evidences, mode=final_verify.mode, tool_audits=tool_audits, run_id=run.run_id,

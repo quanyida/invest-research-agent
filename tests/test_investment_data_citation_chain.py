@@ -32,6 +32,9 @@ async def test_investment_evidence_reaches_answer_with_same_reference(direct, tr
                                   "currency": "CNY", "unit": "元", "reporting_scope": "consolidated"},
     )
 
+    from agent_service.tools.financial_scripts.runtime import TOOL,HIDDEN
+    request=(TOOL,{"requests":[{"skill":"stock-financial","script":"company_statement",
+                               "params":{"symbol":"SH600519","statement":"income"}}]})
     class Model(Script):
         def __init__(self):
             super().__init__([])
@@ -39,18 +42,20 @@ async def test_investment_evidence_reaches_answer_with_same_reference(direct, tr
 
         async def __call__(self, messages, tools=None, **kwargs):
             names = {s["function"]["name"] for s in tools or []}
-            if not self.wire_names:
-                self.wire_names.append(names)
-                args = {"symbol": "SH600519"}
-                name = DIRECT if direct else GENERIC
-                assert name in names
-                return ChatResponse(content=[call(name, args if direct else {"name": DIRECT, "params": args})],
-                                    is_last=True)
-            # The fixture emits no citation before observing the real result.
-            outputs = [str(b.output) for m in messages for b in m.get_content_blocks("tool_result")]
-            assert len(outputs) == 1
-            self.saw_observation = "引用提示" in outputs[0] and "[E1-1]" in outputs[0]
-            assert self.saw_observation and "4200000000" in outputs[0]
+            step=len(self.wire_names);self.wire_names.append(names)
+            assert not HIDDEN.intersection(names) and DIRECT not in names and TOOL in names
+            if step==0:
+                items=[call("Skill",{"skill":"stock-financial"})]
+                if not direct:items.append(call(*request))
+                return ChatResponse(content=items,is_last=True)
+            if direct and step==1:
+                return ChatResponse(content=[call(*request)],is_last=True)
+            outputs=[str(b.output) for m in messages for b in m.get_content_blocks("tool_result")]
+            assert len(outputs)==2
+            observed=[value for value in outputs if "[E1-1]" in value]
+            assert len(observed)==1
+            self.saw_observation="4200000000" in observed[0]
+            assert self.saw_observation
             # A known ID must survive; a fabricated ID must not.
             return ChatResponse(content=[TextBlock(text="贵州茅台2025-12-31营业收入为42亿元 [E1-1][E9-9]。")],
                                 is_last=True)

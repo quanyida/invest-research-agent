@@ -179,6 +179,8 @@ Agent 侧地址由 `MEMORY_SERVICE_URL` 配置；为空时前台不召回，若 
 
 ## 八、工具与 Skill 能力体系
 
+**当前金融结构化数据路径（REQ-AGENT-039）：** 原生 Skill 指导 + 唯一受控 run_financial_skill；开发阶段固定接口与参数映射，运行时不暴露目录搜索、Jev或独立AKShare Tool，不动态注册。复用现有中台及原Evidence。详见 [金融业务 Skill + Scripts](financial-skill-scripts.md)。
+
 REQ-AGENT-002 取代 REQ-AGENT-001 的远程发布与发现机制。API 和 Worker 从本地 skills/ 读取 SKILL.md 和 http.json，共用元数据、操作名、参数及服务白名单校验。Worker 每轮发现一次，API 仅返回展示字段。
 
 聊天、深研共用 AgentScope 2.0.12 Toolkit。LocalSkillLoader 向 SkillViewer 提供正文，FunctionTool 用声明的参数 Schema 包装统一 HTTP 请求。原生权限决策与 ToolMiddlewareBase 负责只读约束、参数校验、调用预算、超时、同轮去重及审计。SSE 与证据沿用原有事件链。投研只访问 Tavily，历史来源标签保留用于回放。

@@ -51,45 +51,6 @@ def test_unknown_missing_or_invalid_probability_rejected():
         catalog_recall._shortlist(d, p, index, "test", 20)
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize("mode", ["ok", "empty", "low", "coarse_failure", "fine_failure"])
-async def test_catalog_toolkit_registration_and_fallback(bridge, monkeypatch, mode):
-    monkeypatch.setenv("INVESTMENT_TOOL_SELECTOR_CATALOG_ENABLED", "true")
-    calls = []
-    class Client:
-        def __init__(self, **kw): pass
-        async def __aenter__(self): return self
-        async def __aexit__(self, *args): return None
-        async def post(self, url, json):
-            coarse = "tools" not in json["state"]
-            calls.append(coarse)
-            status = 400 if (coarse and mode == "coarse_failure" or not coarse and mode == "fine_failure") else 200
-            return httpx.Response(status, json=response(json, () if mode == "empty" else (FINANCE,),
-                                    fine_score=2.0 if mode == "low" else 3.8),
-                                  request=httpx.Request("POST", url))
-    monkeypatch.setattr(selector.httpx, "AsyncClient", Client)
-    c = ctx_for()
-    c.run.question = QUOTE if mode in ("coarse_failure", "fine_failure") else "贵州茅台历史行情"
-    c.selector_history = ("prior subject",)
-    c.settings = replace(get_settings(), investment_tool_selector_enabled=True,
-                         investment_tool_selector_model="typesafe/jev-latest")
-    tk = await ToolLoader().toolkit(c)
-    d = tk.financial_discovery
-    info = d.selector
-    if mode == "ok":
-        assert list(d.active) == [FINANCE]  # not a lexical result for explicit QUOTE
-        assert info["retrieval_mode"] == "jev_catalog" and info["lookup_count"] == 0
-        assert calls == [True, False] and info["total_tokens"] == 240
-    elif mode in ("empty", "low"):
-        # Explicit endpoint names may enter the shortlist, but must pass fine scores.
-        assert not d.active and info["selection_success"] and not info["fallback_used"]
-        if mode == "empty":
-            assert calls == [True]
-    else:
-        assert QUOTE in d.active and info["retrieval_mode"] == "akshare_fallback"
-        if mode == "fine_failure":
-            assert FINANCE not in d.active
-    assert len(d.active) <= 5
 
 def test_research_rollout_keeps_existing_precise_benchmark_path(monkeypatch):
     from agent_eval.dynamic_tools.tool_discovery_eval import cases
