@@ -1,0 +1,5810 @@
+{
+  "test_data": "frozen synthetic fixture; real model and native MCP/tool calls, not live market observations",
+  "baseline_commit": "a4ebb8dacc9b9a75d852ed2da76fcc50129f8d32",
+  "candidate_commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+  "targeted_gate": {
+    "new_tokens": 112485.14285714286,
+    "new_usage": 7,
+    "cases": [
+      "K01",
+      "K06",
+      "K07",
+      "K10",
+      "K14",
+      "K16",
+      "K19"
+    ],
+    "old_strict": 3,
+    "old_usage": 7,
+    "new_strict": 5,
+    "old_tokens": 174040.42857142858
+  },
+  "summary": {
+    "baseline": {
+      "overall": {
+        "cases": 20,
+        "completed": 20,
+        "strict": 19,
+        "old_strict": 19,
+        "target_facts": 39,
+        "target_data_satisfied": 39,
+        "evidence_with_value_cited": 38,
+        "target_registered": 39,
+        "target_offered": 39,
+        "registered_count": 93,
+        "duplicate_registrations": 0,
+        "official_search_calls": 94,
+        "duplicate_searches": 9,
+        "skill_precision": null,
+        "skill_recall": null,
+        "main_rounds": 81,
+        "main_tokens": {
+          "observed": 20,
+          "mean": 28336.2
+        },
+        "selector_tokens": {
+          "observed": 20,
+          "mean": 15342.15
+        },
+        "total_tokens": {
+          "observed": 20,
+          "mean": 43678.35
+        },
+        "selector_ms": {
+          "observed": 20,
+          "mean": 2452.705
+        },
+        "p50_ms": 16530.5,
+        "p95_ms": 45297,
+        "workflows_including_prior": {
+          "actual_runs": 25,
+          "usage_available": 25,
+          "total_observed_tokens": 1034554
+        },
+        "failed_ids": [
+          "K04"
+        ]
+      },
+      "scenarios": {
+        "company": {
+          "cases": 5,
+          "completed": 5,
+          "strict": 5,
+          "old_strict": 5,
+          "target_facts": 14,
+          "target_data_satisfied": 14,
+          "evidence_with_value_cited": 14,
+          "target_registered": 14,
+          "target_offered": 14,
+          "registered_count": 30,
+          "duplicate_registrations": 0,
+          "official_search_calls": 44,
+          "duplicate_searches": 6,
+          "skill_precision": null,
+          "skill_recall": null,
+          "main_rounds": 24,
+          "main_tokens": {
+            "observed": 5,
+            "mean": 42474.2
+          },
+          "selector_tokens": {
+            "observed": 5,
+            "mean": 11394.2
+          },
+          "total_tokens": {
+            "observed": 5,
+            "mean": 53868.4
+          },
+          "selector_ms": {
+            "observed": 5,
+            "mean": 2300.19
+          },
+          "p50_ms": 25578,
+          "p95_ms": 54484,
+          "workflows_including_prior": {
+            "actual_runs": 5,
+            "usage_available": 5,
+            "total_observed_tokens": 269342
+          },
+          "failed_ids": []
+        },
+        "cross_domain": {
+          "cases": 5,
+          "completed": 5,
+          "strict": 5,
+          "old_strict": 5,
+          "target_facts": 15,
+          "target_data_satisfied": 15,
+          "evidence_with_value_cited": 15,
+          "target_registered": 15,
+          "target_offered": 15,
+          "registered_count": 35,
+          "duplicate_registrations": 0,
+          "official_search_calls": 31,
+          "duplicate_searches": 2,
+          "skill_precision": null,
+          "skill_recall": null,
+          "main_rounds": 19,
+          "main_tokens": {
+            "observed": 5,
+            "mean": 29130.6
+          },
+          "selector_tokens": {
+            "observed": 5,
+            "mean": 18455.8
+          },
+          "total_tokens": {
+            "observed": 5,
+            "mean": 47586.4
+          },
+          "selector_ms": {
+            "observed": 5,
+            "mean": 2655.4719999999998
+          },
+          "p50_ms": 20453,
+          "p95_ms": 27703,
+          "workflows_including_prior": {
+            "actual_runs": 5,
+            "usage_available": 5,
+            "total_observed_tokens": 237932
+          },
+          "failed_ids": []
+        },
+        "followup": {
+          "cases": 5,
+          "completed": 5,
+          "strict": 5,
+          "old_strict": 5,
+          "target_facts": 5,
+          "target_data_satisfied": 5,
+          "evidence_with_value_cited": 5,
+          "target_registered": 5,
+          "target_offered": 5,
+          "registered_count": 15,
+          "duplicate_registrations": 0,
+          "official_search_calls": 6,
+          "duplicate_searches": 0,
+          "skill_precision": null,
+          "skill_recall": null,
+          "main_rounds": 17,
+          "main_tokens": {
+            "observed": 5,
+            "mean": 17597.8
+          },
+          "selector_tokens": {
+            "observed": 5,
+            "mean": 26908.6
+          },
+          "total_tokens": {
+            "observed": 5,
+            "mean": 44506.4
+          },
+          "selector_ms": {
+            "observed": 5,
+            "mean": 3355.216
+          },
+          "p50_ms": 11047,
+          "p95_ms": 19703,
+          "workflows_including_prior": {
+            "actual_runs": 10,
+            "usage_available": 10,
+            "total_observed_tokens": 383519
+          },
+          "failed_ids": []
+        },
+        "single": {
+          "cases": 5,
+          "completed": 5,
+          "strict": 4,
+          "old_strict": 4,
+          "target_facts": 5,
+          "target_data_satisfied": 5,
+          "evidence_with_value_cited": 4,
+          "target_registered": 5,
+          "target_offered": 5,
+          "registered_count": 13,
+          "duplicate_registrations": 0,
+          "official_search_calls": 13,
+          "duplicate_searches": 1,
+          "skill_precision": null,
+          "skill_recall": null,
+          "main_rounds": 21,
+          "main_tokens": {
+            "observed": 5,
+            "mean": 24142.2
+          },
+          "selector_tokens": {
+            "observed": 5,
+            "mean": 4610
+          },
+          "total_tokens": {
+            "observed": 5,
+            "mean": 28752.2
+          },
+          "selector_ms": {
+            "observed": 5,
+            "mean": 1499.942
+          },
+          "p50_ms": 11016,
+          "p95_ms": 45297,
+          "workflows_including_prior": {
+            "actual_runs": 5,
+            "usage_available": 5,
+            "total_observed_tokens": 143761
+          },
+          "failed_ids": [
+            "K04"
+          ]
+        }
+      }
+    },
+    "skill": {
+      "overall": {
+        "cases": 20,
+        "completed": 20,
+        "strict": 16,
+        "old_strict": 16,
+        "target_facts": 39,
+        "target_data_satisfied": 39,
+        "evidence_with_value_cited": 34,
+        "target_registered": 39,
+        "target_offered": 39,
+        "registered_count": 48,
+        "duplicate_registrations": 0,
+        "official_search_calls": 49,
+        "duplicate_searches": 0,
+        "skill_precision": [
+          34,
+          36
+        ],
+        "skill_recall": [
+          34,
+          34
+        ],
+        "main_rounds": 136,
+        "main_tokens": {
+          "observed": 20,
+          "mean": 87811.5
+        },
+        "selector_tokens": {
+          "observed": 20,
+          "mean": 0
+        },
+        "total_tokens": {
+          "observed": 20,
+          "mean": 87811.5
+        },
+        "selector_ms": {
+          "observed": 20,
+          "mean": 0
+        },
+        "p50_ms": 21812.5,
+        "p95_ms": 54828,
+        "workflows_including_prior": {
+          "actual_runs": 25,
+          "usage_available": 25,
+          "total_observed_tokens": 2464444
+        },
+        "failed_ids": [
+          "K07",
+          "K14",
+          "K18",
+          "K20"
+        ]
+      },
+      "scenarios": {
+        "company": {
+          "cases": 5,
+          "completed": 5,
+          "strict": 4,
+          "old_strict": 4,
+          "target_facts": 14,
+          "target_data_satisfied": 14,
+          "evidence_with_value_cited": 13,
+          "target_registered": 14,
+          "target_offered": 14,
+          "registered_count": 17,
+          "duplicate_registrations": 0,
+          "official_search_calls": 17,
+          "duplicate_searches": 0,
+          "skill_precision": [
+            10,
+            11
+          ],
+          "skill_recall": [
+            10,
+            10
+          ],
+          "main_rounds": 33,
+          "main_tokens": {
+            "observed": 5,
+            "mean": 105181.2
+          },
+          "selector_tokens": {
+            "observed": 5,
+            "mean": 0
+          },
+          "total_tokens": {
+            "observed": 5,
+            "mean": 105181.2
+          },
+          "selector_ms": {
+            "observed": 5,
+            "mean": 0
+          },
+          "p50_ms": 33813,
+          "p95_ms": 47813,
+          "workflows_including_prior": {
+            "actual_runs": 5,
+            "usage_available": 5,
+            "total_observed_tokens": 525906
+          },
+          "failed_ids": [
+            "K07"
+          ]
+        },
+        "cross_domain": {
+          "cases": 5,
+          "completed": 5,
+          "strict": 3,
+          "old_strict": 3,
+          "target_facts": 15,
+          "target_data_satisfied": 15,
+          "evidence_with_value_cited": 12,
+          "target_registered": 15,
+          "target_offered": 15,
+          "registered_count": 15,
+          "duplicate_registrations": 0,
+          "official_search_calls": 15,
+          "duplicate_searches": 0,
+          "skill_precision": [
+            14,
+            14
+          ],
+          "skill_recall": [
+            14,
+            14
+          ],
+          "main_rounds": 35,
+          "main_tokens": {
+            "observed": 5,
+            "mean": 112631.4
+          },
+          "selector_tokens": {
+            "observed": 5,
+            "mean": 0
+          },
+          "total_tokens": {
+            "observed": 5,
+            "mean": 112631.4
+          },
+          "selector_ms": {
+            "observed": 5,
+            "mean": 0
+          },
+          "p50_ms": 21000,
+          "p95_ms": 54828,
+          "workflows_including_prior": {
+            "actual_runs": 5,
+            "usage_available": 5,
+            "total_observed_tokens": 563157
+          },
+          "failed_ids": [
+            "K18",
+            "K20"
+          ]
+        },
+        "followup": {
+          "cases": 5,
+          "completed": 5,
+          "strict": 4,
+          "old_strict": 4,
+          "target_facts": 5,
+          "target_data_satisfied": 5,
+          "evidence_with_value_cited": 4,
+          "target_registered": 5,
+          "target_offered": 5,
+          "registered_count": 6,
+          "duplicate_registrations": 0,
+          "official_search_calls": 6,
+          "duplicate_searches": 0,
+          "skill_precision": [
+            5,
+            6
+          ],
+          "skill_recall": [
+            5,
+            5
+          ],
+          "main_rounds": 27,
+          "main_tokens": {
+            "observed": 5,
+            "mean": 47433.4
+          },
+          "selector_tokens": {
+            "observed": 5,
+            "mean": 0
+          },
+          "total_tokens": {
+            "observed": 5,
+            "mean": 47433.4
+          },
+          "selector_ms": {
+            "observed": 5,
+            "mean": 0
+          },
+          "p50_ms": 14391,
+          "p95_ms": 22625,
+          "workflows_including_prior": {
+            "actual_runs": 10,
+            "usage_available": 10,
+            "total_observed_tokens": 945381
+          },
+          "failed_ids": [
+            "K14"
+          ]
+        },
+        "single": {
+          "cases": 5,
+          "completed": 5,
+          "strict": 5,
+          "old_strict": 5,
+          "target_facts": 5,
+          "target_data_satisfied": 5,
+          "evidence_with_value_cited": 5,
+          "target_registered": 5,
+          "target_offered": 5,
+          "registered_count": 10,
+          "duplicate_registrations": 0,
+          "official_search_calls": 11,
+          "duplicate_searches": 0,
+          "skill_precision": [
+            5,
+            5
+          ],
+          "skill_recall": [
+            5,
+            5
+          ],
+          "main_rounds": 41,
+          "main_tokens": {
+            "observed": 5,
+            "mean": 86000
+          },
+          "selector_tokens": {
+            "observed": 5,
+            "mean": 0
+          },
+          "total_tokens": {
+            "observed": 5,
+            "mean": 86000
+          },
+          "selector_ms": {
+            "observed": 5,
+            "mean": 0
+          },
+          "p50_ms": 25969,
+          "p95_ms": 56594,
+          "workflows_including_prior": {
+            "actual_runs": 5,
+            "usage_available": 5,
+            "total_observed_tokens": 430000
+          },
+          "failed_ids": []
+        }
+      }
+    },
+    "paired_usage": {
+      "complete_pairs": 20,
+      "first_mean": 43678.35,
+      "second_mean": 87811.5
+    }
+  },
+  "cases": [
+    {
+      "id": "K01",
+      "scenario": "single",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 1,
+      "expected_names": [
+        "stock_bid_ask_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-quote"
+      ],
+      "main_tokens": 133553,
+      "selector_tokens": 0,
+      "total_tokens": 133553,
+      "selector_ms": 0,
+      "elapsed_ms": 37672,
+      "error_type": null,
+      "model_rounds": 10,
+      "provider_usage_calls": [
+        {
+          "input": 4406,
+          "output": 102,
+          "status": "available"
+        },
+        {
+          "input": 5115,
+          "output": 148,
+          "status": "available"
+        },
+        {
+          "input": 13427,
+          "output": 74,
+          "status": "available"
+        },
+        {
+          "input": 13579,
+          "output": 80,
+          "status": "available"
+        },
+        {
+          "input": 14226,
+          "output": 455,
+          "status": "available"
+        },
+        {
+          "input": 14308,
+          "output": 416,
+          "status": "available"
+        },
+        {
+          "input": 14776,
+          "output": 353,
+          "status": "available"
+        },
+        {
+          "input": 16476,
+          "output": 415,
+          "status": "available"
+        },
+        {
+          "input": 16762,
+          "output": 551,
+          "status": "available"
+        },
+        {
+          "input": 16911,
+          "output": 973,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_bid_ask_em"
+      ],
+      "official_search_calls": 2,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-quote"
+        ],
+        "body_read_count": 1,
+        "reference_read_count": 1
+      },
+      "facts": [
+        {
+          "name": "stock_bid_ask_em",
+          "field": "value",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1",
+            "E1-2"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "47864b503c8d1af7ff0f1bf17bcd8756",
+        "span_count": 36,
+        "status": "error"
+      },
+      "prior": null
+    },
+    {
+      "id": "K02",
+      "scenario": "single",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 1,
+      "expected_names": [
+        "stock_lrb_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-financial"
+      ],
+      "main_tokens": 180593,
+      "selector_tokens": 0,
+      "total_tokens": 180593,
+      "selector_ms": 0,
+      "elapsed_ms": 56594,
+      "error_type": null,
+      "model_rounds": 15,
+      "provider_usage_calls": [
+        {
+          "input": 4418,
+          "output": 152,
+          "status": "available"
+        },
+        {
+          "input": 5204,
+          "output": 72,
+          "status": "available"
+        },
+        {
+          "input": 10369,
+          "output": 142,
+          "status": "available"
+        },
+        {
+          "input": 10557,
+          "output": 65,
+          "status": "available"
+        },
+        {
+          "input": 11871,
+          "output": 534,
+          "status": "available"
+        },
+        {
+          "input": 12165,
+          "output": 308,
+          "status": "available"
+        },
+        {
+          "input": 12395,
+          "output": 367,
+          "status": "available"
+        },
+        {
+          "input": 12519,
+          "output": 700,
+          "status": "available"
+        },
+        {
+          "input": 12670,
+          "output": 44,
+          "status": "available"
+        },
+        {
+          "input": 12788,
+          "output": 571,
+          "status": "available"
+        },
+        {
+          "input": 13211,
+          "output": 119,
+          "status": "available"
+        },
+        {
+          "input": 13479,
+          "output": 436,
+          "status": "available"
+        },
+        {
+          "input": 13699,
+          "output": 896,
+          "status": "available"
+        },
+        {
+          "input": 14167,
+          "output": 536,
+          "status": "available"
+        },
+        {
+          "input": 15531,
+          "output": 608,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_lrb_em",
+        "stock_yjbb_em",
+        "stock_profit_sheet_by_report_em",
+        "stock_financial_abstract",
+        "stock_profit_sheet_ths",
+        "stock_financial_key_indicator_ths"
+      ],
+      "official_search_calls": 6,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-financial"
+        ],
+        "body_read_count": 1,
+        "reference_read_count": 1
+      },
+      "facts": [
+        {
+          "name": "stock_lrb_em",
+          "field": "净利润",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1",
+            "E1-10"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "bc14b8831fc997389e5e1778c5d76f26",
+        "span_count": 60,
+        "status": "error"
+      },
+      "prior": null
+    },
+    {
+      "id": "K03",
+      "scenario": "single",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 1,
+      "expected_names": [
+        "stock_a_gxl_lg"
+      ],
+      "expected_skills": [
+        "akshare-stock-valuation"
+      ],
+      "main_tokens": 24823,
+      "selector_tokens": 0,
+      "total_tokens": 24823,
+      "selector_ms": 0,
+      "elapsed_ms": 13547,
+      "error_type": null,
+      "model_rounds": 4,
+      "provider_usage_calls": [
+        {
+          "input": 4414,
+          "output": 155,
+          "status": "available"
+        },
+        {
+          "input": 5307,
+          "output": 71,
+          "status": "available"
+        },
+        {
+          "input": 5952,
+          "output": 284,
+          "status": "available"
+        },
+        {
+          "input": 8186,
+          "output": 454,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_a_gxl_lg"
+      ],
+      "official_search_calls": 1,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-valuation"
+        ],
+        "body_read_count": 1,
+        "reference_read_count": 1
+      },
+      "facts": [
+        {
+          "name": "stock_a_gxl_lg",
+          "field": "股息率",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "603c509ecf473e9aec882a94f9e97907",
+        "span_count": 17,
+        "status": "ok"
+      },
+      "prior": null
+    },
+    {
+      "id": "K04",
+      "scenario": "single",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 1,
+      "expected_names": [
+        "stock_jgdy_tj_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-holder"
+      ],
+      "main_tokens": 50240,
+      "selector_tokens": 0,
+      "total_tokens": 50240,
+      "selector_ms": 0,
+      "elapsed_ms": 25969,
+      "error_type": null,
+      "model_rounds": 7,
+      "provider_usage_calls": [
+        {
+          "input": 4424,
+          "output": 242,
+          "status": "available"
+        },
+        {
+          "input": 5275,
+          "output": 67,
+          "status": "available"
+        },
+        {
+          "input": 6276,
+          "output": 611,
+          "status": "available"
+        },
+        {
+          "input": 6744,
+          "output": 243,
+          "status": "available"
+        },
+        {
+          "input": 7790,
+          "output": 173,
+          "status": "available"
+        },
+        {
+          "input": 8012,
+          "output": 99,
+          "status": "available"
+        },
+        {
+          "input": 9629,
+          "output": 655,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_jgdy_tj_em"
+      ],
+      "official_search_calls": 1,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-holder"
+        ],
+        "body_read_count": 1,
+        "reference_read_count": 0
+      },
+      "facts": [
+        {
+          "name": "stock_jgdy_tj_em",
+          "field": "接待机构数量",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1",
+            "E1-2"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "feea275b3c58dcd03a831a6842c28010",
+        "span_count": 23,
+        "status": "ok"
+      },
+      "prior": null
+    },
+    {
+      "id": "K05",
+      "scenario": "single",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 1,
+      "expected_names": [
+        "stock_dxsyl_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-issuance"
+      ],
+      "main_tokens": 40791,
+      "selector_tokens": 0,
+      "total_tokens": 40791,
+      "selector_ms": 0,
+      "elapsed_ms": 10547,
+      "error_type": null,
+      "model_rounds": 5,
+      "provider_usage_calls": [
+        {
+          "input": 4411,
+          "output": 158,
+          "status": "available"
+        },
+        {
+          "input": 5186,
+          "output": 139,
+          "status": "available"
+        },
+        {
+          "input": 9700,
+          "output": 75,
+          "status": "available"
+        },
+        {
+          "input": 9827,
+          "output": 60,
+          "status": "available"
+        },
+        {
+          "input": 11209,
+          "output": 26,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_dxsyl_em"
+      ],
+      "official_search_calls": 1,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-issuance"
+        ],
+        "body_read_count": 1,
+        "reference_read_count": 1
+      },
+      "facts": [
+        {
+          "name": "stock_dxsyl_em",
+          "field": "发行价",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "826f7074e8a39e7fc2625562fb8ef9db",
+        "span_count": 19,
+        "status": "error"
+      },
+      "prior": null
+    },
+    {
+      "id": "K06",
+      "scenario": "company",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 2,
+      "expected_names": [
+        "stock_zh_a_hist_em",
+        "stock_zcfz_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-financial",
+        "akshare-stock-quote"
+      ],
+      "main_tokens": 165751,
+      "selector_tokens": 0,
+      "total_tokens": 165751,
+      "selector_ms": 0,
+      "elapsed_ms": 41328,
+      "error_type": null,
+      "model_rounds": 9,
+      "provider_usage_calls": [
+        {
+          "input": 4481,
+          "output": 153,
+          "status": "available"
+        },
+        {
+          "input": 5881,
+          "output": 165,
+          "status": "available"
+        },
+        {
+          "input": 19344,
+          "output": 108,
+          "status": "available"
+        },
+        {
+          "input": 19844,
+          "output": 166,
+          "status": "available"
+        },
+        {
+          "input": 21310,
+          "output": 294,
+          "status": "available"
+        },
+        {
+          "input": 21478,
+          "output": 189,
+          "status": "available"
+        },
+        {
+          "input": 22829,
+          "output": 1154,
+          "status": "available"
+        },
+        {
+          "input": 23116,
+          "output": 327,
+          "status": "available"
+        },
+        {
+          "input": 23292,
+          "output": 1620,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_zh_a_hist_em",
+        "stock_zcfz_em",
+        "stock_balance_sheet_by_report_em"
+      ],
+      "official_search_calls": 3,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-financial",
+          "akshare-stock-quote"
+        ],
+        "body_read_count": 2,
+        "reference_read_count": 2
+      },
+      "facts": [
+        {
+          "name": "stock_zh_a_hist_em",
+          "field": "收盘",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-3"
+          ]
+        },
+        {
+          "name": "stock_zcfz_em",
+          "field": "资产-货币资金",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-2"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "95b5e8667ce390cd15bf91d9d9b6c16c",
+        "span_count": 37,
+        "status": "error"
+      },
+      "prior": null
+    },
+    {
+      "id": "K07",
+      "scenario": "company",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": false,
+      "old_strict": false,
+      "target_count": 3,
+      "expected_names": [
+        "stock_zcfz_em",
+        "stock_lrb_em",
+        "stock_yysj_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-financial"
+      ],
+      "main_tokens": 125871,
+      "selector_tokens": 0,
+      "total_tokens": 125871,
+      "selector_ms": 0,
+      "elapsed_ms": 47813,
+      "error_type": null,
+      "model_rounds": 8,
+      "provider_usage_calls": [
+        {
+          "input": 4522,
+          "output": 179,
+          "status": "available"
+        },
+        {
+          "input": 5905,
+          "output": 270,
+          "status": "available"
+        },
+        {
+          "input": 15570,
+          "output": 202,
+          "status": "available"
+        },
+        {
+          "input": 16114,
+          "output": 97,
+          "status": "available"
+        },
+        {
+          "input": 17435,
+          "output": 1224,
+          "status": "available"
+        },
+        {
+          "input": 19682,
+          "output": 2187,
+          "status": "available"
+        },
+        {
+          "input": 19957,
+          "output": 85,
+          "status": "available"
+        },
+        {
+          "input": 20193,
+          "output": 2249,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_zcfz_em",
+        "stock_lrb_em",
+        "stock_yysj_em",
+        "stock_balance_sheet_by_report_em",
+        "stock_profit_sheet_by_report_em"
+      ],
+      "official_search_calls": 5,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-financial",
+          "akshare-stock-issuance"
+        ],
+        "body_read_count": 2,
+        "reference_read_count": 2
+      },
+      "facts": [
+        {
+          "name": "stock_zcfz_em",
+          "field": "资产-货币资金",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1"
+          ]
+        },
+        {
+          "name": "stock_lrb_em",
+          "field": "净利润",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-2"
+          ]
+        },
+        {
+          "name": "stock_yysj_em",
+          "field": "首次预约时间",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": false,
+          "evidence_ids": [
+            "E1-3"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "ad8f0b140789d8e45330ca290bc8b2e2",
+        "span_count": 34,
+        "status": "error"
+      },
+      "prior": null
+    },
+    {
+      "id": "K08",
+      "scenario": "company",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 2,
+      "expected_names": [
+        "stock_lrb_em",
+        "stock_jgdy_tj_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-financial",
+        "akshare-stock-holder"
+      ],
+      "main_tokens": 59428,
+      "selector_tokens": 0,
+      "total_tokens": 59428,
+      "selector_ms": 0,
+      "elapsed_ms": 14750,
+      "error_type": null,
+      "model_rounds": 5,
+      "provider_usage_calls": [
+        {
+          "input": 4484,
+          "output": 164,
+          "status": "available"
+        },
+        {
+          "input": 5847,
+          "output": 178,
+          "status": "available"
+        },
+        {
+          "input": 14993,
+          "output": 139,
+          "status": "available"
+        },
+        {
+          "input": 15313,
+          "output": 80,
+          "status": "available"
+        },
+        {
+          "input": 17613,
+          "output": 617,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_lrb_em",
+        "stock_jgdy_tj_em"
+      ],
+      "official_search_calls": 2,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-financial",
+          "akshare-stock-holder"
+        ],
+        "body_read_count": 2,
+        "reference_read_count": 2
+      },
+      "facts": [
+        {
+          "name": "stock_lrb_em",
+          "field": "净利润",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1"
+          ]
+        },
+        {
+          "name": "stock_jgdy_tj_em",
+          "field": "接待机构数量",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-2"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "c99a36f7b98cc46af4cb9901f619a8d5",
+        "span_count": 21,
+        "status": "ok"
+      },
+      "prior": null
+    },
+    {
+      "id": "K09",
+      "scenario": "company",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 3,
+      "expected_names": [
+        "stock_zh_a_hist_em",
+        "stock_lrb_em",
+        "stock_jgdy_tj_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-financial",
+        "akshare-stock-holder",
+        "akshare-stock-quote"
+      ],
+      "main_tokens": 90366,
+      "selector_tokens": 0,
+      "total_tokens": 90366,
+      "selector_ms": 0,
+      "elapsed_ms": 23656,
+      "error_type": null,
+      "model_rounds": 5,
+      "provider_usage_calls": [
+        {
+          "input": 4527,
+          "output": 253,
+          "status": "available"
+        },
+        {
+          "input": 6585,
+          "output": 325,
+          "status": "available"
+        },
+        {
+          "input": 24029,
+          "output": 180,
+          "status": "available"
+        },
+        {
+          "input": 24659,
+          "output": 243,
+          "status": "available"
+        },
+        {
+          "input": 28199,
+          "output": 1366,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_zh_a_hist_em",
+        "stock_lrb_em",
+        "stock_jgdy_tj_em"
+      ],
+      "official_search_calls": 3,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-financial",
+          "akshare-stock-holder",
+          "akshare-stock-quote"
+        ],
+        "body_read_count": 3,
+        "reference_read_count": 3
+      },
+      "facts": [
+        {
+          "name": "stock_zh_a_hist_em",
+          "field": "收盘",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1"
+          ]
+        },
+        {
+          "name": "stock_lrb_em",
+          "field": "净利润",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-2"
+          ]
+        },
+        {
+          "name": "stock_jgdy_tj_em",
+          "field": "接待机构数量",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-3"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "6f61a9532d2a44e299b3e484f4a81d47",
+        "span_count": 24,
+        "status": "ok"
+      },
+      "prior": null
+    },
+    {
+      "id": "K10",
+      "scenario": "company",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 4,
+      "expected_names": [
+        "stock_zcfz_em",
+        "stock_lrb_em",
+        "stock_yysj_em",
+        "stock_jgdy_tj_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-financial",
+        "akshare-stock-holder"
+      ],
+      "main_tokens": 84490,
+      "selector_tokens": 0,
+      "total_tokens": 84490,
+      "selector_ms": 0,
+      "elapsed_ms": 33813,
+      "error_type": null,
+      "model_rounds": 6,
+      "provider_usage_calls": [
+        {
+          "input": 4569,
+          "output": 445,
+          "status": "available"
+        },
+        {
+          "input": 5932,
+          "output": 140,
+          "status": "available"
+        },
+        {
+          "input": 15078,
+          "output": 204,
+          "status": "available"
+        },
+        {
+          "input": 15754,
+          "output": 225,
+          "status": "available"
+        },
+        {
+          "input": 18373,
+          "output": 1619,
+          "status": "available"
+        },
+        {
+          "input": 20673,
+          "output": 1478,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_zcfz_em",
+        "stock_lrb_em",
+        "stock_yysj_em",
+        "stock_jgdy_tj_em"
+      ],
+      "official_search_calls": 4,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-financial",
+          "akshare-stock-holder"
+        ],
+        "body_read_count": 2,
+        "reference_read_count": 3
+      },
+      "facts": [
+        {
+          "name": "stock_zcfz_em",
+          "field": "资产-货币资金",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1"
+          ]
+        },
+        {
+          "name": "stock_lrb_em",
+          "field": "净利润",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-2"
+          ]
+        },
+        {
+          "name": "stock_yysj_em",
+          "field": "首次预约时间",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-3"
+          ]
+        },
+        {
+          "name": "stock_jgdy_tj_em",
+          "field": "接待机构数量",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-4"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "fb272a9728c7546da1ab838ecb4db691",
+        "span_count": 25,
+        "status": "ok"
+      },
+      "prior": null
+    },
+    {
+      "id": "K11",
+      "scenario": "followup",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 1,
+      "expected_names": [
+        "stock_lrb_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-financial"
+      ],
+      "main_tokens": 23866,
+      "selector_tokens": 0,
+      "total_tokens": 23866,
+      "selector_ms": 0,
+      "elapsed_ms": 13672,
+      "error_type": null,
+      "model_rounds": 4,
+      "provider_usage_calls": [
+        {
+          "input": 4611,
+          "output": 562,
+          "status": "available"
+        },
+        {
+          "input": 5397,
+          "output": 69,
+          "status": "available"
+        },
+        {
+          "input": 5585,
+          "output": 61,
+          "status": "available"
+        },
+        {
+          "input": 6900,
+          "output": 681,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_lrb_em"
+      ],
+      "official_search_calls": 1,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-financial"
+        ],
+        "body_read_count": 1,
+        "reference_read_count": 0
+      },
+      "facts": [
+        {
+          "name": "stock_lrb_em",
+          "field": "净利润",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E2-1"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "8bb0d690566ae91c48c2722b15d58f51",
+        "span_count": 17,
+        "status": "error"
+      },
+      "prior": {
+        "id": "K11-prior",
+        "scenario": null,
+        "arm": null,
+        "commit": null,
+        "status": "done",
+        "strict": true,
+        "old_strict": true,
+        "target_count": 1,
+        "expected_names": [
+          "stock_zcfz_em"
+        ],
+        "expected_skills": [
+          "akshare-stock-financial"
+        ],
+        "main_tokens": 221065,
+        "selector_tokens": 0,
+        "total_tokens": 221065,
+        "selector_ms": 0,
+        "elapsed_ms": 72062,
+        "error_type": null,
+        "model_rounds": 18,
+        "provider_usage_calls": [
+          {
+            "input": 4419,
+            "output": 232,
+            "status": "available"
+          },
+          {
+            "input": 5124,
+            "output": 68,
+            "status": "available"
+          },
+          {
+            "input": 10289,
+            "output": 92,
+            "status": "available"
+          },
+          {
+            "input": 10479,
+            "output": 101,
+            "status": "available"
+          },
+          {
+            "input": 11796,
+            "output": 701,
+            "status": "available"
+          },
+          {
+            "input": 11964,
+            "output": 48,
+            "status": "available"
+          },
+          {
+            "input": 12089,
+            "output": 1155,
+            "status": "available"
+          },
+          {
+            "input": 12240,
+            "output": 59,
+            "status": "available"
+          },
+          {
+            "input": 12358,
+            "output": 1017,
+            "status": "available"
+          },
+          {
+            "input": 12482,
+            "output": 763,
+            "status": "available"
+          },
+          {
+            "input": 12674,
+            "output": 579,
+            "status": "available"
+          },
+          {
+            "input": 13067,
+            "output": 64,
+            "status": "available"
+          },
+          {
+            "input": 13206,
+            "output": 92,
+            "status": "available"
+          },
+          {
+            "input": 13344,
+            "output": 435,
+            "status": "available"
+          },
+          {
+            "input": 13812,
+            "output": 145,
+            "status": "available"
+          },
+          {
+            "input": 13981,
+            "output": 973,
+            "status": "available"
+          },
+          {
+            "input": 14103,
+            "output": 346,
+            "status": "available"
+          },
+          {
+            "input": 15873,
+            "output": 895,
+            "status": "available"
+          }
+        ],
+        "registered_names": [
+          "stock_zcfz_em",
+          "stock_balance_sheet_by_report_em",
+          "stock_financial_abstract",
+          "stock_balance_sheet_ths",
+          "stock_financial_report_sina"
+        ],
+        "official_search_calls": 5,
+        "duplicate_searches": 0,
+        "skill_audit": {
+          "metadata_names": [
+            "akshare-stock-board",
+            "akshare-stock-financial",
+            "akshare-stock-flow",
+            "akshare-stock-holder",
+            "akshare-stock-issuance",
+            "akshare-stock-other",
+            "akshare-stock-quote",
+            "akshare-stock-research",
+            "akshare-stock-valuation"
+          ],
+          "activated_skills": [
+            "akshare-stock-financial"
+          ],
+          "body_read_count": 1,
+          "reference_read_count": 1
+        },
+        "facts": [
+          {
+            "name": "stock_zcfz_em",
+            "field": "资产-货币资金",
+            "initial": false,
+            "offered": true,
+            "successful": true,
+            "data_satisfied": true,
+            "value_correct": true,
+            "cited_with_value": true,
+            "evidence_ids": [
+              "E1-1"
+            ]
+          }
+        ],
+        "trace": {
+          "trace_id": "2c3a8132a4bba3b8aca073c763faa049",
+          "span_count": 62,
+          "status": "error"
+        },
+        "prior": null
+      }
+    },
+    {
+      "id": "K12",
+      "scenario": "followup",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 1,
+      "expected_names": [
+        "stock_sy_jz_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-financial"
+      ],
+      "main_tokens": 44512,
+      "selector_tokens": 0,
+      "total_tokens": 44512,
+      "selector_ms": 0,
+      "elapsed_ms": 14828,
+      "error_type": null,
+      "model_rounds": 5,
+      "provider_usage_calls": [
+        {
+          "input": 4734,
+          "output": 334,
+          "status": "available"
+        },
+        {
+          "input": 5439,
+          "output": 88,
+          "status": "available"
+        },
+        {
+          "input": 10604,
+          "output": 130,
+          "status": "available"
+        },
+        {
+          "input": 10774,
+          "output": 136,
+          "status": "available"
+        },
+        {
+          "input": 11856,
+          "output": 417,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_sy_jz_em"
+      ],
+      "official_search_calls": 1,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-financial"
+        ],
+        "body_read_count": 1,
+        "reference_read_count": 1
+      },
+      "facts": [
+        {
+          "name": "stock_sy_jz_em",
+          "field": "商誉",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E2-1"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "f95897ca995f28a79ee1bd9f92812cd5",
+        "span_count": 18,
+        "status": "ok"
+      },
+      "prior": {
+        "id": "K12-prior",
+        "scenario": null,
+        "arm": null,
+        "commit": null,
+        "status": "done",
+        "strict": true,
+        "old_strict": true,
+        "target_count": 1,
+        "expected_names": [
+          "stock_lrb_em"
+        ],
+        "expected_skills": [
+          "akshare-stock-financial"
+        ],
+        "main_tokens": 132532,
+        "selector_tokens": 0,
+        "total_tokens": 132532,
+        "selector_ms": 0,
+        "elapsed_ms": 42078,
+        "error_type": null,
+        "model_rounds": 12,
+        "provider_usage_calls": [
+          {
+            "input": 4418,
+            "output": 91,
+            "status": "available"
+          },
+          {
+            "input": 5123,
+            "output": 68,
+            "status": "available"
+          },
+          {
+            "input": 10288,
+            "output": 197,
+            "status": "available"
+          },
+          {
+            "input": 10476,
+            "output": 44,
+            "status": "available"
+          },
+          {
+            "input": 11789,
+            "output": 789,
+            "status": "available"
+          },
+          {
+            "input": 11957,
+            "output": 74,
+            "status": "available"
+          },
+          {
+            "input": 12082,
+            "output": 347,
+            "status": "available"
+          },
+          {
+            "input": 12206,
+            "output": 514,
+            "status": "available"
+          },
+          {
+            "input": 12393,
+            "output": 45,
+            "status": "available"
+          },
+          {
+            "input": 12512,
+            "output": 518,
+            "status": "available"
+          },
+          {
+            "input": 12663,
+            "output": 61,
+            "status": "available"
+          },
+          {
+            "input": 12781,
+            "output": 1096,
+            "status": "available"
+          }
+        ],
+        "registered_names": [
+          "stock_lrb_em",
+          "stock_profit_sheet_by_report_em",
+          "stock_yjbb_em",
+          "stock_financial_abstract"
+        ],
+        "official_search_calls": 4,
+        "duplicate_searches": 0,
+        "skill_audit": {
+          "metadata_names": [
+            "akshare-stock-board",
+            "akshare-stock-financial",
+            "akshare-stock-flow",
+            "akshare-stock-holder",
+            "akshare-stock-issuance",
+            "akshare-stock-other",
+            "akshare-stock-quote",
+            "akshare-stock-research",
+            "akshare-stock-valuation"
+          ],
+          "activated_skills": [
+            "akshare-stock-financial"
+          ],
+          "body_read_count": 1,
+          "reference_read_count": 1
+        },
+        "facts": [
+          {
+            "name": "stock_lrb_em",
+            "field": "净利润",
+            "initial": false,
+            "offered": true,
+            "successful": true,
+            "data_satisfied": true,
+            "value_correct": true,
+            "cited_with_value": true,
+            "evidence_ids": [
+              "E1-1"
+            ]
+          }
+        ],
+        "trace": {
+          "trace_id": "3c42c7a62ca8d579094c92bcf71ad4a2",
+          "span_count": 50,
+          "status": "error"
+        },
+        "prior": null
+      }
+    },
+    {
+      "id": "K13",
+      "scenario": "followup",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 1,
+      "expected_names": [
+        "stock_jgdy_tj_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-holder"
+      ],
+      "main_tokens": 79068,
+      "selector_tokens": 0,
+      "total_tokens": 79068,
+      "selector_ms": 0,
+      "elapsed_ms": 22625,
+      "error_type": null,
+      "model_rounds": 8,
+      "provider_usage_calls": [
+        {
+          "input": 4705,
+          "output": 229,
+          "status": "available"
+        },
+        {
+          "input": 6087,
+          "output": 95,
+          "status": "available"
+        },
+        {
+          "input": 10082,
+          "output": 137,
+          "status": "available"
+        },
+        {
+          "input": 10275,
+          "output": 64,
+          "status": "available"
+        },
+        {
+          "input": 11274,
+          "output": 504,
+          "status": "available"
+        },
+        {
+          "input": 11484,
+          "output": 46,
+          "status": "available"
+        },
+        {
+          "input": 11605,
+          "output": 355,
+          "status": "available"
+        },
+        {
+          "input": 11726,
+          "output": 400,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_jgdy_tj_em",
+        "stock_jgdy_detail_em"
+      ],
+      "official_search_calls": 2,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-holder",
+          "akshare-stock-research"
+        ],
+        "body_read_count": 2,
+        "reference_read_count": 1
+      },
+      "facts": [
+        {
+          "name": "stock_jgdy_tj_em",
+          "field": "接待机构数量",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E2-1"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "5dd2ad25993a1fc4ccd7410e8775e413",
+        "span_count": 31,
+        "status": "error"
+      },
+      "prior": {
+        "id": "K13-prior",
+        "scenario": null,
+        "arm": null,
+        "commit": null,
+        "status": "done",
+        "strict": true,
+        "old_strict": true,
+        "target_count": 1,
+        "expected_names": [
+          "stock_zh_a_hist_em"
+        ],
+        "expected_skills": [
+          "akshare-stock-quote"
+        ],
+        "main_tokens": 305069,
+        "selector_tokens": 0,
+        "total_tokens": 305069,
+        "selector_ms": 0,
+        "elapsed_ms": 55969,
+        "error_type": null,
+        "model_rounds": 18,
+        "provider_usage_calls": [
+          {
+            "input": 4420,
+            "output": 85,
+            "status": "available"
+          },
+          {
+            "input": 5129,
+            "output": 101,
+            "status": "available"
+          },
+          {
+            "input": 13441,
+            "output": 71,
+            "status": "available"
+          },
+          {
+            "input": 13812,
+            "output": 147,
+            "status": "available"
+          },
+          {
+            "input": 15063,
+            "output": 264,
+            "status": "available"
+          },
+          {
+            "input": 15253,
+            "output": 248,
+            "status": "available"
+          },
+          {
+            "input": 15443,
+            "output": 431,
+            "status": "available"
+          },
+          {
+            "input": 15633,
+            "output": 482,
+            "status": "available"
+          },
+          {
+            "input": 15823,
+            "output": 166,
+            "status": "available"
+          },
+          {
+            "input": 16559,
+            "output": 339,
+            "status": "available"
+          },
+          {
+            "input": 16911,
+            "output": 229,
+            "status": "available"
+          },
+          {
+            "input": 17379,
+            "output": 53,
+            "status": "available"
+          },
+          {
+            "input": 19777,
+            "output": 102,
+            "status": "available"
+          },
+          {
+            "input": 21020,
+            "output": 506,
+            "status": "available"
+          },
+          {
+            "input": 23242,
+            "output": 234,
+            "status": "available"
+          },
+          {
+            "input": 23415,
+            "output": 609,
+            "status": "available"
+          },
+          {
+            "input": 23752,
+            "output": 495,
+            "status": "available"
+          },
+          {
+            "input": 23931,
+            "output": 504,
+            "status": "available"
+          }
+        ],
+        "registered_names": [
+          "stock_zh_a_hist_em",
+          "stock_zh_a_hist_tx",
+          "stock_zh_a_hist_sina"
+        ],
+        "official_search_calls": 3,
+        "duplicate_searches": 0,
+        "skill_audit": {
+          "metadata_names": [
+            "akshare-stock-board",
+            "akshare-stock-financial",
+            "akshare-stock-flow",
+            "akshare-stock-holder",
+            "akshare-stock-issuance",
+            "akshare-stock-other",
+            "akshare-stock-quote",
+            "akshare-stock-research",
+            "akshare-stock-valuation"
+          ],
+          "activated_skills": [
+            "akshare-stock-quote"
+          ],
+          "body_read_count": 1,
+          "reference_read_count": 1
+        },
+        "facts": [
+          {
+            "name": "stock_zh_a_hist_em",
+            "field": "收盘",
+            "initial": false,
+            "offered": true,
+            "successful": true,
+            "data_satisfied": true,
+            "value_correct": true,
+            "cited_with_value": true,
+            "evidence_ids": [
+              "E1-1",
+              "E1-9"
+            ]
+          }
+        ],
+        "trace": {
+          "trace_id": "d8d428b2ad65f3a25e195df67a750c7d",
+          "span_count": 53,
+          "status": "error"
+        },
+        "prior": null
+      }
+    },
+    {
+      "id": "K14",
+      "scenario": "followup",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": false,
+      "old_strict": false,
+      "target_count": 1,
+      "expected_names": [
+        "stock_hsgt_stock_statistics_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-flow"
+      ],
+      "main_tokens": 48997,
+      "selector_tokens": 0,
+      "total_tokens": 48997,
+      "selector_ms": 0,
+      "elapsed_ms": 14391,
+      "error_type": null,
+      "model_rounds": 5,
+      "provider_usage_calls": [
+        {
+          "input": 4482,
+          "output": 276,
+          "status": "available"
+        },
+        {
+          "input": 5241,
+          "output": 290,
+          "status": "available"
+        },
+        {
+          "input": 12157,
+          "output": 189,
+          "status": "available"
+        },
+        {
+          "input": 12451,
+          "output": 182,
+          "status": "available"
+        },
+        {
+          "input": 13673,
+          "output": 56,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_hsgt_stock_statistics_em"
+      ],
+      "official_search_calls": 1,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-flow"
+        ],
+        "body_read_count": 1,
+        "reference_read_count": 1
+      },
+      "facts": [
+        {
+          "name": "stock_hsgt_stock_statistics_em",
+          "field": "当日收盘价",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": false,
+          "evidence_ids": [
+            "E2-1"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "fc532f5f67077be29a5a0a0594656c95",
+        "span_count": 19,
+        "status": "error"
+      },
+      "prior": {
+        "id": "K14-prior",
+        "scenario": null,
+        "arm": null,
+        "commit": null,
+        "status": "done",
+        "strict": true,
+        "old_strict": true,
+        "target_count": 1,
+        "expected_names": [
+          "stock_hk_indicator_eniu"
+        ],
+        "expected_skills": [
+          "akshare-stock-valuation"
+        ],
+        "main_tokens": 33592,
+        "selector_tokens": 0,
+        "total_tokens": 33592,
+        "selector_ms": 0,
+        "elapsed_ms": 12265,
+        "error_type": null,
+        "model_rounds": 5,
+        "provider_usage_calls": [
+          {
+            "input": 4420,
+            "output": 327,
+            "status": "available"
+          },
+          {
+            "input": 5131,
+            "output": 219,
+            "status": "available"
+          },
+          {
+            "input": 7365,
+            "output": 62,
+            "status": "available"
+          },
+          {
+            "input": 7644,
+            "output": 84,
+            "status": "available"
+          },
+          {
+            "input": 8219,
+            "output": 121,
+            "status": "available"
+          }
+        ],
+        "registered_names": [
+          "stock_hk_indicator_eniu"
+        ],
+        "official_search_calls": 1,
+        "duplicate_searches": 0,
+        "skill_audit": {
+          "metadata_names": [
+            "akshare-stock-board",
+            "akshare-stock-financial",
+            "akshare-stock-flow",
+            "akshare-stock-holder",
+            "akshare-stock-issuance",
+            "akshare-stock-other",
+            "akshare-stock-quote",
+            "akshare-stock-research",
+            "akshare-stock-valuation"
+          ],
+          "activated_skills": [
+            "akshare-stock-valuation"
+          ],
+          "body_read_count": 1,
+          "reference_read_count": 1
+        },
+        "facts": [
+          {
+            "name": "stock_hk_indicator_eniu",
+            "field": "pe",
+            "initial": false,
+            "offered": true,
+            "successful": true,
+            "data_satisfied": true,
+            "value_correct": true,
+            "cited_with_value": true,
+            "evidence_ids": [
+              "E1-1"
+            ]
+          }
+        ],
+        "trace": {
+          "trace_id": "69787ef42a9ce6420891f6595adf0220",
+          "span_count": 18,
+          "status": "ok"
+        },
+        "prior": null
+      }
+    },
+    {
+      "id": "K15",
+      "scenario": "followup",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 1,
+      "expected_names": [
+        "stock_board_concept_index_ths"
+      ],
+      "expected_skills": [
+        "akshare-stock-board"
+      ],
+      "main_tokens": 40724,
+      "selector_tokens": 0,
+      "total_tokens": 40724,
+      "selector_ms": 0,
+      "elapsed_ms": 10578,
+      "error_type": null,
+      "model_rounds": 5,
+      "provider_usage_calls": [
+        {
+          "input": 4464,
+          "output": 165,
+          "status": "available"
+        },
+        {
+          "input": 5125,
+          "output": 115,
+          "status": "available"
+        },
+        {
+          "input": 9726,
+          "output": 83,
+          "status": "available"
+        },
+        {
+          "input": 9972,
+          "output": 136,
+          "status": "available"
+        },
+        {
+          "input": 10898,
+          "output": 40,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_board_concept_index_ths"
+      ],
+      "official_search_calls": 1,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-board"
+        ],
+        "body_read_count": 1,
+        "reference_read_count": 1
+      },
+      "facts": [
+        {
+          "name": "stock_board_concept_index_ths",
+          "field": "开盘价",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E2-1"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "e990b4318b09630fcd4fe93548e2761d",
+        "span_count": 18,
+        "status": "ok"
+      },
+      "prior": {
+        "id": "K15-prior",
+        "scenario": null,
+        "arm": null,
+        "commit": null,
+        "status": "done",
+        "strict": true,
+        "old_strict": true,
+        "target_count": 1,
+        "expected_names": [
+          "stock_board_concept_info_ths"
+        ],
+        "expected_skills": [
+          "akshare-stock-board"
+        ],
+        "main_tokens": 15956,
+        "selector_tokens": 0,
+        "total_tokens": 15956,
+        "selector_ms": 0,
+        "elapsed_ms": 6766,
+        "error_type": null,
+        "model_rounds": 3,
+        "provider_usage_calls": [
+          {
+            "input": 4411,
+            "output": 149,
+            "status": "available"
+          },
+          {
+            "input": 5321,
+            "output": 45,
+            "status": "available"
+          },
+          {
+            "input": 5967,
+            "output": 63,
+            "status": "available"
+          }
+        ],
+        "registered_names": [
+          "stock_board_concept_name_ths",
+          "stock_board_concept_info_ths"
+        ],
+        "official_search_calls": 2,
+        "duplicate_searches": 0,
+        "skill_audit": {
+          "metadata_names": [
+            "akshare-stock-board",
+            "akshare-stock-financial",
+            "akshare-stock-flow",
+            "akshare-stock-holder",
+            "akshare-stock-issuance",
+            "akshare-stock-other",
+            "akshare-stock-quote",
+            "akshare-stock-research",
+            "akshare-stock-valuation"
+          ],
+          "activated_skills": [
+            "akshare-stock-board"
+          ],
+          "body_read_count": 1,
+          "reference_read_count": 0
+        },
+        "facts": [
+          {
+            "name": "stock_board_concept_info_ths",
+            "field": "值",
+            "initial": false,
+            "offered": true,
+            "successful": true,
+            "data_satisfied": true,
+            "value_correct": true,
+            "cited_with_value": true,
+            "evidence_ids": [
+              "E1-1"
+            ]
+          }
+        ],
+        "trace": {
+          "trace_id": "3102e31cfb53f8bf29357b20ef6eb037",
+          "span_count": 15,
+          "status": "ok"
+        },
+        "prior": null
+      }
+    },
+    {
+      "id": "K16",
+      "scenario": "cross_domain",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 3,
+      "expected_names": [
+        "stock_hk_indicator_eniu",
+        "stock_hsgt_stock_statistics_em",
+        "stock_jgdy_tj_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-flow",
+        "akshare-stock-holder",
+        "akshare-stock-valuation"
+      ],
+      "main_tokens": 76617,
+      "selector_tokens": 0,
+      "total_tokens": 76617,
+      "selector_ms": 0,
+      "elapsed_ms": 21000,
+      "error_type": null,
+      "model_rounds": 5,
+      "provider_usage_calls": [
+        {
+          "input": 4541,
+          "output": 502,
+          "status": "available"
+        },
+        {
+          "input": 6575,
+          "output": 424,
+          "status": "available"
+        },
+        {
+          "input": 19692,
+          "output": 209,
+          "status": "available"
+        },
+        {
+          "input": 20336,
+          "output": 266,
+          "status": "available"
+        },
+        {
+          "input": 23110,
+          "output": 962,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_hk_indicator_eniu",
+        "stock_hsgt_stock_statistics_em",
+        "stock_jgdy_tj_em"
+      ],
+      "official_search_calls": 3,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-valuation"
+        ],
+        "body_read_count": 3,
+        "reference_read_count": 3
+      },
+      "facts": [
+        {
+          "name": "stock_hk_indicator_eniu",
+          "field": "pe",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1"
+          ]
+        },
+        {
+          "name": "stock_hsgt_stock_statistics_em",
+          "field": "当日收盘价",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-2"
+          ]
+        },
+        {
+          "name": "stock_jgdy_tj_em",
+          "field": "接待机构数量",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-3"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "7ba84c112a0ec2cbf784bec42316f2c3",
+        "span_count": 24,
+        "status": "ok"
+      },
+      "prior": null
+    },
+    {
+      "id": "K17",
+      "scenario": "cross_domain",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 3,
+      "expected_names": [
+        "stock_sector_spot",
+        "stock_board_concept_index_ths",
+        "stock_a_gxl_lg"
+      ],
+      "expected_skills": [
+        "akshare-stock-board",
+        "akshare-stock-valuation"
+      ],
+      "main_tokens": 176597,
+      "selector_tokens": 0,
+      "total_tokens": 176597,
+      "selector_ms": 0,
+      "elapsed_ms": 54828,
+      "error_type": null,
+      "model_rounds": 12,
+      "provider_usage_calls": [
+        {
+          "input": 4511,
+          "output": 244,
+          "status": "available"
+        },
+        {
+          "input": 4686,
+          "output": 74,
+          "status": "available"
+        },
+        {
+          "input": 6044,
+          "output": 124,
+          "status": "available"
+        },
+        {
+          "input": 12865,
+          "output": 142,
+          "status": "available"
+        },
+        {
+          "input": 13373,
+          "output": 187,
+          "status": "available"
+        },
+        {
+          "input": 16072,
+          "output": 708,
+          "status": "available"
+        },
+        {
+          "input": 16540,
+          "output": 191,
+          "status": "available"
+        },
+        {
+          "input": 17228,
+          "output": 1336,
+          "status": "available"
+        },
+        {
+          "input": 18610,
+          "output": 1128,
+          "status": "available"
+        },
+        {
+          "input": 19854,
+          "output": 497,
+          "status": "available"
+        },
+        {
+          "input": 20193,
+          "output": 885,
+          "status": "available"
+        },
+        {
+          "input": 20530,
+          "output": 575,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_sector_spot",
+        "stock_board_concept_index_ths",
+        "stock_a_gxl_lg"
+      ],
+      "official_search_calls": 3,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-board",
+          "akshare-stock-valuation"
+        ],
+        "body_read_count": 2,
+        "reference_read_count": 3
+      },
+      "facts": [
+        {
+          "name": "stock_sector_spot",
+          "field": "公司家数",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1",
+            "E1-5",
+            "E1-7"
+          ]
+        },
+        {
+          "name": "stock_board_concept_index_ths",
+          "field": "开盘价",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-2"
+          ]
+        },
+        {
+          "name": "stock_a_gxl_lg",
+          "field": "股息率",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-3",
+            "E1-4"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "af139b390ccb12e3fbf6bbf63054c02f",
+        "span_count": 39,
+        "status": "error"
+      },
+      "prior": null
+    },
+    {
+      "id": "K18",
+      "scenario": "cross_domain",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": false,
+      "old_strict": false,
+      "target_count": 3,
+      "expected_names": [
+        "stock_hsgt_hist_em",
+        "stock_analyst_rank_em",
+        "stock_dxsyl_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-flow",
+        "akshare-stock-issuance",
+        "akshare-stock-research"
+      ],
+      "main_tokens": 84084,
+      "selector_tokens": 0,
+      "total_tokens": 84084,
+      "selector_ms": 0,
+      "elapsed_ms": 20406,
+      "error_type": null,
+      "model_rounds": 5,
+      "provider_usage_calls": [
+        {
+          "input": 4504,
+          "output": 566,
+          "status": "available"
+        },
+        {
+          "input": 6571,
+          "output": 201,
+          "status": "available"
+        },
+        {
+          "input": 21944,
+          "output": 151,
+          "status": "available"
+        },
+        {
+          "input": 22352,
+          "output": 139,
+          "status": "available"
+        },
+        {
+          "input": 26882,
+          "output": 774,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_hsgt_hist_em",
+        "stock_analyst_rank_em",
+        "stock_dxsyl_em"
+      ],
+      "official_search_calls": 3,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-flow",
+          "akshare-stock-issuance",
+          "akshare-stock-research"
+        ],
+        "body_read_count": 3,
+        "reference_read_count": 3
+      },
+      "facts": [
+        {
+          "name": "stock_hsgt_hist_em",
+          "field": "当日成交净买额",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": false,
+          "evidence_ids": [
+            "E1-1"
+          ]
+        },
+        {
+          "name": "stock_analyst_rank_em",
+          "field": "年度指数",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": false,
+          "evidence_ids": [
+            "E1-2"
+          ]
+        },
+        {
+          "name": "stock_dxsyl_em",
+          "field": "发行价",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-3"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "381968410a10376d57c9b7cae48bbc52",
+        "span_count": 24,
+        "status": "ok"
+      },
+      "prior": null
+    },
+    {
+      "id": "K19",
+      "scenario": "cross_domain",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 3,
+      "expected_names": [
+        "stock_zh_a_hist_em",
+        "stock_lrb_em",
+        "stock_a_gxl_lg"
+      ],
+      "expected_skills": [
+        "akshare-stock-financial",
+        "akshare-stock-quote",
+        "akshare-stock-valuation"
+      ],
+      "main_tokens": 152117,
+      "selector_tokens": 0,
+      "total_tokens": 152117,
+      "selector_ms": 0,
+      "elapsed_ms": 43594,
+      "error_type": null,
+      "model_rounds": 8,
+      "provider_usage_calls": [
+        {
+          "input": 4522,
+          "output": 267,
+          "status": "available"
+        },
+        {
+          "input": 6619,
+          "output": 206,
+          "status": "available"
+        },
+        {
+          "input": 17151,
+          "output": 121,
+          "status": "available"
+        },
+        {
+          "input": 17784,
+          "output": 349,
+          "status": "available"
+        },
+        {
+          "input": 20965,
+          "output": 608,
+          "status": "available"
+        },
+        {
+          "input": 26306,
+          "output": 1305,
+          "status": "available"
+        },
+        {
+          "input": 26602,
+          "output": 860,
+          "status": "available"
+        },
+        {
+          "input": 26792,
+          "output": 1660,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_zh_a_hist_em",
+        "stock_a_gxl_lg",
+        "stock_lrb_em"
+      ],
+      "official_search_calls": 3,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-financial",
+          "akshare-stock-quote",
+          "akshare-stock-valuation"
+        ],
+        "body_read_count": 3,
+        "reference_read_count": 3
+      },
+      "facts": [
+        {
+          "name": "stock_zh_a_hist_em",
+          "field": "收盘",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1"
+          ]
+        },
+        {
+          "name": "stock_lrb_em",
+          "field": "净利润",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-2"
+          ]
+        },
+        {
+          "name": "stock_a_gxl_lg",
+          "field": "股息率",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-3"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "8e4ab908e1c298dd235db18e652c1f7f",
+        "span_count": 31,
+        "status": "error"
+      },
+      "prior": null
+    },
+    {
+      "id": "K20",
+      "scenario": "cross_domain",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": false,
+      "old_strict": false,
+      "target_count": 3,
+      "expected_names": [
+        "stock_sgt_reference_exchange_rate_szse",
+        "stock_analyst_rank_em",
+        "stock_rank_cxg_ths"
+      ],
+      "expected_skills": [
+        "akshare-stock-flow",
+        "akshare-stock-other",
+        "akshare-stock-research"
+      ],
+      "main_tokens": 73742,
+      "selector_tokens": 0,
+      "total_tokens": 73742,
+      "selector_ms": 0,
+      "elapsed_ms": 16625,
+      "error_type": null,
+      "model_rounds": 5,
+      "provider_usage_calls": [
+        {
+          "input": 4502,
+          "output": 239,
+          "status": "available"
+        },
+        {
+          "input": 6549,
+          "output": 459,
+          "status": "available"
+        },
+        {
+          "input": 19153,
+          "output": 106,
+          "status": "available"
+        },
+        {
+          "input": 19538,
+          "output": 143,
+          "status": "available"
+        },
+        {
+          "input": 22516,
+          "output": 537,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_sgt_reference_exchange_rate_szse",
+        "stock_analyst_rank_em",
+        "stock_rank_cxg_ths"
+      ],
+      "official_search_calls": 3,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-flow",
+          "akshare-stock-other",
+          "akshare-stock-research"
+        ],
+        "body_read_count": 3,
+        "reference_read_count": 3
+      },
+      "facts": [
+        {
+          "name": "stock_sgt_reference_exchange_rate_szse",
+          "field": "参考汇率买入价",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": false,
+          "evidence_ids": [
+            "E1-1"
+          ]
+        },
+        {
+          "name": "stock_analyst_rank_em",
+          "field": "年度指数",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-2"
+          ]
+        },
+        {
+          "name": "stock_rank_cxg_ths",
+          "field": "前期高点",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-3"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "40eddd6f2cc60d029c0b4e06acf56004",
+        "span_count": 24,
+        "status": "ok"
+      },
+      "prior": null
+    }
+  ],
+  "trace_examples": [
+    {
+      "case_id": "K01",
+      "arm": "skill",
+      "trace_id": "47864b503c8d1af7ff0f1bf17bcd8756",
+      "status": "error",
+      "span_count": 36,
+      "spans": [
+        {
+          "span_id": "d14d2107f561f06a",
+          "parent_span_id": null,
+          "name": "invest_run research_run",
+          "type": "agent",
+          "start_ns": 1798695245409290600,
+          "end_ns": 1798695282564889800,
+          "status": "unset",
+          "attributes": {
+            "gen_ai.operation.name": "invest_run",
+            "invest.span_type": "agent"
+          }
+        },
+        {
+          "span_id": "3d7b1b3000d2fa28",
+          "parent_span_id": "d14d2107f561f06a",
+          "name": "invoke_agent invest_chat_agent",
+          "type": "agent",
+          "start_ns": 1798695245781959900,
+          "end_ns": 1798695282564889800,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "invoke_agent",
+            "invest.span_type": "agent"
+          }
+        },
+        {
+          "span_id": "50a9286e14e8ba56",
+          "parent_span_id": "9583e015879f93cb",
+          "name": "skill_metadata",
+          "type": "tool",
+          "start_ns": 1798695245889154200,
+          "end_ns": 1798695245889154200,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "skill_metadata",
+            "invest.span_type": "tool",
+            "invest.skill.names": "[\"akshare-stock-board\",\"akshare-stock-financial\",\"akshare-stock-flow\",\"akshare-stock-holder\",\"akshare-stock-issuance\",\"akshare-stock-other\",\"akshare-stock-quote\",\"akshare-stock-research\",\"akshare-stock-valuation\"]",
+            "invest.skill.stage": "metadata",
+            "invest.skill.metadata_count": 9
+          }
+        },
+        {
+          "span_id": "9583e015879f93cb",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695245889154200,
+          "end_ns": 1798695248639047000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 4406,
+            "gen_ai.usage.output_tokens": 102,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "7c8f8750b6b700a7",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "execute_tool Skill",
+          "type": "tool",
+          "start_ns": 1798695248671951300,
+          "end_ns": 1798695248683373400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "Skill",
+            "gen_ai.tool.call.id": "call_00_tosjidxaoixprv68j1g4sspi",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-quote",
+            "invest.skill.stage": "body_read",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "3db5a5791a2405ee",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695248712907200,
+          "end_ns": 1798695250890773800,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 5115,
+            "gen_ai.usage.output_tokens": 148,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "2c3d89e16224ff0b",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "execute_tool read_financial_skill_reference",
+          "type": "tool",
+          "start_ns": 1798695250905482800,
+          "end_ns": 1798695250912540300,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "read_financial_skill_reference",
+            "gen_ai.tool.call.id": "call_7350f9eaa05c45ccba4906b5",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-quote",
+            "invest.skill.stage": "reference_read",
+            "invest.skill.reference": "interface-index.md",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "5cbbae573ba54711",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695250938613600,
+          "end_ns": 1798695252961196900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 13427,
+            "gen_ai.usage.output_tokens": 74,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "da144cc393f9d0f9",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "execute_tool discover_financial_tools",
+          "type": "tool",
+          "start_ns": 1798695252975211100,
+          "end_ns": 1798695253028058400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "discover_financial_tools",
+            "gen_ai.tool.call.id": "call_87d0123f158440b993a7babd",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "65311b7cdf726773",
+          "parent_span_id": "da144cc393f9d0f9",
+          "name": "tool_discovery",
+          "type": "tool",
+          "start_ns": 1798695252980212700,
+          "end_ns": 1798695253027053400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "tool_discovery",
+            "invest.span_type": "tool"
+          }
+        },
+        {
+          "span_id": "85d2b596391bc18f",
+          "parent_span_id": "65311b7cdf726773",
+          "name": "akshare_search",
+          "type": "tool",
+          "start_ns": 1798695252990212500,
+          "end_ns": 1798695253027053400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "akshare_search",
+            "invest.span_type": "tool",
+            "invest.skill.names": "[\"akshare-stock-quote\"]",
+            "invest.discovery.candidate_count": 1,
+            "invest.discovery.lookup_count": 1,
+            "invest.discovery.candidates": "[{\"name\":\"stock_bid_ask_em\",\"rank\":1,\"score\":100.0}]",
+            "invest.discovery.requirement_count": 1,
+            "invest.discovery.processed_requirement_count": 1,
+            "invest.discovery.deferred_requirement_count": 0,
+            "invest.discovery.pending_requirement_count": 0
+          }
+        },
+        {
+          "span_id": "0de011be6650d7fb",
+          "parent_span_id": "65311b7cdf726773",
+          "name": "independent_tool_generation",
+          "type": "tool",
+          "start_ns": 1798695253027053400,
+          "end_ns": 1798695253027053400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "independent_tool_generation",
+            "invest.span_type": "tool"
+          }
+        },
+        {
+          "span_id": "428dde8a3db21a36",
+          "parent_span_id": "65311b7cdf726773",
+          "name": "dynamic_tool_registration",
+          "type": "tool",
+          "start_ns": 1798695253027053400,
+          "end_ns": 1798695253027053400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "dynamic_tool_registration",
+            "invest.span_type": "tool",
+            "invest.discovery.duplicate_count": 0,
+            "invest.discovery.registered_count": 1
+          }
+        },
+        {
+          "span_id": "5bd9119c52821c32",
+          "parent_span_id": "65311b7cdf726773",
+          "name": "official_contract_validation",
+          "type": "tool",
+          "start_ns": 1798695253027053400,
+          "end_ns": 1798695253027053400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "official_contract_validation",
+            "invest.span_type": "tool",
+            "invest.discovery.selected_count": 1,
+            "invest.discovery.contract_failed": 0
+          }
+        },
+        {
+          "span_id": "c8e897860e6aec4b",
+          "parent_span_id": "65311b7cdf726773",
+          "name": "tool_deduplication",
+          "type": "tool",
+          "start_ns": 1798695253027053400,
+          "end_ns": 1798695253027053400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "tool_deduplication",
+            "invest.span_type": "tool",
+            "invest.discovery.selected_count": 1,
+            "invest.discovery.duplicate_count": 0
+          }
+        },
+        {
+          "span_id": "4e032e754aa38733",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695253054988600,
+          "end_ns": 1798695255171749100,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 13579,
+            "gen_ai.usage.output_tokens": 80,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "1d9270e67f5b544f",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "execute_tool unreported_tool",
+          "type": "tool",
+          "start_ns": 1798695255186205600,
+          "end_ns": 1798695255210015100,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "unreported_tool",
+            "gen_ai.tool.call.id": "call_185b90f646684a709f0ce913",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "30d48632773a04eb",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695255236148000,
+          "end_ns": 1798695259208304300,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 14226,
+            "gen_ai.usage.output_tokens": 455,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "e1be4bfdac71c21a",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "execute_tool discover_financial_tools",
+          "type": "tool",
+          "start_ns": 1798695259222313300,
+          "end_ns": 1798695259231005900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "discover_financial_tools",
+            "gen_ai.tool.call.id": "call_00_elfbolylhe1gozfww2khp0ml",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "a0d8ec37af756a4e",
+          "parent_span_id": "e1be4bfdac71c21a",
+          "name": "tool_discovery",
+          "type": "tool",
+          "start_ns": 1798695259226657900,
+          "end_ns": 1798695259231005900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "tool_discovery",
+            "invest.span_type": "tool"
+          }
+        },
+        {
+          "span_id": "f64e9fe10ee49672",
+          "parent_span_id": "a0d8ec37af756a4e",
+          "name": "akshare_search",
+          "type": "tool",
+          "start_ns": 1798695259227727600,
+          "end_ns": 1798695259230003200,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "akshare_search",
+            "invest.span_type": "tool",
+            "invest.skill.names": "[\"akshare-stock-quote\"]",
+            "invest.discovery.candidate_count": 0,
+            "invest.discovery.lookup_count": 1,
+            "invest.discovery.candidates": "[]",
+            "invest.discovery.requirement_count": 1,
+            "invest.discovery.processed_requirement_count": 1,
+            "invest.discovery.deferred_requirement_count": 0,
+            "invest.discovery.pending_requirement_count": 0
+          }
+        },
+        {
+          "span_id": "5f7bf84b0433e9e7",
+          "parent_span_id": "a0d8ec37af756a4e",
+          "name": "tool_deduplication",
+          "type": "tool",
+          "start_ns": 1798695259231005900,
+          "end_ns": 1798695259231005900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "tool_deduplication",
+            "invest.span_type": "tool",
+            "invest.discovery.selected_count": 0,
+            "invest.discovery.duplicate_count": 0
+          }
+        },
+        {
+          "span_id": "a1513826944b50ce",
+          "parent_span_id": "a0d8ec37af756a4e",
+          "name": "independent_tool_generation",
+          "type": "tool",
+          "start_ns": 1798695259231005900,
+          "end_ns": 1798695259231005900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "independent_tool_generation",
+            "invest.span_type": "tool"
+          }
+        },
+        {
+          "span_id": "b844e90b865bb92a",
+          "parent_span_id": "a0d8ec37af756a4e",
+          "name": "dynamic_tool_registration",
+          "type": "tool",
+          "start_ns": 1798695259231005900,
+          "end_ns": 1798695259231005900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "dynamic_tool_registration",
+            "invest.span_type": "tool",
+            "invest.discovery.duplicate_count": 0,
+            "invest.discovery.registered_count": 0,
+            "invest.discovery.registered": "[]"
+          }
+        },
+        {
+          "span_id": "dccf46eba6034512",
+          "parent_span_id": "a0d8ec37af756a4e",
+          "name": "official_contract_validation",
+          "type": "tool",
+          "start_ns": 1798695259231005900,
+          "end_ns": 1798695259231005900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "official_contract_validation",
+            "invest.span_type": "tool",
+            "invest.discovery.selected_count": 0,
+            "invest.discovery.contract_failed": 0
+          }
+        },
+        {
+          "span_id": "5e15349723065db4",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695259257485400,
+          "end_ns": 1798695262974884500,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 14308,
+            "gen_ai.usage.output_tokens": 416,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "a61f89106da03d68",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "execute_tool reset_tools",
+          "type": "tool",
+          "start_ns": 1798695262990308400,
+          "end_ns": 1798695262999304200,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "reset_tools",
+            "gen_ai.tool.call.id": "call_f116b24c9fd9434bb46b2898",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "b7e48d34ec974734",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695263026142900,
+          "end_ns": 1798695266717949400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 14776,
+            "gen_ai.usage.output_tokens": 353,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "6bc17951ea895aa6",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "execute_tool mcp__investment_data__get_data",
+          "type": "tool",
+          "start_ns": 1798695266739237000,
+          "end_ns": 1798695266761755400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "mcp__investment_data__get_data",
+            "gen_ai.tool.call.id": "call_00_ejtkdxyvdc7h69vlp24leq93",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "mcp",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "eae1c3cdb7ed6285",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "execute_tool mcp__investment_data__describe_interface",
+          "type": "tool",
+          "start_ns": 1798695266769739000,
+          "end_ns": 1798695266788049300,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "mcp__investment_data__describe_interface",
+            "gen_ai.tool.call.id": "call_01_mwzbub2lhxgloquepb8gvly4",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "mcp",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "17c28a9f0195abbf",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695266813646100,
+          "end_ns": 1798695271245955200,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 16476,
+            "gen_ai.usage.output_tokens": 415,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "728f54218edd3e2d",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "execute_tool mcp__investment_data__get_data",
+          "type": "tool",
+          "start_ns": 1798695271266725800,
+          "end_ns": 1798695271283243700,
+          "status": "error",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "mcp__investment_data__get_data",
+            "gen_ai.tool.call.id": "call_dc1fc5ca4224432d9c8b4f7a",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "mcp",
+            "invest.tool.state": "error"
+          }
+        },
+        {
+          "span_id": "6de1481adc4ece37",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "execute_tool mcp__investment_data__get_data",
+          "type": "tool",
+          "start_ns": 1798695271291622700,
+          "end_ns": 1798695271307232100,
+          "status": "error",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "mcp__investment_data__get_data",
+            "gen_ai.tool.call.id": "call_a6c9e94215d24ee18c6662e4",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "mcp",
+            "invest.tool.state": "error"
+          }
+        },
+        {
+          "span_id": "40721df305e8c732",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695271332855100,
+          "end_ns": 1798695275959684700,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 16762,
+            "gen_ai.usage.output_tokens": 551,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "112d99406573b280",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "execute_tool mcp__investment_data__get_data",
+          "type": "tool",
+          "start_ns": 1798695275975081600,
+          "end_ns": 1798695275991860900,
+          "status": "error",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "mcp__investment_data__get_data",
+            "gen_ai.tool.call.id": "call_00_u4ff205h7q4iarywnbwymyvp",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "mcp",
+            "invest.tool.state": "error"
+          }
+        },
+        {
+          "span_id": "b5743e7f58e11e87",
+          "parent_span_id": "3d7b1b3000d2fa28",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695276018641900,
+          "end_ns": 1798695282563883400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 16911,
+            "gen_ai.usage.output_tokens": 973,
+            "invest.span_type": "generation"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K10",
+      "arm": "skill",
+      "trace_id": "fb272a9728c7546da1ab838ecb4db691",
+      "status": "ok",
+      "span_count": 25,
+      "spans": [
+        {
+          "span_id": "d6d29476f75437b7",
+          "parent_span_id": null,
+          "name": "invest_run research_run",
+          "type": "agent",
+          "start_ns": 1798695286752371500,
+          "end_ns": 1798695320553753600,
+          "status": "unset",
+          "attributes": {
+            "gen_ai.operation.name": "invest_run",
+            "invest.span_type": "agent"
+          }
+        },
+        {
+          "span_id": "0d14ea3f8a46d7b0",
+          "parent_span_id": "d6d29476f75437b7",
+          "name": "invoke_agent invest_chat_agent",
+          "type": "agent",
+          "start_ns": 1798695286774365900,
+          "end_ns": 1798695320553753600,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "invoke_agent",
+            "invest.span_type": "agent"
+          }
+        },
+        {
+          "span_id": "06c4f5078f7fbf0d",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695286818678100,
+          "end_ns": 1798695292253574000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 4569,
+            "gen_ai.usage.output_tokens": 445,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "1002cfa3783c03b2",
+          "parent_span_id": "06c4f5078f7fbf0d",
+          "name": "skill_metadata",
+          "type": "tool",
+          "start_ns": 1798695286818678100,
+          "end_ns": 1798695286818678100,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "skill_metadata",
+            "invest.span_type": "tool",
+            "invest.skill.names": "[\"akshare-stock-board\",\"akshare-stock-financial\",\"akshare-stock-flow\",\"akshare-stock-holder\",\"akshare-stock-issuance\",\"akshare-stock-other\",\"akshare-stock-quote\",\"akshare-stock-research\",\"akshare-stock-valuation\"]",
+            "invest.skill.stage": "metadata",
+            "invest.skill.metadata_count": 9
+          }
+        },
+        {
+          "span_id": "12ae5984302f5e7e",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "execute_tool Skill",
+          "type": "tool",
+          "start_ns": 1798695292273561200,
+          "end_ns": 1798695292290179100,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "Skill",
+            "gen_ai.tool.call.id": "call_00_xvyydcxb31sq79cq62zkpwr1",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-financial",
+            "invest.skill.stage": "body_read",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "c3dcc04a32519ad3",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "execute_tool Skill",
+          "type": "tool",
+          "start_ns": 1798695292274570700,
+          "end_ns": 1798695292291179400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "Skill",
+            "gen_ai.tool.call.id": "call_01_bla30prc844eu9r8s58vqgpj",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-holder",
+            "invest.skill.stage": "body_read",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "73b8b4c3a7f1d84c",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695292315262900,
+          "end_ns": 1798695294772215700,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 5932,
+            "gen_ai.usage.output_tokens": 140,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "321d505853913072",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "execute_tool read_financial_skill_reference",
+          "type": "tool",
+          "start_ns": 1798695294810692700,
+          "end_ns": 1798695294821461300,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "read_financial_skill_reference",
+            "gen_ai.tool.call.id": "call_c669d59d40ba402e86286e22",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-financial",
+            "invest.skill.stage": "reference_read",
+            "invest.skill.reference": "interface-index.md",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "792143fb770e9f10",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "execute_tool read_financial_skill_reference",
+          "type": "tool",
+          "start_ns": 1798695294811973600,
+          "end_ns": 1798695294822463400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "read_financial_skill_reference",
+            "gen_ai.tool.call.id": "call_7a20871f18894c73b3b1ddce",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-holder",
+            "invest.skill.stage": "reference_read",
+            "invest.skill.reference": "interface-index.md",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "4e01386d9c0a0dd5",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695294849023500,
+          "end_ns": 1798695297519943500,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 15078,
+            "gen_ai.usage.output_tokens": 204,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "a0cc3e4f43adb507",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "execute_tool discover_financial_tools",
+          "type": "tool",
+          "start_ns": 1798695297533503600,
+          "end_ns": 1798695297550820400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "discover_financial_tools",
+            "gen_ai.tool.call.id": "call_006e2f2dc10b4b7ab8dd8da1",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "7376ac28015b6a64",
+          "parent_span_id": "92d20527630a4a9b",
+          "name": "akshare_search",
+          "type": "tool",
+          "start_ns": 1798695297539543200,
+          "end_ns": 1798695297549589700,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "akshare_search",
+            "invest.span_type": "tool",
+            "invest.skill.names": "[\"akshare-stock-financial\",\"akshare-stock-holder\"]",
+            "invest.discovery.candidate_count": 4,
+            "invest.discovery.lookup_count": 4,
+            "invest.discovery.candidates": "[{\"name\":\"stock_zcfz_em\",\"rank\":1,\"score\":100.0},{\"name\":\"stock_lrb_em\",\"rank\":2,\"score\":100.0},{\"name\":\"stock_yysj_em\",\"rank\":3,\"score\":100.0},{\"name\":\"stock_jgdy_tj_em\",\"rank\":4,\"score\":100.0}]",
+            "invest.discovery.requirement_count": 4,
+            "invest.discovery.processed_requirement_count": 4,
+            "invest.discovery.deferred_requirement_count": 0,
+            "invest.discovery.pending_requirement_count": 0
+          }
+        },
+        {
+          "span_id": "92d20527630a4a9b",
+          "parent_span_id": "a0cc3e4f43adb507",
+          "name": "tool_discovery",
+          "type": "tool",
+          "start_ns": 1798695297539543200,
+          "end_ns": 1798695297550820400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "tool_discovery",
+            "invest.span_type": "tool"
+          }
+        },
+        {
+          "span_id": "016da4d4ae9c1d13",
+          "parent_span_id": "92d20527630a4a9b",
+          "name": "independent_tool_generation",
+          "type": "tool",
+          "start_ns": 1798695297550820400,
+          "end_ns": 1798695297550820400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "independent_tool_generation",
+            "invest.span_type": "tool"
+          }
+        },
+        {
+          "span_id": "1ef71c4296f3a87c",
+          "parent_span_id": "92d20527630a4a9b",
+          "name": "tool_deduplication",
+          "type": "tool",
+          "start_ns": 1798695297550820400,
+          "end_ns": 1798695297550820400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "tool_deduplication",
+            "invest.span_type": "tool",
+            "invest.discovery.selected_count": 4,
+            "invest.discovery.duplicate_count": 0
+          }
+        },
+        {
+          "span_id": "6aad8cc7732c2948",
+          "parent_span_id": "92d20527630a4a9b",
+          "name": "dynamic_tool_registration",
+          "type": "tool",
+          "start_ns": 1798695297550820400,
+          "end_ns": 1798695297550820400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "dynamic_tool_registration",
+            "invest.span_type": "tool",
+            "invest.discovery.duplicate_count": 0,
+            "invest.discovery.registered_count": 4,
+            "invest.discovery.registered": "[\"stock_zcfz_em\",\"stock_lrb_em\",\"stock_yysj_em\",\"stock_jgdy_tj_em\"]"
+          }
+        },
+        {
+          "span_id": "70d538d887ae94f7",
+          "parent_span_id": "92d20527630a4a9b",
+          "name": "official_contract_validation",
+          "type": "tool",
+          "start_ns": 1798695297550820400,
+          "end_ns": 1798695297550820400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "official_contract_validation",
+            "invest.span_type": "tool",
+            "invest.discovery.selected_count": 4,
+            "invest.discovery.contract_failed": 0
+          }
+        },
+        {
+          "span_id": "facc88ee64906312",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695297578060000,
+          "end_ns": 1798695300472238400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 15754,
+            "gen_ai.usage.output_tokens": 225,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "c1cdca97cf622654",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "execute_tool stock_zcfz_em",
+          "type": "tool",
+          "start_ns": 1798695300489027800,
+          "end_ns": 1798695300509821400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "stock_zcfz_em",
+            "gen_ai.tool.call.id": "call_bb9c4e123e5447d3b42ee4ef",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "44581261a84e7928",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "execute_tool stock_lrb_em",
+          "type": "tool",
+          "start_ns": 1798695300517478200,
+          "end_ns": 1798695300539528500,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "stock_lrb_em",
+            "gen_ai.tool.call.id": "call_9bbd418c7a504a569cb9293d",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "332b52c8c325d421",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695300565538000,
+          "end_ns": 1798695310768172700,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 18373,
+            "gen_ai.usage.output_tokens": 1619,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "6c9d2d31816fb35c",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "execute_tool stock_yysj_em",
+          "type": "tool",
+          "start_ns": 1798695310792468000,
+          "end_ns": 1798695310813316000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "stock_yysj_em",
+            "gen_ai.tool.call.id": "call_77290111d0dd4bf0aef1e503",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "0ae80fa6ef7a54a4",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "execute_tool stock_jgdy_tj_em",
+          "type": "tool",
+          "start_ns": 1798695310821663200,
+          "end_ns": 1798695310842817900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "stock_jgdy_tj_em",
+            "gen_ai.tool.call.id": "call_b3279ca77f6e4ca3954b57c9",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "8776e62b04d93adc",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "execute_tool read_financial_skill_reference",
+          "type": "tool",
+          "start_ns": 1798695310849824800,
+          "end_ns": 1798695310857284300,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "read_financial_skill_reference",
+            "gen_ai.tool.call.id": "call_0c9ccb5ec23846ecb36a46ea",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-financial",
+            "invest.skill.stage": "reference_read",
+            "invest.skill.reference": "data-guide.md",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "a8e826b3151bfe94",
+          "parent_span_id": "0d14ea3f8a46d7b0",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695310885450200,
+          "end_ns": 1798695320552744500,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 20673,
+            "gen_ai.usage.output_tokens": 1478,
+            "invest.span_type": "generation"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K07",
+      "arm": "skill",
+      "trace_id": "ad8f0b140789d8e45330ca290bc8b2e2",
+      "status": "error",
+      "span_count": 34,
+      "spans": [
+        {
+          "span_id": "1806c68f4c822fbe",
+          "parent_span_id": null,
+          "name": "invest_run research_run",
+          "type": "agent",
+          "start_ns": 1798695282577840700,
+          "end_ns": 1798695330372836800,
+          "status": "unset",
+          "attributes": {
+            "gen_ai.operation.name": "invest_run",
+            "invest.span_type": "agent"
+          }
+        },
+        {
+          "span_id": "f655e0f1bee8deb7",
+          "parent_span_id": "1806c68f4c822fbe",
+          "name": "invoke_agent invest_chat_agent",
+          "type": "agent",
+          "start_ns": 1798695282600563300,
+          "end_ns": 1798695330372836800,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "invoke_agent",
+            "invest.span_type": "agent"
+          }
+        },
+        {
+          "span_id": "9321c91f7658e8ac",
+          "parent_span_id": "f0c09c4fbdf21018",
+          "name": "skill_metadata",
+          "type": "tool",
+          "start_ns": 1798695282642303000,
+          "end_ns": 1798695282642303000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "skill_metadata",
+            "invest.span_type": "tool",
+            "invest.skill.names": "[\"akshare-stock-board\",\"akshare-stock-financial\",\"akshare-stock-flow\",\"akshare-stock-holder\",\"akshare-stock-issuance\",\"akshare-stock-other\",\"akshare-stock-quote\",\"akshare-stock-research\",\"akshare-stock-valuation\"]",
+            "invest.skill.stage": "metadata",
+            "invest.skill.metadata_count": 9
+          }
+        },
+        {
+          "span_id": "f0c09c4fbdf21018",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695282642303000,
+          "end_ns": 1798695285389537200,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 4522,
+            "gen_ai.usage.output_tokens": 179,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "7616b3d25e39232a",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "execute_tool Skill",
+          "type": "tool",
+          "start_ns": 1798695285408047800,
+          "end_ns": 1798695285443688700,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "Skill",
+            "gen_ai.tool.call.id": "call_4778093e79ba41f4bd245c6e",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-financial",
+            "invest.skill.stage": "body_read",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "cf29f0185f312ca3",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "execute_tool Skill",
+          "type": "tool",
+          "start_ns": 1798695285409210000,
+          "end_ns": 1798695285444698400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "Skill",
+            "gen_ai.tool.call.id": "call_96b2533a2b914289aea5a47b",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-issuance",
+            "invest.skill.stage": "body_read",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "bb748fe870d39f67",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695285471580000,
+          "end_ns": 1798695288018588600,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 5905,
+            "gen_ai.usage.output_tokens": 270,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "7efd9c0262e52156",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "execute_tool read_financial_skill_reference",
+          "type": "tool",
+          "start_ns": 1798695288039853300,
+          "end_ns": 1798695288050409400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "read_financial_skill_reference",
+            "gen_ai.tool.call.id": "call_b92a156cebec4766bab2bc20",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-financial",
+            "invest.skill.stage": "reference_read",
+            "invest.skill.reference": "interface-index.md",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "c9e8374fd6901aa4",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "execute_tool read_financial_skill_reference",
+          "type": "tool",
+          "start_ns": 1798695288041329400,
+          "end_ns": 1798695288050409400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "read_financial_skill_reference",
+            "gen_ai.tool.call.id": "call_d3d82a60dd26438788d33a13",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-issuance",
+            "invest.skill.stage": "reference_read",
+            "invest.skill.reference": "interface-index.md",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "c8f79d49ab51333a",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695288074966800,
+          "end_ns": 1798695290814821900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 15570,
+            "gen_ai.usage.output_tokens": 202,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "74c090aeb02818c0",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "execute_tool discover_financial_tools",
+          "type": "tool",
+          "start_ns": 1798695290827471300,
+          "end_ns": 1798695290843187200,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "discover_financial_tools",
+            "gen_ai.tool.call.id": "call_b248d3f40a6a4b699e6e4f1e",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "99a38b2c0e622652",
+          "parent_span_id": "a22801a17d08111c",
+          "name": "akshare_search",
+          "type": "tool",
+          "start_ns": 1798695290834671400,
+          "end_ns": 1798695290841185500,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "akshare_search",
+            "invest.span_type": "tool",
+            "invest.skill.names": "[\"akshare-stock-financial\",\"akshare-stock-issuance\"]",
+            "invest.discovery.candidate_count": 3,
+            "invest.discovery.lookup_count": 3,
+            "invest.discovery.candidates": "[{\"name\":\"stock_zcfz_em\",\"rank\":1,\"score\":100.0},{\"name\":\"stock_lrb_em\",\"rank\":2,\"score\":100.0},{\"name\":\"stock_yysj_em\",\"rank\":3,\"score\":100.0}]",
+            "invest.discovery.requirement_count": 3,
+            "invest.discovery.processed_requirement_count": 3,
+            "invest.discovery.deferred_requirement_count": 0,
+            "invest.discovery.pending_requirement_count": 0
+          }
+        },
+        {
+          "span_id": "a22801a17d08111c",
+          "parent_span_id": "74c090aeb02818c0",
+          "name": "tool_discovery",
+          "type": "tool",
+          "start_ns": 1798695290834671400,
+          "end_ns": 1798695290842188400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "tool_discovery",
+            "invest.span_type": "tool"
+          }
+        },
+        {
+          "span_id": "08fe026212820426",
+          "parent_span_id": "a22801a17d08111c",
+          "name": "tool_deduplication",
+          "type": "tool",
+          "start_ns": 1798695290842188400,
+          "end_ns": 1798695290842188400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "tool_deduplication",
+            "invest.span_type": "tool",
+            "invest.discovery.selected_count": 3,
+            "invest.discovery.duplicate_count": 0
+          }
+        },
+        {
+          "span_id": "57c12e07f0f127a6",
+          "parent_span_id": "a22801a17d08111c",
+          "name": "independent_tool_generation",
+          "type": "tool",
+          "start_ns": 1798695290842188400,
+          "end_ns": 1798695290842188400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "independent_tool_generation",
+            "invest.span_type": "tool"
+          }
+        },
+        {
+          "span_id": "79d17888086d5bfe",
+          "parent_span_id": "a22801a17d08111c",
+          "name": "dynamic_tool_registration",
+          "type": "tool",
+          "start_ns": 1798695290842188400,
+          "end_ns": 1798695290842188400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "dynamic_tool_registration",
+            "invest.span_type": "tool",
+            "invest.discovery.duplicate_count": 0,
+            "invest.discovery.registered_count": 3,
+            "invest.discovery.registered": "[\"stock_zcfz_em\",\"stock_lrb_em\",\"stock_yysj_em\"]"
+          }
+        },
+        {
+          "span_id": "ef808ab2047b5c9d",
+          "parent_span_id": "a22801a17d08111c",
+          "name": "official_contract_validation",
+          "type": "tool",
+          "start_ns": 1798695290842188400,
+          "end_ns": 1798695290842188400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "official_contract_validation",
+            "invest.span_type": "tool",
+            "invest.discovery.selected_count": 3,
+            "invest.discovery.contract_failed": 0
+          }
+        },
+        {
+          "span_id": "6ff96d069d1f7c57",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695290870077900,
+          "end_ns": 1798695292756854900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 16114,
+            "gen_ai.usage.output_tokens": 97,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "29d9cccb3cc19a6f",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "execute_tool stock_zcfz_em",
+          "type": "tool",
+          "start_ns": 1798695292769968800,
+          "end_ns": 1798695292788265900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "stock_zcfz_em",
+            "gen_ai.tool.call.id": "call_aff59cb9f68c4c04857ced43",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "5296f2d375957b2a",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695292815796800,
+          "end_ns": 1798695301082389700,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 17435,
+            "gen_ai.usage.output_tokens": 1224,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "a1bc1e3a73f8e1ad",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "execute_tool stock_lrb_em",
+          "type": "tool",
+          "start_ns": 1798695301100329600,
+          "end_ns": 1798695301121395800,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "stock_lrb_em",
+            "gen_ai.tool.call.id": "call_e6c4c9682dd948f6bd3ec6a2",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "58c2870b9db8175d",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "execute_tool stock_yysj_em",
+          "type": "tool",
+          "start_ns": 1798695301129393100,
+          "end_ns": 1798695301149186300,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "stock_yysj_em",
+            "gen_ai.tool.call.id": "call_e9757dcea2b94824a89e9942",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "66b5f4b87ac57931",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695301177711300,
+          "end_ns": 1798695314232530500,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 19682,
+            "gen_ai.usage.output_tokens": 2187,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "0b675b2a1fef72b0",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "execute_tool discover_financial_tools",
+          "type": "tool",
+          "start_ns": 1798695314244590000,
+          "end_ns": 1798695314258748900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "discover_financial_tools",
+            "gen_ai.tool.call.id": "call_c2c43433810c4bfdac3bf502",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "9592ad8f92d891ba",
+          "parent_span_id": "0b675b2a1fef72b0",
+          "name": "tool_discovery",
+          "type": "tool",
+          "start_ns": 1798695314251207200,
+          "end_ns": 1798695314257573000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "tool_discovery",
+            "invest.span_type": "tool"
+          }
+        },
+        {
+          "span_id": "bbcb789d1ca3b6c4",
+          "parent_span_id": "9592ad8f92d891ba",
+          "name": "akshare_search",
+          "type": "tool",
+          "start_ns": 1798695314251207200,
+          "end_ns": 1798695314257573000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "akshare_search",
+            "invest.span_type": "tool",
+            "invest.skill.names": "[\"akshare-stock-financial\",\"akshare-stock-issuance\"]",
+            "invest.discovery.candidate_count": 2,
+            "invest.discovery.lookup_count": 2,
+            "invest.discovery.candidates": "[{\"name\":\"stock_balance_sheet_by_report_em\",\"rank\":1,\"score\":100.0},{\"name\":\"stock_profit_sheet_by_report_em\",\"rank\":2,\"score\":100.0}]",
+            "invest.discovery.requirement_count": 2,
+            "invest.discovery.processed_requirement_count": 2,
+            "invest.discovery.deferred_requirement_count": 0,
+            "invest.discovery.pending_requirement_count": 0
+          }
+        },
+        {
+          "span_id": "1527ce289e603c50",
+          "parent_span_id": "9592ad8f92d891ba",
+          "name": "tool_deduplication",
+          "type": "tool",
+          "start_ns": 1798695314257573000,
+          "end_ns": 1798695314257573000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "tool_deduplication",
+            "invest.span_type": "tool",
+            "invest.discovery.selected_count": 2,
+            "invest.discovery.duplicate_count": 0
+          }
+        },
+        {
+          "span_id": "2a3b1054729757a2",
+          "parent_span_id": "9592ad8f92d891ba",
+          "name": "official_contract_validation",
+          "type": "tool",
+          "start_ns": 1798695314257573000,
+          "end_ns": 1798695314257573000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "official_contract_validation",
+            "invest.span_type": "tool",
+            "invest.discovery.selected_count": 2,
+            "invest.discovery.contract_failed": 0
+          }
+        },
+        {
+          "span_id": "632908f89dc12709",
+          "parent_span_id": "9592ad8f92d891ba",
+          "name": "independent_tool_generation",
+          "type": "tool",
+          "start_ns": 1798695314257573000,
+          "end_ns": 1798695314257573000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "independent_tool_generation",
+            "invest.span_type": "tool"
+          }
+        },
+        {
+          "span_id": "fb790a771db207ee",
+          "parent_span_id": "9592ad8f92d891ba",
+          "name": "dynamic_tool_registration",
+          "type": "tool",
+          "start_ns": 1798695314257573000,
+          "end_ns": 1798695314257573000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "dynamic_tool_registration",
+            "invest.span_type": "tool",
+            "invest.discovery.duplicate_count": 0,
+            "invest.discovery.registered_count": 2,
+            "invest.discovery.registered": "[\"stock_balance_sheet_by_report_em\",\"stock_profit_sheet_by_report_em\"]"
+          }
+        },
+        {
+          "span_id": "41ae22ca25a4df5f",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695314285109800,
+          "end_ns": 1798695315930698200,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 19957,
+            "gen_ai.usage.output_tokens": 85,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "fd49e517cacf0ab8",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "execute_tool stock_balance_sheet_by_report_em",
+          "type": "tool",
+          "start_ns": 1798695315950570900,
+          "end_ns": 1798695315966990900,
+          "status": "error",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "stock_balance_sheet_by_report_em",
+            "gen_ai.tool.call.id": "call_0519865e655c48deae6656bd",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "error"
+          }
+        },
+        {
+          "span_id": "42baae119616a9db",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "execute_tool stock_profit_sheet_by_report_em",
+          "type": "tool",
+          "start_ns": 1798695315973736500,
+          "end_ns": 1798695315990258800,
+          "status": "error",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "stock_profit_sheet_by_report_em",
+            "gen_ai.tool.call.id": "call_4c65966ba4bf4a8da65f3f1e",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "error"
+          }
+        },
+        {
+          "span_id": "eda505be458e657e",
+          "parent_span_id": "f655e0f1bee8deb7",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695316017911900,
+          "end_ns": 1798695330371837600,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 20193,
+            "gen_ai.usage.output_tokens": 2249,
+            "invest.span_type": "generation"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K16",
+      "arm": "skill",
+      "trace_id": "7ba84c112a0ec2cbf784bec42316f2c3",
+      "status": "ok",
+      "span_count": 24,
+      "spans": [
+        {
+          "span_id": "0a1b248dabaa0209",
+          "parent_span_id": null,
+          "name": "invest_run research_run",
+          "type": "agent",
+          "start_ns": 1798695330384455300,
+          "end_ns": 1798695351387565900,
+          "status": "unset",
+          "attributes": {
+            "gen_ai.operation.name": "invest_run",
+            "invest.span_type": "agent"
+          }
+        },
+        {
+          "span_id": "fe446c1f72b7490e",
+          "parent_span_id": "0a1b248dabaa0209",
+          "name": "invoke_agent invest_chat_agent",
+          "type": "agent",
+          "start_ns": 1798695330427469800,
+          "end_ns": 1798695351387565900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "invoke_agent",
+            "invest.span_type": "agent"
+          }
+        },
+        {
+          "span_id": "a93825a1d0d5c968",
+          "parent_span_id": "dbaf181e550e63a8",
+          "name": "skill_metadata",
+          "type": "tool",
+          "start_ns": 1798695330594386200,
+          "end_ns": 1798695330594386200,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "skill_metadata",
+            "invest.span_type": "tool",
+            "invest.skill.names": "[\"akshare-stock-board\",\"akshare-stock-financial\",\"akshare-stock-flow\",\"akshare-stock-holder\",\"akshare-stock-issuance\",\"akshare-stock-other\",\"akshare-stock-quote\",\"akshare-stock-research\",\"akshare-stock-valuation\"]",
+            "invest.skill.stage": "metadata",
+            "invest.skill.metadata_count": 9
+          }
+        },
+        {
+          "span_id": "dbaf181e550e63a8",
+          "parent_span_id": "fe446c1f72b7490e",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695330594386200,
+          "end_ns": 1798695335057807100,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 4541,
+            "gen_ai.usage.output_tokens": 502,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "6267bc404d666041",
+          "parent_span_id": "fe446c1f72b7490e",
+          "name": "execute_tool Skill",
+          "type": "tool",
+          "start_ns": 1798695335089963100,
+          "end_ns": 1798695335136929700,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "Skill",
+            "gen_ai.tool.call.id": "call_a6ed721fad90474689d3505b",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-valuation",
+            "invest.skill.stage": "body_read",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "d8f810b0e2a5559c",
+          "parent_span_id": "fe446c1f72b7490e",
+          "name": "execute_tool Skill",
+          "type": "tool",
+          "start_ns": 1798695335091966200,
+          "end_ns": 1798695335138928900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "Skill",
+            "gen_ai.tool.call.id": "call_063747cbd35d4273b69bede1",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-flow",
+            "invest.skill.stage": "body_read",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "e4b205df0e15a45d",
+          "parent_span_id": "fe446c1f72b7490e",
+          "name": "execute_tool Skill",
+          "type": "tool",
+          "start_ns": 1798695335094075300,
+          "end_ns": 1798695335137929800,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "Skill",
+            "gen_ai.tool.call.id": "call_e33588dd9f264c958c018efb",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-holder",
+            "invest.skill.stage": "body_read",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "7967fc9ba115e3de",
+          "parent_span_id": "fe446c1f72b7490e",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695335171292300,
+          "end_ns": 1798695338712451600,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 6575,
+            "gen_ai.usage.output_tokens": 424,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "9effa75f4309e423",
+          "parent_span_id": "fe446c1f72b7490e",
+          "name": "execute_tool read_financial_skill_reference",
+          "type": "tool",
+          "start_ns": 1798695338763803900,
+          "end_ns": 1798695338789118700,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "read_financial_skill_reference",
+            "gen_ai.tool.call.id": "call_f408bcd64ac34ad7a912693d",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-holder",
+            "invest.skill.stage": "reference_read",
+            "invest.skill.reference": "interface-index.md",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "0fab857ddb9f0b0f",
+          "parent_span_id": "fe446c1f72b7490e",
+          "name": "execute_tool read_financial_skill_reference",
+          "type": "tool",
+          "start_ns": 1798695338765817700,
+          "end_ns": 1798695338787956900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "read_financial_skill_reference",
+            "gen_ai.tool.call.id": "call_75987e0fc3cf4009bc84536d",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-valuation",
+            "invest.skill.stage": "reference_read",
+            "invest.skill.reference": "interface-index.md",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "33aa75721181d08d",
+          "parent_span_id": "fe446c1f72b7490e",
+          "name": "execute_tool read_financial_skill_reference",
+          "type": "tool",
+          "start_ns": 1798695338768821100,
+          "end_ns": 1798695338787956900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "read_financial_skill_reference",
+            "gen_ai.tool.call.id": "call_a82bf5f19de043fc91869de4",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-flow",
+            "invest.skill.stage": "reference_read",
+            "invest.skill.reference": "interface-index.md",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "f769ba069bb2d1ca",
+          "parent_span_id": "fe446c1f72b7490e",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695338824092000,
+          "end_ns": 1798695341709770400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 19692,
+            "gen_ai.usage.output_tokens": 209,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "14ad6d3bc02cc26d",
+          "parent_span_id": "fe446c1f72b7490e",
+          "name": "execute_tool discover_financial_tools",
+          "type": "tool",
+          "start_ns": 1798695341726609400,
+          "end_ns": 1798695341745972300,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "discover_financial_tools",
+            "gen_ai.tool.call.id": "call_adc277430e994affab28e0f4",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "86b339f62637e9f3",
+          "parent_span_id": "14ad6d3bc02cc26d",
+          "name": "tool_discovery",
+          "type": "tool",
+          "start_ns": 1798695341734612500,
+          "end_ns": 1798695341744771000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "tool_discovery",
+            "invest.span_type": "tool"
+          }
+        },
+        {
+          "span_id": "ac7ed15109620cc9",
+          "parent_span_id": "86b339f62637e9f3",
+          "name": "akshare_search",
+          "type": "tool",
+          "start_ns": 1798695341734612500,
+          "end_ns": 1798695341744771000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "akshare_search",
+            "invest.span_type": "tool",
+            "invest.skill.names": "[\"akshare-stock-flow\",\"akshare-stock-holder\",\"akshare-stock-valuation\"]",
+            "invest.discovery.candidate_count": 3,
+            "invest.discovery.lookup_count": 3,
+            "invest.discovery.candidates": "[{\"name\":\"stock_hk_indicator_eniu\",\"rank\":1,\"score\":100.0},{\"name\":\"stock_hsgt_stock_statistics_em\",\"rank\":2,\"score\":100.0},{\"name\":\"stock_jgdy_tj_em\",\"rank\":3,\"score\":100.0}]",
+            "invest.discovery.requirement_count": 3,
+            "invest.discovery.processed_requirement_count": 3,
+            "invest.discovery.deferred_requirement_count": 0,
+            "invest.discovery.pending_requirement_count": 0
+          }
+        },
+        {
+          "span_id": "22835af21bd2332f",
+          "parent_span_id": "86b339f62637e9f3",
+          "name": "official_contract_validation",
+          "type": "tool",
+          "start_ns": 1798695341744771000,
+          "end_ns": 1798695341744771000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "official_contract_validation",
+            "invest.span_type": "tool",
+            "invest.discovery.selected_count": 3,
+            "invest.discovery.contract_failed": 0
+          }
+        },
+        {
+          "span_id": "765efc692be682fe",
+          "parent_span_id": "86b339f62637e9f3",
+          "name": "tool_deduplication",
+          "type": "tool",
+          "start_ns": 1798695341744771000,
+          "end_ns": 1798695341744771000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "tool_deduplication",
+            "invest.span_type": "tool",
+            "invest.discovery.selected_count": 3,
+            "invest.discovery.duplicate_count": 0
+          }
+        },
+        {
+          "span_id": "e3271b3943cfbc52",
+          "parent_span_id": "86b339f62637e9f3",
+          "name": "independent_tool_generation",
+          "type": "tool",
+          "start_ns": 1798695341744771000,
+          "end_ns": 1798695341744771000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "independent_tool_generation",
+            "invest.span_type": "tool"
+          }
+        },
+        {
+          "span_id": "fff606e95de0b65b",
+          "parent_span_id": "86b339f62637e9f3",
+          "name": "dynamic_tool_registration",
+          "type": "tool",
+          "start_ns": 1798695341744771000,
+          "end_ns": 1798695341744771000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "dynamic_tool_registration",
+            "invest.span_type": "tool",
+            "invest.discovery.duplicate_count": 0,
+            "invest.discovery.registered_count": 3,
+            "invest.discovery.registered": "[\"stock_hk_indicator_eniu\",\"stock_hsgt_stock_statistics_em\",\"stock_jgdy_tj_em\"]"
+          }
+        },
+        {
+          "span_id": "aaa875ba914d6f93",
+          "parent_span_id": "fe446c1f72b7490e",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695341780967400,
+          "end_ns": 1798695344551710000,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 20336,
+            "gen_ai.usage.output_tokens": 266,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "facbde9972bb3c4d",
+          "parent_span_id": "fe446c1f72b7490e",
+          "name": "execute_tool stock_hk_indicator_eniu",
+          "type": "tool",
+          "start_ns": 1798695344580226800,
+          "end_ns": 1798695344606955900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "stock_hk_indicator_eniu",
+            "gen_ai.tool.call.id": "call_00_ju6wfq8y9he2eq78m9ffcdp3",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "1aec365826469231",
+          "parent_span_id": "fe446c1f72b7490e",
+          "name": "execute_tool stock_hsgt_stock_statistics_em",
+          "type": "tool",
+          "start_ns": 1798695344618214200,
+          "end_ns": 1798695344644354800,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "stock_hsgt_stock_statistics_em",
+            "gen_ai.tool.call.id": "call_01_ncw3mc4hq5x68990sl2v0a3i",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "293dd2ca5ee320dc",
+          "parent_span_id": "fe446c1f72b7490e",
+          "name": "execute_tool stock_jgdy_tj_em",
+          "type": "tool",
+          "start_ns": 1798695344654101800,
+          "end_ns": 1798695344682717700,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "stock_jgdy_tj_em",
+            "gen_ai.tool.call.id": "call_02_mxijfp7sfwncoknhwrq0mvib",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "eb07cd85f9ef1a71",
+          "parent_span_id": "fe446c1f72b7490e",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695344718242500,
+          "end_ns": 1798695351386555800,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 23110,
+            "gen_ai.usage.output_tokens": 962,
+            "invest.span_type": "generation"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K11",
+      "arm": "skill",
+      "trace_id": "8bb0d690566ae91c48c2722b15d58f51",
+      "status": "error",
+      "span_count": 17,
+      "spans": [
+        {
+          "span_id": "544d7954428ecc79",
+          "parent_span_id": null,
+          "name": "invest_run research_run",
+          "type": "agent",
+          "start_ns": 1798695535403827900,
+          "end_ns": 1798695549062535100,
+          "status": "unset",
+          "attributes": {
+            "gen_ai.operation.name": "invest_run",
+            "invest.span_type": "agent"
+          }
+        },
+        {
+          "span_id": "9b39d57851e7b5cb",
+          "parent_span_id": "544d7954428ecc79",
+          "name": "invoke_agent invest_chat_agent",
+          "type": "agent",
+          "start_ns": 1798695535431853100,
+          "end_ns": 1798695549061322800,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "invoke_agent",
+            "invest.span_type": "agent"
+          }
+        },
+        {
+          "span_id": "65b8fa1c52c76b7c",
+          "parent_span_id": "9b39d57851e7b5cb",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695535488507300,
+          "end_ns": 1798695540460730200,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 4611,
+            "gen_ai.usage.output_tokens": 562,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "99d134cce1417d05",
+          "parent_span_id": "65b8fa1c52c76b7c",
+          "name": "skill_metadata",
+          "type": "tool",
+          "start_ns": 1798695535489510700,
+          "end_ns": 1798695535489510700,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "skill_metadata",
+            "invest.span_type": "tool",
+            "invest.skill.names": "[\"akshare-stock-board\",\"akshare-stock-financial\",\"akshare-stock-flow\",\"akshare-stock-holder\",\"akshare-stock-issuance\",\"akshare-stock-other\",\"akshare-stock-quote\",\"akshare-stock-research\",\"akshare-stock-valuation\"]",
+            "invest.skill.stage": "metadata",
+            "invest.skill.metadata_count": 9
+          }
+        },
+        {
+          "span_id": "4e8ff1f347cc0e36",
+          "parent_span_id": "9b39d57851e7b5cb",
+          "name": "execute_tool read_financial_skill_reference",
+          "type": "tool",
+          "start_ns": 1798695540487187300,
+          "end_ns": 1798695540498676300,
+          "status": "error",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "read_financial_skill_reference",
+            "gen_ai.tool.call.id": "call_d0dbeaac73ae40afb245ae3e",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "error",
+            "invest.skill.name": "akshare-stock-financial",
+            "invest.skill.stage": "reference_read",
+            "invest.skill.reference": "interface-index.md",
+            "invest.skill.status": "error"
+          }
+        },
+        {
+          "span_id": "b71202f91acc6d4e",
+          "parent_span_id": "9b39d57851e7b5cb",
+          "name": "execute_tool Skill",
+          "type": "tool",
+          "start_ns": 1798695540488458200,
+          "end_ns": 1798695540507863400,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "Skill",
+            "gen_ai.tool.call.id": "call_3456919be7bf4cdbb6f66172",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success",
+            "invest.skill.name": "akshare-stock-financial",
+            "invest.skill.stage": "body_read",
+            "invest.skill.status": "success"
+          }
+        },
+        {
+          "span_id": "31439df13d223801",
+          "parent_span_id": "9b39d57851e7b5cb",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695540543032300,
+          "end_ns": 1798695542240993200,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 5397,
+            "gen_ai.usage.output_tokens": 69,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "4a80e5ade61f5e52",
+          "parent_span_id": "9b39d57851e7b5cb",
+          "name": "execute_tool discover_financial_tools",
+          "type": "tool",
+          "start_ns": 1798695542256980300,
+          "end_ns": 1798695542268200500,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "discover_financial_tools",
+            "gen_ai.tool.call.id": "call_00_8b6dxsp38vh1yhrr9jovgmgq",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "141f59b9c3d188ae",
+          "parent_span_id": "4a80e5ade61f5e52",
+          "name": "tool_discovery",
+          "type": "tool",
+          "start_ns": 1798695542264202900,
+          "end_ns": 1798695542268200500,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "tool_discovery",
+            "invest.span_type": "tool"
+          }
+        },
+        {
+          "span_id": "8c26ff3c4581acf2",
+          "parent_span_id": "141f59b9c3d188ae",
+          "name": "akshare_search",
+          "type": "tool",
+          "start_ns": 1798695542264202900,
+          "end_ns": 1798695542267200900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "akshare_search",
+            "invest.span_type": "tool",
+            "invest.skill.names": "[\"akshare-stock-financial\"]",
+            "invest.discovery.candidate_count": 1,
+            "invest.discovery.lookup_count": 1,
+            "invest.discovery.candidates": "[{\"name\":\"stock_lrb_em\",\"rank\":1,\"score\":100.0}]",
+            "invest.discovery.requirement_count": 1,
+            "invest.discovery.processed_requirement_count": 1,
+            "invest.discovery.deferred_requirement_count": 0,
+            "invest.discovery.pending_requirement_count": 0
+          }
+        },
+        {
+          "span_id": "9a356071d78994b0",
+          "parent_span_id": "141f59b9c3d188ae",
+          "name": "tool_deduplication",
+          "type": "tool",
+          "start_ns": 1798695542267200900,
+          "end_ns": 1798695542267200900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "tool_deduplication",
+            "invest.span_type": "tool",
+            "invest.discovery.selected_count": 1,
+            "invest.discovery.duplicate_count": 0
+          }
+        },
+        {
+          "span_id": "b9b54f5ea133f5bb",
+          "parent_span_id": "141f59b9c3d188ae",
+          "name": "official_contract_validation",
+          "type": "tool",
+          "start_ns": 1798695542267200900,
+          "end_ns": 1798695542267200900,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "official_contract_validation",
+            "invest.span_type": "tool",
+            "invest.discovery.selected_count": 1,
+            "invest.discovery.contract_failed": 0
+          }
+        },
+        {
+          "span_id": "2408727af8d94918",
+          "parent_span_id": "141f59b9c3d188ae",
+          "name": "dynamic_tool_registration",
+          "type": "tool",
+          "start_ns": 1798695542268200500,
+          "end_ns": 1798695542268200500,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "dynamic_tool_registration",
+            "invest.span_type": "tool",
+            "invest.discovery.duplicate_count": 0,
+            "invest.discovery.registered_count": 1,
+            "invest.discovery.registered": "[\"stock_lrb_em\"]"
+          }
+        },
+        {
+          "span_id": "9ebafd8c63db1b4f",
+          "parent_span_id": "141f59b9c3d188ae",
+          "name": "independent_tool_generation",
+          "type": "tool",
+          "start_ns": 1798695542268200500,
+          "end_ns": 1798695542268200500,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "independent_tool_generation",
+            "invest.span_type": "tool"
+          }
+        },
+        {
+          "span_id": "520e5305b18f9a9f",
+          "parent_span_id": "9b39d57851e7b5cb",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695542303358800,
+          "end_ns": 1798695543715093600,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 5585,
+            "gen_ai.usage.output_tokens": 61,
+            "invest.span_type": "generation"
+          }
+        },
+        {
+          "span_id": "a66657666721cbbe",
+          "parent_span_id": "9b39d57851e7b5cb",
+          "name": "execute_tool stock_lrb_em",
+          "type": "tool",
+          "start_ns": 1798695543728863700,
+          "end_ns": 1798695543755631300,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "stock_lrb_em",
+            "gen_ai.tool.call.id": "call_171d04204d144abfaba8c508",
+            "invest.span_type": "tool",
+            "invest.tool_kind": "local",
+            "invest.tool.state": "success"
+          }
+        },
+        {
+          "span_id": "8f0a06919129ce99",
+          "parent_span_id": "9b39d57851e7b5cb",
+          "name": "chat deepseek/deepseek-v4.1-flash-1214",
+          "type": "generation",
+          "start_ns": 1798695543787431400,
+          "end_ns": 1798695549061322800,
+          "status": "ok",
+          "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.request.model": "deepseek/deepseek-v4.1-flash-1214",
+            "gen_ai.usage.input_tokens": 6900,
+            "gen_ai.usage.output_tokens": 681,
+            "invest.span_type": "generation"
+          }
+        }
+      ]
+    }
+  ]
+}

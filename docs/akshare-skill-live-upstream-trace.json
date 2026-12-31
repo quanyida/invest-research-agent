@@ -1,0 +1,196 @@
+{
+  "live_upstream": true,
+  "model": "deepseek/deepseek-v4.1-flash-1214",
+  "elapsed_ms": 12609,
+  "trace_id": "1103505c81dd6121004e94c0ef9f25d8",
+  "trace_status": "ok",
+  "span_count": 16,
+  "spans": [
+    {
+      "span_id": "22ad85bb90195bc2",
+      "parent_span_id": null,
+      "name": "invest_run research_run",
+      "span_type": "agent",
+      "start_ns": 1798695693313754600,
+      "end_ns": 1798695705062956800,
+      "status": "unset"
+    },
+    {
+      "span_id": "39500dd0072be829",
+      "parent_span_id": "22ad85bb90195bc2",
+      "name": "invoke_agent invest_chat_agent",
+      "span_type": "agent",
+      "start_ns": 1798695694963787800,
+      "end_ns": 1798695705062956800,
+      "status": "ok"
+    },
+    {
+      "span_id": "aba8367995764d7b",
+      "parent_span_id": "39500dd0072be829",
+      "name": "chat deepseek/deepseek-v4.1-flash-1214",
+      "span_type": "generation",
+      "start_ns": 1798695695021465300,
+      "end_ns": 1798695697410783700,
+      "status": "ok"
+    },
+    {
+      "span_id": "d2f95d296eb93b48",
+      "parent_span_id": "aba8367995764d7b",
+      "name": "skill_metadata",
+      "span_type": "tool",
+      "start_ns": 1798695695022464200,
+      "end_ns": 1798695695022464200,
+      "status": "ok"
+    },
+    {
+      "span_id": "95e21196af4057f9",
+      "parent_span_id": "39500dd0072be829",
+      "name": "execute_tool Skill",
+      "span_type": "tool",
+      "start_ns": 1798695697444240100,
+      "end_ns": 1798695697457504800,
+      "status": "ok"
+    },
+    {
+      "span_id": "1dff1758d0a7eca4",
+      "parent_span_id": "39500dd0072be829",
+      "name": "chat deepseek/deepseek-v4.1-flash-1214",
+      "span_type": "generation",
+      "start_ns": 1798695697485714100,
+      "end_ns": 1798695699212358000,
+      "status": "ok"
+    },
+    {
+      "span_id": "cad31805c854dd4a",
+      "parent_span_id": "39500dd0072be829",
+      "name": "execute_tool discover_financial_tools",
+      "span_type": "tool",
+      "start_ns": 1798695699225990200,
+      "end_ns": 1798695699309766000,
+      "status": "ok"
+    },
+    {
+      "span_id": "1cfe94c5c8909c12",
+      "parent_span_id": "cad31805c854dd4a",
+      "name": "tool_discovery",
+      "span_type": "tool",
+      "start_ns": 1798695699232116700,
+      "end_ns": 1798695699308768400,
+      "status": "ok"
+    },
+    {
+      "span_id": "328971c96a382280",
+      "parent_span_id": "1cfe94c5c8909c12",
+      "name": "akshare_search",
+      "span_type": "tool",
+      "start_ns": 1798695699265790800,
+      "end_ns": 1798695699308768400,
+      "status": "ok"
+    },
+    {
+      "span_id": "1e4f153c22864e6e",
+      "parent_span_id": "1cfe94c5c8909c12",
+      "name": "dynamic_tool_registration",
+      "span_type": "tool",
+      "start_ns": 1798695699308768400,
+      "end_ns": 1798695699308768400,
+      "status": "ok"
+    },
+    {
+      "span_id": "6d95fea003133be2",
+      "parent_span_id": "1cfe94c5c8909c12",
+      "name": "independent_tool_generation",
+      "span_type": "tool",
+      "start_ns": 1798695699308768400,
+      "end_ns": 1798695699308768400,
+      "status": "ok"
+    },
+    {
+      "span_id": "764577c2d37e15c0",
+      "parent_span_id": "1cfe94c5c8909c12",
+      "name": "tool_deduplication",
+      "span_type": "tool",
+      "start_ns": 1798695699308768400,
+      "end_ns": 1798695699308768400,
+      "status": "ok"
+    },
+    {
+      "span_id": "f0ab6e3b643dbbbd",
+      "parent_span_id": "1cfe94c5c8909c12",
+      "name": "official_contract_validation",
+      "span_type": "tool",
+      "start_ns": 1798695699308768400,
+      "end_ns": 1798695699308768400,
+      "status": "ok"
+    },
+    {
+      "span_id": "8289aa05bcdb1639",
+      "parent_span_id": "39500dd0072be829",
+      "name": "chat deepseek/deepseek-v4.1-flash-1214",
+      "span_type": "generation",
+      "start_ns": 1798695699338228700,
+      "end_ns": 1798695701237215500,
+      "status": "ok"
+    },
+    {
+      "span_id": "ff3562588b25381a",
+      "parent_span_id": "39500dd0072be829",
+      "name": "execute_tool stock_zh_a_hist_em",
+      "span_type": "tool",
+      "start_ns": 1798695701254797000,
+      "end_ns": 1798695702210016700,
+      "status": "ok"
+    },
+    {
+      "span_id": "8939a7f9e069fcc4",
+      "parent_span_id": "39500dd0072be829",
+      "name": "chat deepseek/deepseek-v4.1-flash-1214",
+      "span_type": "generation",
+      "start_ns": 1798695702238062100,
+      "end_ns": 1798695705061941000,
+      "status": "ok"
+    }
+  ],
+  "interface": "stock_zh_a_hist_em",
+  "public_scope": {
+    "symbol": "600519",
+    "date": "2025-03-21",
+    "adjust": "",
+    "period": "daily"
+  },
+  "public_observation": {
+    "close": "1573.75",
+    "unit": "CNY",
+    "evidence_id": "E1-1",
+    "rows": 1
+  },
+  "usage": [
+    {
+      "input": 4426,
+      "output": 124,
+      "status": "available"
+    },
+    {
+      "input": 5135,
+      "output": 50,
+      "status": "available"
+    },
+    {
+      "input": 5506,
+      "output": 114,
+      "status": "available"
+    },
+    {
+      "input": 6802,
+      "output": 265,
+      "status": "available"
+    }
+  ],
+  "activated_skills": [
+    "akshare-stock-quote"
+  ],
+  "reference_read_count": 0,
+  "registered_names": [
+    "stock_zh_a_hist_em"
+  ]
+}

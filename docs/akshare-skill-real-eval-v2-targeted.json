@@ -1,0 +1,1020 @@
+{
+  "test_data": "frozen synthetic fixture; real model and native MCP/tool calls, not live market observations",
+  "targeted_gate": {
+    "new_tokens": 112485.14285714286,
+    "new_usage": 7,
+    "cases": [
+      "K01",
+      "K06",
+      "K07",
+      "K10",
+      "K14",
+      "K16",
+      "K19"
+    ],
+    "old_strict": 3,
+    "old_usage": 7,
+    "new_strict": 5,
+    "old_tokens": 174040.42857142858
+  },
+  "cases": [
+    {
+      "id": "K01",
+      "scenario": "single",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 1,
+      "expected_names": [
+        "stock_bid_ask_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-quote"
+      ],
+      "main_tokens": 133553,
+      "selector_tokens": 0,
+      "total_tokens": 133553,
+      "selector_ms": 0,
+      "elapsed_ms": 37672,
+      "error_type": null,
+      "model_rounds": 10,
+      "provider_usage_calls": [
+        {
+          "input": 4406,
+          "output": 102,
+          "status": "available"
+        },
+        {
+          "input": 5115,
+          "output": 148,
+          "status": "available"
+        },
+        {
+          "input": 13427,
+          "output": 74,
+          "status": "available"
+        },
+        {
+          "input": 13579,
+          "output": 80,
+          "status": "available"
+        },
+        {
+          "input": 14226,
+          "output": 455,
+          "status": "available"
+        },
+        {
+          "input": 14308,
+          "output": 416,
+          "status": "available"
+        },
+        {
+          "input": 14776,
+          "output": 353,
+          "status": "available"
+        },
+        {
+          "input": 16476,
+          "output": 415,
+          "status": "available"
+        },
+        {
+          "input": 16762,
+          "output": 551,
+          "status": "available"
+        },
+        {
+          "input": 16911,
+          "output": 973,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_bid_ask_em"
+      ],
+      "official_search_calls": 2,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-quote"
+        ],
+        "body_read_count": 1,
+        "reference_read_count": 1
+      },
+      "facts": [
+        {
+          "name": "stock_bid_ask_em",
+          "field": "value",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1",
+            "E1-2"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "47864b503c8d1af7ff0f1bf17bcd8756",
+        "span_count": 36,
+        "status": "error"
+      },
+      "prior": null
+    },
+    {
+      "id": "K06",
+      "scenario": "company",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 2,
+      "expected_names": [
+        "stock_zh_a_hist_em",
+        "stock_zcfz_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-financial",
+        "akshare-stock-quote"
+      ],
+      "main_tokens": 165751,
+      "selector_tokens": 0,
+      "total_tokens": 165751,
+      "selector_ms": 0,
+      "elapsed_ms": 41328,
+      "error_type": null,
+      "model_rounds": 9,
+      "provider_usage_calls": [
+        {
+          "input": 4481,
+          "output": 153,
+          "status": "available"
+        },
+        {
+          "input": 5881,
+          "output": 165,
+          "status": "available"
+        },
+        {
+          "input": 19344,
+          "output": 108,
+          "status": "available"
+        },
+        {
+          "input": 19844,
+          "output": 166,
+          "status": "available"
+        },
+        {
+          "input": 21310,
+          "output": 294,
+          "status": "available"
+        },
+        {
+          "input": 21478,
+          "output": 189,
+          "status": "available"
+        },
+        {
+          "input": 22829,
+          "output": 1154,
+          "status": "available"
+        },
+        {
+          "input": 23116,
+          "output": 327,
+          "status": "available"
+        },
+        {
+          "input": 23292,
+          "output": 1620,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_zh_a_hist_em",
+        "stock_zcfz_em",
+        "stock_balance_sheet_by_report_em"
+      ],
+      "official_search_calls": 3,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-financial",
+          "akshare-stock-quote"
+        ],
+        "body_read_count": 2,
+        "reference_read_count": 2
+      },
+      "facts": [
+        {
+          "name": "stock_zh_a_hist_em",
+          "field": "收盘",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-3"
+          ]
+        },
+        {
+          "name": "stock_zcfz_em",
+          "field": "资产-货币资金",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-2"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "95b5e8667ce390cd15bf91d9d9b6c16c",
+        "span_count": 37,
+        "status": "error"
+      },
+      "prior": null
+    },
+    {
+      "id": "K10",
+      "scenario": "company",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 4,
+      "expected_names": [
+        "stock_zcfz_em",
+        "stock_lrb_em",
+        "stock_yysj_em",
+        "stock_jgdy_tj_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-financial",
+        "akshare-stock-holder"
+      ],
+      "main_tokens": 84490,
+      "selector_tokens": 0,
+      "total_tokens": 84490,
+      "selector_ms": 0,
+      "elapsed_ms": 33813,
+      "error_type": null,
+      "model_rounds": 6,
+      "provider_usage_calls": [
+        {
+          "input": 4569,
+          "output": 445,
+          "status": "available"
+        },
+        {
+          "input": 5932,
+          "output": 140,
+          "status": "available"
+        },
+        {
+          "input": 15078,
+          "output": 204,
+          "status": "available"
+        },
+        {
+          "input": 15754,
+          "output": 225,
+          "status": "available"
+        },
+        {
+          "input": 18373,
+          "output": 1619,
+          "status": "available"
+        },
+        {
+          "input": 20673,
+          "output": 1478,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_zcfz_em",
+        "stock_lrb_em",
+        "stock_yysj_em",
+        "stock_jgdy_tj_em"
+      ],
+      "official_search_calls": 4,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-financial",
+          "akshare-stock-holder"
+        ],
+        "body_read_count": 2,
+        "reference_read_count": 3
+      },
+      "facts": [
+        {
+          "name": "stock_zcfz_em",
+          "field": "资产-货币资金",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1"
+          ]
+        },
+        {
+          "name": "stock_lrb_em",
+          "field": "净利润",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-2"
+          ]
+        },
+        {
+          "name": "stock_yysj_em",
+          "field": "首次预约时间",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-3"
+          ]
+        },
+        {
+          "name": "stock_jgdy_tj_em",
+          "field": "接待机构数量",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-4"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "fb272a9728c7546da1ab838ecb4db691",
+        "span_count": 25,
+        "status": "ok"
+      },
+      "prior": null
+    },
+    {
+      "id": "K07",
+      "scenario": "company",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": false,
+      "old_strict": false,
+      "target_count": 3,
+      "expected_names": [
+        "stock_zcfz_em",
+        "stock_lrb_em",
+        "stock_yysj_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-financial"
+      ],
+      "main_tokens": 125871,
+      "selector_tokens": 0,
+      "total_tokens": 125871,
+      "selector_ms": 0,
+      "elapsed_ms": 47813,
+      "error_type": null,
+      "model_rounds": 8,
+      "provider_usage_calls": [
+        {
+          "input": 4522,
+          "output": 179,
+          "status": "available"
+        },
+        {
+          "input": 5905,
+          "output": 270,
+          "status": "available"
+        },
+        {
+          "input": 15570,
+          "output": 202,
+          "status": "available"
+        },
+        {
+          "input": 16114,
+          "output": 97,
+          "status": "available"
+        },
+        {
+          "input": 17435,
+          "output": 1224,
+          "status": "available"
+        },
+        {
+          "input": 19682,
+          "output": 2187,
+          "status": "available"
+        },
+        {
+          "input": 19957,
+          "output": 85,
+          "status": "available"
+        },
+        {
+          "input": 20193,
+          "output": 2249,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_zcfz_em",
+        "stock_lrb_em",
+        "stock_yysj_em",
+        "stock_balance_sheet_by_report_em",
+        "stock_profit_sheet_by_report_em"
+      ],
+      "official_search_calls": 5,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-financial",
+          "akshare-stock-issuance"
+        ],
+        "body_read_count": 2,
+        "reference_read_count": 2
+      },
+      "facts": [
+        {
+          "name": "stock_zcfz_em",
+          "field": "资产-货币资金",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1"
+          ]
+        },
+        {
+          "name": "stock_lrb_em",
+          "field": "净利润",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-2"
+          ]
+        },
+        {
+          "name": "stock_yysj_em",
+          "field": "首次预约时间",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": false,
+          "evidence_ids": [
+            "E1-3"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "ad8f0b140789d8e45330ca290bc8b2e2",
+        "span_count": 34,
+        "status": "error"
+      },
+      "prior": null
+    },
+    {
+      "id": "K14",
+      "scenario": "followup",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": false,
+      "old_strict": false,
+      "target_count": 1,
+      "expected_names": [
+        "stock_hsgt_stock_statistics_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-flow"
+      ],
+      "main_tokens": 48997,
+      "selector_tokens": 0,
+      "total_tokens": 48997,
+      "selector_ms": 0,
+      "elapsed_ms": 14391,
+      "error_type": null,
+      "model_rounds": 5,
+      "provider_usage_calls": [
+        {
+          "input": 4482,
+          "output": 276,
+          "status": "available"
+        },
+        {
+          "input": 5241,
+          "output": 290,
+          "status": "available"
+        },
+        {
+          "input": 12157,
+          "output": 189,
+          "status": "available"
+        },
+        {
+          "input": 12451,
+          "output": 182,
+          "status": "available"
+        },
+        {
+          "input": 13673,
+          "output": 56,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_hsgt_stock_statistics_em"
+      ],
+      "official_search_calls": 1,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-flow"
+        ],
+        "body_read_count": 1,
+        "reference_read_count": 1
+      },
+      "facts": [
+        {
+          "name": "stock_hsgt_stock_statistics_em",
+          "field": "当日收盘价",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": false,
+          "evidence_ids": [
+            "E2-1"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "fc532f5f67077be29a5a0a0594656c95",
+        "span_count": 19,
+        "status": "error"
+      },
+      "prior": {
+        "id": "K14-prior",
+        "scenario": null,
+        "arm": null,
+        "commit": null,
+        "status": "done",
+        "strict": true,
+        "old_strict": true,
+        "target_count": 1,
+        "expected_names": [
+          "stock_hk_indicator_eniu"
+        ],
+        "expected_skills": [
+          "akshare-stock-valuation"
+        ],
+        "main_tokens": 33592,
+        "selector_tokens": 0,
+        "total_tokens": 33592,
+        "selector_ms": 0,
+        "elapsed_ms": 12265,
+        "error_type": null,
+        "model_rounds": 5,
+        "provider_usage_calls": [
+          {
+            "input": 4420,
+            "output": 327,
+            "status": "available"
+          },
+          {
+            "input": 5131,
+            "output": 219,
+            "status": "available"
+          },
+          {
+            "input": 7365,
+            "output": 62,
+            "status": "available"
+          },
+          {
+            "input": 7644,
+            "output": 84,
+            "status": "available"
+          },
+          {
+            "input": 8219,
+            "output": 121,
+            "status": "available"
+          }
+        ],
+        "registered_names": [
+          "stock_hk_indicator_eniu"
+        ],
+        "official_search_calls": 1,
+        "duplicate_searches": 0,
+        "skill_audit": {
+          "metadata_names": [
+            "akshare-stock-board",
+            "akshare-stock-financial",
+            "akshare-stock-flow",
+            "akshare-stock-holder",
+            "akshare-stock-issuance",
+            "akshare-stock-other",
+            "akshare-stock-quote",
+            "akshare-stock-research",
+            "akshare-stock-valuation"
+          ],
+          "activated_skills": [
+            "akshare-stock-valuation"
+          ],
+          "body_read_count": 1,
+          "reference_read_count": 1
+        },
+        "facts": [
+          {
+            "name": "stock_hk_indicator_eniu",
+            "field": "pe",
+            "initial": false,
+            "offered": true,
+            "successful": true,
+            "data_satisfied": true,
+            "value_correct": true,
+            "cited_with_value": true,
+            "evidence_ids": [
+              "E1-1"
+            ]
+          }
+        ],
+        "trace": {
+          "trace_id": "69787ef42a9ce6420891f6595adf0220",
+          "span_count": 18,
+          "status": "ok"
+        },
+        "prior": null
+      }
+    },
+    {
+      "id": "K16",
+      "scenario": "cross_domain",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 3,
+      "expected_names": [
+        "stock_hk_indicator_eniu",
+        "stock_hsgt_stock_statistics_em",
+        "stock_jgdy_tj_em"
+      ],
+      "expected_skills": [
+        "akshare-stock-flow",
+        "akshare-stock-holder",
+        "akshare-stock-valuation"
+      ],
+      "main_tokens": 76617,
+      "selector_tokens": 0,
+      "total_tokens": 76617,
+      "selector_ms": 0,
+      "elapsed_ms": 21000,
+      "error_type": null,
+      "model_rounds": 5,
+      "provider_usage_calls": [
+        {
+          "input": 4541,
+          "output": 502,
+          "status": "available"
+        },
+        {
+          "input": 6575,
+          "output": 424,
+          "status": "available"
+        },
+        {
+          "input": 19692,
+          "output": 209,
+          "status": "available"
+        },
+        {
+          "input": 20336,
+          "output": 266,
+          "status": "available"
+        },
+        {
+          "input": 23110,
+          "output": 962,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_hk_indicator_eniu",
+        "stock_hsgt_stock_statistics_em",
+        "stock_jgdy_tj_em"
+      ],
+      "official_search_calls": 3,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-valuation"
+        ],
+        "body_read_count": 3,
+        "reference_read_count": 3
+      },
+      "facts": [
+        {
+          "name": "stock_hk_indicator_eniu",
+          "field": "pe",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1"
+          ]
+        },
+        {
+          "name": "stock_hsgt_stock_statistics_em",
+          "field": "当日收盘价",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-2"
+          ]
+        },
+        {
+          "name": "stock_jgdy_tj_em",
+          "field": "接待机构数量",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-3"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "7ba84c112a0ec2cbf784bec42316f2c3",
+        "span_count": 24,
+        "status": "ok"
+      },
+      "prior": null
+    },
+    {
+      "id": "K19",
+      "scenario": "cross_domain",
+      "arm": "skill",
+      "commit": "4e0b494a1c336ff453d99ff31beab7bb8839c64b",
+      "status": "done",
+      "strict": true,
+      "old_strict": true,
+      "target_count": 3,
+      "expected_names": [
+        "stock_zh_a_hist_em",
+        "stock_lrb_em",
+        "stock_a_gxl_lg"
+      ],
+      "expected_skills": [
+        "akshare-stock-financial",
+        "akshare-stock-quote",
+        "akshare-stock-valuation"
+      ],
+      "main_tokens": 152117,
+      "selector_tokens": 0,
+      "total_tokens": 152117,
+      "selector_ms": 0,
+      "elapsed_ms": 43594,
+      "error_type": null,
+      "model_rounds": 8,
+      "provider_usage_calls": [
+        {
+          "input": 4522,
+          "output": 267,
+          "status": "available"
+        },
+        {
+          "input": 6619,
+          "output": 206,
+          "status": "available"
+        },
+        {
+          "input": 17151,
+          "output": 121,
+          "status": "available"
+        },
+        {
+          "input": 17784,
+          "output": 349,
+          "status": "available"
+        },
+        {
+          "input": 20965,
+          "output": 608,
+          "status": "available"
+        },
+        {
+          "input": 26306,
+          "output": 1305,
+          "status": "available"
+        },
+        {
+          "input": 26602,
+          "output": 860,
+          "status": "available"
+        },
+        {
+          "input": 26792,
+          "output": 1660,
+          "status": "available"
+        }
+      ],
+      "registered_names": [
+        "stock_zh_a_hist_em",
+        "stock_a_gxl_lg",
+        "stock_lrb_em"
+      ],
+      "official_search_calls": 3,
+      "duplicate_searches": 0,
+      "skill_audit": {
+        "metadata_names": [
+          "akshare-stock-board",
+          "akshare-stock-financial",
+          "akshare-stock-flow",
+          "akshare-stock-holder",
+          "akshare-stock-issuance",
+          "akshare-stock-other",
+          "akshare-stock-quote",
+          "akshare-stock-research",
+          "akshare-stock-valuation"
+        ],
+        "activated_skills": [
+          "akshare-stock-financial",
+          "akshare-stock-quote",
+          "akshare-stock-valuation"
+        ],
+        "body_read_count": 3,
+        "reference_read_count": 3
+      },
+      "facts": [
+        {
+          "name": "stock_zh_a_hist_em",
+          "field": "收盘",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-1"
+          ]
+        },
+        {
+          "name": "stock_lrb_em",
+          "field": "净利润",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-2"
+          ]
+        },
+        {
+          "name": "stock_a_gxl_lg",
+          "field": "股息率",
+          "initial": false,
+          "offered": true,
+          "successful": true,
+          "data_satisfied": true,
+          "value_correct": true,
+          "cited_with_value": true,
+          "evidence_ids": [
+            "E1-3"
+          ]
+        }
+      ],
+      "trace": {
+        "trace_id": "8e4ab908e1c298dd235db18e652c1f7f",
+        "span_count": 31,
+        "status": "error"
+      },
+      "prior": null
+    }
+  ]
+}
