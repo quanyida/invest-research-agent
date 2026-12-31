@@ -63,3 +63,4 @@
 | REQ-AGENT-029 | 确定性 Claim Checker | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-029.md) |
 | REQ-AGENT-028 | Claim–Evidence 绑定（第一阶段） | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-028.md) |
 | REQ-AGENT-026 | Agent Runtime 与 RunCompleted Outbox | AGENT | P1 | DEV_DONE | [规格](active/REQ-AGENT-026.md) |
+| REQ-AGENT-038 | AKShare 官方分类 Skill 驱动运行时发现 | AGENT | P1 | TESTING | [规格](active/REQ-AGENT-038.md) |

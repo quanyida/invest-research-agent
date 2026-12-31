@@ -327,6 +327,7 @@ class AgentScopeRunner:
 
         persistence = None
         dynamic_audit = None
+        skill_audit = None
         selection_diagnostics = None
         if ctx.plan.unsupported:
             final_answer = unsupported_answer(ctx.plan.note)
@@ -347,9 +348,8 @@ class AgentScopeRunner:
                 history_gap_turns=history_info.get("history_gap_turns", 0),
             )
             chain.extend([persistence, time_budget, delivery, probe])
-            from agent_service.agents.otel_tracing import selector_run_trace
-            with selector_run_trace(ctx, chain):
-                ctx.selector_history = tuple(recent_questions[-3:])
+            from agent_service.agents.otel_tracing import financial_run_trace
+            with financial_run_trace(ctx, chain):
                 toolkit = await ToolLoader().toolkit(ctx)
                 if discovery := getattr(toolkit, "financial_discovery", None):
                     from agent_service.tools.akshare.diagnostics import SelectionDiagnostics
@@ -358,6 +358,9 @@ class AgentScopeRunner:
                     dynamic_audit = ToolSchemaAudit(discovery)
                     selection_diagnostics = SelectionDiagnostics(toolkit.tool_groups)
                     chain.append(dynamic_audit)
+                    skill_audit = getattr(toolkit, "financial_skill_audit", None)
+                    if skill_audit is not None:
+                        chain.append(skill_audit)
                 mcp_governance = MCPGovernance(ctx)
                 agent = Agent(
                     name=profile.agent_name,
@@ -445,27 +448,23 @@ class AgentScopeRunner:
                 "registered_tools": len(discovery.definitions),
                 "rejected_contracts": discovery.rejected_count,
                 "discovery_events": discovery.events,
-                "selector": discovery.selector,
+                "selector": None,  # historical result compatibility; no selector invocation
+                "discovery_mode": "skill_runtime",
+                "skill_audit": skill_audit.summary() if skill_audit is not None else {},
                 "native_group_reset_calls": dynamic_audit.activation_calls,
                 "model_requests": dynamic_audit.rounds,
                 **selection_diagnostics.summary(ctx.collector.records, final_verify.cited_fact_ids),
             }
         usage = {**ctx.budget.snapshot(), **bridge.usage()}
-        if dynamic_audit is not None and discovery.selector is not None:
-            selector_cost = discovery.selector
+        if dynamic_audit is not None:
             real_main = selection_diagnostics.usage
             main_total = (sum(row["input"] + row["output"] for row in real_main)
                           if real_main and all(row["status"] == "available" for row in real_main) else None)
-            selector_total = selector_cost["total_tokens"]
-            # Keep the existing main-agent counters stable; this explicit aggregate never
-            # substitutes zeros for provider usage that was unavailable.
-            usage.update(selector_calls=selector_cost["attempts"],
-                         selector_input_tokens=selector_cost["input_tokens"],
-                         selector_output_tokens=selector_cost["output_tokens"],
-                         selector_total_tokens=selector_total,
-                         total_tokens_including_selector=(main_total + selector_total
-                             if main_total is not None and selector_total is not None else None),
-                         selector_duration_ms=selector_cost["duration_ms"])
+            # No selector call: explicitly record zero, but never replace an
+            # unavailable provider main usage with an estimate or zero.
+            usage.update(selector_calls=0, selector_input_tokens=0, selector_output_tokens=0,
+                         selector_total_tokens=0, selector_duration_ms=0,
+                         total_tokens_including_selector=main_total)
         verdict = verify_payload(final_verify, final_answer, evidences, claims=claims)
         verdict["claim_checks"] = check_claims(
             claims, evidences, mode=final_verify.mode, tool_audits=tool_audits, run_id=run.run_id,

@@ -32,73 +32,22 @@ _EXAMPLE_QUALIFIER = re.compile(r"(?:e\.g\.|for example|例如|举例|示例)\s*
 _SENTINEL = re.compile(r"(?:XXXX|每个季度末|具体股票代码|^…$|^\.\.\.$)", re.I)
 _QUOTED = r'''(?:"[^"]*"|'[^']*')'''
 
-# These use the interface-level data_category audited in PR #52, not the
-# heading of the document file in which an endpoint happened to be listed.
-_GROUPS = {
-    "stock_quote": (
-        "个股和指数的实时、分钟及历史行情、价格与成交量。",
-        ("realtime_quote", "intraday_quote", "historical_quote"),
-    ),
-    "stock_financial_statement": (
-        "利润表、资产负债表、现金流量表、报告期业绩及相关报表。",
-        ("financial_statement",),
-    ),
-    "stock_financial_indicator": (
-        "财务比率、财务分析、业绩预测和分红数据。",
-        ("financial_reference", "financial_forecast", "dividend_reference"),
-    ),
-    "stock_valuation": (
-        "个股或指数估值，含市盈率、市净率、市值与股息率。",
-        ("valuation",),
-    ),
-    "stock_flow": (
-        "个股和板块的实时或历史资金流、沪深港通资金。",
-        ("capital_flow", "historical_flow", "intraday_flow"),
-    ),
-    "stock_holder": (
-        "股东、持股变动、股东人数及机构持仓。",
-        ("shareholder",),
-    ),
-    "stock_board": (
-        "行业、概念、板块清单及实时、分钟或历史行情。",
-        ("realtime_board", "intraday_board", "historical_board"),
-    ),
-    "stock_announcement": (
-        "公告、披露及报告时间；仅返回线索时需用文档工具查原文。",
-        ("disclosure_reference",),
-    ),
-    "stock_research": (
-        "研究报告、机构评级、分析师数据与研报线索。",
-        ("research_reference",),
-    ),
-    "stock_company": (
-        "公司资料、主营业务、企业事件、投资者关系和 ESG。",
-        ("company_reference", "corporate_event", "investor_relations", "esg_reference"),
-    ),
-    "stock_market_events": (
-        "市场异动、龙虎榜、融资融券、大宗交易、市场热度与关注度。",
-        ("market_events", "market_attention"),
-    ),
-    "stock_market_statistics": (
-        "市场统计、交易所参考数据和汇率。",
-        ("market_statistics", "market_reference", "exchange_rate_reference"),
-    ),
-    "stock_issuance": (
-        "IPO、新股申购与发行、上市、再融资和配售。",
-        ("issuance",),
-    ),
-    "stock_other": (
-        "新闻参考及暂未明确分类的接口，请按接口说明确认用途。",
-        ("news_reference", "unknown"),
-    ),
+# Domain navigation follows the nine official stock documentation pages.
+# Keep interface-level data_category unchanged: it governs data semantics,
+# caching and scope checks, not the choice of Skill.
+_OFFICIAL_GROUPS = {
+    "stock_quote": ("akshare-stock-quote", "股票数据-行情数据"),
+    "stock_finance": ("akshare-stock-financial", "股票数据-财务与主营"),
+    "stock_holder": ("akshare-stock-holder", "股票数据-股东与机构"),
+    "stock_issue": ("akshare-stock-issuance", "股票数据-发行、上市与分红"),
+    "stock_valuation": ("akshare-stock-valuation", "股票数据-估值与市场指标"),
+    "stock_flow": ("akshare-stock-flow", "股票数据-资金与交易"),
+    "stock_board": ("akshare-stock-board", "股票数据-板块与热度"),
+    "stock_research": ("akshare-stock-research", "股票数据-研报、预测与资讯"),
+    "stock_other": ("akshare-stock-other", "股票数据-其他"),
 }
-GROUP_DESCRIPTIONS = MappingProxyType({group: row[0] for group, row in _GROUPS.items()})
-_GROUP_BY_CATEGORY = {
-    category: group
-    for group, (_, categories) in _GROUPS.items()
-    for category in categories
-}
-assert len(_GROUP_BY_CATEGORY) == sum(len(row[1]) for row in _GROUPS.values())
+GROUP_DESCRIPTIONS = MappingProxyType({key: value[1] for key, value in _OFFICIAL_GROUPS.items()})
+GROUP_SKILLS = MappingProxyType({key: value[0] for key, value in _OFFICIAL_GROUPS.items()})
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,10 +128,9 @@ def _definition(entry: dict[str, Any]) -> ToolDefinition:
     if not _IDENTIFIER.fullmatch(name) or not entry["callable"]:
         raise ValueError(f"Invalid AKShare catalog endpoint: {name}")
     category = entry["data_category"]
-    try:
-        group = _GROUP_BY_CATEGORY[category]
-    except KeyError as exc:
-        raise ValueError(f"Unmapped data category for {name}: {category}") from exc
+    group = Path(entry["doc_file"]).stem
+    if entry["doc_file"] != group + ".md" or group not in GROUP_SKILLS:
+        raise ValueError(f"Unmapped official stock documentation for {name}: {entry['doc_file']}")
     properties: dict[str, dict[str, Any]] = {}
     required, uncertain = [], []
     for param in entry["parameters"]:

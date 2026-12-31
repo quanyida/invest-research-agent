@@ -65,17 +65,34 @@ const asJson = (value:unknown) => JSON.stringify(value,null,2)
         <h3>Tool Discovery</h3>
         <dl class="definition-grid">
           <dt>Phase</dt><dd>{{ show(attrs['invest.discovery.phase']) }}</dd>
-          <template v-for="key in ['candidate_count', 'question_chars', 'selected_count', 'contract_failed', 'registered_count', 'duplicate_count']" :key="key">
+          <template v-for="key in ['candidate_count', 'question_chars', 'selected_count', 'contract_failed', 'registered_count', 'duplicate_count', 'lookup_count', 'generated_count', 'requirement_count', 'processed_requirement_count', 'pending_requirement_count']" :key="key">
             <template v-if="attrs['invest.discovery.' + key] !== undefined">
               <dt>{{ key }}</dt><dd>{{ show(attrs['invest.discovery.' + key]) }}</dd>
             </template>
           </template>
         </dl>
+        <details v-if="attrs['invest.discovery.search_terms']"><summary>各次搜索词（仅安全领域标签 / 接口名）</summary>
+          <pre>{{ summary('invest.discovery.search_terms') }}</pre>
+        </details>
+        <details v-if="attrs['invest.discovery.registered']"><summary>实际新增独立接口</summary>
+          <pre>{{ summary('invest.discovery.registered') }}</pre>
+        </details>
         <details v-if="attrs['invest.discovery.candidates']"><summary>AKShare candidates / rank / official match score</summary>
           <pre>{{ summary('invest.discovery.candidates') }}</pre>
         </details>
       </div>
-      <div v-if="!attrs['invest.discovery.phase'] && (kind === 'MCP' || kind === 'Local')" class="inspector-group">
+      <div v-if="attrs['invest.skill.stage'] || attrs['invest.skill.names']" class="inspector-group">
+        <h3>金融 Skill</h3>
+        <dl class="definition-grid">
+          <dt>阶段</dt><dd>{{ ({metadata:'元数据注入',body_read:'Skill 激活 / 正文读取',reference_read:'参考资料读取'} as Record<string,string>)[String(attrs['invest.skill.stage'])] || '发现时已激活' }}</dd>
+          <dt>Skill 名称</dt><dd>{{ show(attrs['invest.skill.name']) }}</dd>
+          <dt>Reference</dt><dd>{{ show(attrs['invest.skill.reference']) }}</dd>
+          <dt>结果</dt><dd>{{ show(attrs['invest.skill.status']) }}</dd>
+          <dt>元数据数量</dt><dd>{{ show(attrs['invest.skill.metadata_count']) }}</dd>
+        </dl>
+        <details v-if="attrs['invest.skill.names']"><summary>实际元数据或已激活 Skill 名称</summary><pre>{{ summary('invest.skill.names') }}</pre></details>
+      </div>
+      <div v-if="!attrs['invest.discovery.phase'] && !['skill_metadata'].includes(String(attrs['gen_ai.operation.name'])) && (kind === 'MCP' || kind === 'Local')" class="inspector-group">
         <h3>工具调用 · {{ kind }}</h3>
         <dl class="definition-grid">
           <dt>完整名称</dt><dd><code>{{ attrs['gen_ai.tool.name'] || span.span_name }}</code></dd>

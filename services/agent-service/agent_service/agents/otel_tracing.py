@@ -28,8 +28,8 @@ from packages.env import env_bool
 
 log = logging.getLogger(__name__)
 _discovery_parent = ContextVar("invest_discovery_parent", default=None)
-_DISCOVERY_STAGES = {'tool_discovery', 'tool_deduplication', 'dynamic_tool_registration', 'akshare_search', 'official_contract_validation'}
-_DISCOVERY_COUNTS = {'invest.discovery.question_chars','invest.discovery.requirement_count','invest.discovery.processed_requirement_count','invest.discovery.deferred_requirement_count','invest.discovery.pending_requirement_count', 'invest.discovery.contract_failed', 'invest.discovery.selected_count', 'invest.discovery.registered_count', 'invest.discovery.duplicate_count', 'invest.discovery.candidate_count'}
+_DISCOVERY_STAGES = {'tool_discovery', 'tool_deduplication', 'dynamic_tool_registration', 'akshare_search', 'official_contract_validation', 'independent_tool_generation', 'skill_metadata'}
+_DISCOVERY_COUNTS = {'invest.discovery.question_chars','invest.discovery.requirement_count','invest.discovery.processed_requirement_count','invest.discovery.deferred_requirement_count','invest.discovery.pending_requirement_count', 'invest.discovery.contract_failed', 'invest.discovery.selected_count', 'invest.discovery.registered_count', 'invest.discovery.duplicate_count', 'invest.discovery.candidate_count', 'invest.discovery.lookup_count', 'invest.discovery.generated_count'}
 _ids = ContextVar("invest_trace_ids", default=None)
 _init_lock = Lock()
 _IDENTIFIER = re.compile(r"[A-Za-z0-9_./:-]{1,200}\Z")
@@ -54,7 +54,7 @@ _SAFE = {
     "invest.selector.input_tool_count", "invest.selector.selected_tool_count",
     "invest.selector.attempts", "gen_ai.usage.total_tokens",
     "invest.selector.duration_ms", "invest.selector.registered_tool_count",
-    *_DISCOVERY_COUNTS, "invest.discovery.phase",
+    *_DISCOVERY_COUNTS, "invest.discovery.phase", "invest.skill.metadata_count",
     "invest.selector.question_count", "invest.selector.batch_count", "invest.selector.scored_tool_count", "invest.selector.protocol",
 }
 _META = {"conversation_id", "message_id", "run_id", "user_id", "attempt", "mode"}
@@ -214,6 +214,33 @@ def _discovery_candidates(value):
         return None
 
 
+# Trace search intent only as a fixed vocabulary and verified endpoint IDs.
+# Raw user queries may contain private portfolio information or credentials.
+_SEARCH_TAGS = (*_QUESTION_TAGS, "利润表", "资产负债表", "现金流量表", "主营", "股东",
+                "机构持仓", "分红", "融资", "资金流", "板块", "研报", "预测",
+                "历史", "日线", "分钟", "市盈率", "市净率", "市值", "目标价",
+                "涨跌", "成交", "股息率", "报告期", "港股", "美股", "A股", "ESG")
+
+
+def _interface_name(value):
+    return (isinstance(value, str)
+            and re.fullmatch(r"(?:stock|index)_[a-zA-Z0-9_]{1,60}", value) is not None
+            and _SECRET_MARKERS.search(value) is None)
+
+
+def safe_discovery_terms(query, definitions):
+    names = [n for n in re.findall(r"\b(?:stock|index)_[A-Za-z0-9_]{3,60}\b", query)
+             if n in definitions and _interface_name(n)]
+    return list(dict.fromkeys([*names, *(tag for tag in _SEARCH_TAGS if tag in query)]))[:16]
+
+
+def _safe_list(value, validator, max_items):
+    try:
+        raw = json.loads(value) if isinstance(value, str) and len(value) <= 10000 else None
+        return raw if isinstance(raw, list) and len(raw) <= max_items and all(validator(v) for v in raw) else None
+    except (ValueError, TypeError, RecursionError):
+        return None
+
 def _clean(span, cfg):
     raw = span.attributes or {}
     operation = raw.get("gen_ai.operation.name")
@@ -247,6 +274,34 @@ def _clean(span, cfg):
         detail = _selector_detail(raw.get("invest.selector.detail"))
         if detail:
             attrs["invest.selector.detail"] = detail
+    if operation in {"akshare_search", "dynamic_tool_registration", "skill_metadata", "execute_tool"}:
+        from agent_service.tools.akshare.catalog import GROUP_SKILLS
+        valid_skills = set(GROUP_SKILLS.values())
+        skill = raw.get("invest.skill.name")
+        if isinstance(skill, str) and skill in valid_skills:
+            attrs["invest.skill.name"] = skill
+        stage = raw.get("invest.skill.stage")
+        if stage in ("metadata", "body_read", "reference_read"):
+            attrs["invest.skill.stage"] = stage
+        reference = raw.get("invest.skill.reference")
+        if reference in ("interface-index.md", "data-guide.md"):
+            attrs["invest.skill.reference"] = reference
+        status_value = raw.get("invest.skill.status")
+        if status_value in ("success", "error"):
+            attrs["invest.skill.status"] = status_value
+        skill_names = _safe_list(raw.get("invest.skill.names"), lambda v: isinstance(v, str) and v in valid_skills, 9)
+        if skill_names is not None:
+            attrs["invest.skill.names"] = json.dumps(skill_names)
+        if operation == "akshare_search":
+            terms = _safe_list(raw.get("invest.discovery.search_terms"),
+                lambda v: isinstance(v, list) and len(v) <= 16 and all(
+                    isinstance(t, str) and (t in _SEARCH_TAGS or _interface_name(t)) for t in v), 32)
+            if terms is not None:
+                attrs["invest.discovery.search_terms"] = json.dumps(terms, ensure_ascii=False)
+        if operation == "dynamic_tool_registration":
+            registered = _safe_list(raw.get("invest.discovery.registered"), _interface_name, 32)
+            if registered is not None:
+                attrs["invest.discovery.registered"] = json.dumps(registered)
     status = span.status
     if kind == "agent":
         for key in _META:
@@ -472,7 +527,7 @@ def tracing_middlewares(run):
 
 
 @contextmanager
-def selector_run_trace(ctx, chain):
+def financial_run_trace(ctx, chain):
     """Explicit parent links; never attach a context token across a stream yield."""
     tracer_middleware = next((m for m in chain if isinstance(m, _RunTracing)), None)
     if (tracer_middleware is None

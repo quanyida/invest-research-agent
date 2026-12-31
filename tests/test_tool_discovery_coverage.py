@@ -46,8 +46,8 @@ def test_runtime_exact_active_no_repeat():
     ak=pytest.importorskip("akshare")
     allowed,_=official_registry()
     name="stock_zh_a_hist_em"
-    names,_,active,_=recall_by_need(name,allowed,ak.search,4,active=[name],extension=True)
-    assert not names and active==[name]
+    names,_,active,lookup_count=recall_by_need(name,allowed,ak.search,4,active=[name],extension=True)
+    assert not names and active==[name] and lookup_count==0
 
 
 def test_returned_fact_requires_original_field_label_value_and_source():

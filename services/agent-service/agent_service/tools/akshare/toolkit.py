@@ -11,7 +11,7 @@ from agentscope.message import TextBlock, ToolResultState
 from agentscope.permission import PermissionBehavior, PermissionDecision
 from agentscope.tool import FunctionTool, ToolChunk, ToolGroup
 
-from .official import discover, official_registry
+from .official import official_registry
 
 
 log = logging.getLogger(__name__)
@@ -46,152 +46,109 @@ class RunFinancialTools:
         self.lookup = lookup
         self.active = {}
         self.events = []
-        self.selector = None
+        self.skill_audit = None
+        self.selector = None  # compatibility for historical eval consumers; never executed
         self.pending_requirements = []
         self.lock = asyncio.Lock()
         self.total_limit = _limit("INVESTMENT_DATA_TOOL_MAX_ACTIVE", 14, 1, 32)
-        self.initial_limit = _limit("INVESTMENT_DATA_TOOL_INITIAL_LIMIT", 6, 1, self.total_limit)
         self.extension_limit = _limit("INVESTMENT_DATA_TOOL_EXTENSION_LIMIT", 4, 1, self.total_limit)
 
     async def activate(self, query, initial=False):
+        """Only runtime, explicit data needs may register independent tools."""
+        if initial:
+            raise ValueError("Initial financial tool activation has been removed")
         async with self.lock:
             started = perf_counter()
-            cap = min(self.total_limit - len(self.active), self.initial_limit if initial else self.extension_limit)
+            cap = min(self.total_limit - len(self.active), self.extension_limit)
             if cap <= 0:
                 return [], True
-            from agent_service.agents.otel_tracing import discovery_stage
-            names = []
-            found = 0
-            selected_mode = initial and getattr(self.ctx.settings, "investment_tool_selector_enabled", False)
+            from agent_service.agents.otel_tracing import discovery_stage, safe_discovery_terms
+            from .coverage import recall_by_need, requirements, REQUIREMENT_BATCH_LIMIT
+
             available = {name: value for name, value in self.definitions.items()
                          if name not in self.ctx.allowed_tools and name not in self.ctx.mcp_policies}
-            search_limit = min(20, self.ctx.settings.investment_tool_selector_candidates) if selected_mode else cap
-            scores = {}
-            groups, already, lookup_count = [], [], 0
+            search_allowed = {**available, **{name: self.definitions[name] for name in self.active}}
+            scores, search_terms = {}, []
+            skills = sorted(self.skill_audit.activated) if self.skill_audit else []
             requirement_info = {}
-            improved_mode = getattr(self.ctx.settings, "investment_tool_selector_enabled", False)
             def recorded_lookup(part, **kwargs):
+                # Keep only safe catalog vocabulary, never the raw user query.
+                search_terms.append(safe_discovery_terms(part, self.definitions))
                 rows = self.lookup(part, **kwargs)
                 for n, score in zip(rows["接口名"], rows["匹配分"]):
-                    if n in self.definitions:
+                    if n in search_allowed:
                         scores[n] = max(scores.get(n, 0), float(score))
                 return rows
+
             search_start = perf_counter()
-            coarse = None
-            if selected_mode:
-                from . import catalog_recall
-                if catalog_recall.enabled(self.ctx.settings, query, getattr(self.ctx, "selector_history", ())):
-                    with discovery_stage(self.ctx, "jev_catalog_recall", initial) as span:
-                        names, groups, scores, coarse = await catalog_recall.recall(
-                            self.ctx, query, available, search_limit, tuple(self.active))
-                        span("invest.discovery.candidate_count", len(names))
-                        span("invest.discovery.question_chars", len(query))
-                        span("gen_ai.request.model", self.ctx.settings.investment_tool_selector_model)
-                        span("invest.selector.input_tool_count", coarse["catalog_count"])
-                        span("invest.selector.question_count", coarse["question_count"])
-                        span("invest.selector.attempts", coarse["attempts"])
-                        span("invest.selector.selected_tool_count", len(names))
-                        span("invest.selector.selection_success", coarse["outcome"] != "technical_failure")
-                        span("invest.selector.selection_outcome", coarse["outcome"])
-                        span("invest.selector.fallback_used", coarse["outcome"] == "technical_failure")
-                        for key in ("input_tokens", "output_tokens", "total_tokens"):
-                            if type(coarse[key]) is int:
-                                span("gen_ai.usage." + key, coarse[key])
-                        span("invest.discovery.candidates", json.dumps([
-                            {"name": n, "rank": i+1, "score": scores[n]} for i,n in enumerate(names)
-                        ], ensure_ascii=False))
-                    found = len(names)
-            use_catalog = coarse is not None and coarse["outcome"] != "technical_failure"
-            if use_catalog:
-                recall = [{"name": n, "rank": i+1, "score": scores[n]} for i,n in enumerate(names)]
-                requirement_info = {"retrieval_mode": "jev_catalog"}
-            else:
-                with discovery_stage(self.ctx, "akshare_search", initial) as span:
-                    if improved_mode:
-                        from .coverage import recall_by_need, requirements, REQUIREMENT_BATCH_LIMIT
-                        search_allowed={**available, **{name:self.definitions[name] for name in self.active}}
-                        continuing = not initial and query.strip() == _CONTINUE
-                        incoming = self.pending_requirements if continuing else requirements(query)
-                        pending = incoming[REQUIREMENT_BATCH_LIMIT:]
-                        if not continuing:
-                            pending = list(dict.fromkeys([p for p in [*self.pending_requirements, *pending] if p not in incoming[:REQUIREMENT_BATCH_LIMIT]]))
-                        names,groups,already,lookup_count=await asyncio.to_thread(
-                            recall_by_need,query,search_allowed,recorded_lookup,search_limit,
-                            active=self.active,extension=not initial,
-                            records=tuple(self.ctx.collector.records),clauses=incoming,diagnostics=requirement_info)
-                        self.pending_requirements = pending
-                        self.ctx.financial_pending_requirements = len(pending)
-                        requirement_info["pending_requirement_count"] = len(pending)
-                        for key in ("requirement_count", "processed_requirement_count", "deferred_requirement_count", "pending_requirement_count"):
-                            span("invest.discovery."+key, requirement_info[key])
-                        found=len(names)
-                    else:
-                        names, found = await asyncio.to_thread(discover, query, available, recorded_lookup, search_limit,
-                                                               exclude=self.active)
-                    recall = [{"name": n, "rank": i+1, "score": scores.get(n, 0)} for i,n in enumerate(names)]
-                    span("invest.discovery.candidates", json.dumps(recall, ensure_ascii=False))
-                    span("invest.discovery.candidate_count", len(names))
-                    span("invest.discovery.question_chars", len(query))
+            with discovery_stage(self.ctx, "akshare_search", False) as span:
+                continuing = query.strip() == _CONTINUE
+                incoming = self.pending_requirements if continuing else requirements(query)
+                # Leave at most one registration slot per explicit requirement
+                # before deferring another batch. A smaller extension cap must
+                # not silently drop requirements 5..8 (or any later clauses).
+                batch_limit = min(REQUIREMENT_BATCH_LIMIT, cap)
+                batch = incoming[:batch_limit]
+                pending = incoming[batch_limit:]
+                if not continuing:
+                    pending = list(dict.fromkeys([p for p in [*self.pending_requirements, *pending]
+                                                  if p not in batch]))
+                names, groups, already, lookup_count = await asyncio.to_thread(
+                    recall_by_need, query, search_allowed, recorded_lookup, cap,
+                    active=self.active, extension=True, records=tuple(self.ctx.collector.records),
+                    clauses=batch, diagnostics=requirement_info)
+                requirement_info.update(requirement_count=len(incoming),
+                    processed_requirement_count=len(batch),
+                    deferred_requirement_count=len(incoming)-len(batch),
+                    requirements_truncated=len(incoming)>len(batch))
+                self.pending_requirements = pending
+                self.ctx.financial_pending_requirements = len(pending)
+                requirement_info["pending_requirement_count"] = len(pending)
+                recall = [{"name": n, "rank": i+1, "score": scores.get(n, 0)} for i,n in enumerate(names)]
+                for key in ("requirement_count", "processed_requirement_count",
+                            "deferred_requirement_count", "pending_requirement_count"):
+                    span("invest.discovery." + key, requirement_info[key])
+                span("invest.discovery.candidates", json.dumps(recall, ensure_ascii=False))
+                span("invest.discovery.candidate_count", len(scores))
+                span("invest.discovery.lookup_count", lookup_count)
+                span("invest.discovery.question_chars", len(query))
+                span("invest.discovery.search_terms", json.dumps(search_terms, ensure_ascii=False))
+                span("invest.skill.names", json.dumps(skills))
             search_ms = round((perf_counter() - search_start) * 1000, 2)
-            if selected_mode:
-                from .selector import select
-                from agent_service.agents.otel_tracing import selector_trace
-                selector_cap = min(5, cap, self.total_limit - len(self.active), self.ctx.settings.investment_tool_selector_top_k)
-                candidates = names
-                with selector_trace(self.ctx, self):
-                    names, self.selector = await select(self.ctx, available, selector_cap, candidates, tuple(self.active), groups,
-                        **({"timeout_override": catalog_recall.fine_timeout(self.ctx.settings)} if use_catalog else {}))
-                    if coarse is not None:
-                        self.selector["retrieval_mode"] = "jev_catalog" if use_catalog else "akshare_fallback"
-                    self.selector.update(recall=recall, search_ms=search_ms, need_groups=groups, lookup_count=lookup_count)
-                if coarse is not None:
-                    catalog_recall.merge_usage(self.selector, coarse)
-                if not names and self.selector.get("fallback_used"):
-                    if use_catalog:
-                        original_candidates = candidates
-                        with discovery_stage(self.ctx, "akshare_search", initial) as span:
-                            from .coverage import recall_by_need
-                            candidates, groups, _, lookup_count = await asyncio.to_thread(
-                                recall_by_need, query, available, recorded_lookup, search_limit,
-                                active=self.active, extension=False, records=tuple(self.ctx.collector.records))
-                            recall = [{"name": n, "rank": i+1, "score": scores.get(n, 0)}
-                                      for i,n in enumerate(candidates)]
-                            span("invest.discovery.candidate_count",len(candidates))
-                            span("invest.discovery.candidates",json.dumps(recall,ensure_ascii=False))
-                        self.selector.update(retrieval_mode="akshare_fallback", coarse_candidates=original_candidates,
-                                             recall=recall, need_groups=groups, lookup_count=lookup_count)
-                        found = len(candidates)
-                    names = candidates[:selector_cap]
-                # The immutable definitions were already verified by official_registry.
-                with discovery_stage(self.ctx, "tool_deduplication", initial) as span:
-                    names = list(dict.fromkeys(names))[:selector_cap]
-                    span("invest.discovery.selected_count", len(names))
-                with discovery_stage(self.ctx, "official_contract_validation", initial) as span:
-                    valid = [name for name in names if name in available and name in candidates]
-                    span("invest.discovery.contract_failed", len(names)-len(valid))
-                    if len(valid) != len(names):
-                        self.selector.update(selection_success=False, fallback_used=True, fallback_reason="registration_empty", selection_outcome="technical_failure")
-                        valid = [name for name in candidates if name in available][:selector_cap]
-                    names = valid
+            found = len(scores)
+            with discovery_stage(self.ctx, "tool_deduplication", False) as span:
+                before = len(names)
+                names = list(dict.fromkeys(names))[:cap]
+                span("invest.discovery.selected_count", len(names))
+                span("invest.discovery.duplicate_count", before-len(names) + len(already))
+            with discovery_stage(self.ctx, "official_contract_validation", False) as span:
+                # Only immutable definitions accepted by official_registry are
+                # eligible; candidate names cannot expand the allowlist.
+                valid = [name for name in names if name in available]
+                span("invest.discovery.contract_failed", len(names)-len(valid))
+                span("invest.discovery.selected_count", len(valid))
             policy = self.ctx.mcp_policies[self.query.name]
             tools = []
-            for name in names:
-                if name in self.ctx.allowed_tools or name in self.ctx.mcp_policies:
-                    continue  # add_tool replaces duplicates; never let discovery replace a tool
-                definition = self.definitions[name]
-                tools.append(FunctionTool(
-                    partial(_query, self.query, name),
-                    name=name, description=definition.description, input_schema=definition.parameters_schema(),
-                    is_read_only=True, is_concurrency_safe=False,
-                    permission=PermissionDecision(behavior=PermissionBehavior.ALLOW,
-                                                  message="Run-scoped read-only financial data tool"),
-                    middlewares=[self.governance],
-                ))
-            with discovery_stage(self.ctx, "dynamic_tool_registration", initial) as span:
+            with discovery_stage(self.ctx, "independent_tool_generation", False) as span:
+                for name in valid:
+                    if name in self.ctx.allowed_tools or name in self.ctx.mcp_policies:
+                        continue  # add_tool replaces duplicates; never let discovery replace a tool
+                    definition = self.definitions[name]
+                    tools.append(FunctionTool(
+                        partial(_query, self.query, name),
+                        name=name, description=definition.description, input_schema=definition.parameters_schema(),
+                        is_read_only=True, is_concurrency_safe=False,
+                        permission=PermissionDecision(behavior=PermissionBehavior.ALLOW,
+                                                      message="Run-scoped read-only financial data tool"),
+                        middlewares=[self.governance],
+                    ))
+                span("invest.discovery.generated_count", len(tools))
+            with discovery_stage(self.ctx, "dynamic_tool_registration", False) as span:
                 if tools:
                     await self.toolkit.add_tool(tools)
                 span("invest.discovery.registered_count", len(tools))
-                span("invest.discovery.duplicate_count", len(names)-len(tools))
+                span("invest.discovery.duplicate_count", len(valid)-len(tools) + len(already))
+                span("invest.discovery.registered", json.dumps([tool.name for tool in tools]))
             if tools:
                 for tool in tools:
                     name = tool.name
@@ -201,16 +158,10 @@ class RunFinancialTools:
                         self.ctx.mcp_tool_names = self.ctx.mcp_tool_names | {name}
                     self.active[name] = self.definitions[name].group
             added = [tool.name for tool in tools]
-            if initial and self.selector is not None:
-                self.selector["registered"] = added
-                self.selector["selected_tool_count"] = len(self.selector["selected"])
-                self.selector["registered_tool_count"] = len(added)
-                if self.selector["selection_success"] and self.selector["selected"] and not added:
-                    self.selector.update(selection_success=False, fallback_used=True,
-                                         fallback_reason="registration_empty", selection_outcome="technical_failure")
-            self.events.append({"phase": "initial" if initial else "extension", "candidate_count": found,
-                                "added": added, "active_count": len(self.active), "search_ms": search_ms, "recall": recall,
+            self.events.append({"phase": "extension", "candidate_count": found, "added": added,
+                                "active_count": len(self.active), "search_ms": search_ms, "recall": recall,
                                 "need_groups": groups, "already_active_candidates": already, "lookup_count": lookup_count,
+                                "search_terms": search_terms, "activated_skills": skills,
                                 **requirement_info,
                                 "elapsed_ms": round((perf_counter() - started) * 1000, 2)})
             return added, len(self.active) >= self.total_limit
@@ -240,10 +191,9 @@ class RunFinancialTools:
     def tool(self):
         return FunctionTool(
             self._discover, name=_DISCOVER,
-            description="当前工具缺少数据项时，按需求关键词发现更多独立金融工具。已有合适工具时直接调用，不必先搜索。" + (
-                "\u9700\u8981\u8865\u53d6\u65f6\u53ea\u641c\u7d22\u7f3a\u5931\u6307\u6807\u3001\u5e02\u573a\u3001\u671f\u95f4\u4e0e\u6240\u9700\u8fd4\u56de\u5b57\u6bb5\u3002\u82e5\u539f\u5de5\u5177\u5931\u8d25\u6216\u5b57\u6bb5\u4e0d\u5339\u914d\uff0c\u660e\u786e\u6307\u51fa\u7f3a\u53e3\uff0c\u52ff\u628a\u6574\u9898\u91cd\u53d1\u3002"
-                + " 若有待分批需求，query=continue_pending_requirements 继续。"
-                if getattr(self.ctx.settings, "investment_tool_selector_enabled", False) else ""),
+            description="当前工具缺少数据项时，按具体指标、市场、期间及所需字段发现少量独立金融工具。"
+                        "有适用工具直接调用；失败或字段/口径不匹配时才针对缺口补充发现。"
+                        "不要重搜整题或整个 Skill 分类。若有待分批需求，query=continue_pending_requirements 继续。",
             input_schema={"type": "object", "properties": {
                 "query": {"type": "string", "minLength": 2, "maxLength": 512,
                           "description": "数据项、市场及报告类型；可用逗号分隔多个需求。"},

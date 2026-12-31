@@ -645,6 +645,42 @@ skills:
   path: research-document-workflow
   enabled: true
   enabled_env: INVESTMENT_DATA_MCP_ENABLED
+- name: akshare-stock-quote
+  path: akshare-stock-quote
+  enabled: true
+  enabled_env: INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED
+- name: akshare-stock-financial
+  path: akshare-stock-financial
+  enabled: true
+  enabled_env: INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED
+- name: akshare-stock-holder
+  path: akshare-stock-holder
+  enabled: true
+  enabled_env: INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED
+- name: akshare-stock-issuance
+  path: akshare-stock-issuance
+  enabled: true
+  enabled_env: INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED
+- name: akshare-stock-valuation
+  path: akshare-stock-valuation
+  enabled: true
+  enabled_env: INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED
+- name: akshare-stock-flow
+  path: akshare-stock-flow
+  enabled: true
+  enabled_env: INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED
+- name: akshare-stock-board
+  path: akshare-stock-board
+  enabled: true
+  enabled_env: INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED
+- name: akshare-stock-research
+  path: akshare-stock-research
+  enabled: true
+  enabled_env: INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED
+- name: akshare-stock-other
+  path: akshare-stock-other
+  enabled: true
+  enabled_env: INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED
 mcp:
 - name: aktools
   enabled: true

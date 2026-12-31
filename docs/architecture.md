@@ -179,8 +179,10 @@ Agent 侧地址由 `MEMORY_SERVICE_URL` 配置；为空时前台不召回，若 
 
 ## 八、工具与 Skill 能力体系
 
-REQ-AGENT-002 取代 REQ-AGENT-001 的远程发布与发现机制。API 和 Worker 从本地 skills/ 读取 SKILL.md 和 http.json，共用元数据、操作名、参数及服务白名单校验。Worker 每轮发现一次，API 仅返回展示字段。
+**当前运行时（REQ-AGENT-038）：** 启用金融数据中台与动态工具后，初始化仅挂载基础工具、官方九组 Skill 元数据和 `discover_financial_tools`。不调用 AKShare 搜索或 Jev，不注册独立金融 Tool。原生 AgentScope `Skill` Viewer 按需返回指南，受限 reference 工具读取部署内索引/指南。Agent 仅在缺少适用工具时用已有发现能力检索；经过官方/目录契约验证，调用原有 `Toolkit.add_tool()` 注册当前 Run 的独立 FunctionTool，下一次模型请求自然获取 Schema。其他业务 Skill 及兼容 MCP 不变。详见 [Skill 驱动发现](akshare-skill-discovery.md)。
 
-聊天、深研共用 AgentScope 2.0.12 Toolkit。LocalSkillLoader 向 SkillViewer 提供正文，FunctionTool 用声明的参数 Schema 包装统一 HTTP 请求。原生权限决策与 ToolMiddlewareBase 负责只读约束、参数校验、调用预算、超时、同轮去重及审计。SSE 与证据沿用原有事件链。投研只访问 Tavily，历史来源标签保留用于回放。
+本地部署 `registry.yaml` 声明 Tool、MCP、Skill；Skill 正文独立于工具契约。API 和 Worker 共用目录及注册校验，API 只返回授权的展示字段。
+
+聊天、深研共用 AgentScope 2.0.12 Toolkit。LocalSkillLoader 向原生 Skill Viewer 提供正文，独立 FunctionTool 用已核验参数 Schema 包装 MCP 取数。原生权限决策与 ToolMiddlewareBase 负责边界、参数校验、预算、超时、同轮去重及审计。SSE 与证据沿用原有事件链，未配置的数据源不假装可用。
 
 记忆主动检索通过 Memory Service 和 API Service 内部 HTTP 完成，模型无法指定租户和用户。记忆不进入公开证据。自动画像、上下文装配与异步写入独立运行。发布与回退见 [接入指南](http-skills.md)。

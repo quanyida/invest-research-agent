@@ -71,6 +71,6 @@ def test_selector_respects_allowlist_and_limit(official):
     assert len(limited) == 1 < seen
     assert len(names) == len(set(names))
     assert set(names) <= set(allowed)
-    assert {"stock_quote", "stock_financial_statement"} <= {allowed[n].group for n in names}
+    assert {"stock_quote", "stock_finance"} <= {allowed[n].group for n in names}
     assert discover("zzzxxyyzzw", allowed, lookup, 6) == ([], 0)
     assert discover("anything", {}, lookup, 6) == ([], 0)

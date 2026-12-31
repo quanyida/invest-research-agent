@@ -18,10 +18,10 @@ TAG_SET = frozenset("财报 年报 季报 利润 营收 资产 估值 行情 指
 CREDENTIAL = re.compile(r"(?i)(?:bearer|password|passwd|secret|credential|api[_-]?key|authorization|sk[-_]|gh[pousr]_|xox[bpars]-|AKIA|eyJ)")
 STATES = frozenset("ok success completed failed error failure cancelled interrupted denied timeout unset unavailable".split())
 GEN_OPS = {"invoke_agent": "agent", "chat": "generation", "execute_tool": "tool",
-           "invest_run": "agent", "tool_selector": "generation", "jev_selector": "generation", **{k: "tool" for k in ('tool_discovery', 'akshare_search', 'tool_deduplication', 'official_contract_validation', 'dynamic_tool_registration')}}
+           "invest_run": "agent", "tool_selector": "generation", "jev_selector": "generation", **{k: "tool" for k in ('tool_discovery', 'akshare_search', 'tool_deduplication', 'official_contract_validation', 'dynamic_tool_registration', 'independent_tool_generation', 'skill_metadata')}}
 IDS = frozenset({"invest.run_id", "invest.conversation_id", "invest.message_id",
                  "gen_ai.tool.call.id", "agentscope.agent.reply_id"})
-COUNTS = frozenset({'invest.discovery.candidate_count','invest.discovery.question_chars','invest.discovery.requirement_count','invest.discovery.processed_requirement_count','invest.discovery.deferred_requirement_count','invest.discovery.pending_requirement_count','invest.discovery.selected_count','invest.discovery.contract_failed','invest.discovery.registered_count','invest.discovery.duplicate_count',"invest.attempt", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens",
+COUNTS = frozenset({'invest.discovery.candidate_count','invest.discovery.question_chars','invest.discovery.requirement_count','invest.discovery.processed_requirement_count','invest.discovery.deferred_requirement_count','invest.discovery.pending_requirement_count','invest.discovery.selected_count','invest.discovery.contract_failed','invest.discovery.registered_count','invest.discovery.duplicate_count','invest.discovery.lookup_count','invest.discovery.generated_count','invest.skill.metadata_count',"invest.attempt", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens",
                     "agentscope.usage.cache_input_tokens", "agentscope.usage.cache_creation_input_tokens",
                     "gen_ai.usage.total_tokens", "invest.selector.input_tool_count",
                     "invest.selector.selected_tool_count", "invest.selector.attempts",
@@ -141,6 +141,26 @@ def _discovery_candidates(value):
         return None
 
 
+# Mirror the Agent exporter allowlist: no raw user query or Skill text.
+_SKILL_NAMES = frozenset("akshare-stock-" + name for name in
+                         "quote financial holder issuance valuation flow board research other".split())
+_SEARCH_TAGS = TAG_SET | frozenset("利润表 资产负债表 现金流量表 主营 股东 机构持仓 分红 融资 资金流 板块 研报 预测 历史 日线 分钟 市盈率 市净率 市值 目标价 涨跌 成交 股息率 报告期 港股 美股 A股 ESG".split())
+
+
+def _interface_name(value):
+    return (isinstance(value, str) and re.fullmatch(r"(?:stock|index)_[a-zA-Z0-9_]{1,60}", value)
+            is not None and safe_ident(value) is not None)
+
+
+def _json_list(value, valid, max_items):
+    try:
+        raw = json.loads(value) if isinstance(value, str) and len(value) <= 10000 else None
+        if isinstance(raw, list) and len(raw) <= max_items and all(valid(v) for v in raw):
+            return json.dumps(raw, ensure_ascii=False, separators=(",", ":"))
+    except (ValueError, TypeError, RecursionError):
+        pass
+    return None
+
 def attrs(rows,user_hash_salt):
     values={r.key:scalar(r.value) for r in rows[:64]}
     result={}
@@ -180,6 +200,21 @@ def attrs(rows,user_hash_salt):
             cleaned=v
         elif k=="invest.discovery.candidates" and values.get("gen_ai.operation.name")=="akshare_search":
             cleaned=_discovery_candidates(v)
+        elif k=="invest.skill.name" and isinstance(v,str) and v in _SKILL_NAMES:
+            cleaned=v
+        elif k=="invest.skill.stage" and v in ("metadata", "body_read", "reference_read"):
+            cleaned=v
+        elif k=="invest.skill.reference" and v in ("interface-index.md", "data-guide.md"):
+            cleaned=v
+        elif k=="invest.skill.status" and v in ("success", "error"):
+            cleaned=v
+        elif k=="invest.skill.names":
+            cleaned=_json_list(v,lambda a: isinstance(a,str) and a in _SKILL_NAMES,9)
+        elif k=="invest.discovery.registered" and values.get("gen_ai.operation.name")=="dynamic_tool_registration":
+            cleaned=_json_list(v,_interface_name,32)
+        elif k=="invest.discovery.search_terms" and values.get("gen_ai.operation.name")=="akshare_search":
+            cleaned=_json_list(v,lambda a: isinstance(a,list) and len(a)<=16 and all(
+                isinstance(t,str) and (t in _SEARCH_TAGS or _interface_name(t)) for t in a),32)
         elif k in SUMMARY_KEYS:
             cleaned=summary(v,values.get("gen_ai.tool.name"))
         if cleaned is not None:

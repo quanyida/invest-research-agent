@@ -93,7 +93,9 @@ async def make_agent(question=""):
     ctx = ctx_for()
     ctx.run.question = question
     toolkit = await ToolLoader().toolkit(ctx)
-    return ctx, Agent(name="probe", system_prompt="probe", model=Script([]), toolkit=toolkit)
+    audit = getattr(toolkit, "financial_skill_audit", None)
+    return ctx, Agent(name="probe", system_prompt="probe", model=Script([]), toolkit=toolkit,
+                      middlewares=[audit] if audit is not None else [])
 
 
 def group_of(agent, name):
@@ -114,21 +116,26 @@ FINANCE = "stock_profit_sheet_by_report_em"
 
 
 @pytest.mark.asyncio
-async def test_native_reply_loop_refreshes_wire_schemas_and_retains_initial(bridge):
+async def test_native_reply_loop_refreshes_wire_schemas_after_skill_and_discovery(bridge):
     holder = "stock_zh_a_gdhs"
     model = Script([
+        ("Skill", {"skill": "akshare-stock-financial"}),
+        ("discover_financial_tools", {"query": FINANCE + "，" + QUOTE}),
         (FINANCE, {"symbol": "SH600519"}),
+        ("Skill", {"skill": "akshare-stock-holder"}),
         ("discover_financial_tools", {"query": holder}),
         (holder, {"symbol": "20230930"}),
         None,
     ])
     run = new_run()
-    run.question = f"贵州茅台 {FINANCE}，{QUOTE}"
+    run.question = f"贵州茅台 {FINANCE}，{QUOTE}，后续股东户数"
     await execute(run, model)
-    first, next_, expanded, last = model.wire_names
-    assert {FINANCE, QUOTE} <= first and holder not in first
-    assert first == next_ and first < expanded == last
-    assert holder in expanded
+    first, after_skill, finance, after_data, holder_skill, expanded, last = model.wire_names
+    assert not {FINANCE, QUOTE, holder}.intersection(first)
+    assert first == after_skill  # native Skill read alone never registers tools
+    assert {FINANCE, QUOTE} <= finance and holder not in finance
+    assert finance == after_data == holder_skill
+    assert finance < expanded == last and holder in expanded
     for name in ("get_data", "search_interfaces", "describe_interface"):
         assert all("mcp__investment_data__" + name not in row for row in model.wire_names)
     assert [args["name"] for name, args in bridge if name == "get_data"] == [FINANCE, holder]
@@ -136,18 +143,22 @@ async def test_native_reply_loop_refreshes_wire_schemas_and_retains_initial(brid
 
 @pytest.mark.asyncio
 async def test_independent_run_rebuild_and_inactive_calls(bridge, monkeypatch):
-    monkeypatch.setenv("INVESTMENT_DATA_TOOL_INITIAL_LIMIT", "1")
+    monkeypatch.setenv("INVESTMENT_DATA_TOOL_EXTENSION_LIMIT", "1")
     (_, first), (_, second) = await asyncio.gather(make_agent(QUOTE), make_agent(FINANCE))
     assert first.toolkit is not second.toolkit
-    assert {QUOTE, FINANCE}.intersection(await active_wire(first)) == {QUOTE}
-    assert {QUOTE, FINANCE}.intersection(await active_wire(second)) == {FINANCE}
+    assert not {QUOTE, FINANCE}.intersection(await active_wire(first))
+    assert not {QUOTE, FINANCE}.intersection(await active_wire(second))
     assert (await invoke(first, FINANCE, {})).state == ToolResultState.ERROR
     assert not bridge
+    await asyncio.gather(invoke(first, "discover_financial_tools", {"query": QUOTE}),
+                         invoke(second, "discover_financial_tools", {"query": FINANCE}))
+    assert {QUOTE, FINANCE}.intersection(await active_wire(first)) == {QUOTE}
+    assert {QUOTE, FINANCE}.intersection(await active_wire(second)) == {FINANCE}
     await invoke(first, "discover_financial_tools", {"query": FINANCE})
     assert {QUOTE, FINANCE} <= await active_wire(first)
     assert QUOTE not in await active_wire(second)
     _, recreated = await make_agent(QUOTE)
-    assert await active_wire(recreated) == await active_wire(second) - {FINANCE} | {QUOTE}
+    assert not {QUOTE, FINANCE}.intersection(await active_wire(recreated))
 
 
 @pytest.mark.asyncio
@@ -161,6 +172,8 @@ async def test_independent_run_rebuild_and_inactive_calls(bridge, monkeypatch):
 ])
 async def test_native_direct_execution_feeds_same_evidence_governance(bridge, name, params):
     ctx, agent = await make_agent(name)
+    assert name not in await active_wire(agent)
+    await invoke(agent, "discover_financial_tools", {"query": name})
     assert name in await active_wire(agent)
     result = await invoke(agent, name, params)
     assert result.state == ToolResultState.SUCCESS
@@ -175,6 +188,7 @@ async def test_native_direct_execution_feeds_same_evidence_governance(bridge, na
 @pytest.mark.asyncio
 async def test_generic_query_requires_explicit_fallback_and_produces_native_evidence(bridge):
     ctx, agent = await make_agent(QUOTE)
+    await invoke(agent, "discover_financial_tools", {"query": QUOTE})
     _, other_agent = await make_agent()
     generic = "mcp__investment_data__get_data"
     assert group_of(agent, generic) == FALLBACK_GROUP
@@ -222,11 +236,13 @@ async def test_dynamic_flag_off_keeps_legacy_tools(bridge, monkeypatch):
 async def test_search_cap_and_no_results_leave_tools_unchanged(bridge, monkeypatch):
     monkeypatch.setenv("INVESTMENT_DATA_TOOL_MAX_ACTIVE", "1")
     _, agent = await make_agent(QUOTE)
+    await invoke(agent, "discover_financial_tools", {"query": QUOTE})
     previous = await active_wire(agent)
     assert agent.toolkit.financial_discovery.active == {QUOTE: "stock_quote"}
     await invoke(agent, "discover_financial_tools", {"query": FINANCE})
     assert await active_wire(agent) == previous
     _, empty = await make_agent("zzzzxzxyy")
+    await invoke(empty, "discover_financial_tools", {"query": "zzzzxzxyy"})
     assert not empty.toolkit.financial_discovery.active
     assert bridge == []
 
@@ -246,8 +262,9 @@ async def _independent_worker(name, result_path):
     from pathlib import Path
     with pytest.MonkeyPatch.context() as monkeypatch:
         bridge.__wrapped__(monkeypatch)
-        monkeypatch.setenv("INVESTMENT_DATA_TOOL_INITIAL_LIMIT", "1")
+        monkeypatch.setenv("INVESTMENT_DATA_TOOL_EXTENSION_LIMIT", "1")
         _, agent = await make_agent(name)
+        await invoke(agent, "discover_financial_tools", {"query": name})
         Path(result_path).write_text(json.dumps(sorted(await active_wire(agent))), encoding="utf8")
 
 
@@ -294,14 +311,15 @@ async def test_runtime_preserves_six_tool_results_below_native_threshold(bridge,
             ])
             return await super().__call__(messages, tools=tools, **kwargs)
 
-    model = RecordingScript([(FINANCE, {"symbol": f"SH60051{i}"}) for i in range(6)] + [None])
+    model = RecordingScript([("discover_financial_tools", {"query": FINANCE})] +
+                             [(FINANCE, {"symbol": f"SH60051{i}"}) for i in range(6)] + [None])
     run = new_run()
     run.question = FINANCE
     await execute(run, model)
-    assert [len(s) for s in model.result_snapshots] == list(range(7))
+    assert [len(s) for s in model.result_snapshots] == list(range(8))
     final = dict(model.result_snapshots[-1])
-    assert len(final) == 6
+    assert len(final) == 7
     for snapshot in model.result_snapshots:
         for key, original in snapshot:
             assert final[key] == original
-    assert all("value" in str(output) for output in final.values())
+    assert sum("value" in str(output) for output in final.values()) == 6

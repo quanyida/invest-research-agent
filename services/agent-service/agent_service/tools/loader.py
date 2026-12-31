@@ -108,9 +108,18 @@ class ToolLoader:
                 for spec, *_ in self.load().get_llm_tools()
                 if manifest.enabled(spec) and "operation" in spec}
 
-    def skills(self):
+    def skills(self, *, dynamic=None):
+        from agent_service.tools.akshare.catalog import GROUP_SKILLS
+
+        legacy = {"financial-data-workflow", "research-document-workflow"}
+        official = set(GROUP_SKILLS.values())
+        platform = manifest.env_bool("INVESTMENT_DATA_MCP_ENABLED", False)
+        if dynamic is None:
+            dynamic = platform and manifest.env_bool("INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED", False)
         return [(name, str(folder)) for name, (spec, folder) in self.load().skills.items()
-                if manifest.enabled(spec)]
+                if manifest.enabled(spec)
+                and (name not in official or (platform and dynamic))
+                and (name not in legacy or not dynamic)]
 
     def python_tools(self, ctx):
         for spec, binding, available in self.load().get_llm_tools():
@@ -191,20 +200,41 @@ class ToolLoader:
                     tool_groups.append(fallback)
             except (ImportError, OSError, ValueError, KeyError, TypeError) as exc:
                 log.warning("Official financial discovery unavailable (%s); retaining MCP tools", type(exc).__name__)
+        skill_audit = None
+        toolkit_kwargs = {}
+        if discovery is not None:
+            from agent_service.tools.akshare.skill_reference import FinancialSkillAudit, SKILL_METADATA_TEMPLATE
+
+            skill_audit = FinancialSkillAudit(ctx.skill_paths)
+            if skill_audit.paths:
+                local.append(skill_audit.tool())
+                toolkit_kwargs["skill_instruction_template"] = SKILL_METADATA_TEMPLATE
+        elif manifest.env_bool("INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED", False):
+            # If discovery is unavailable, keep the explicit compatibility
+            # workflows rather than advertising a path that cannot execute.
+            from agent_service.tools.akshare.catalog import GROUP_SKILLS
+
+            official_names = set(GROUP_SKILLS.values())
+            if set(getattr(ctx, "allowed_skills", ())) & official_names:
+                skills = [(name, path) for name, path in self.skills(dynamic=False)
+                          if name in {"financial-data-workflow", "research-document-workflow"}
+                          and any(c.name == "investment_data" for c in clients)]
+                ctx.allowed_skills = [name for name in ctx.allowed_skills if name not in official_names]
+                ctx.skill_paths = [p for p in ctx.skill_paths if Path(p).name not in official_names]
+                ctx.allowed_skills.extend(name for name, _ in skills if name not in ctx.allowed_skills)
+                ctx.skill_paths.extend(path for _, path in skills if path not in ctx.skill_paths)
         ctx.allowed_tools.extend(name for name in [*ctx.mcp_policies, *(tool.name for tool in local)]
                                  if name not in ctx.allowed_tools)
         ctx.mcp_tool_names = frozenset(name for name, policy in ctx.mcp_policies.items()
                                       if policy["public_research"])
         toolkit = Toolkit(tools=local, mcps=clients, tool_groups=tool_groups,
-                          skills_or_loaders=[LocalSkillLoader(p) for p in ctx.skill_paths])
+                          skills_or_loaders=[LocalSkillLoader(p) for p in ctx.skill_paths],
+                          **toolkit_kwargs)
         if discovery is not None:
             toolkit.financial_discovery = discovery
+            toolkit.financial_skill_audit = skill_audit
             discovery.toolkit = toolkit
-            question = getattr(getattr(ctx, "run", None), "question", "") or ""
-            try:
-                from agent_service.agents.otel_tracing import discovery_root
-                with discovery_root(ctx):
-                    await discovery.activate(question, initial=True)
-            except (OSError, ValueError, KeyError, TypeError) as exc:
-                log.warning("Initial official financial search failed (%s)", type(exc).__name__)
+            discovery.skill_audit = skill_audit
+            # No financial search, scoring, or independent tool registration
+            # before the model asks for a missing capability in the Reply loop.
         return toolkit

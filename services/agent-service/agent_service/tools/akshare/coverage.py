@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
-from .selector import metadata
+from .catalog_metadata import metadata
 from .active_scope import record_fits, scope_requested
 
 _ENDPOINT = re.compile(r"\b(?:stock|index)_[A-Za-z0-9_]{3,58}\b")
@@ -153,6 +153,13 @@ def recall_by_need(question, allowed, lookup, limit, *, active=(), extension=Fal
         # and prior result before constraining recall to that interface.
         explicit_fields=_requested_fields(clause,_contract_rows()) if extension and any(n in active for n in exact) else set()
         exact_only=bool(exact) and not _RETRY.search(clause)
+        # A repeated bare, already-applicable interface name needs neither a
+        # second AKShare search nor re-registration. Scoped, failed or
+        # field-incompatible requests must still be allowed to discover alternatives.
+        if (extension and len(exact)==1 and clause.strip()==exact[0] and exact[0] in active
+                and _active_fits(exact[0],clause,explicit_fields,focused,exact,allowed,records)):
+            already.add(exact[0])
+            continue
         if extension and any(n in active and not _active_fits(n,clause,explicit_fields,focused,exact,allowed,records) for n in exact):
             exact_only=False
         labels=[re.split(r"[-–—]",_contract_rows()[n]["description"])[-1].split("；")[0].strip()

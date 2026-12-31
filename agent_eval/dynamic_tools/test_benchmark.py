@@ -12,7 +12,11 @@ def test_case_matrix_uses_28_distinct_pinned_tools_plus_two_cross_group_cases():
     corpus = catalog()
     definitions = {d.name: d for d in load_definitions()}
     assert len(cases) == len({c["id"] for c in cases}) == 30
-    assert Counter(c["group"] for c in cases if isinstance(c["group"], str)) == {g: 2 for g in GROUP_DESCRIPTIONS}
+    # Frozen historical benchmark retains its original 14 group labels.
+    # Runtime grouping now follows official doc files; no Gold rows changed.
+    historical = Counter(c["group"] for c in cases if isinstance(c["group"], str))
+    assert len(historical) == 14 and set(historical.values()) == {2}
+    assert len(GROUP_DESCRIPTIONS) == 9
     names = set()
     for case in cases:
         names.update(w["name"] for w in case["want"])
@@ -20,7 +24,7 @@ def test_case_matrix_uses_28_distinct_pinned_tools_plus_two_cross_group_cases():
         assert len(set(groups)) == len(case["want"])
         for w in case["want"]:
             entry = corpus[w["name"]]
-            assert definitions[w["name"]].group in groups
+            assert definitions[w["name"]].group + ".md" == entry["doc_file"]
             assert definitions[w["name"]].name in case["question"] if case["mode"] == "explicit" else definitions[w["name"]].name not in case["question"]
             Draft202012Validator(definitions[w["name"]].parameters_schema()).validate(w["params"])
             defined = {f["name"] for f in entry["response_fields"]}

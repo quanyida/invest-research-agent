@@ -27,3 +27,47 @@ $env:PYTHONPATH = "$PWD;$PWD/services/agent-service;$PWD/services/api-service"
 ```
 
 Run output is append-only, with resume by case ID available for the same arm, code, configuration and corpus. Do not use resume across code changes. Limit parallelism on provider contention. The artifact is synthetic data with public securities identifiers, bounded tool-call arguments and a tool-name list, not credentials or complete system prompts.
+
+## Skill runtime paired evaluation (REQ-AGENT-038)
+
+The legacy 30-question Gold and selector evaluator are **frozen** historical
+protocols; run them against the pinned baseline rather than interpreting
+runtime-only results as initial recall. The new matrix
+`agent_eval/cases/dynamic_akshare/skill_workflow_v1.jsonl` contains 20 scored
+user questions (5 each single/company/followup/cross-domain, 39 target facts).
+It reuses historical fixture rows without altering their Gold and adds an
+explicitly synthetic other-category row. The 5 context cases also execute a
+real first Run and feed its actual completed answer through ChatContext;
+a failed prior Run is counted as a failed case, never silently substituted.
+
+Run the exact merged baseline `a4ebb8dacc9b9a75d852ed2da76fcc50129f8d32`
+and the candidate checkout with the same actual project .env and frozen
+loopback platform, the latter using the existing evaluator provider.
+Baseline uses the previously requested research-only coarse mode by default,
+with actual Jev usage in the totals (use explicit mode if comparing other
+previous configuration). All failures remain in denominators. Skill precision
+and recall are defined by the official documented target endpoint groups,
+not the retired custom 14 groups; baseline did not have nine domain Skills,
+so these two baseline metrics are N/A. The rubric keeps original value and
+same-clause citation assertions, and additionally checks original returned
+scope/field/value. Skill activation, successful Evidence and endpoint
+registration are separately counted. No LLM Judge is added.
+
+```powershell
+# Use a separate, isolated platform process and test cache; not production.
+$env:PYTHONPATH = "$candidate/services/investment-data-platform"
+& $platformPython "$candidate/agent_eval/dynamic_tools/skill_eval.py" fixture --checkout "$candidate" --root "$env:TEMP/akshare-skill-fixture" --port 19108
+
+# Run in separate processes, configuration comes from the same private .env
+# The optional trace port must point to an isolated local Trace Viewer, not the live store.
+& $agentPython "$candidate/agent_eval/dynamic_tools/skill_eval.py" run --checkout "$baseline" --arm baseline --model-env "$projectEnv" --port 19108 --jobs 2 --out "$reportDir/baseline.jsonl" --trace-port 19109
+& $agentPython "$candidate/agent_eval/dynamic_tools/skill_eval.py" run --checkout "$candidate" --arm skill --model-env "$projectEnv" --port 19108 --jobs 2 --out "$reportDir/skill.jsonl" --trace-port 19109
+& $agentPython "$candidate/agent_eval/dynamic_tools/skill_eval.py" summarize "$reportDir/baseline.jsonl" "$reportDir/skill.jsonl" --out "$reportDir/paired-summary.json"
+```
+
+First run a small smoke (`--case-id K01 --case-id K11` with separate output files).
+Only the actual provider model is called; no mock model/receipt replaces a
+failed call. Fixture data is synthetic, not live market evidence or a claim of
+financial accuracy. Benchmark outputs are append-only, preserve token usage
+availability, actual timeline, Evidence and errors; don't commit private key
+or full model prompt. An actual upstream data smoke is a separate verdict.

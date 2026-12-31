@@ -39,18 +39,27 @@ async def test_investment_evidence_reaches_answer_with_same_reference(direct, tr
 
         async def __call__(self, messages, tools=None, **kwargs):
             names = {s["function"]["name"] for s in tools or []}
-            if not self.wire_names:
-                self.wire_names.append(names)
+            step = len(self.wire_names)
+            self.wire_names.append(names)
+            if direct and step == 0:
+                assert DIRECT not in names and "Skill" in names
+                return ChatResponse(content=[call("Skill", {"skill": "akshare-stock-financial"})], is_last=True)
+            if direct and step == 1:
+                assert DIRECT not in names and "discover_financial_tools" in names
+                return ChatResponse(content=[call("discover_financial_tools", {"query": DIRECT})], is_last=True)
+            if step == (2 if direct else 0):
                 args = {"symbol": "SH600519"}
                 name = DIRECT if direct else GENERIC
                 assert name in names
                 return ChatResponse(content=[call(name, args if direct else {"name": DIRECT, "params": args})],
                                     is_last=True)
-            # The fixture emits no citation before observing the real result.
+            # Skill and discovery return guidance only, not Evidence.
             outputs = [str(b.output) for m in messages for b in m.get_content_blocks("tool_result")]
-            assert len(outputs) == 1
-            self.saw_observation = "引用提示" in outputs[0] and "[E1-1]" in outputs[0]
-            assert self.saw_observation and "4200000000" in outputs[0]
+            assert len(outputs) == (3 if direct else 1)
+            observed = [value for value in outputs if "[E1-1]" in value and "引用提示" in value]
+            assert len(observed) == 1
+            self.saw_observation = True
+            assert "4200000000" in observed[0]
             # A known ID must survive; a fabricated ID must not.
             return ChatResponse(content=[TextBlock(text="贵州茅台2025-12-31营业收入为42亿元 [E1-1][E9-9]。")],
                                 is_last=True)

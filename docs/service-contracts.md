@@ -210,3 +210,9 @@ AKTools 预览在原始 MCP 返回仍在内存时生成。同一预览随 Eviden
 ### 金融数据中台结构化证据来源链接
 
 `get_data` 的 `source.source_url` 是可选的本次查询主体页面，而不是 AKShare 目录示例目标地址；仅当中台验证主体和路由后返回 `source.source_link_kind = "query_subject"`。Agent MCP adapter 通过 `source_link_kind` 传递到 Evidence，SSE、Evidence JSONB 和历史 API 共用该契约。不提供标记的旧中台结构化 AKShare URL 不应作为证据来源点击目标（包括旧 `source_items` URL）；历史公共投影和前端过滤均不改变原始持久化的证据、ID、引用、事实或数据表。新证据的查询主体链接只意味着该供应商对应公司的页面，不意味着实时页面与历史 API 快照完全一致。无可验证 URL 时仍显示数据来源名称、接口及表格。PDF、XLSX 等文档和网页搜索的真实来源 URL 与页码定位不受影响。
+
+### AKShare Skill 驱动发现（REQ-AGENT-038）
+
+本项不新增 HTTP 或数据库契约。`discover_financial_tools(query)` 仍为 Run 内缺口检索；`query=continue_pending_requirements` 可继续明确的待处理批次；`read_financial_skill_reference(skill, reference)` 为运行时受限只读能力，只接受部署、成功激活的九个 Skill 和两个固定文件名。
+
+`RunResult.meta.dynamic_tool_groups` 保留历史 selector 字段（本策略为 null），新增 `discovery_mode=skill_runtime` 及 `skill_audit`：元数据名称、成功激活名称、正文及 reference 读取次数、安全工具调用标识/状态/耗时。发现事件含编号化候选、实际注册、明确需求及待处理数、安全搜索标签、激活的 Skill。Usage 的 selector 调用次数/Token/耗时为 0，主模型真实 Usage 缺失时 `total_tokens_including_selector` 为 null，不估算。旧 RunResult 和 Trace 可继续读取。

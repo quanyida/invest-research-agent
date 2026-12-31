@@ -324,3 +324,31 @@ def test_discovery_trace_uses_only_valid_catalog_candidate_shape():
                       [{**data[0],"rank":0}],
                       data*33):
         assert "invest.discovery.candidates" not in run(malformed)["attributes"]
+
+
+def test_skill_and_registration_trace_only_stores_allowlisted_safe_metadata():
+    import json
+    from app.parser import parse
+    def one(attrs):
+        rows,_=parse(fixture([("invest-test","agentscope",[{"attributes":attrs}])]),5,b"test")
+        return rows[0]
+    s=one({"gen_ai.operation.name":"skill_metadata","invest.skill.stage":"metadata",
+           "invest.skill.metadata_count":9,"invest.skill.names":json.dumps(["akshare-stock-financial"]),
+           "invest.skill.raw_body":"DO_NOT_STORE"})
+    assert s["span_type"]=="tool"
+    assert s["attributes"]["invest.skill.metadata_count"]==9
+    assert json.loads(s["attributes"]["invest.skill.names"])==["akshare-stock-financial"]
+    assert "invest.skill.raw_body" not in s["attributes"]
+    v=one({"gen_ai.operation.name":"execute_tool","gen_ai.tool.name":"Skill",
+           "invest.skill.name":"akshare-stock-financial","invest.skill.stage":"body_read",
+           "invest.skill.status":"success","invest.skill.reference":"secret.txt"})
+    assert v["attributes"]["invest.skill.stage"]=="body_read"
+    assert "invest.skill.reference" not in v["attributes"]
+    q=one({"gen_ai.operation.name":"akshare_search","invest.discovery.search_terms":json.dumps([["利润表","stock_lrb_em"]]),
+           "invest.discovery.lookup_count":1,"invest.skill.names":json.dumps(["private user information"])})
+    assert json.loads(q["attributes"]["invest.discovery.search_terms"])==[["利润表","stock_lrb_em"]]
+    assert "invest.skill.names" not in q["attributes"]
+    q=one({"gen_ai.operation.name":"akshare_search","invest.discovery.search_terms":json.dumps([["private user information"]])})
+    assert "invest.discovery.search_terms" not in q["attributes"]
+    a=one({"gen_ai.operation.name":"dynamic_tool_registration","invest.discovery.registered":json.dumps(["stock_lrb_em"])})
+    assert json.loads(a["attributes"]["invest.discovery.registered"])==["stock_lrb_em"]

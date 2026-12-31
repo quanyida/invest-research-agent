@@ -40,4 +40,4 @@ include = ["agent_service*"]
 
 [tool.setuptools.package-data]
 "agent_service.agents" = ["handoff_prompt.txt"]
-"agent_service.tools" = ["registry.yaml", "skill/*/SKILL.md"]
+"agent_service.tools" = ["registry.yaml", "skill/*/SKILL.md", "skill/*/references/*.md"]

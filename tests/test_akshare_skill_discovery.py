@@ -1,0 +1,245 @@
+"""Skill-driven discovery tests: real AgentScope loop; deterministic model/MCP fixture."""
+import json
+import re
+from collections import Counter
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+from uuid import uuid4
+
+import frontmatter
+import pytest
+from agentscope.agent import Agent
+from agentscope.message import AssistantMsg, UserMsg, ToolResultState
+
+from agent_service.agents.agentscope_runtime import AgentScopeRunner
+from agent_service.tools.akshare.catalog import CATALOG_PATH, GROUP_SKILLS, load_definitions
+from agent_service.tools.akshare.skill_reference import FinancialSkillAudit, REFERENCE_TOOL
+from agent_service.tools.loader import ToolLoader
+from tests.test_dynamic_akshare_runtime import Script, bridge, invoke, active_wire, QUOTE, FINANCE
+from tests.test_investment_data_mcp import ctx_for
+from tests.test_otel_tracing import captured, new_run
+
+FIN_SKILL = "akshare-stock-financial"
+QUOTE_SKILL = "akshare-stock-quote"
+HOLD_SKILL = "akshare-stock-holder"
+HOLDER = "stock_zh_a_gdhs"
+CASH = "stock_cash_flow_sheet_by_report_em"
+VALUATION = "stock_hk_indicator_eniu"
+
+
+def test_nine_immutable_official_mappings_and_all_reference_indexes():
+    rows = json.loads(CATALOG_PATH.read_text("utf8"))["interfaces"]
+    expected = {r["name"]: r["doc_file"] for r in rows}
+    root = Path(__file__).resolve().parents[1] / "services/agent-service/agent_service/tools/skill"
+    assert len(GROUP_SKILLS) == 9 and len(expected) == 392
+    defs = {d.name:d for d in load_definitions()}
+    all_names = []
+    for group, skill_name in GROUP_SKILLS.items():
+        folder = root / skill_name
+        doc = frontmatter.load(folder / "SKILL.md")
+        assert doc["name"] == skill_name
+        assert all(doc.get(k) for k in ("license","compatibility","metadata","description"))
+        assert re.search("[\u4e00-\u9fff]",doc["description"])
+        assert all(h in doc.content for h in ("能力范围","适用场景","工具发现与使用","数据查询规范","数据质量与证据要求","参考资料"))
+        index = (folder / "references/interface-index.md").read_text("utf8")
+        guide = (folder / "references/data-guide.md").read_text("utf8")
+        entries = re.findall(r"\| \[`([a-zA-Z_][\w]*)`\]",index)
+        assert len(entries) == len(set(entries))
+        assert set(entries) == {n for n,f in expected.items() if f==group+".md"}
+        assert all(defs[n].group == group for n in entries)
+        assert "不得" in doc.content and "discover_financial_tools" in doc.content
+        assert len(guide) >= 150  # actual domain guidance
+        all_names.extend(entries)
+    assert len(all_names) == len(set(all_names)) == 392
+
+
+@pytest.mark.asyncio
+async def test_initial_metadata_only_no_search_no_selector_no_independent_tools(bridge, monkeypatch):
+    import akshare as ak
+    from agent_service.tools.akshare import selector, catalog_recall
+    from agent_service.core.config import get_settings
+    def forbidden(*args, **kwargs):
+        raise AssertionError("No financial search or Jev before Reply")
+    monkeypatch.setattr(ak,"search",forbidden)
+    monkeypatch.setattr(selector,"select",forbidden)
+    monkeypatch.setattr(catalog_recall,"recall",forbidden)
+    monkeypatch.setenv("INVESTMENT_TOOL_SELECTOR_ENABLED","true")
+    monkeypatch.setenv("INVESTMENT_TOOL_SELECTOR_CATALOG_ENABLED","true")
+    ctx = ctx_for()
+    ctx.settings = replace(get_settings(),investment_tool_selector_enabled=True)
+    ctx.run.question = "分析贵州茅台近三年投资价值"
+    tk = await ToolLoader().toolkit(ctx)
+    assert not tk.financial_discovery.active and not tk.financial_discovery.events
+    agent = Agent(name="probe",system_prompt="BASE",model=Script([]),toolkit=tk)
+    wire = await agent._prepare_model_input()
+    system=wire["messages"][0].get_text_content()
+    assert set(re.findall(r"<name>(akshare-stock-[^<]+)</name>",system)) == set(GROUP_SKILLS.values())
+    assert "financial-data-workflow" not in system and "research-document-workflow" not in system
+    assert "## 能力范围" not in system and "<dir>" not in system and "stock_profit_sheet_by_report_em" not in system
+    names={t["function"]["name"] for t in wire["tools"]}
+    assert {"Skill",REFERENCE_TOOL,"discover_financial_tools"} <= names
+    assert not set(tk.financial_discovery.definitions).intersection(names)
+    assert not bridge
+
+
+async def run_script(actions, *, history=(), question="查询财务"):
+    runner=AgentScopeRunner()
+    runner.settings=replace(runner.settings,memory_service_url="",user_profile_enabled=False)
+    model=Script(actions)
+    runner._model=lambda:model
+    run=new_run()
+    run.question=question
+    run.turn=2 if history else 1
+    chat=SimpleNamespace(scope_messages=lambda:list(history),history_source="benchmark",history_complete=True,
+                         history_pages=0,recent_turns=[])
+    result=[]
+    async def delivered(item):
+        result.append(item)
+        return False
+    async for _ in runner.stream(run,chat=chat,deliver_result=delivered):
+        pass
+    assert len(result)==1
+    return result[0],model
+
+
+@pytest.mark.asyncio
+async def test_single_skill_reference_discovery_evidence_and_trace(bridge,captured):
+    result,model=await run_script([
+        ("Skill",{"skill":FIN_SKILL}),
+        (REFERENCE_TOOL,{"skill":FIN_SKILL,"reference":"interface-index.md"}),
+        ("discover_financial_tools",{"query":FINANCE}),
+        (FINANCE,{"symbol":"SH600519"}),
+        None,
+    ])
+    data=result.meta["dynamic_tool_groups"]
+    audit=data["skill_audit"]
+    assert audit["metadata_names"]==sorted(GROUP_SKILLS.values())
+    assert audit["activated_skills"]==[FIN_SKILL]
+    assert audit["body_read_count"]==1 and audit["reference_read_count"]==1
+    assert all(e["status"]=="success" for e in audit["skill_events"])
+    assert len(data["discovery_events"])==1 and data["discovery_events"][0]["added"]==[FINANCE]
+    assert data["discovery_events"][0]["activated_skills"]==[FIN_SKILL]
+    assert model.wire_names[0]==model.wire_names[1]==model.wire_names[2]
+    assert FINANCE not in model.wire_names[2] and FINANCE in model.wire_names[3]
+    assert result.evidences and result.evidences[0]["source_interface"]==FINANCE
+    assert result.usage["selector_calls"]==0
+    spans=captured.get_finished_spans()
+    by_name={s.name:s for s in spans}
+    assert {"skill_metadata","execute_tool Skill","execute_tool "+REFERENCE_TOOL,
+            "tool_discovery","akshare_search","official_contract_validation",
+            "independent_tool_generation","dynamic_tool_registration",
+            "execute_tool "+FINANCE} <= set(by_name)
+    assert by_name["execute_tool Skill"].attributes["invest.skill.name"]==FIN_SKILL
+    assert by_name["execute_tool "+REFERENCE_TOOL].attributes["invest.skill.reference"]=="interface-index.md"
+    assert json.loads(by_name["dynamic_tool_registration"].attributes["invest.discovery.registered"])==[FINANCE]
+    assert by_name["execute_tool Skill"].end_time <= by_name["tool_discovery"].start_time
+    assert by_name["dynamic_tool_registration"].end_time <= by_name["execute_tool "+FINANCE].start_time
+    assert all("jev_" not in s.name for s in spans)
+
+
+@pytest.mark.asyncio
+async def test_multi_skill_cross_domain_and_prior_history_no_state_leak(bridge):
+    first, _ = await run_script([
+        ("Skill",{"skill":FIN_SKILL}),
+        ("discover_financial_tools",{"query":FINANCE}),
+        (FINANCE,{"symbol":"SH600519"}),
+        ("Skill",{"skill":HOLD_SKILL}),
+        ("discover_financial_tools",{"query":HOLDER}),
+        (HOLDER,{"symbol":"20230930"}),
+        None,
+    ], question="财务与机构持仓")
+    assert set(first.meta["dynamic_tool_groups"]["skill_audit"]["activated_skills"])=={FIN_SKILL,HOLD_SKILL}
+    history=[UserMsg("user","查询贵州茅台（600519）财务"),
+             AssistantMsg("agent","已研究贵州茅台财务。")]
+    second, model=await run_script([
+        ("Skill",{"skill":FIN_SKILL}),
+        ("discover_financial_tools",{"query":CASH}),
+        (CASH,{"symbol":"SH600519"}),
+        None,
+    ],history=history,question="那现金流呢？")
+    assert not {FINANCE,HOLDER,CASH}.intersection(model.wire_names[0])
+    assert second.meta["dynamic_tool_groups"]["skill_audit"]["activated_skills"]==[FIN_SKILL]
+    assert second.meta["dynamic_tool_groups"]["discovery_events"][0]["added"]==[CASH]
+    assert {r["name"] for r in second.meta["dynamic_tool_groups"]["tool_calls"]}=={CASH}
+
+
+@pytest.mark.asyncio
+async def test_no_need_ordinary_chat_and_no_match_do_not_register(bridge,monkeypatch):
+    import akshare as ak
+    original=ak.search
+    calls=[]
+    def search(*a,**kw):
+        calls.append(a[0])
+        return original(*a,**kw)
+    monkeypatch.setattr(ak,"search",search)
+    result,_=await run_script([None],question="你好")
+    info=result.meta["dynamic_tool_groups"]
+    assert not info["skill_audit"]["activated_skills"] and not info["discovery_events"] and not calls
+    result,_=await run_script([
+        ("Skill",{"skill":FIN_SKILL}),
+        ("discover_financial_tools",{"query":"zzzzxzxyy"}),
+        None,
+    ])
+    info=result.meta["dynamic_tool_groups"]
+    assert info["skill_audit"]["activated_skills"]==[FIN_SKILL]
+    assert not info["discovery_events"][0]["added"] and calls and not result.evidences
+
+
+@pytest.mark.asyncio
+async def test_reference_allowlist_requires_successful_activation_and_rejects_symlinks(tmp_path):
+    folder=tmp_path/FIN_SKILL
+    folder.mkdir()
+    directory=folder/"references"
+    directory.mkdir()
+    (directory/"data-guide.md").write_text("safe",encoding="utf8")
+    audit=FinancialSkillAudit([folder])
+    assert (await audit.read_reference(FIN_SKILL,"data-guide.md")).state==ToolResultState.ERROR
+    audit.activated.add(FIN_SKILL)
+    assert (await audit.read_reference(FIN_SKILL,"../../outside")).state==ToolResultState.ERROR
+    assert (await audit.read_reference(QUOTE_SKILL,"data-guide.md")).state==ToolResultState.ERROR
+    assert (await audit.read_reference(FIN_SKILL,"data-guide.md")).content[0].text=="safe"
+    other=tmp_path/"secret.txt"
+    other.write_text("private",encoding="utf8")
+    link=directory/"interface-index.md"
+    try:
+        link.symlink_to(other)
+    except OSError:
+        pytest.skip("Symlink creation restricted")
+    assert (await audit.read_reference(FIN_SKILL,"interface-index.md")).state==ToolResultState.ERROR
+
+@pytest.mark.asyncio
+async def test_existing_matching_tool_can_serve_next_need_without_second_discovery(bridge):
+    result,_=await run_script([
+        ("Skill",{"skill":FIN_SKILL}),
+        ("discover_financial_tools",{"query":FINANCE}),
+        (FINANCE,{"symbol":"SH600519"}),
+        (FINANCE,{"symbol":"SH600000"}),
+        None,
+    ])
+    info=result.meta["dynamic_tool_groups"]
+    assert len(info["discovery_events"])==1
+    assert info["discovery_events"][0]["added"]==[FINANCE]
+    assert [a["params"]["symbol"] for n,a in bridge if n=="get_data"]==["SH600519","SH600000"]
+
+
+def test_safe_search_terms_never_persist_raw_subject_or_secret():
+    from agent_service.agents.otel_tracing import safe_discovery_terms
+    terms=safe_discovery_terms("测试私密配置信息 private_api_key=abc123 财报 "+FINANCE, {FINANCE:None})
+    assert FINANCE in terms and "财报" in terms
+    assert "private" not in json.dumps(terms) and "私密" not in str(terms)
+
+@pytest.mark.asyncio
+async def test_runtime_extension_cap_defers_remaining_explicit_needs(bridge,monkeypatch):
+    monkeypatch.setenv("INVESTMENT_DATA_TOOL_EXTENSION_LIMIT","2")
+    ctx=ctx_for()
+    tk=await ToolLoader().toolkit(ctx)
+    d=tk.financial_discovery
+    targets=[QUOTE,FINANCE,CASH,HOLDER,VALUATION]
+    await d._discover("。".join(targets))
+    assert len(d.active)==2 and d.pending_requirements==targets[2:]
+    assert d.events[-1]["deferred_requirement_count"]==3
+    await d._discover("continue_pending_requirements")
+    assert len(d.active)==4 and d.pending_requirements==targets[4:]
+    await d._discover("continue_pending_requirements")
+    assert set(d.active)==set(targets) and not d.pending_requirements

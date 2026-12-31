@@ -75,21 +75,31 @@ async def test_catalog_toolkit_registration_and_fallback(bridge, monkeypatch, mo
                          investment_tool_selector_model="typesafe/jev-latest")
     tk = await ToolLoader().toolkit(c)
     d = tk.financial_discovery
-    info = d.selector
-    if mode == "ok":
-        assert list(d.active) == [FINANCE]  # not a lexical result for explicit QUOTE
-        assert info["retrieval_mode"] == "jev_catalog" and info["lookup_count"] == 0
-        assert calls == [True, False] and info["total_tokens"] == 240
-    elif mode in ("empty", "low"):
-        # Explicit endpoint names may enter the shortlist, but must pass fine scores.
-        assert not d.active and info["selection_success"] and not info["fallback_used"]
-        if mode == "empty":
-            assert calls == [True]
+    assert not d.active and not d.events and not calls
+    await d._discover(QUOTE)
+    assert list(d.active) == [QUOTE] and not calls
+    # Explicitly exercise retained historical provider protocols outside
+    # Run initialization; their result must never activate a live Toolkit.
+    verified, _ = official_registry()
+    names, groups, _, coarse = await catalog_recall.recall(c, c.run.question, verified, 20)
+    if mode == "coarse_failure":
+        assert coarse["outcome"] == "technical_failure" and not names
+    elif mode == "empty":
+        assert coarse["outcome"] == "no_candidates" and not names
+        assert calls == [True]
     else:
-        assert QUOTE in d.active and info["retrieval_mode"] == "akshare_fallback"
-        if mode == "fine_failure":
-            assert FINANCE not in d.active
-    assert len(d.active) <= 5
+        assert coarse["outcome"] == "selected"
+        selected, info = await selector.select(c, verified, 5, names, need_groups=groups)
+        catalog_recall.merge_usage(info, coarse)
+        if mode == "ok":
+            assert selected == [FINANCE] and info["total_tokens"] == 240
+        elif mode == "low":
+            assert not selected and info["selection_success"] and not info["fallback_used"]
+        else:
+            assert not selected and info["fallback_used"] and info["total_tokens"] is None
+        assert calls == [True, False]
+    assert list(d.active) == [QUOTE]
+
 
 def test_research_rollout_keeps_existing_precise_benchmark_path(monkeypatch):
     from agent_eval.dynamic_tools.tool_discovery_eval import cases
