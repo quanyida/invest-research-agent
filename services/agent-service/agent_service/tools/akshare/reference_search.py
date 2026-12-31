@@ -103,8 +103,9 @@ def scope_compatible(query, row):
     q, d = _norm(query), _norm(doc)
     if "沪深" in q and "北交所" in d and "沪深" not in d and "京" not in q and "北交所" not in q:
         return False
+    q_direction, d_direction = q.replace("沪深港通", ""), d.replace("沪深港通", "")
     for desired, opposite in (("深港通","沪港通"),("沪港通","深港通")):
-        if desired in q and opposite not in q and opposite in d and desired not in d:
+        if desired in q_direction and opposite not in q_direction and opposite in d_direction and desired not in d_direction:
             return False
     return True
 
@@ -145,7 +146,7 @@ def rank_candidates(query, *, groups=(), allowed=None, restrict=False):
         if score <= 0:
             continue
         for market in ("深港通", "沪港通"):
-            if market in q and market in (" ".join([row["description"], *row.get("sections", [])])):
+            if market in q.replace("沪深港通","") and market in (" ".join([row["description"], *row.get("sections", [])])).replace("沪深港通",""):
                 score += 10
         if group in groups:
             score *= 1.08  # preference, not a hard boundary
