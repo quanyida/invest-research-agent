@@ -71,3 +71,5 @@ failed call. Fixture data is synthetic, not live market evidence or a claim of
 financial accuracy. Benchmark outputs are append-only, preserve token usage
 availability, actual timeline, Evidence and errors; don't commit private key
 or full model prompt. An actual upstream data smoke is a separate verdict.
+
+For optimized Skill candidates, each scored run additionally records `stage_payload_rounds` from the real model request, with content payload bytes for skill metadata/body, reference, discovery input/output, dynamic tool schema and financial results. Provider usage has no per-fragment split; do not estimate tokens from bytes. Keep raw evaluation paths separate and never overwrite earlier paired evidence.

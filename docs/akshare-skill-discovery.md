@@ -6,12 +6,12 @@
 flowchart TD
     I["Run 初始化：基础工具、Skill 元数据、discover_financial_tools"] --> M["AgentScope Reply / ReAct 模型"]
     M -->|需要领域知识| S["原生 Skill viewer：读取 SKILL.md"]
-    S -->|必要时| R["read_financial_skill_reference：两个固定 reference 文件"]
+    S -->|必要时| R["read_financial_skill_reference：按 query 返回少量候选"]
     S --> M
     R --> M
     M -->|已有适用独立工具| T["Run 独立 FunctionTool: MCP get_data + 原治理"]
     M -->|缺少适用工具| D["discover_financial_tools（明确指标/市场/期间）"]
-    D --> A["AKShare 官方搜索 + 按需求覆盖/去重"]
+    D --> A["本地候选排序 + AKShare 官方搜索 + 覆盖/去重"]
     A --> V["已锁定官方契约校验 / Catalog Allowlist"]
     V --> G["原生 FunctionTool + Toolkit.add_tool（当前 Run）"]
     G --> M
@@ -54,9 +54,10 @@ python scripts/build_akshare_skill_indexes.py --check --official-docs-dir <官�
 
 - `skill/_local_loader.py::LocalSkillLoader.list_skills/_load_single_skill` 会读取整个 SKILL.md 在本地解析 frontmatter 和缓存 markdown，mtime 相同复用。不能误称首次物理磁盘零读正文。
 - `tool/_toolkit.py::get_skill_instructions` 渲染模板；项目通过支持的 `skill_instruction_template` 参数仅呈现 name/description，不含机器绝对路径或正文；`agent/_agent.py::_get_system_prompt/_prepare_model_input` 构造 System 和实际外发 Tool Schema。
-- `tool/_builtin/_skill.py::SkillViewer.call(skill, _agent_state)` 读取已可用的 Skill 对象，返回 `ToolChunk(TextBlock(markdown))`；无 reference 参数、无可用通用文件读取。这次新增的窄域只读工具仅允许本轮成功阅读的九个 Skill 的两个固定文件、不允许路径、符号链接越界或大于 64KiB；不是另造 Skill Loader。原生 on_acting 公共 Hook 审计成功 ToolResponse，同时支持多个 Skill；没有新增选择模型。
+- `tool/_builtin/_skill.py::SkillViewer.call(skill, _agent_state)` 读取已可用的 Skill 对象，返回 `ToolChunk(TextBlock(markdown))`；无 reference 参数、无可用通用文件读取。窄域只读工具仅允许本轮成功阅读的九个 Skill 的两个固定文件、不允许任意路径、符号链接越界或大于 64KiB；不是另造 Skill Loader。
+  - Reference 索引 query 必填，本地读取并验证部署文件后按相同 392 Catalog 检索候选，默认 4 条、每页最多 8 条，offset 可继续翻页，scope=all 可跨官方组。未声明字段保持未知，预览不替代实际注册 Schema；data-guide.md 仍按需完整读取。原生 on_acting 公共 Hook 审计成功 ToolResponse，同时支持多个 Skill。AgentScope 对 concurrency-safe 工具并发批处理；Reference 依赖成功 Skill 读取，标记非并发安全。若模型在同一回复先列 Skill 后列 Reference，原生顺序保证读取成功，无另一个模型调用。相同材料已实际保留在 AgentState.context 才返回复用提示；若压缩后丢失则重新返回内容，没有全局裁剪或伪造激活。
 - `Toolkit.add_tool(..., group_name="basic")` 可能覆盖同名 Tool，因此生产代码保留 Run-scoped 互斥和去重。每轮 `_prepare_model_input` 重新获取工具 Schema，下一轮直接看到增量；Skill 读取不触发注册。
-- 领域 Skill 指导 LLM 生成具体搜索需求；不把 Skill 分组作为强制的 endpoint filter，避免官方不同页存在交叉能力时错误拦截适用接口。原接口搜索算法未改。已适用的裸接口名避免重复搜索；失败、错主体、错期间或字段缺失仍可扩展，剩余需求按批继续。
+- 领域 Skill 指导 LLM 生成具体搜索需求；不把 Skill 分组作为强制的 endpoint filter，避免官方不同页存在交叉能力时错误拦截适用接口。本地候选排序使用 Catalog 描述/官方章节、返回字段及参数的中文 n-gram/词频权重、有限同义词和明确市场兼容性，已激活官方组只提供排序优先。必要时从所有组召回匹配；新增候选仍须官方搜索确认、已验证 registry 允许。AKShare 官方搜索函数未改，既有已激活接口实际参数和原始数据的适用性规则未改。已适用的裸接口名避免重复搜索；失败、错主体、错期间或字段缺失仍可扩展，剩余需求按批继续。
 
 ## 兼容性和安全
 
@@ -65,3 +66,11 @@ python scripts/build_akshare_skill_indexes.py --check --official-docs-dir <官�
 独立工具仍沿用原 MCP Governance、Catalog、参数、EvidenceCollector 和核验链路。Trace 采用原 AgentScope TracingMiddleware 和 OTLP 双层白名单，记录真实元数据/正文读取/参考读取及状态、候选名称、已激活名称、实际生成与注册、真实工具调用、耗时及 provider Usage；搜索词仅保留官方已验证接口名及安全预置领域标签，不记录原始问题、Token、文件正文或密钥。为什么读取某 Skill 由其领域标签及随后查询的安全标签体现，不生成或泄露模型私有思维。Trace Viewer 历史 Jev Span 无需迁移。
 
 真实模型的 paired 验收方案与命令：[Skill Eval](../agent_eval/dynamic_tools/README.md#skill-runtime-paired-evaluation-req-agent-038)。详情以开发报告和实际原始运行报告为准。
+
+
+### 成本与观测契约（第二轮优化）
+
+- 同一 Run 内 reference 查询缓存键为 Skill/文件/query/limit/offset/scope（最多 64），官方搜索缓存键为实际查询及选项（最多 128）；缓存仅复用本地资料/目录，不缓存市场数据或业务成功状态。工具重复发现仍记录请求，实际搜索调用与 cache hit 分列。确切已注册接口可直接用；只有候选歧义时再读 Reference。
+- `meta.dynamic_tool_groups.model_requests[].stage_payloads` 针对真正传入原生 AgentScope on_model_call 的消息/动态工具 Schema 分类记录 UTF-8 内容体积：九组元数据、正文、Reference、发现输入/输出、新工具 Schema 和金融结果，**不是完整 HTTP wire bytes 或 Token 估算**。模型 API 不返回逐片段 Usage，各项 `tokens=null, token_usage_status=unavailable`；总体输入/输出 Token 继续使用真实 provider Usage。重复注入相同内容计入每轮体积。
+- Trace 安全属性补充 Reference 候选接口名、返回体积、是否复用，发现实际 lookup 次数及 cache hits；Agent 导出和 Trace Viewer 接收器双层白名单。完整查询、参考文件正文、工具返回和模型提示词均不新增外发。
+- 20 题原始问题、Gold、Fixture、评分函数保持不变；模型自主决定是否需要阅读领域指导，按需激活率单独报告，不能把没有激活等同于数据必然失败。

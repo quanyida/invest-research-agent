@@ -213,6 +213,6 @@ AKTools 预览在原始 MCP 返回仍在内存时生成。同一预览随 Eviden
 
 ### AKShare Skill 驱动发现（REQ-AGENT-038）
 
-本项不新增 HTTP 或数据库契约。`discover_financial_tools(query)` 仍为 Run 内缺口检索；`query=continue_pending_requirements` 可继续明确的待处理批次；`read_financial_skill_reference(skill, reference)` 为运行时受限只读能力，只接受部署、成功激活的九个 Skill 和两个固定文件名。
+本项不新增 HTTP 或数据库契约。`discover_financial_tools(query)` 仍为 Run 内缺口检索；`query=continue_pending_requirements` 可继续明确的待处理批次；`read_financial_skill_reference(skill, reference, query='', limit=4, offset=0, scope='skill')` 为运行时受限只读能力，只接受部署、成功激活的九个 Skill 和两个固定文件名。索引必须提供具体 query（不返回完整文件），limit=1..8，offset=0..392，scope=skill/all；候选不是契约，data-guide.md 可按需阅读。
 
-`RunResult.meta.dynamic_tool_groups` 保留历史 selector 字段（本策略为 null），新增 `discovery_mode=skill_runtime` 及 `skill_audit`：元数据名称、成功激活名称、正文及 reference 读取次数、安全工具调用标识/状态/耗时。发现事件含编号化候选、实际注册、明确需求及待处理数、安全搜索标签、激活的 Skill。Usage 的 selector 调用次数/Token/耗时为 0，主模型真实 Usage 缺失时 `total_tokens_including_selector` 为 null，不估算。旧 RunResult 和 Trace 可继续读取。
+`RunResult.meta.dynamic_tool_groups` 保留历史 selector 字段（本策略为 null），新增 `discovery_mode=skill_runtime` 及 `skill_audit`：元数据名称、成功激活名称、正文及 reference 读取次数、安全工具调用标识/状态/耗时。发现事件含编号化候选、实际注册、明确需求及待处理数、安全搜索标签、激活的 Skill。新增 `model_requests[].stage_payloads`（真实模型请求的分项内容字节数，逐项 Token 无 provider Usage 标 null/unavailable），`skill_events` 记录候选名、结果字节数和同 Run 复用，发现事件增加 `actual_lookup_count`、`lookup_cache_hits`。Usage 的 selector 调用次数/Token/耗时为 0，主模型真实 Usage 缺失时 `total_tokens_including_selector` 为 null，不估算。旧 RunResult 和 Trace 可继续读取。

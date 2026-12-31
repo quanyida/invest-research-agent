@@ -179,7 +179,7 @@ Agent 侧地址由 `MEMORY_SERVICE_URL` 配置；为空时前台不召回，若 
 
 ## 八、工具与 Skill 能力体系
 
-**当前运行时（REQ-AGENT-038）：** 启用金融数据中台与动态工具后，初始化仅挂载基础工具、官方九组 Skill 元数据和 `discover_financial_tools`。不调用 AKShare 搜索或 Jev，不注册独立金融 Tool。原生 AgentScope `Skill` Viewer 按需返回指南，受限 reference 工具读取部署内索引/指南。Agent 仅在缺少适用工具时用已有发现能力检索；经过官方/目录契约验证，调用原有 `Toolkit.add_tool()` 注册当前 Run 的独立 FunctionTool，下一次模型请求自然获取 Schema。其他业务 Skill 及兼容 MCP 不变。详见 [Skill 驱动发现](akshare-skill-discovery.md)。
+**当前运行时（REQ-AGENT-038）：** 启用金融数据中台与动态工具后，初始化仅挂载基础工具、官方九组 Skill 元数据和 `discover_financial_tools`。不调用 AKShare 搜索或 Jev，不注册独立金融 Tool。原生 AgentScope `Skill` Viewer 按需返回指南，受限 reference 工具在当前激活域对具体 query 本地检索、分页返回精确候选（可跨组），按需读指南，不再把整个分组索引发给模型。多项明确需求可同轮发现，不新增模型选择器。Agent 仅在缺少适用工具时用已有发现能力检索；经过官方/目录契约验证，调用原有 `Toolkit.add_tool()` 注册当前 Run 的独立 FunctionTool，下一次模型请求自然获取 Schema。其他业务 Skill 及兼容 MCP 不变。详见 [Skill 驱动发现](akshare-skill-discovery.md)。
 
 本地部署 `registry.yaml` 声明 Tool、MCP、Skill；Skill 正文独立于工具契约。API 和 Worker 共用目录及注册校验，API 只返回授权的展示字段。
 
