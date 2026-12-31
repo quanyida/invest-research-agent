@@ -49,6 +49,8 @@ def test_nine_immutable_official_mappings_and_all_reference_indexes():
         assert set(entries) == {n for n,f in expected.items() if f==group+".md"}
         assert all(defs[n].group == group for n in entries)
         assert "不得" in doc.content and "discover_financial_tools" in doc.content
+        assert "先调用 `read_financial_skill_reference`" in doc.content
+        assert "准确接口名" in doc.content and "interface-index.md" in doc.content
         assert len(guide) >= 150  # actual domain guidance
         all_names.extend(entries)
     assert len(all_names) == len(set(all_names)) == 392

@@ -191,12 +191,12 @@ class RunFinancialTools:
     def tool(self):
         return FunctionTool(
             self._discover, name=_DISCOVER,
-            description="当前工具缺少数据项时，按具体指标、市场、期间及所需字段发现少量独立金融工具。"
+            description="当前工具缺少数据项时，优先传入已核对的准确 AKShare 接口名（多个逗号分隔）；未知名称、多个指标或候选不适用时先读相关 Skill 的 interface-index.md，按目标字段、市场和期间确认再发现。"
                         "有适用工具直接调用；失败或字段/口径不匹配时才针对缺口补充发现。"
                         "不要重搜整题或整个 Skill 分类。若有待分批需求，query=continue_pending_requirements 继续。",
             input_schema={"type": "object", "properties": {
                 "query": {"type": "string", "minLength": 2, "maxLength": 512,
-                          "description": "数据项、市场及报告类型；可用逗号分隔多个需求。"},
+                          "description": "优先准确接口名（多个逗号分隔）；未知时先用相关 Skill 索引核对，再按具体数据项、市场及报告类型发现。"},
             }, "required": ["query"], "additionalProperties": False},
             is_read_only=True, is_concurrency_safe=False,
             permission=PermissionDecision(behavior=PermissionBehavior.ALLOW, message="Local catalog only"),
