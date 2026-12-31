@@ -101,6 +101,10 @@ class FinancialSkillAudit(MiddlewareBase):
         return ToolChunk(content=[TextBlock(text=text)], metadata={"candidate_names": names})
 
     def tool(self):
+        # The reader requires a completed native Skill activation in this Run.
+        # AgentScope batches concurrent-safe tools; a serial reference call
+        # ordered after Skill in one model response waits for actual activation,
+        # without another reasoning round or a synthesized activation.
         return FunctionTool(
             self.read_reference, name=REFERENCE_TOOL,
             description="按需检索已激活 Skill 的接口候选（query 必填），或读取领域指南；已有工具不必查索引。不注册工具。",
@@ -112,7 +116,7 @@ class FinancialSkillAudit(MiddlewareBase):
                 "offset": {"type": "integer", "minimum": 0, "maximum": 392, "default": 0},
                 "scope": {"type": "string", "enum": ["skill", "all"], "default": "skill"},
             }, "required": ["skill", "reference"], "additionalProperties": False},
-            is_read_only=True, is_concurrency_safe=True,
+            is_read_only=True, is_concurrency_safe=False,
             permission=PermissionDecision(behavior=PermissionBehavior.ALLOW, message="Deployed read-only skill reference"),
         )
 

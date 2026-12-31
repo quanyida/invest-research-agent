@@ -84,6 +84,41 @@ def _index():
     return tuple(items), {t: math.log(1+len(items)/(1+count)) for t,count in df.items()}
 
 
+def scope_compatible(query, row):
+    """Reject only explicit, documented market mismatches; unknown is allowed."""
+    def markets(text):
+        text = _norm(text).replace("沪深港通","").replace("港股通","")
+        out=set()
+        if re.search(r"a股|沪深|沪市|深市|上证a|深证a|北交所|科创板|创业板|沪a|深a",text):
+            out.add("A")
+        if re.search(r"港股|香港股票|港交所",text):
+            out.add("H")
+        if re.search(r"美股|美国股票|纳斯达克",text):
+            out.add("US")
+        return out
+    doc = " ".join([row["description"], *row.get("sections", [])])
+    qmarket, dmarket = markets(query), markets(doc)
+    if len(qmarket)==1 and dmarket and not qmarket.intersection(dmarket):
+        return False
+    q, d = _norm(query), _norm(doc)
+    if "沪深" in q and "北交所" in d and "沪深" not in d and "京" not in q and "北交所" not in q:
+        return False
+    for desired, opposite in (("深港通","沪港通"),("沪港通","深港通")):
+        if desired in q and opposite not in q and opposite in d and desired not in d:
+            return False
+    return True
+
+
+@lru_cache(maxsize=1)
+def _row_map():
+    return {r[0]["name"]:r[0] for r in _index()[0]}
+
+
+def compatible_name(query, name):
+    row = _row_map().get(name)
+    return row is None or scope_compatible(query, row)
+
+
 def rank_candidates(query, *, groups=(), allowed=None, restrict=False):
     """Rank all matching rows; use pagination at presentation, not recall."""
     q = _expand(query)
@@ -96,6 +131,8 @@ def rank_candidates(query, *, groups=(), allowed=None, restrict=False):
         if (allowed is not None and name not in allowed) or (restrict and group not in groups):
             continue
         exact = name in re.findall(r"\b(?:stock|index)_[a-zA-Z0-9_]+\b", str(query))
+        if not exact and not scope_compatible(query, row):
+            continue
         label_hits = [s for s in labels if len(_norm(s)) >= 2 and _norm(s) in normalized]
         # Prefer long, specific direct matches; avoid rewarding a list of
         # overlapping shorter substrings of the same metric multiple times.

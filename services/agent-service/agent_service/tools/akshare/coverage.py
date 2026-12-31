@@ -180,7 +180,9 @@ def recall_by_need(question, allowed, lookup, limit, *, active=(), extension=Fal
         # by semantic search, and only the verified registry can register it.
         ranks = []
         if precise and not exact_only:
-            from .reference_search import rank_candidates
+            from .reference_search import rank_candidates, compatible_name
+            combined = [n for n in combined if compatible_name(clause, n)
+                        and _parameters_fit(clause, allowed[n], _contract_rows()[n])]
             ranks = [r for r in rank_candidates(clause, groups=preferred_groups, allowed=allowed)
                      if _parameters_fit(clause, allowed[r[1]], _contract_rows()[r[1]])]
             if ranks:

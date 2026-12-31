@@ -21,7 +21,7 @@ GEN_OPS = {"invoke_agent": "agent", "chat": "generation", "execute_tool": "tool"
            "invest_run": "agent", "tool_selector": "generation", "jev_selector": "generation", **{k: "tool" for k in ('tool_discovery', 'akshare_search', 'tool_deduplication', 'official_contract_validation', 'dynamic_tool_registration', 'independent_tool_generation', 'skill_metadata')}}
 IDS = frozenset({"invest.run_id", "invest.conversation_id", "invest.message_id",
                  "gen_ai.tool.call.id", "agentscope.agent.reply_id"})
-COUNTS = frozenset({'invest.discovery.candidate_count','invest.discovery.question_chars','invest.discovery.requirement_count','invest.discovery.processed_requirement_count','invest.discovery.deferred_requirement_count','invest.discovery.pending_requirement_count','invest.discovery.selected_count','invest.discovery.contract_failed','invest.discovery.registered_count','invest.discovery.duplicate_count','invest.discovery.lookup_count','invest.discovery.generated_count','invest.skill.metadata_count',"invest.attempt", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens",
+COUNTS = frozenset({'invest.discovery.candidate_count','invest.discovery.question_chars','invest.discovery.requirement_count','invest.discovery.processed_requirement_count','invest.discovery.deferred_requirement_count','invest.discovery.pending_requirement_count','invest.discovery.selected_count','invest.discovery.contract_failed','invest.discovery.registered_count','invest.discovery.duplicate_count','invest.discovery.lookup_count','invest.discovery.generated_count','invest.skill.metadata_count','invest.skill.result_bytes','invest.discovery.actual_lookup_count','invest.discovery.lookup_cache_hits',"invest.attempt", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens",
                     "agentscope.usage.cache_input_tokens", "agentscope.usage.cache_creation_input_tokens",
                     "gen_ai.usage.total_tokens", "invest.selector.input_tool_count",
                     "invest.selector.selected_tool_count", "invest.selector.attempts",
@@ -210,6 +210,10 @@ def attrs(rows,user_hash_salt):
             cleaned=v
         elif k=="invest.skill.names":
             cleaned=_json_list(v,lambda a: isinstance(a,str) and a in _SKILL_NAMES,9)
+        elif k=="invest.skill.candidates" and values.get("gen_ai.operation.name")=="execute_tool" and values.get("invest.skill.stage")=="reference_read":
+            cleaned=_json_list(v,_interface_name,8)
+        elif k=="invest.skill.reused" and values.get("gen_ai.operation.name")=="execute_tool" and type(v) is bool:
+            cleaned=v
         elif k=="invest.discovery.registered" and values.get("gen_ai.operation.name")=="dynamic_tool_registration":
             cleaned=_json_list(v,_interface_name,32)
         elif k=="invest.discovery.search_terms" and values.get("gen_ai.operation.name")=="akshare_search":

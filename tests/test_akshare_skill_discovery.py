@@ -311,3 +311,34 @@ async def test_repeat_skill_body_still_uses_native_viewer(bridge):
     audit=result.meta["dynamic_tool_groups"]["skill_audit"]
     assert audit["body_read_count"]==2 and audit["duplicate_reads_reused"]==1
     assert audit["activated_skills"]==[QUOTE_SKILL]
+
+def test_precision_respects_explicit_market_and_keeps_unknown():
+    from agent_service.tools.akshare.reference_search import compatible_name, rank_candidates
+    assert not compatible_name("沪深A股资产负债表","stock_zcfz_bj_em")
+    assert not compatible_name("A股历史行情","stock_us_hist_sina")
+    assert compatible_name("资产负债表","stock_zcfz_bj_em")
+    assert compatible_name("沪深港通当日收盘价","stock_hsgt_stock_statistics_em")
+    ordered=rank_candidates("深港通参考汇率买入价")
+    assert ordered[0][1]=="stock_sgt_reference_exchange_rate_szse"
+
+@pytest.mark.asyncio
+async def test_same_model_round_native_skill_then_reference_is_serialized(bridge):
+    from agentscope.model import ChatResponse
+    from agentscope.message import ToolCallBlock, TextBlock
+    from tests.test_dynamic_akshare_runtime import call
+    ctx=ctx_for()
+    toolkit=await ToolLoader().toolkit(ctx)
+    audit=toolkit.financial_skill_audit
+    assert not (await toolkit.get_tool(REFERENCE_TOOL)).is_concurrency_safe
+    class SameRound(Script):
+        async def __call__(self,messages,**kwargs):
+            if not getattr(self,"sent",False):
+                self.sent=True
+                return ChatResponse(content=[call("Skill",{"skill":FIN_SKILL}),
+                    call(REFERENCE_TOOL,{"skill":FIN_SKILL,"reference":"interface-index.md","query":FINANCE})],is_last=True)
+            return ChatResponse(content=[TextBlock(text="完成")],is_last=True)
+    agent=Agent(name="probe",system_prompt="probe",model=SameRound([]),toolkit=toolkit,middlewares=[audit])
+    async for _ in agent.reply_stream(UserMsg("user","财务查询")):
+        pass
+    assert audit.activated=={FIN_SKILL}
+    assert [(e["stage"],e["status"]) for e in audit.events]==[("body_read","success"),("reference_read","success")]

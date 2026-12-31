@@ -352,3 +352,19 @@ def test_skill_and_registration_trace_only_stores_allowlisted_safe_metadata():
     assert "invest.discovery.search_terms" not in q["attributes"]
     a=one({"gen_ai.operation.name":"dynamic_tool_registration","invest.discovery.registered":json.dumps(["stock_lrb_em"])})
     assert json.loads(a["attributes"]["invest.discovery.registered"])==["stock_lrb_em"]
+
+def test_precise_reference_trace_metadata_and_cache_counts():
+    import json
+    from app.parser import parse
+    attrs={"gen_ai.operation.name":"execute_tool","gen_ai.tool.name":"read_financial_skill_reference",
+           "invest.skill.stage":"reference_read","invest.skill.candidates":json.dumps(["stock_lrb_em"]),
+           "invest.skill.result_bytes":321,"invest.skill.reused":True,
+           "invest.skill.query":"PRIVATE_RAW_USER_QUERY"}
+    rows,_=parse(fixture([("invest-test","agentscope",[{"attributes":attrs}])]),5,b"test")
+    actual=rows[0]["attributes"]
+    assert json.loads(actual["invest.skill.candidates"])==["stock_lrb_em"]
+    assert actual["invest.skill.result_bytes"]==321 and actual["invest.skill.reused"] is True
+    assert "invest.skill.query" not in actual
+    attrs["invest.skill.candidates"]=json.dumps(["secret-key"])
+    rows,_=parse(fixture([("invest-test","agentscope",[{"attributes":attrs}])]),5,b"test")
+    assert "invest.skill.candidates" not in rows[0]["attributes"]
