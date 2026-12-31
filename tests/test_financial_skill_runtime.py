@@ -38,9 +38,11 @@ def script_bridge(monkeypatch):
             if raw is None:
                 return SimpleNamespace(content=[TextContent(type="text",text="upstream failed")],structured_content=None,is_error=True)
             rows=raw if isinstance(raw,list) else raw(arguments)
+            if rows is None:
+                return SimpleNamespace(content=[TextContent(type="text",text="upstream failed")],structured_content=None,is_error=True)
             offset=arguments.get("offset",0);selected=rows[offset:offset+arguments["max_rows"]]
             body=envelope({"type":"table","columns":list(rows[0]) if rows else [],"rows":selected,
-                "page":{"total_rows":len(rows),"returned_rows":len(selected),"offset":offset,"truncated":offset+len(selected)<len(rows)}},interface=interface)
+                "page":{"total_rows":len(rows),"returned_rows":len(selected),"offset":offset,"truncated":offset>0 or offset+len(selected)<len(rows)}},interface=interface)
             body["meta"]["parameters"]=arguments["params"]
             body["meta"]["cache"]["ttl_seconds"]=1800
             return SimpleNamespace(content=[TextContent(type="text",text=json.dumps(body,ensure_ascii=False))],structured_content=None,is_error=False)
@@ -195,17 +197,22 @@ async def test_run_snapshot_reuses_original_evidence_across_projections(script_b
     assert len(result.evidences)==1
 
 @pytest.mark.asyncio
-async def test_explicit_refresh_and_realtime_not_memoized(script_bridge):
+async def test_explicit_refresh_replaces_snapshot_and_realtime_is_run_snapshot(script_bridge):
     calls,rows=script_bridge
-    rows["stock_zh_a_hist_em"]=[{"日期":"2024-06-03","股票代码":"600519","收盘":42}]
+    revisions=[42,43]
+    rows["stock_zh_a_hist_em"]=lambda args:[{"日期":"2024-06-03","股票代码":"600519","收盘":revisions.pop(0)}]
     rows["stock_bid_ask_em"]=[{"item":"sell_1","value":42}]
     q=req("stock-quote","historical_quote",{"symbol":"600519","start_date":"20240603"})
     refresh=(TOOL,{"requests":[{**q[1]["requests"][0],"refresh":True}]})
     live=req("stock-quote","order_book",{"symbol":"600519"})
-    result,_=await execute([("Skill",{"skill":"stock-quote"}),q,refresh,live,live,None])
-    assert [x["name"] for x in calls]==["stock_zh_a_hist_em","stock_zh_a_hist_em","stock_bid_ask_em","stock_bid_ask_em"]
-    assert calls[1]["cache_mode"]=="refresh"
-    assert all(not rd.get("reused") for ex in result.meta["financial_script_runtime"]["executions"] for rd in ex["reads"])
+    result,_=await execute([("Skill",{"skill":"stock-quote"}),q,refresh,q,live,live,None],question="最新数据")
+    assert [x["name"] for x in calls]==["stock_zh_a_hist_em","stock_zh_a_hist_em","stock_bid_ask_em"]
+    assert [x["cache_mode"] for x in calls]==["normal","refresh","normal"]
+    ex=result.meta["financial_script_runtime"]["executions"]
+    assert ex[0]["evidence_ids"]!=ex[1]["evidence_ids"]==ex[2]["evidence_ids"]
+    assert ex[3]["evidence_ids"]==ex[4]["evidence_ids"]
+    assert [e["reads"][0]["reused"] for e in ex]==[False,False,True,False,True]
+    assert not revisions
 
 @pytest.mark.asyncio
 async def test_percentile_rejects_missing_requested_history_boundary(script_bridge):
@@ -216,3 +223,128 @@ async def test_percentile_rejects_missing_requested_history_boundary(script_brid
     assert len(calls)==1
     assert result.meta["financial_script_runtime"]["executions"][0]["status"]=="insufficient"
     assert any("historical_coverage_boundary_unproven" in x for x in model.outputs)
+
+@pytest.mark.asyncio
+async def test_latest_company_statement_cross_period_snapshot_keeps_evidence(script_bridge,captured):
+    # Real trace asked for 最新/最近半年 but each company_statement provider
+    # query only has symbol. Different projections must use the same raw page.
+    calls,rows=script_bridge
+    rows["stock_profit_sheet_by_report_em"]=[
+        {"REPORT_DATE":"2026-09-30","SECURITY_CODE":"001270","TOTAL_OPERATE_INCOME":314851791.26},
+        {"REPORT_DATE":"2026-06-30","SECURITY_CODE":"001270","TOTAL_OPERATE_INCOME":215967262.08},
+        {"REPORT_DATE":"2025-09-30","SECURITY_CODE":"001270","TOTAL_OPERATE_INCOME":306100000},
+    ]
+    q=lambda d:req("stock-financial","company_statement",{"symbol":"001270","statement":"income","start_date":d,"fields":["TOTAL_OPERATE_INCOME"]})
+    result,model=await execute([("Skill",{"skill":"stock-financial"}),q("20260930"),q("20260630"),q("20250930"),None],
+        question="综合铖昌科技最新或者最近半年的财报，并比较上年同期")
+    assert len(calls)==1 and calls[0]["params"]=={"symbol":"SZ001270"}
+    ex=result.meta["financial_script_runtime"]["executions"]
+    assert [e["evidence_ids"] for e in ex]==[["E1-1"]]*3
+    assert [e["reads"][0]["reused"] for e in ex]==[False,True,True]
+    assert all(e["status"]=="ok" for e in ex) and len(result.evidences)==1
+    assert any("314851791.26" in x for x in model.outputs)
+    assert any("215967262.08" in x for x in model.outputs)
+    assert any("306100000" in x for x in model.outputs)
+    traces=[s for s in captured.get_finished_spans() if s.attributes.get("gen_ai.operation.name")=="financial_script_data"]
+    assert len(traces)==3 and sum(s.attributes.get("invest.script.reused",False) for s in traces)==2
+
+
+@pytest.mark.asyncio
+async def test_current_valuation_and_percentile_share_all_pages_no_terminal_empty(script_bridge):
+    # Reproduce the trace's exact 500+500+113 row boundaries. The actual
+    # platform sets truncated=True even on the last nonzero-offset page.
+    from datetime import date,timedelta
+    calls,rows=script_bridge
+    start=date(2023,1,1)
+    days=[start+timedelta(days=i) for i in range(1113)]
+    rows["stock_value_em"]=[{"数据日期":str(d),"PE(TTM)":i+1,"市净率":i+2} for i,d in enumerate(days)]
+    base={"symbol":"001270","measures":["PE_TTM","PB"]}
+    result,model=await execute([("Skill",{"skill":"stock-valuation"}),
+        req("stock-valuation","current_valuation",base),
+        req("stock-valuation","valuation_percentile",{**base,"start_date":days[0].strftime("%Y%m%d"),"end_date":days[-1].strftime("%Y%m%d")}),None],
+        question="最新估值以及历史PE/PB分位")
+    assert [x["offset"] for x in calls]==[0,500,1000]
+    ex=result.meta["financial_script_runtime"]["executions"]
+    assert [e["status"] for e in ex]==["ok","ok"]
+    assert ex[0]["evidence_ids"]==ex[1]["evidence_ids"]==["E1-1","E1-2","E1-3"]
+    assert len(result.evidences)==3
+    assert all(rd["upstream_executed"] for rd in ex[0]["reads"])
+    assert all(rd["reused"] and not rd["upstream_executed"] for rd in ex[1]["reads"])
+    assert any('"sample_size": 1113' in x or '\\"sample_size\\": 1113' in x for x in model.outputs)
+
+
+@pytest.mark.asyncio
+async def test_failed_and_empty_snapshot_retry_until_valid(script_bridge):
+    calls,rows=script_bridge
+    sequence=[None,[],[{"REPORT_DATE":"2026-09-30","SECURITY_CODE":"001270","TOTAL_OPERATE_INCOME":123}]]
+    rows["stock_profit_sheet_by_report_em"]=lambda args:sequence.pop(0)
+    q=req("stock-financial","company_statement",{"symbol":"001270","statement":"income","start_date":"20260930"})
+    result,_=await execute([("Skill",{"skill":"stock-financial"}),q,q,q,q,None],question="最新报告")
+    ex=result.meta["financial_script_runtime"]["executions"]
+    assert len(calls)==3 and not sequence
+    assert [e["status"] for e in ex]==["failed","no_match","ok","ok"]
+    assert not any(e["reads"][0]["reused"] for e in ex[:3])
+    assert ex[3]["reads"][0]["reused"] and ex[2]["evidence_ids"]==ex[3]["evidence_ids"]
+
+
+@pytest.mark.asyncio
+async def test_snapshot_no_eviction_and_no_cross_run_reuse(script_bridge):
+    calls,rows=script_bridge
+    rows["stock_profit_sheet_by_report_em"]=lambda args:[{"REPORT_DATE":"2024-03-31","SECURITY_CODE":args["params"]["symbol"][2:],"TOTAL_OPERATE_INCOME":42}]
+    params=lambda i:{"skill":"stock-financial","script":"company_statement","params":{"symbol":str(600000+i),"statement":"income","start_date":"20240331","fields":["TOTAL_OPERATE_INCOME"]}}
+    first=[params(i) for i in range(8)]
+    second=[params(i) for i in range(8,16)]
+    result,_=await execute([("Skill",{"skill":"stock-financial"}),(TOOL,{"requests":first}),
+        (TOOL,{"requests":second}),(TOOL,{"requests":[params(16)]}),
+        (TOOL,{"requests":[params(0)]}),None])
+    ex=result.meta["financial_script_runtime"]["executions"]
+    assert len(ex)==18 and len(calls)==17
+    assert ex[-1]["reads"][0]["reused"] and ex[-1]["evidence_ids"]==ex[0]["evidence_ids"]
+    assert len({json.dumps(x["params"],sort_keys=True) for x in calls})==17
+    next_run,_=await execute([("Skill",{"skill":"stock-financial"}),(TOOL,{"requests":[params(0)]}),None])
+    assert len(calls)==18
+    assert not next_run.meta["financial_script_runtime"]["executions"][0]["reads"][0]["reused"]
+
+@pytest.mark.asyncio
+async def test_refresh_replaces_all_pages_for_same_provider_query(script_bridge):
+    from datetime import date,timedelta
+    calls,rows=script_bridge
+    start=date(2024,1,1)
+    days=[start+timedelta(days=i) for i in range(501)]
+    revision=0
+    def source(args):
+        nonlocal revision
+        if args["cache_mode"]=="refresh":revision+=1
+        return [{"数据日期":str(d),"PE(TTM)":i+1+revision} for i,d in enumerate(days)]
+    rows["stock_value_em"]=source
+    q=req("stock-valuation","current_valuation",{"symbol":"001270","measures":["PE_TTM"]})
+    refreshed=(TOOL,{"requests":[{**q[1]["requests"][0],"refresh":True}]})
+    percentile=req("stock-valuation","valuation_percentile",{"symbol":"001270","measures":["PE_TTM"],"start_date":days[0].strftime("%Y%m%d"),"end_date":days[-1].strftime("%Y%m%d")})
+    result,_=await execute([("Skill",{"skill":"stock-valuation"}),q,refreshed,percentile,None],question="最新估值")
+    assert [(c["offset"],c["cache_mode"]) for c in calls]==[(0,"normal"),(500,"normal"),(0,"refresh"),(500,"normal")]
+    x,y,z=result.meta["financial_script_runtime"]["executions"]
+    assert x["evidence_ids"]!=y["evidence_ids"]==z["evidence_ids"]
+    assert len(y["evidence_ids"])==2 and all(rd["reused"] for rd in z["reads"])
+
+
+@pytest.mark.asyncio
+async def test_unverified_snapshot_is_not_cached(script_bridge,monkeypatch):
+    calls,rows=script_bridge
+    rows["stock_profit_sheet_by_report_em"]=[{"REPORT_DATE":"2026-09-30","SECURITY_CODE":"001270","TOTAL_OPERATE_INCOME":123}]
+    global envelope
+    original=envelope
+    warned=0
+    def with_quality(*args,**kwargs):
+        nonlocal warned
+        d=original(*args,**kwargs)
+        if not warned:
+            d["quality"]["warnings"]=["UNVERIFIED_CONTRACT"]
+            warned+=1
+        return d
+    monkeypatch.setattr(__import__(__name__,fromlist=["envelope"]),"envelope",with_quality)
+    q=req("stock-financial","company_statement",{"symbol":"001270","statement":"income","start_date":"20260930"})
+    result,_=await execute([("Skill",{"skill":"stock-financial"}),q,q,q,None])
+    x,y,z=result.meta["financial_script_runtime"]["executions"]
+    assert len(calls)==2 and x["status"] in {"no_match","partial"}
+    assert not x["reads"][0]["reused"] and not y["reads"][0]["reused"] and z["reads"][0]["reused"]
+    assert y["evidence_ids"]==z["evidence_ids"]

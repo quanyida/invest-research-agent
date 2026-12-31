@@ -4,10 +4,7 @@ import asyncio,importlib,json,logging
 from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
-from time import perf_counter,monotonic
-from datetime import date, datetime, timezone
-from collections import OrderedDict
-import re
+from time import perf_counter
 from agentscope.middleware import MiddlewareBase
 from agentscope.message import TextBlock, ToolResultState
 from agentscope.permission import PermissionBehavior, PermissionDecision
@@ -17,7 +14,7 @@ from opentelemetry import trace
 from opentelemetry.trace import Status,StatusCode
 from agent_service.agents.budget import BudgetExceeded
 from agent_service.tools.mcp.middleware import MCPGovernance
-from .common import Page,definitions,catalog,date_key
+from .common import Page,definitions,catalog
 log=logging.getLogger(__name__)
 TOOL="run_financial_skill"
 DATA_TOOL="mcp__investment_data__get_data"
@@ -57,23 +54,10 @@ def scripts():
 class ScriptClient:
     def __init__(self,ctx,query,spec,snapshots=None,refresh=False):
         self.ctx,self.query,self.spec=ctx,query,spec
-        self.snapshots=snapshots if snapshots is not None else OrderedDict()
+        self.snapshots=snapshots if snapshots is not None else {}
         self.refresh=refresh;self.refreshed=set()
         self.governance=MCPGovernance(ctx,internal_tools={DATA_TOOL});self.reads=[]
 
-    def _cache_allowed(self,interface,params):
-        if self.refresh or self.spec.name.startswith("current_") or re.search(r"实时|最新|刷新|重新获取|重新查询",str(getattr(self.ctx.run,"question",""))):
-            return False
-        cat=catalog()[interface]["data_category"]
-        if cat not in {"historical_quote","historical_flow","historical_board","financial_statement",
-                       "financial_reference","disclosure_reference","valuation","research_reference","shareholder"}:
-            return False
-        dates=[date_key(v) for k,v in params.items() if k in {"date","start_date","end_date","report_date","report_period"}]
-        if cat in {"historical_quote","financial_statement"} and not dates:
-            return False
-        if dates and not all(d and d<date.today().strftime("%Y%m%d") for d in dates):
-            return False
-        return True
     async def page(self,interface,params,*,offset=0):
         if interface not in self.spec.interfaces or type(offset) is not int or not 0<=offset<=6000 or len(self.reads)>=16:
             return Page([],[],False,None,0,"script_resource_or_interface_limit")
@@ -85,18 +69,31 @@ class ScriptClient:
             self.refreshed.add(key[:2])
             for k in list(self.snapshots):
                 if k[:2]==key[:2]:del self.snapshots[k]
-        cache_allowed=self._cache_allowed(interface,params)
-        if cache_allowed and key in self.snapshots:
-            expires,cached,steps=self.snapshots[key]
-            if expires>monotonic():
-                self.reads.append({"interface":interface,"status":"ok","steps":steps,"evidence_ids":cached.evidence_ids,
-                    "elapsed_ms":0,"reused":True,"upstream_executed":False})
-                with trace.get_tracer("agentscope","2.0.12").start_as_current_span("financial_script_data",attributes={
-                    "gen_ai.operation.name":"financial_script_data","gen_ai.tool.name":interface,
-                    "invest.script.interface":interface,"invest.script.status":"ok","invest.script.reused":True,
-                    "invest.script.evidence_ids":json.dumps(cached.evidence_ids)},record_exception=False,set_status_on_exception=False) as span:
+        # A Run sees a consistent source snapshot; "latest" means this
+        # Run's first read, not another upstream read for every projection.
+        # Explicit refresh invalidates all pages of the same provider query.
+        if key in self.snapshots:
+            recs,ids=self.snapshots[key]
+            reuse_started=perf_counter()
+            with trace.get_tracer("agentscope","2.0.12").start_as_current_span("financial_script_data",attributes={
+                "gen_ai.operation.name":"financial_script_data","gen_ai.tool.name":interface,
+                "invest.script.interface":interface,"invest.script.reused":True},
+                record_exception=False,set_status_on_exception=False) as span:
+                cached,valid=self._page_from_records(interface,params,offset,recs,ids)
+                if not valid:
+                    # A stored record must remain verifiable; never silently
+                    # turn a missing/corrupt snapshot into successful reuse.
+                    self.snapshots.pop(key,None)
+                    span.set_attribute("invest.script.status","failed")
+                    span.set_status(Status(StatusCode.ERROR))
+                else:
+                    self.reads.append({"interface":interface,"status":"ok","steps":[r.seq for r in recs],
+                        "evidence_ids":cached.evidence_ids,"elapsed_ms":round((perf_counter()-reuse_started)*1000,2),
+                        "reused":True,"upstream_executed":False})
+                    span.set_attribute("invest.script.status","ok")
+                    span.set_attribute("invest.script.evidence_ids",json.dumps(cached.evidence_ids))
                     span.set_status(Status(StatusCode.OK))
-                return cached
+                    return cached
         args={"name":interface,"params":params,"offset":offset,"max_rows":500,"cache_mode":"refresh" if do_refresh else "normal"}
         async def native(**kwargs):yield await self.query.call(**kwargs)
         before=len(self.ctx.collector.records);started=perf_counter()
@@ -113,10 +110,21 @@ class ScriptClient:
             span.set_attribute("invest.script.status",state);span.set_attribute("invest.script.evidence_ids",json.dumps(ids))
             span.set_status(Status(StatusCode.OK if state=="ok" else StatusCode.ERROR))
             if state!="ok":return Page([],ids,False,None,0,next((r.error_code for r in recs if r.error_code),"upstream_failed"))
+        page_result,valid=self._page_from_records(interface,params,offset,recs,ids)
+        if valid:
+            # ToolRecords already own the raw Evidence in the Run collector.
+            # Store references only: no extra large, parsed-row cache and no
+            # eviction that could trigger duplicate reads in a long Run.
+            self.snapshots[key]=(tuple(recs),tuple(ids))
+        return page_result
+
+    @staticmethod
+    def _page_from_records(interface,params,offset,recs,ids):
+        ids=list(ids)
         rows=[];raw=None
         for record in recs:
             evidence=record.evidence or {}
-            if evidence.get("empty_result"):return Page([],ids,True,None,0,metadata_verified=True)
+            if evidence.get("empty_result"):return Page([],ids,True,None,0,metadata_verified=True),False
             if not evidence.get("source_raw_json"):continue
             try:
                 envelope=json.loads(evidence["source_raw_json"]);data,meta=envelope["data"],envelope["meta"]
@@ -126,43 +134,31 @@ class ScriptClient:
                     if isinstance(row,list) and len(row)==len(cols):row=dict(zip(cols,row))
                     if isinstance(row,dict):rows.append((row,evidence.get("id")))
             except (TypeError,ValueError,KeyError):continue
-        if raw is None:return Page([],ids,False,None,0,"no_structured_evidence")
+        if raw is None:return Page([],ids,False,None,0,"no_structured_evidence"),False
         data,meta=raw["data"],raw["meta"];observed=meta.get("parameters")
         if isinstance(observed,dict) and any(k in observed and observed[k]!=v for k,v in params.items()):
-            return Page([],ids,False,None,len(rows),"provider_parameter_mismatch")
+            return Page([],ids,False,None,len(rows),"provider_parameter_mismatch"),False
         quality=raw.get("quality") or {};contract=quality.get("contract") or {}
         verified=(isinstance(observed,dict) and all(k in observed and observed[k]==v for k,v in params.items())
                   and quality.get("status")=="valid" and not quality.get("warnings") and contract.get("type_status")!="mismatch"
                   and contract.get("field_status") not in {"mismatch","unresolved_variant"})
         page=data.get("page")
-        if not isinstance(page,dict):return Page(rows,ids,False,None,len(rows),metadata_verified=verified)
+        if not isinstance(page,dict):return Page(rows,ids,False,None,len(rows),metadata_verified=verified),False
         count,total=page.get("returned_rows"),page.get("total_rows")
         if type(count) is not int or count!=len(rows) or page.get("offset")!=offset or type(total) is not int or total<offset+count:
-            return Page(rows,ids,False,None,len(rows),metadata_verified=verified)
-        complete=(offset+count==total and page.get("truncated") is False)
+            return Page(rows,ids,False,None,len(rows),metadata_verified=verified),False
+        # The platform uses truncated=true for any nonzero offset, even
+        # when this is the last page. Only verified counts prove the end.
+        complete=offset+count==total
         page_result=Page(rows,ids,complete,None if complete or not count else offset+count,len(rows),metadata_verified=verified)
-        ttl=(meta.get("cache") or {}).get("ttl_seconds")
-        # Reuse only until the original provider snapshot expires, not for
-        # another complete TTL from a cache hit.
-        lifetime=0
-        if type(ttl) is int and ttl>0:
-            try:
-                fetched=datetime.fromisoformat(meta["retrieved_at"].replace("Z","+00:00"))
-                age=(datetime.now(timezone.utc)-fetched).total_seconds()
-                if fetched.tzinfo and age>=0:lifetime=max(0,min(90,ttl-age))
-            except (KeyError,TypeError,ValueError,AttributeError):
-                pass
-        if cache_allowed and verified and rows and ids and lifetime>0:
-            self.snapshots[key]=(monotonic()+lifetime,page_result,[rec.seq for rec in recs])
-            self.snapshots.move_to_end(key)
-            if len(self.snapshots)>16:self.snapshots.popitem(last=False)
-        return page_result
+        return page_result, bool(verified and rows and ids)
+
 
 class FinancialSkillRuntime(MiddlewareBase):
     def __init__(self,ctx,query):
         self.ctx,self.query=ctx,query
         self.available={name:spec for name,spec in scripts().items() if name in ctx.allowed_skills}
-        self.activated=set();self.activations=[];self.executions=[];self.rounds=[];self.snapshots=OrderedDict()
+        self.activated=set();self.activations=[];self.executions=[];self.rounds=[];self.snapshots={}
     @staticmethod
     def error(code):return {"status":"failed","issues":[code],"records":[],"evidence_ids":[]}
     async def execute(self,requests):
@@ -211,7 +207,7 @@ class FinancialSkillRuntime(MiddlewareBase):
                 reuse=list(dict.fromkeys(eid for read in client.reads if read.get("reused") for eid in read["evidence_ids"]))
                 if reuse:
                     result["reused_evidence_ids"]=reuse
-                    result["reuse_note"]="同Run相同查询的历史快照；不是新的独立来源或校验。如用户明确需要刷新，可用 refresh=true。"
+                    result["reuse_note"]="同一Run相同底层查询的原始快照；保留首次获取时间，不是新的实时读数或独立来源。明确需要再次获取时，使用 refresh=true。"
             safe_skill=skill if skill in self.available else None
             entry={"skill":safe_skill,"script":name if spec else None,"status":result["status"],"tool_call_id":_call_id.get(),
                    "reads":client.reads if client else [],"evidence_ids":result.get("evidence_ids",[]),
