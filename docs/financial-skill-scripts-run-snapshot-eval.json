@@ -1,0 +1,1108 @@
+{
+  "baseline": {
+    "commit": "b9d86d76766871663a078f11d14aa76189e4489b",
+    "method": "Deterministic native AgentScope + MCP boundary replay; real captured rows, reconstructed equivalent 14 Script calls, no live LLM or upstream requests",
+    "status": "done",
+    "script_executions": 14,
+    "script_states": {
+      "ok": 12,
+      "failed": 2
+    },
+    "underlying_reads": 20,
+    "duplicate_query_attempts": 11,
+    "upstream_executed": 20,
+    "snapshot_reuse": 0,
+    "actual_per_interface": {
+      "stock_profit_sheet_by_report_em": 7,
+      "stock_balance_sheet_by_report_em": 1,
+      "stock_cash_flow_sheet_by_report_em": 1,
+      "stock_zh_a_spot_em": 1,
+      "stock_zh_a_hist_em": 2,
+      "stock_value_em": 8
+    },
+    "source_evidence_count": 16,
+    "preserved_PE_percentile": true,
+    "preserved_PB_percentile": true
+  },
+  "candidate": {
+    "commit": "14f6d94183f8a599dcff8d9e9492f99f2a344a23",
+    "method": "Deterministic native AgentScope + MCP boundary replay; real captured rows, reconstructed equivalent 14 Script calls, no live LLM or upstream requests",
+    "status": "done",
+    "script_executions": 14,
+    "script_states": {
+      "ok": 12,
+      "failed": 2
+    },
+    "underlying_reads": 9,
+    "duplicate_query_attempts": 1,
+    "upstream_executed": 9,
+    "snapshot_reuse": 9,
+    "actual_per_interface": {
+      "stock_profit_sheet_by_report_em": 1,
+      "stock_balance_sheet_by_report_em": 1,
+      "stock_cash_flow_sheet_by_report_em": 1,
+      "stock_zh_a_spot_em": 1,
+      "stock_zh_a_hist_em": 2,
+      "stock_value_em": 3
+    },
+    "source_evidence_count": 7,
+    "preserved_PE_percentile": true,
+    "preserved_PB_percentile": true
+  },
+  "script_steps": {
+    "baseline": [
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_profit_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              1
+            ],
+            "evidence_ids": [
+              "E1-1"
+            ],
+            "elapsed_ms": 38.04,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-1"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_balance_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              2
+            ],
+            "evidence_ids": [
+              "E1-2"
+            ],
+            "elapsed_ms": 19.29,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-2"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_cash_flow_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              3
+            ],
+            "evidence_ids": [
+              "E1-3"
+            ],
+            "elapsed_ms": 16.36,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-3"
+        ]
+      },
+      {
+        "skill": "stock-quote",
+        "script": "current_quote",
+        "status": "failed",
+        "reads": [
+          {
+            "interface": "stock_zh_a_spot_em",
+            "status": "failed",
+            "steps": [
+              4
+            ],
+            "evidence_ids": [],
+            "elapsed_ms": 0.66,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": []
+      },
+      {
+        "skill": "stock-quote",
+        "script": "historical_quote",
+        "status": "failed",
+        "reads": [
+          {
+            "interface": "stock_zh_a_hist_em",
+            "status": "failed",
+            "steps": [
+              5
+            ],
+            "evidence_ids": [],
+            "elapsed_ms": 0.43,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": []
+      },
+      {
+        "skill": "stock-valuation",
+        "script": "current_valuation",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_value_em",
+            "status": "ok",
+            "steps": [
+              6
+            ],
+            "evidence_ids": [
+              "E1-6"
+            ],
+            "elapsed_ms": 17.01,
+            "reused": false,
+            "upstream_executed": true
+          },
+          {
+            "interface": "stock_value_em",
+            "status": "ok",
+            "steps": [
+              7
+            ],
+            "evidence_ids": [
+              "E1-7"
+            ],
+            "elapsed_ms": 18.34,
+            "reused": false,
+            "upstream_executed": true
+          },
+          {
+            "interface": "stock_value_em",
+            "status": "ok",
+            "steps": [
+              8
+            ],
+            "evidence_ids": [
+              "E1-8"
+            ],
+            "elapsed_ms": 5.97,
+            "reused": false,
+            "upstream_executed": true
+          },
+          {
+            "interface": "stock_value_em",
+            "status": "ok",
+            "steps": [
+              9
+            ],
+            "evidence_ids": [],
+            "elapsed_ms": 0.75,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-6",
+          "E1-7",
+          "E1-8"
+        ]
+      },
+      {
+        "skill": "stock-valuation",
+        "script": "valuation_percentile",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_value_em",
+            "status": "ok",
+            "steps": [
+              10
+            ],
+            "evidence_ids": [
+              "E1-10"
+            ],
+            "elapsed_ms": 27.08,
+            "reused": false,
+            "upstream_executed": true
+          },
+          {
+            "interface": "stock_value_em",
+            "status": "ok",
+            "steps": [
+              11
+            ],
+            "evidence_ids": [
+              "E1-11"
+            ],
+            "elapsed_ms": 28.32,
+            "reused": false,
+            "upstream_executed": true
+          },
+          {
+            "interface": "stock_value_em",
+            "status": "ok",
+            "steps": [
+              12
+            ],
+            "evidence_ids": [
+              "E1-12"
+            ],
+            "elapsed_ms": 12.84,
+            "reused": false,
+            "upstream_executed": true
+          },
+          {
+            "interface": "stock_value_em",
+            "status": "ok",
+            "steps": [
+              13
+            ],
+            "evidence_ids": [],
+            "elapsed_ms": 1.23,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-10",
+          "E1-11",
+          "E1-12"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_profit_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              14
+            ],
+            "evidence_ids": [
+              "E1-14"
+            ],
+            "elapsed_ms": 27.05,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-14"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_profit_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              15
+            ],
+            "evidence_ids": [
+              "E1-15"
+            ],
+            "elapsed_ms": 27.61,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-15"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_profit_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              16
+            ],
+            "evidence_ids": [
+              "E1-16"
+            ],
+            "elapsed_ms": 30.27,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-16"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_profit_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              17
+            ],
+            "evidence_ids": [
+              "E1-17"
+            ],
+            "elapsed_ms": 25.91,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-17"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_profit_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              18
+            ],
+            "evidence_ids": [
+              "E1-18"
+            ],
+            "elapsed_ms": 21.38,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-18"
+        ]
+      },
+      {
+        "skill": "stock-quote",
+        "script": "historical_quote",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_zh_a_hist_em",
+            "status": "ok",
+            "steps": [
+              19
+            ],
+            "evidence_ids": [
+              "E1-19"
+            ],
+            "elapsed_ms": 4.87,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-19"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_profit_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              20
+            ],
+            "evidence_ids": [
+              "E1-20"
+            ],
+            "elapsed_ms": 24.16,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-20"
+        ]
+      }
+    ],
+    "candidate": [
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_profit_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              1
+            ],
+            "evidence_ids": [
+              "E1-1"
+            ],
+            "elapsed_ms": 25.68,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-1"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_balance_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              2
+            ],
+            "evidence_ids": [
+              "E1-2"
+            ],
+            "elapsed_ms": 14.04,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-2"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_cash_flow_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              3
+            ],
+            "evidence_ids": [
+              "E1-3"
+            ],
+            "elapsed_ms": 17.69,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-3"
+        ]
+      },
+      {
+        "skill": "stock-quote",
+        "script": "current_quote",
+        "status": "failed",
+        "reads": [
+          {
+            "interface": "stock_zh_a_spot_em",
+            "status": "failed",
+            "steps": [
+              4
+            ],
+            "evidence_ids": [],
+            "elapsed_ms": 0.43,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": []
+      },
+      {
+        "skill": "stock-quote",
+        "script": "historical_quote",
+        "status": "failed",
+        "reads": [
+          {
+            "interface": "stock_zh_a_hist_em",
+            "status": "failed",
+            "steps": [
+              5
+            ],
+            "evidence_ids": [],
+            "elapsed_ms": 0.65,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": []
+      },
+      {
+        "skill": "stock-valuation",
+        "script": "current_valuation",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_value_em",
+            "status": "ok",
+            "steps": [
+              6
+            ],
+            "evidence_ids": [
+              "E1-6"
+            ],
+            "elapsed_ms": 12.94,
+            "reused": false,
+            "upstream_executed": true
+          },
+          {
+            "interface": "stock_value_em",
+            "status": "ok",
+            "steps": [
+              7
+            ],
+            "evidence_ids": [
+              "E1-7"
+            ],
+            "elapsed_ms": 15.05,
+            "reused": false,
+            "upstream_executed": true
+          },
+          {
+            "interface": "stock_value_em",
+            "status": "ok",
+            "steps": [
+              8
+            ],
+            "evidence_ids": [
+              "E1-8"
+            ],
+            "elapsed_ms": 5.78,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-6",
+          "E1-7",
+          "E1-8"
+        ]
+      },
+      {
+        "skill": "stock-valuation",
+        "script": "valuation_percentile",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_value_em",
+            "status": "ok",
+            "steps": [
+              6
+            ],
+            "evidence_ids": [
+              "E1-6"
+            ],
+            "elapsed_ms": 1.85,
+            "reused": true,
+            "upstream_executed": false
+          },
+          {
+            "interface": "stock_value_em",
+            "status": "ok",
+            "steps": [
+              7
+            ],
+            "evidence_ids": [
+              "E1-7"
+            ],
+            "elapsed_ms": 1.98,
+            "reused": true,
+            "upstream_executed": false
+          },
+          {
+            "interface": "stock_value_em",
+            "status": "ok",
+            "steps": [
+              8
+            ],
+            "evidence_ids": [
+              "E1-8"
+            ],
+            "elapsed_ms": 0.65,
+            "reused": true,
+            "upstream_executed": false
+          }
+        ],
+        "evidence_ids": [
+          "E1-6",
+          "E1-7",
+          "E1-8"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_profit_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              1
+            ],
+            "evidence_ids": [
+              "E1-1"
+            ],
+            "elapsed_ms": 2.08,
+            "reused": true,
+            "upstream_executed": false
+          }
+        ],
+        "evidence_ids": [
+          "E1-1"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_profit_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              1
+            ],
+            "evidence_ids": [
+              "E1-1"
+            ],
+            "elapsed_ms": 1.96,
+            "reused": true,
+            "upstream_executed": false
+          }
+        ],
+        "evidence_ids": [
+          "E1-1"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_profit_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              1
+            ],
+            "evidence_ids": [
+              "E1-1"
+            ],
+            "elapsed_ms": 2.31,
+            "reused": true,
+            "upstream_executed": false
+          }
+        ],
+        "evidence_ids": [
+          "E1-1"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_profit_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              1
+            ],
+            "evidence_ids": [
+              "E1-1"
+            ],
+            "elapsed_ms": 2.09,
+            "reused": true,
+            "upstream_executed": false
+          }
+        ],
+        "evidence_ids": [
+          "E1-1"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_profit_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              1
+            ],
+            "evidence_ids": [
+              "E1-1"
+            ],
+            "elapsed_ms": 1.45,
+            "reused": true,
+            "upstream_executed": false
+          }
+        ],
+        "evidence_ids": [
+          "E1-1"
+        ]
+      },
+      {
+        "skill": "stock-quote",
+        "script": "historical_quote",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_zh_a_hist_em",
+            "status": "ok",
+            "steps": [
+              9
+            ],
+            "evidence_ids": [
+              "E1-9"
+            ],
+            "elapsed_ms": 2.05,
+            "reused": false,
+            "upstream_executed": true
+          }
+        ],
+        "evidence_ids": [
+          "E1-9"
+        ]
+      },
+      {
+        "skill": "stock-financial",
+        "script": "company_statement",
+        "status": "ok",
+        "reads": [
+          {
+            "interface": "stock_profit_sheet_by_report_em",
+            "status": "ok",
+            "steps": [
+              1
+            ],
+            "evidence_ids": [
+              "E1-1"
+            ],
+            "elapsed_ms": 2.46,
+            "reused": true,
+            "upstream_executed": false
+          }
+        ],
+        "evidence_ids": [
+          "E1-1"
+        ]
+      }
+    ]
+  },
+  "source_query_audit": {
+    "baseline": [
+      {
+        "name": "stock_profit_sheet_by_report_em",
+        "params": {
+          "symbol": "SZ001270"
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_balance_sheet_by_report_em",
+        "params": {
+          "symbol": "SZ001270"
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_cash_flow_sheet_by_report_em",
+        "params": {
+          "symbol": "SZ001270"
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_zh_a_spot_em",
+        "params": {},
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_zh_a_hist_em",
+        "params": {
+          "symbol": "001270",
+          "start_date": "20260101",
+          "end_date": "20261231",
+          "period": "monthly",
+          "adjust": ""
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_value_em",
+        "params": {
+          "symbol": "001270"
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_value_em",
+        "params": {
+          "symbol": "001270"
+        },
+        "offset": 500,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_value_em",
+        "params": {
+          "symbol": "001270"
+        },
+        "offset": 1000,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_value_em",
+        "params": {
+          "symbol": "001270"
+        },
+        "offset": 1113,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_value_em",
+        "params": {
+          "symbol": "001270"
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_value_em",
+        "params": {
+          "symbol": "001270"
+        },
+        "offset": 500,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_value_em",
+        "params": {
+          "symbol": "001270"
+        },
+        "offset": 1000,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_value_em",
+        "params": {
+          "symbol": "001270"
+        },
+        "offset": 1113,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_profit_sheet_by_report_em",
+        "params": {
+          "symbol": "SZ001270"
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_profit_sheet_by_report_em",
+        "params": {
+          "symbol": "SZ001270"
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_profit_sheet_by_report_em",
+        "params": {
+          "symbol": "SZ001270"
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_profit_sheet_by_report_em",
+        "params": {
+          "symbol": "SZ001270"
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_profit_sheet_by_report_em",
+        "params": {
+          "symbol": "SZ001270"
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_zh_a_hist_em",
+        "params": {
+          "symbol": "001270",
+          "start_date": "20260101",
+          "end_date": "20261231",
+          "period": "monthly",
+          "adjust": ""
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_profit_sheet_by_report_em",
+        "params": {
+          "symbol": "SZ001270"
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      }
+    ],
+    "candidate": [
+      {
+        "name": "stock_profit_sheet_by_report_em",
+        "params": {
+          "symbol": "SZ001270"
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_balance_sheet_by_report_em",
+        "params": {
+          "symbol": "SZ001270"
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_cash_flow_sheet_by_report_em",
+        "params": {
+          "symbol": "SZ001270"
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_zh_a_spot_em",
+        "params": {},
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_zh_a_hist_em",
+        "params": {
+          "symbol": "001270",
+          "start_date": "20260101",
+          "end_date": "20261231",
+          "period": "monthly",
+          "adjust": ""
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_value_em",
+        "params": {
+          "symbol": "001270"
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_value_em",
+        "params": {
+          "symbol": "001270"
+        },
+        "offset": 500,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_value_em",
+        "params": {
+          "symbol": "001270"
+        },
+        "offset": 1000,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      },
+      {
+        "name": "stock_zh_a_hist_em",
+        "params": {
+          "symbol": "001270",
+          "start_date": "20260101",
+          "end_date": "20261231",
+          "period": "monthly",
+          "adjust": ""
+        },
+        "offset": 0,
+        "max_rows": 500,
+        "cache_mode": "normal"
+      }
+    ]
+  },
+  "trace_id": "3fc6890b6573934b7c96eebb834eb113",
+  "replay_scope": "Only financial Script calls reconstructed from actual Trace and persistent source data. The model/Skill schedule is deterministic, not a new real LLM end-to-end run. No live upstream calls. Tool args are fixed public stock/snapshot params; no raw user data or credentials.",
+  "regression": {
+    "targeted": "28 passed in 22.97s",
+    "agent_full": "1259 passed, 1 warning in 134.30s (0:02:14)",
+    "data_platform": "859 passed in 17.70s",
+    "skill_docs": "9 skills, 28 business scripts",
+    "all_exit_codes": 0
+  }
+}
