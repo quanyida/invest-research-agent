@@ -97,3 +97,22 @@ def test_live_result_distinguishes_envelope_ok_and_return_contract_warning(tmp_p
     assert outcome["field_contract_status"] == "mismatch"
     assert outcome["documented_field_overlap"] == 1
     assert outcome["missing_documented_field_count"] == 1
+
+def test_research_report_dynamic_year_pairs_strict():
+    import json
+    from pathlib import Path
+    from app.data_contract import assess,warnings_for
+    cat=json.loads((Path(__file__).resolve().parents[1]/"app/providers/catalog.json").read_text("utf8"))
+    entry=next(r for r in cat["interfaces"] if r["name"]=="stock_research_report_em")
+    required=entry["field_contract"]["fields"]
+    stable=[k for k in required if "-盈利预测-" not in k]
+    def frame(years):
+        return pd.DataFrame([dict.fromkeys(stable+[f"{y}-{suffix}" for y in years
+            for suffix in ("盈利预测-收益","盈利预测-市盈率")],1)])
+    for years in ((2024,2025,2026),(2026,2027,2028),(2030,2031,2032)):
+        report=assess(entry,frame(years),{"symbol":"001270"})
+        assert report["field_status"]=="match" and report["forecast_years"]==list(years)
+        assert not warnings_for(report)
+    for bad in (frame((2026,2028,2029)),frame((2026,2027,2028)).drop(columns=["2028-盈利预测-收益"]),
+                frame((2026,2027,2028)).drop(columns=["报告PDF链接"]),frame((2026,2027,2028,2029))):
+        assert "RETURN_FIELDS_CONTRACT_MISMATCH" in warnings_for(assess(entry,bad,{"symbol":"001270"}))

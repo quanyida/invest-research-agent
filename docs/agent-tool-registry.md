@@ -10,7 +10,8 @@
 | 私人召回 | `memory_search`、`knowledge_search`、`memory_page`、`session_overview`、`conversation_search`、`conversation_read` | memory-recall/http.json → `tools/tool/http.py` | 原有 Memory/API 地址、身份与权限 |
 | 网页搜索 | `web_search` | web-search/http.json → `tools/tool/http.py` | `WEB_SEARCH_ENABLED=1`；默认关闭 |
 | File Workspace | `download_file`、`grep`、`read_file`、`list_files` | skills/file_workspace.py → `tools/tool/file_workspace/adapter.py` | 原有工作区配置、读取权限及会话范围 |
-| AKShare | `mcp__aktools__search_interfaces`、`mcp__aktools__describe_interface`、`mcp__aktools__get_data` | 原生 `MCPClient → Toolkit(mcps=…)` | 只读 MCP 服务可用，且通过 YAML 白名单 |
+| AKShare（仅中台关闭时的旧配置） | `mcp__aktools__search_interfaces`、`mcp__aktools__describe_interface`、`mcp__aktools__get_data` | 原生 `MCPClient → Toolkit(mcps=…)` | 只读 MCP 服务可用，且通过 YAML 白名单 |
+| 金融中台 | 原生文件搜索/读取工具 + run_financial_skill | 26 个业务查询通过固定部署契约私有调用；不把业务查询或底层适配器注册到模型 | INVESTMENT_DATA_MCP_ENABLED=true，禁用 AKTools |
 | 工作流 Skill | 无默认内置 Skill；启用时仅有框架的 `Skill` 阅读器 | 根目录扫描 → `tools/skill/` + 显式声明 | `SKILL_CONTEXT_ENABLED` 未关闭 |
 | 已退役 | `read_filing_pdf`、`get_financial_facts`、`search_conversation_history` | 不注册 | PDF 解析与旧证据仍兼容 |
 
@@ -56,3 +57,7 @@ execution: {timeout_seconds: 5, retry: 0}
 ## Harness 边界
 
 `exposure.llm` 与 `exposure.internal` 互斥。后者可以查询注册元数据，但不会进入模型的工具列表。压缩、预算、State 保存、Memory Extract/Job、EvidenceCollector 继续由现有内部代码控制，没有为了配置统一而添加新的模型调用入口。API、数据库、Agent Loop、Memory Service 与两种 grep 后端的行为不变。
+
+## 金融业务查询（REQ-AGENT-040）
+
+统一 registry 声明中台30个MCP工具，仅4个文档工具模型可见；26个结构化业务工具通过 run_financial_skill 私有调用。旧中台 search_interfaces / describe_interface / get_data / 两种文档搜索不再存在。生成的业务契约、字段投影、原始来源包详见 [中台API](../services/investment-data-platform/docs/api-reference.md)。PR59及更早评测记录保留为原版本基线，不作为当前运行契约。

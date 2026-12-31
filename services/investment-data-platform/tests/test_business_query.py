@@ -102,6 +102,7 @@ def test_reports_sorted_filtered_dedup_then_limited(tmp_path):
                   "报告名称":f"new{i}","机构":"券商","报告PDF链接":f"https://pdf.dfcfw.com/pdf/H3_new{i}.pdf"} for i in range(1,10)]
         rows += [dict(rows[-1]),{**rows[-1],"股票代码":"600519","报告名称":"wrong"}]
         fields=Catalog(CAT).get("stock_research_report_em")["field_contract"]["fields"]
+        fields=[f for f in fields if "-盈利预测-" not in f]+[f"{y}-{suffix}" for y in (2026,2027,2028) for suffix in ("盈利预测-收益","盈利预测-市盈率")]
         return pd.DataFrame([{**{k:0 for k in fields},**r} for r in rows])
     svc=service(tmp_path,stock_research_report_em=reports)
     docs=DocumentService(tmp_path/"docs")
