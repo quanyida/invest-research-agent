@@ -140,6 +140,8 @@ class ToolLoader:
         clients = []
         for spec in self.load().servers.values():
             enabled_env = spec.get("enabled_env")
+            if spec["name"]=="aktools" and manifest.env_bool("INVESTMENT_DATA_MCP_ENABLED",False):
+                continue  # structured finance is available only through deployed scripts
             if (not spec["enabled"] or (enabled_env and not manifest.env_bool(enabled_env, spec.get("enabled_env_default", True)))
                     or not spec["exposure"]["llm"]):
                 continue
@@ -177,34 +179,34 @@ class ToolLoader:
         ctx.mcp_policies = {}
         local = list(self.python_tools(ctx))
         clients = await self.mcp_clients(ctx)
-        tool_groups = []
-        discovery = None
-        if manifest.env_bool("INVESTMENT_DATA_DYNAMIC_TOOLS_ENABLED", False):
-            from agent_service.tools.akshare.toolkit import prepare_discovery
-
-            try:
-                config = await prepare_discovery(ctx, clients, MCPGovernance(ctx))
-                if config:
-                    discovery, clients, platform_basic, fallback = config
-                    local.extend(platform_basic)
-                    local.append(discovery.tool())
-                    tool_groups.append(fallback)
-            except (ImportError, OSError, ValueError, KeyError, TypeError) as exc:
-                log.warning("Official financial discovery unavailable (%s); retaining MCP tools", type(exc).__name__)
-        ctx.allowed_tools.extend(name for name in [*ctx.mcp_policies, *(tool.name for tool in local)]
-                                 if name not in ctx.allowed_tools)
+        from agent_service.tools.financial_scripts.runtime import (
+            FinancialSkillRuntime, DATA_TOOL, HIDDEN, SKILL_NAMES, SKILL_TEMPLATE,
+        )
+        runtime = None
+        platform = next((c for c in clients if c.name=="investment_data"),None)
+        if platform is not None:
+            # Native MCPTool objects still use the registry; the generic
+            # get_data capability is private to ScriptClient, never in Toolkit.
+            native = await platform.list_tools()
+            local.extend(t for t in native if t.name not in HIDDEN)
+            clients = [c for c in clients if c is not platform]
+            query = next((t for t in native if t.name==DATA_TOOL),None)
+            if query is not None and set(getattr(ctx,"allowed_skills",[]))&SKILL_NAMES:
+                runtime = FinancialSkillRuntime(ctx,query)
+                if runtime.available:local.append(runtime.tool())
+                else:runtime=None
+        if runtime is None:
+            ctx.allowed_skills = [n for n in getattr(ctx,"allowed_skills",[]) if n not in SKILL_NAMES]
+            ctx.skill_paths = [p for p in ctx.skill_paths if Path(p).name not in SKILL_NAMES]
+        # Internal get_data has a dedicated ScriptClient governance permission,
+        # not a model-facing allowed tool. No dynamic registration or selector.
+        exposed = {t.name for t in local} | {n for n in ctx.mcp_policies if n not in HIDDEN}
+        ctx.allowed_tools.extend(n for n in sorted(exposed) if n not in ctx.allowed_tools)
         ctx.mcp_tool_names = frozenset(name for name, policy in ctx.mcp_policies.items()
                                       if policy["public_research"])
-        toolkit = Toolkit(tools=local, mcps=clients, tool_groups=tool_groups,
-                          skills_or_loaders=[LocalSkillLoader(p) for p in ctx.skill_paths])
-        if discovery is not None:
-            toolkit.financial_discovery = discovery
-            discovery.toolkit = toolkit
-            question = getattr(getattr(ctx, "run", None), "question", "") or ""
-            try:
-                from agent_service.agents.otel_tracing import discovery_root
-                with discovery_root(ctx):
-                    await discovery.activate(question, initial=True)
-            except (OSError, ValueError, KeyError, TypeError) as exc:
-                log.warning("Initial official financial search failed (%s)", type(exc).__name__)
+        toolkit = Toolkit(tools=local,mcps=clients,
+                          skills_or_loaders=[LocalSkillLoader(p) for p in ctx.skill_paths],
+                          **({"skill_instruction_template":SKILL_TEMPLATE} if runtime else {}))
+        if runtime is not None:
+            toolkit.financial_scripts = runtime
         return toolkit

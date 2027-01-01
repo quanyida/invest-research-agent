@@ -17,7 +17,11 @@ INTERFACE = re.compile(r"[a-z][a-z0-9_]{0,100}\Z")
 TAG_SET = frozenset("财报 年报 季报 利润 营收 资产 估值 行情 指数 股票 分析 公告 业务 行业 现金流 新闻 复盘".split())
 CREDENTIAL = re.compile(r"(?i)(?:bearer|password|passwd|secret|credential|api[_-]?key|authorization|sk[-_]|gh[pousr]_|xox[bpars]-|AKIA|eyJ)")
 STATES = frozenset("ok success completed failed error failure cancelled interrupted denied timeout unset unavailable".split())
-GEN_OPS = {"invoke_agent": "agent", "chat": "generation", "execute_tool": "tool",
+_SCRIPT_SKILLS = frozenset(['stock-board', 'stock-financial', 'stock-flow', 'stock-holder', 'stock-issuance', 'stock-other', 'stock-quote', 'stock-research', 'stock-valuation'])
+_SCRIPT_NAMES = frozenset(['analyst_rank', 'company_statement', 'concept_index', 'concept_snapshot', 'connect_flow', 'connect_holdings', 'current_quote', 'current_valuation', 'disclosure_schedule', 'exchange_rate', 'goodwill', 'historical_quote', 'historical_valuation', 'holder_statistics', 'individual_flow', 'industry_history', 'industry_quote', 'industry_valuation', 'institution_research', 'ipo_return', 'ipo_subscription', 'market_dividend_yield', 'market_valuation', 'order_book', 'period_statement', 'shareholder_count', 'technical_breakout', 'valuation_percentile'])
+_SCRIPT_INTERFACES = frozenset(['stock_a_gxl_lg', 'stock_analyst_rank_em', 'stock_balance_sheet_by_report_em', 'stock_bid_ask_em', 'stock_board_concept_index_ths', 'stock_board_concept_info_ths', 'stock_board_industry_hist_em', 'stock_cash_flow_sheet_by_report_em', 'stock_dxsyl_em', 'stock_fund_flow_individual_hist_em', 'stock_gdfx_holding_statistics_em', 'stock_hk_hist_em', 'stock_hk_indicator_eniu', 'stock_hk_valuation_baidu', 'stock_hsgt_hist_em', 'stock_hsgt_stock_statistics_em', 'stock_industry_pe_ratio_cninfo', 'stock_ipo_ths', 'stock_jgdy_tj_em', 'stock_lrb_em', 'stock_market_pb_lg', 'stock_market_pe_lg', 'stock_profit_sheet_by_report_em', 'stock_rank_cxg_ths', 'stock_sector_spot', 'stock_sgt_reference_exchange_rate_szse', 'stock_sy_jz_em', 'stock_us_hist_em', 'stock_us_valuation_baidu', 'stock_value_em', 'stock_xjll_em', 'stock_yysj_em', 'stock_zcfz_bj_em', 'stock_zcfz_em', 'stock_zh_a_gdhs', 'stock_zh_a_hist_em', 'stock_zh_a_spot_em', 'stock_zh_valuation_baidu'])
+_SCRIPT_OPS = {"financial_script","financial_script_data"}
+GEN_OPS = {"financial_script":"tool","financial_script_data":"tool","invoke_agent": "agent", "chat": "generation", "execute_tool": "tool",
            "invest_run": "agent", "tool_selector": "generation", "jev_selector": "generation", **{k: "tool" for k in ('tool_discovery', 'akshare_search', 'tool_deduplication', 'official_contract_validation', 'dynamic_tool_registration')}}
 IDS = frozenset({"invest.run_id", "invest.conversation_id", "invest.message_id",
                  "gen_ai.tool.call.id", "agentscope.agent.reply_id"})
@@ -141,6 +145,26 @@ def _discovery_candidates(value):
         return None
 
 
+
+def _script_attribute(key,value):
+    if key=="invest.script.skill":
+        return value if isinstance(value,str) and value in _SCRIPT_SKILLS else None
+    if key=="invest.script.name":
+        return value if isinstance(value,str) and value in _SCRIPT_NAMES else None
+    if key=="invest.script.interface":
+        return value if isinstance(value,str) and value in _SCRIPT_INTERFACES else None
+    if key=="invest.script.status":
+        return value if isinstance(value,str) and value in {"ok","partial","failed","insufficient","no_match"} else None
+    if key=="invest.script.reused":
+        return value if type(value) is bool else None
+    if key=="invest.script.evidence_ids":
+        try:
+            ids=json.loads(value) if isinstance(value,str) and len(value)<4096 else None
+            if isinstance(ids,list) and len(ids)<=80 and all(isinstance(x,str) and re.fullmatch(r"E[0-9]{1,8}-[0-9]{1,8}",x) for x in ids):
+                return json.dumps(ids,separators=(",",":"))
+        except (TypeError,ValueError,RecursionError):pass
+    return None
+
 def attrs(rows,user_hash_salt):
     values={r.key:scalar(r.value) for r in rows[:64]}
     result={}
@@ -150,6 +174,8 @@ def attrs(rows,user_hash_salt):
             cleaned=safe_uuid(v) if k.startswith("invest.") else (safe_uuid(v) or safe_ident(v))
         elif k in COUNTS and type(v)is int and 0<=v<=100_000_000:
             cleaned=v
+        elif values.get("gen_ai.operation.name") in _SCRIPT_OPS and k=="gen_ai.tool.name":
+            cleaned=v if isinstance(v,str) and (v in _SCRIPT_NAMES or v in _SCRIPT_INTERFACES) else None
         elif k in IDENTS:
             cleaned=safe_ident(v)
         elif k=="invest.user_id" and isinstance(v,str) and re.fullmatch(r"[A-Fa-f0-9-]{8,64}",v):
@@ -180,6 +206,8 @@ def attrs(rows,user_hash_salt):
             cleaned=v
         elif k=="invest.discovery.candidates" and values.get("gen_ai.operation.name")=="akshare_search":
             cleaned=_discovery_candidates(v)
+        elif values.get("gen_ai.operation.name") in _SCRIPT_OPS and k.startswith("invest.script."):
+            cleaned=_script_attribute(k,v)
         elif k in SUMMARY_KEYS:
             cleaned=summary(v,values.get("gen_ai.tool.name"))
         if cleaned is not None:

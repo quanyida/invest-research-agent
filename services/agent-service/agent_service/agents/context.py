@@ -140,24 +140,16 @@ RESEARCH_SECTION_RULES = '''【输出】
 - 报告写完就结束：不要用提问、邀请追问或“如需…”收尾。'''
 
 
-FINANCIAL_DISCOVERY_RULES = """【独立金融取数工具】
-程序在初始化时已尝试预激活相关接口。有合适的已注册工具，按 Schema 直接调用。
-discover_financial_tools 仅用于明确未覆盖的数据需求；可与其他不同数据需求并行，但不要为同一已覆盖需求同时发现备用工具。
-已取数不足且确需不同接口时才扩展，不猜测参数或接口名称。"""
-
+FINANCIAL_SCRIPT_RULES = """【金融业务 Skill】
+需要金融数据时先用原生 Skill 读取相应业务指南；按指南列出的业务 Script 名称和参数调用 run_financial_skill。相互独立的多项需求可在同一请求的 requests 数组中批量提交，也可按需读取后继续补充。不要搜索或猜测底层接口。股票代码、市场、来源、交易日期/报告期、指标口径要准确；同一目标数据无需重复执行；明确要求指定来源原值时，已经取得目标字段就直接报告该查询的原值和引用，质量疑点另句。无关字段为空或数值量级异常不能靠同源重复、扩大单日区间或换成另一口径解决。若关键标签无法核实，可选择真正能补齐的独立资料或如实说明；不要连续进行没有新证据的调用。脚本返回的是原始证据及受控筛选结果，partial 或 insufficient 的原值只可注明为查询返回值，缺失和失败如实说明；不能将预览当作全集。每项数值后立即引用对应 Evidence ID（先引用，后标点或解释）；不得杜撰引用、换算缺失单位。明确全量研究维度均需处理，必要的独立复核继续使用相应业务能力或金融原文工具。"""
 
 def build_agent_system_prompt(ctx: Any) -> str:
     """Choose the chat or research base prompt; tool schemas travel separately."""
 
     from agent_service.agents.profiles import profile_of
 
-    dynamic = "discover_financial_tools" in getattr(ctx, "allowed_tools", ())
-    guidance = FINANCIAL_DISCOVERY_RULES
-    if dynamic and getattr(getattr(ctx, "settings", None), "investment_tool_selector_enabled", False):
-        guidance += "\n逐项核对已取回的字段、主体与期间。若某项失败或只返回预测/其他口径等不匹配字段，不要重复调用同一错误接口；用 discover_financial_tools 明确搜索该缺失指标和所需字段，说明为何需要替代。已成功取得的维度直接引用，不因后续其他工具失败丢弃。不要重搜完整原问题。"
-        pending = getattr(ctx, "financial_pending_requirements", 0)
-        if pending:
-            guidance += f"\n本轮初始化还有 {pending} 项明确需求待分批发现；调用 discover_financial_tools(query='continue_pending_requirements') 继续，直到没有待处理项或达到工具上限。"
+    dynamic = "run_financial_skill" in getattr(ctx, "allowed_tools", ())
+    guidance = FINANCIAL_SCRIPT_RULES
     if profile_of(ctx).key != "research":
         return SYSTEM_PROMPT + ("\n\n" + guidance if dynamic else "")
 

@@ -1,0 +1,74 @@
+---
+name: stock-valuation
+description: 个股当前或历史估值 PE/PB、历史分位、行业市盈率、市场估值与股息率。
+license: MIT
+compatibility: AgentScope 2.0.12; governed investment-data MCP
+metadata:
+  author: invest-research-agent
+  version: 1.0.0
+---
+
+# 个股当前或历史估值 PE/PB、历史分位、行业市盈率、市场估值与股息率。
+
+先读取本 Skill，再通过 run_financial_skill 的 requests 数组调用业务 Script；多项独立需求可合并一批，跨 Skill 先分别激活。不得猜测底层接口或执行任意脚本。
+
+示例 requests（仅说明格式，不是固定用户数据）：
+[{"skill": "stock-valuation", "script": "historical_valuation", "params": {"symbol": "600519", "start_date": "20240603", "measures": ["PE_TTM", "PB"]}}]
+
+## 可执行业务与参数
+
+### historical_valuation
+个股指定日期或区间估值，PE/PB可在一个请求组合；亿牛网港股PE用 source=eniu、measures=[PE]
+参数（必填标*）：
+- symbol*：string A股6位、港股5位、美股ticker
+- market：string ；可选值：A/HK/US；默认 'A'
+- source：string 指定来源必须尊重：A东财，美股/港股百度；亿牛网仅港股；可选值：auto/eastmoney/baidu/eniu；默认 'auto'
+- measures：array 所需指标；不填则提供可用原始字段；可选值：PE/PE_TTM/PE_STATIC/PB/PCF/PS/MARKET_CAP/DIVIDEND/ROE
+- start_date*：string YYYYMMDD or YYYY-MM-DD
+- end_date：string YYYYMMDD or YYYY-MM-DD
+
+### current_valuation
+个股最新可得估值PE/PB，标注源数据日期，非实时保证
+参数（必填标*）：
+- symbol*：string A股6位、港股5位、美股ticker
+- market：string ；可选值：A/HK/US；默认 'A'
+- source：string 指定来源必须尊重：A东财，美股/港股百度；亿牛网仅港股；可选值：auto/eastmoney/baidu/eniu；默认 'auto'
+- measures：array 所需指标；不填则提供可用原始字段；可选值：PE/PE_TTM/PE_STATIC/PB/PCF/PS/MARKET_CAP/DIVIDEND/ROE
+
+### valuation_percentile
+指定历史区间PE/PB分位：完整原始序列、剔除null/非正数、同日冲突拒绝；输出样本和方法（非计算凭证）
+参数（必填标*）：
+- symbol*：string A股6位、港股5位、美股ticker
+- market：string ；可选值：A/HK/US；默认 'A'
+- source：string 指定来源必须尊重：A东财，美股/港股百度；亿牛网仅港股；可选值：auto/eastmoney/baidu/eniu；默认 'auto'
+- measures：array 所需指标；不填则提供可用原始字段；可选值：PE/PE_TTM/PE_STATIC/PB/PCF/PS/MARKET_CAP/DIVIDEND/ROE
+- start_date*：string YYYYMMDD or YYYY-MM-DD
+- end_date*：string YYYYMMDD or YYYY-MM-DD
+
+### industry_valuation
+巨潮行业静态市盈率，行业名称和日期，区分加权/中位/算术平均
+参数（必填标*）：
+- industry*：string 行业名称
+- date*：string YYYYMMDD or YYYY-MM-DD
+- classification：string ；可选值：证监会行业分类/国证行业分类；默认 '证监会行业分类'
+- fields：array 所需指标；不填则提供可用原始字段；可选值：静态市盈率-加权平均/静态市盈率-中位数/静态市盈率-算术平均/公司数量/总市值-静态/净利润-静态
+
+### market_dividend_yield
+乐咕乐股A股市场历史股息率，不是个股股息率
+参数（必填标*）：
+- market*：string ；可选值：上证A股/深证A股/创业板/科创板
+- start_date*：string YYYYMMDD or YYYY-MM-DD
+- end_date：string YYYYMMDD or YYYY-MM-DD
+
+### market_valuation
+乐咕乐股主板市场历史PE或PB，不同市场与个股区分
+参数（必填标*）：
+- market*：string ；可选值：上证/深证/创业板/科创版
+- start_date*：string YYYYMMDD or YYYY-MM-DD
+- end_date：string YYYYMMDD or YYYY-MM-DD
+- measure：string ；可选值：PE/PB；默认 'PE'
+
+## 结果规则
+- records 中 values 是原始字段，labels 为定位标签，citation/evidence_id 为本轮真实证据。每项数值立即引用对应编号，在标点或解释前。
+- scope=unverified 或 partial/insufficient 只能如实报告查询原值及未核实部分；null 非零，查询失败不是无结果。有明确日期/主体冲突的记录不代替目标。
+- complete=false 表示未遍历全部源结果，display_truncated 仅为展示裁剪；不基于预览计算总体排名或均值。同一Run相同底层接口、参数与分页偏移复用首次有效非空原始快照，不冒充新的实时读数，用户明确刷新用请求项 refresh=true；复用不是独立验证。明确只问指定表/source原值时不反复查同一数据，疑点如实另列。脚本已指定数据口径，不混用不同来源；口径不足才按需补查其他业务或金融原文。

@@ -98,7 +98,7 @@ def evaluate_facts(case,result,rounds):
     from packages.citations import CITATION_RE, mask_code
     from agent_service.tools.akshare.catalog import load_definitions
     direct={d.name:d for d in load_definitions()}
-    records={r["step"]:r for r in result.meta.get("dynamic_tool_groups",{}).get("tool_calls",[])}
+    records={r["step"]:r for r in result.meta.get("financial_script_runtime",result.meta.get("dynamic_tool_groups",{})).get("tool_calls",[])}
     by_id={str(e.get("citation_id") or e.get("id")):e for e in result.evidences if not e.get("empty_result")}
     ev_ids=set(by_id)
     first=set(rounds[0]["tool_names"]) if rounds else set()

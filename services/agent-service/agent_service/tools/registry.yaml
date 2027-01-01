@@ -637,8 +637,40 @@ tools:
   binding: native
   workflow: 同一会话跨 Run 优先 list_files 复用
 skills:
-- name: financial-data-workflow
-  path: financial-data-workflow
+- name: stock-quote
+  path: stock-quote
+  enabled: true
+  enabled_env: INVESTMENT_DATA_MCP_ENABLED
+- name: stock-valuation
+  path: stock-valuation
+  enabled: true
+  enabled_env: INVESTMENT_DATA_MCP_ENABLED
+- name: stock-financial
+  path: stock-financial
+  enabled: true
+  enabled_env: INVESTMENT_DATA_MCP_ENABLED
+- name: stock-flow
+  path: stock-flow
+  enabled: true
+  enabled_env: INVESTMENT_DATA_MCP_ENABLED
+- name: stock-holder
+  path: stock-holder
+  enabled: true
+  enabled_env: INVESTMENT_DATA_MCP_ENABLED
+- name: stock-board
+  path: stock-board
+  enabled: true
+  enabled_env: INVESTMENT_DATA_MCP_ENABLED
+- name: stock-research
+  path: stock-research
+  enabled: true
+  enabled_env: INVESTMENT_DATA_MCP_ENABLED
+- name: stock-issuance
+  path: stock-issuance
+  enabled: true
+  enabled_env: INVESTMENT_DATA_MCP_ENABLED
+- name: stock-other
+  path: stock-other
   enabled: true
   enabled_env: INVESTMENT_DATA_MCP_ENABLED
 - name: research-document-workflow
@@ -687,8 +719,6 @@ mcp:
     timeout_seconds: settings.tool_timeout_seconds
     retry: 0
   tools:
-  - name: search_interfaces
-  - name: describe_interface
   - name: get_data
   - name: search_research_reports
   - name: search_disclosures

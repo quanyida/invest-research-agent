@@ -84,7 +84,7 @@ def platform(monkeypatch):
 
     def sdk(mcp):
         assert mcp.is_stateful is False
-        assert mcp.enable_tools == list(TOOL_PARAMETERS)
+        assert mcp.enable_tools == [n for n in TOOL_PARAMETERS if n not in {"search_interfaces","describe_interface"}]
         return Client()
 
     monkeypatch.setattr(MCPClient, "_create_sdk_client", sdk)
@@ -105,29 +105,22 @@ async def test_platform_is_explicitly_opt_in(platform, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_platform_native_tools_and_skills(platform, monkeypatch):
-    monkeypatch.setenv("INVESTMENT_DATA_MCP_ENABLED", "true")
-    ctx = ctx_for()
-    agent = await agent_for(ctx)
-    wire = await agent._prepare_model_input()
-    system = wire["messages"][0].get_text_content()
-    schemas = {row["function"]["name"]: row["function"]["parameters"] for row in wire["tools"]}
-    assert NAMES == {name for name in schemas if name.startswith("mcp__investment_data__")}
-    assert "Skill" in schemas
-    assert set(schemas["mcp__investment_data__get_data"]["properties"]) == set(TOOL_PARAMETERS["get_data"])
-    assert isinstance(await agent.toolkit.get_tool("mcp__investment_data__get_data"), MCPTool)
-    for skill, marker in (
-        ("financial-data-workflow", "null 或空结果不是零"),
-        ("research-document-workflow", "发现列表、下载成功、定位片段"),
-    ):
-        assert skill in system and marker not in system
-        path = next(p for p in ToolLoader().load().skills.values() if p[0]["name"] == skill)[1]
+async def test_platform_native_tools_and_skills(platform,monkeypatch):
+    from agent_service.tools.financial_scripts.runtime import SKILL_NAMES,TOOL,HIDDEN
+    monkeypatch.setenv("INVESTMENT_DATA_MCP_ENABLED","true")
+    ctx=ctx_for();agent=await agent_for(ctx);wire=await agent._prepare_model_input()
+    system=wire["messages"][0].get_text_content();names={row["function"]["name"] for row in wire["tools"]}
+    assert names.intersection(NAMES)==NAMES-HIDDEN and "Skill" in names and TOOL in names
+    assert not HIDDEN.intersection(names) and await agent.toolkit.get_tool("mcp__investment_data__get_data") is None
+    for skill in sorted(SKILL_NAMES|{"research-document-workflow"}):
+        assert skill in system
+        path=next(p for p in ToolLoader().load().skills.values() if p[0]["name"]==skill)[1]
         import frontmatter
-        doc = frontmatter.load(path / "SKILL.md")
-        assert doc["license"] == "MIT" and doc["metadata"]["version"] == "1.0.0"
-        assert doc["compatibility"]
-        result = await agent.toolkit.builtin_skill_viewer.tool.call(skill, agent.state)
-        assert marker in result.content[0].text
+        doc=frontmatter.load(path/"SKILL.md")
+        assert doc["license"]=="MIT" and doc["compatibility"]
+        result=await agent.toolkit.builtin_skill_viewer.tool.call(skill,agent.state)
+        assert result.content[0].text and (TOOL in result.content[0].text if skill in SKILL_NAMES else "read_document" in result.content[0].text)
+
 
 
 @pytest.mark.asyncio
@@ -151,6 +144,8 @@ async def test_platform_results_feed_existing_evidence_collector(platform, monke
     agent = await agent_for(ctx)
 
     async def call(action, **args):
+        if action=="get_data":
+            return await _internal_query(ctx,agent,args)
         name = f"mcp__investment_data__{action}"
         request = ToolCallBlock(id=f"call_{action}", name=name, input=json.dumps(args))
         return [part async for part in agent.toolkit.call_tool(request, agent.state)][-1]
@@ -176,6 +171,14 @@ async def test_platform_results_feed_existing_evidence_collector(platform, monke
     assert ctx.collector.records[-1].evidence is None
 
 
+async def _internal_query(ctx,agent,args):
+    from agent_service.tools.mcp.middleware import MCPGovernance
+    native=agent.toolkit.financial_scripts.query
+    assert await agent.toolkit.get_tool(native.name) is None
+    async def next_handler(**kwargs):yield await native.call(**kwargs)
+    return [c async for c in MCPGovernance(ctx,internal_tools={native.name}).on_tool_call(native,args,next_handler)][-1]
+
+
 @pytest.mark.parametrize("trusted", [False, True])
 @pytest.mark.asyncio
 async def test_structured_source_link_roundtrip_preserves_raw_evidence(platform, monkeypatch, trusted):
@@ -197,9 +200,7 @@ async def test_structured_source_link_roundtrip_preserves_raw_evidence(platform,
     payloads["get_data"] = response
     ctx = ctx_for()
     agent = await agent_for(ctx)
-    request = ToolCallBlock(id="query", name="mcp__investment_data__get_data",
-                            input=json.dumps({"name": interface, "params": {"symbol": "SZ001270"}}))
-    _ = [part async for part in agent.toolkit.call_tool(request, agent.state)]
+    await _internal_query(ctx,agent,{"name":interface,"params":{"symbol":"SZ001270"}})
     e = ctx.collector.records[-1].evidence
     assert json.loads(e["source_raw_json"]) == response
     stored = _evidence_row(uuid4(), uuid4(), uuid4(), e)

@@ -214,13 +214,37 @@ def _discovery_candidates(value):
         return None
 
 
+_SCRIPT_SKILLS = frozenset(['stock-board', 'stock-financial', 'stock-flow', 'stock-holder', 'stock-issuance', 'stock-other', 'stock-quote', 'stock-research', 'stock-valuation'])
+_SCRIPT_NAMES = frozenset(['analyst_rank', 'company_statement', 'concept_index', 'concept_snapshot', 'connect_flow', 'connect_holdings', 'current_quote', 'current_valuation', 'disclosure_schedule', 'exchange_rate', 'goodwill', 'historical_quote', 'historical_valuation', 'holder_statistics', 'individual_flow', 'industry_history', 'industry_quote', 'industry_valuation', 'institution_research', 'ipo_return', 'ipo_subscription', 'market_dividend_yield', 'market_valuation', 'order_book', 'period_statement', 'shareholder_count', 'technical_breakout', 'valuation_percentile'])
+_SCRIPT_INTERFACES = frozenset(['stock_a_gxl_lg', 'stock_analyst_rank_em', 'stock_balance_sheet_by_report_em', 'stock_bid_ask_em', 'stock_board_concept_index_ths', 'stock_board_concept_info_ths', 'stock_board_industry_hist_em', 'stock_cash_flow_sheet_by_report_em', 'stock_dxsyl_em', 'stock_fund_flow_individual_hist_em', 'stock_gdfx_holding_statistics_em', 'stock_hk_hist_em', 'stock_hk_indicator_eniu', 'stock_hk_valuation_baidu', 'stock_hsgt_hist_em', 'stock_hsgt_stock_statistics_em', 'stock_industry_pe_ratio_cninfo', 'stock_ipo_ths', 'stock_jgdy_tj_em', 'stock_lrb_em', 'stock_market_pb_lg', 'stock_market_pe_lg', 'stock_profit_sheet_by_report_em', 'stock_rank_cxg_ths', 'stock_sector_spot', 'stock_sgt_reference_exchange_rate_szse', 'stock_sy_jz_em', 'stock_us_hist_em', 'stock_us_valuation_baidu', 'stock_value_em', 'stock_xjll_em', 'stock_yysj_em', 'stock_zcfz_bj_em', 'stock_zcfz_em', 'stock_zh_a_gdhs', 'stock_zh_a_hist_em', 'stock_zh_a_spot_em', 'stock_zh_valuation_baidu'])
+_SCRIPT_OPS = {"financial_script","financial_script_data"}
+
+def _script_attribute(key,value):
+    if key=="invest.script.skill":
+        return value if isinstance(value,str) and value in _SCRIPT_SKILLS else None
+    if key=="invest.script.name":
+        return value if isinstance(value,str) and value in _SCRIPT_NAMES else None
+    if key=="invest.script.interface":
+        return value if isinstance(value,str) and value in _SCRIPT_INTERFACES else None
+    if key=="invest.script.status":
+        return value if isinstance(value,str) and value in {"ok","partial","failed","insufficient","no_match"} else None
+    if key=="invest.script.reused":
+        return value if type(value) is bool else None
+    if key=="invest.script.evidence_ids":
+        try:
+            ids=json.loads(value) if isinstance(value,str) and len(value)<4096 else None
+            if isinstance(ids,list) and len(ids)<=80 and all(isinstance(x,str) and re.fullmatch(r"E[0-9]{1,8}-[0-9]{1,8}",x) for x in ids):
+                return json.dumps(ids,separators=(",",":"))
+        except (TypeError,ValueError,RecursionError):pass
+    return None
+
 def _clean(span, cfg):
     raw = span.attributes or {}
     operation = raw.get("gen_ai.operation.name")
     kind = {"invoke_agent": "agent", "chat": "generation", "execute_tool": "tool",
             "invest_run": "agent", "tool_selector": "generation", "jev_selector": "generation",
             "jev_catalog_recall": "generation"}.get(operation)
-    if operation in _DISCOVERY_STAGES:
+    if operation in _DISCOVERY_STAGES or operation in _SCRIPT_OPS:
         kind = "tool"
     if getattr(span.instrumentation_scope, "name", None) != "agentscope" or kind is None:
         return None
@@ -231,6 +255,13 @@ def _clean(span, cfg):
                  and re.fullmatch(r"(?:[a-f0-9]{32}|[a-f0-9-]{36})", value)
              ))}
     attrs["invest.span_type"] = kind
+    if operation in _SCRIPT_OPS:
+        for key in ("invest.script.skill","invest.script.name","invest.script.interface","invest.script.status","invest.script.evidence_ids","invest.script.reused"):
+            value=_script_attribute(key,raw.get(key))
+            if value is not None:attrs[key]=value
+        name=attrs.get("invest.script.name") or attrs.get("invest.script.interface")
+        attrs.pop("gen_ai.tool.name",None)
+        if name:attrs["gen_ai.tool.name"]=name
     if operation in {"akshare_search", "jev_catalog_recall"}:
         detail = _discovery_candidates(raw.get("invest.discovery.candidates"))
         if detail is not None:

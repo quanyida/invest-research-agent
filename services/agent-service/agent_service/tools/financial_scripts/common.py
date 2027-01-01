@@ -1,0 +1,184 @@
+"""Deterministic contracts and source-aware table selection for deployed skills."""
+from dataclasses import dataclass, field
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+from functools import lru_cache
+import json, re
+from typing import Callable
+from agent_service.tools.akshare.catalog import CATALOG_PATH, load_definitions
+
+@lru_cache(maxsize=1)
+def catalog():
+    return {r["name"]:r for r in json.loads(CATALOG_PATH.read_text("utf8"))["interfaces"]}
+
+@lru_cache(maxsize=1)
+def definitions():
+    return {r.name:r for r in load_definitions()}
+
+def text(desc="", max_length=64):
+    return {"type":"string","minLength":1,"maxLength":max_length,"description":desc}
+
+def choice(*values,default=None,desc=""):
+    s={"type":"string","enum":list(values),"description":desc}
+    if default is not None:s["default"]=default
+    return s
+
+def day(desc="YYYYMMDD or YYYY-MM-DD"):
+    return {"type":"string","pattern":r"^(?:20\d{6}|20\d{2}-\d{2}-\d{2})$","description":desc}
+
+def metrics(*values):
+    return {"type":"array","minItems":1,"maxItems":12,"uniqueItems":True,
+            "items":{"type":"string","enum":list(values)},"description":"所需指标；不填则提供可用原始字段"}
+
+def date_key(v):
+    if not isinstance(v,str):return None
+    s=v.strip()
+    try:
+        if re.fullmatch(r"\d{8}",s):return datetime.strptime(s,"%Y%m%d").strftime("%Y%m%d")
+        if re.match(r"^\d{4}-\d{2}-\d{2}(?:$|[ T])",s):return datetime.strptime(s[:10],"%Y-%m-%d").strftime("%Y%m%d")
+    except ValueError:pass
+    return None
+
+def require_day(v):
+    d=date_key(v)
+    if d is None:raise ValueError("invalid_date")
+    return d
+
+def interval(start,end=None):
+    a,b=require_day(start),require_day(end or start)
+    if a>b:raise ValueError("date_range_reversed")
+    return a,b
+
+def ticker(value,market="A"):
+    value=str(value).strip().upper()
+    if market=="A":
+        m=re.fullmatch(r"(?:(SH|SZ|BJ)[.]?)?(\d{6})(?:[.](SH|SZ|BJ))?",value)
+        if not m or m[1] and m[3] and m[1]!=m[3]:raise ValueError("invalid_a_share_code")
+        code=m[2]
+        exch="SH" if code[0]=="6" else "SZ" if code[0] in "03" else "BJ" if code[0] in "48" or code.startswith("92") else None
+        if (m[1] or m[3]) and (m[1] or m[3])!=exch:raise ValueError("conflicting_exchange")
+        return code
+    if market=="HK":
+        m=re.fullmatch(r"(?:HK[.]?)?(\d{1,5})(?:[.]HK)?",value)
+        if not m:raise ValueError("invalid_hk_code")
+        return m[1].zfill(5)
+    if not re.fullmatch(r"(?:\d{2,3}\.)?[A-Z][A-Z0-9.-]{0,14}",value):raise ValueError("invalid_us_ticker")
+    return value
+
+def a_prefixed(value):
+    raw=str(value).upper();code=ticker(raw)
+    explicit=raw[:2] if raw[:2] in {"SH","SZ","BJ"} else raw[-2:] if raw[-2:] in {"SH","SZ","BJ"} else ""
+    inferred="SH" if code[0]=="6" else "SZ" if code[0] in "03" else "BJ" if code[0] in "48" or code.startswith("92") else ""
+    if not inferred or explicit and explicit!=inferred:raise ValueError("conflicting_exchange")
+    return inferred+code
+
+def present(v):
+    return v is not None and not isinstance(v,(dict,list,bool)) and str(v).strip().lower() not in {"","nan","nat","null","none","--","-"}
+
+def unit_for(interface,field):
+    for f in catalog()[interface].get("response_fields",[]):
+        if f["name"]==field:
+            m=re.search(r"单位[：:]\s*([^\s；;，。]+)",str(f.get("description") or ""))
+            if m:return m[1]
+    return None
+
+@dataclass(frozen=True)
+class Script:
+    name:str
+    description:str
+    schema:dict
+    interfaces:frozenset
+    handler:Callable
+
+def script(name,description,props,required,interfaces,handler):
+    return Script(name,description,{"type":"object","properties":props,"required":required,"additionalProperties":False},
+                  frozenset(interfaces),handler)
+
+@dataclass(frozen=True)
+class Filter:
+    keys:tuple
+    wanted:str|tuple
+    kind:str="text"
+    allow_missing:bool=False
+    def match(self,row):
+        vals=[row[k] for k in self.keys if k in row and present(row[k])]
+        if not vals:return None if self.allow_missing else False
+        def test(v):
+            if self.kind=="ticker":
+                try:return ticker(v,"HK" if len(str(self.wanted))==5 else "A")==self.wanted
+                except ValueError:return False
+            if self.kind=="date":
+                d=date_key(v);return bool(d and self.wanted[0]<=d<=self.wanted[1])
+            return str(v).strip().casefold()==str(self.wanted).casefold()
+        return all(test(v) for v in vals)
+
+CODE=("股票代码","证券代码","代码","symbol","SECURITY_CODE","SECUCODE")
+DATE=("日期","date","数据日期","交易日期","交易日","时间","持股日期","适用日期","报告期","REPORT_DATE","报告日期","报告期末","变动日期")
+def by_code(code,bind=False):return Filter(CODE,code,"ticker",bind)
+def by_date(start,end=None,keys=DATE,bind=False):return Filter(tuple(keys),(start,end or start),"date",bind)
+
+@dataclass
+class Page:
+    rows:list
+    evidence_ids:list
+    complete:bool
+    next_offset:int|None
+    raw_count:int
+    error:str|None=None
+    metadata_verified:bool=False
+
+@dataclass
+class DataSet:
+    interface:str
+    records:list=field(default_factory=list)
+    evidence_ids:list=field(default_factory=list)
+    complete:bool=False
+    pages:int=0
+    raw_count:int=0
+    errors:list=field(default_factory=list)
+
+async def collect(client,interface,params,filters=(),fields=(),*,stop_exact=False,max_pages=12):
+    out=DataSet(interface);offset=0
+    for _ in range(max_pages):
+        page=await client.page(interface,params,offset=offset);out.pages+=1;out.raw_count+=page.raw_count
+        out.evidence_ids=list(dict.fromkeys([*out.evidence_ids,*page.evidence_ids]))
+        if page.error:out.errors.append(page.error);break
+        for row,eid in page.rows:
+            matches=[f.match(row) for f in filters]
+            if False in matches:continue
+            # Missing date can only be returned as uncertain for a bound
+            # single-row/single-day request, never assigned into a time range.
+            if any(m is None and f.kind=="date" and (f.wanted[0]!=f.wanted[1] or page.raw_count!=1)
+                   for f,m in zip(filters,matches)):continue
+            values={f:row[f] for f in fields if f in row} if fields else dict(row)
+            if fields and not any(present(values.get(f)) for f in fields):continue
+            labels={k:row[k] for f in filters for k in f.keys if k in row and present(row[k])}
+            out.records.append({"values":values,"labels":labels,"evidence_id":eid,"citation":f"[{eid}]" if eid else None,
+                                "scope":"matched" if None not in matches and page.metadata_verified else "unverified"})
+        if page.complete:out.complete=True;break
+        if stop_exact and any(x["scope"]=="matched" for x in out.records):break
+        if page.next_offset is None or page.next_offset<=offset:out.errors.append("pagination_unproven");break
+        offset=page.next_offset
+    else:out.errors.append("page_budget_exhausted")
+    return out
+
+def display(data,limit=24,*,fields=None):
+    rows=data.records;visible=[]
+    for row in rows[:limit]:
+        vals=row["values"]
+        if fields is not None:vals={k:v for k,v in vals.items() if k in fields}
+        vals={k:v for k,v in vals.items() if fields is not None or present(v)}
+        visible.append({**row,"values":vals})
+    columns=list(dict.fromkeys(k for row in visible for k in row["values"]))
+    status=("partial" if data.errors or any(r["scope"]!="matched" for r in rows) else "ok") if rows else ("failed" if data.errors else "no_match" if data.complete else "insufficient")
+    return {"interface":data.interface,"status":status,"records":visible,
+            "units":{k:u for k in columns if (u:=unit_for(data.interface,k))},
+            "evidence_ids":data.evidence_ids,"matched_rows":len(rows),"displayed_rows":len(visible),
+            "source_rows_examined":data.raw_count,"pages":data.pages,"complete":data.complete,
+            "display_truncated":len(rows)>len(visible),"issues":data.errors+(["scope_unverified"] if any(r["scope"]!="matched" for r in rows) else [])}
+
+def finite_decimal(v):
+    if not present(v):return None
+    try:
+        d=Decimal(str(v));return d if d.is_finite() else None
+    except InvalidOperation:return None

@@ -125,8 +125,9 @@ def _investment_document_evidences(envelope, base):
 
 
 class MCPGovernance(ToolMiddlewareBase):
-    def __init__(self, ctx):
+    def __init__(self, ctx, *, internal_tools=()):
         self.ctx = ctx
+        self.internal_tools = frozenset(internal_tools)
 
     def _error(self, name, policy, args, code, started):
         record = self.ctx.collector.add_error(
@@ -166,7 +167,7 @@ class MCPGovernance(ToolMiddlewareBase):
         started = time.monotonic()
         limit = int(getattr(self.ctx.settings, "tool_result_limit", 32000))
         try:
-            if "read" not in self.ctx.allowed_permissions or name not in self.ctx.allowed_tools:
+            if "read" not in self.ctx.allowed_permissions or (name not in self.ctx.allowed_tools and name not in self.internal_tools):
                 raise BudgetExceeded("TOOL_NOT_ALLOWED")
             self.ctx.budget.take_tool()
             Draft202012Validator(tool.input_schema).validate(args)
