@@ -41,6 +41,7 @@ from agent_service.agents.verify import VerifyResult, strip_citations
 from agent_service.core.config import DEFAULT_CONTEXT_COMPRESSION_THRESHOLD, get_settings
 from agent_service.tools.loader import ToolLoader
 from agent_service.tools.mcp.middleware import MCPGovernance
+from agent_service.tools.tool.calculation import CalculationAvailabilityMiddleware
 
 logger = logging.getLogger(__name__)
 
@@ -346,7 +347,7 @@ class AgentScopeRunner:
                 history_info.get("handoff_row"), history_info.get("handoff_covered", 0),
                 history_gap_turns=history_info.get("history_gap_turns", 0),
             )
-            chain.extend([persistence, time_budget, delivery, probe])
+            chain.extend([persistence, time_budget, delivery, CalculationAvailabilityMiddleware(ctx), probe])
             from agent_service.agents.otel_tracing import selector_run_trace
             with selector_run_trace(ctx, chain):
                 ctx.selector_history = tuple(recent_questions[-3:])

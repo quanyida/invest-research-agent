@@ -32,7 +32,9 @@ _CALC_UNITS = {**_UNITS, "倍": ("multiple", 1)}
 
 
 class CalculationError(ValueError):
-    pass
+    def __init__(self, message, *, reason=None):
+        super().__init__(message)
+        self.reason = reason or message
 
 
 def decimal_text(value: Decimal) -> str:
@@ -54,8 +56,11 @@ class EvidenceInputs:
         self.run_id = str(run_id or "")
         self.evidences = {}
         self.envelopes = {}
+        self.current_evidence = {}
         for evidence in evidences:
             key = evidence.get("citation_id") or evidence.get("id")
+            if isinstance(key, str) and _ID.fullmatch(key) and evidence.get("run_id") == self.run_id:
+                self.current_evidence[key] = evidence
             env = read_envelope(evidence, self.run_id, tool_audits)
             if env is not None:
                 if key in self.evidences:
@@ -72,7 +77,20 @@ class EvidenceInputs:
         if (not isinstance(ref, dict) or set(ref) != {"evidence_id", "field_path", "row_index"}
                 or not isinstance(key := ref.get("evidence_id"), str) or not _ID.fullmatch(key)):
             raise CalculationError("invalid_reference")
-        cell = read_cell(self.evidences.get(key, {}), self.envelopes.get(key),
+        if key not in self.envelopes:
+            evidence = self.current_evidence.get(key)
+            if evidence is None:
+                reason = "unknown_evidence_reference"
+            elif evidence.get("evidence_type") == KIND or evidence.get("calculation_receipt"):
+                reason = "derived_input_not_allowed"
+            elif evidence.get("source_verification_contract") != "dsh_numeric_v1":
+                reason = "source_contract_unavailable"
+            else:
+                reason = "source_provenance_invalid"
+            # Preserve the original error family for existing callers. The tool
+            # presents the specific reason separately, never loosening validation.
+            raise CalculationError("missing_or_ambiguous_evidence_input", reason=reason)
+        cell = read_cell(self.evidences[key], self.envelopes[key],
                          ref["field_path"], ref["row_index"], weight=weight)
         if cell is None:
             raise CalculationError("missing_or_ambiguous_evidence_input")

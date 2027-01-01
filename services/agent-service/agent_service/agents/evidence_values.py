@@ -104,19 +104,30 @@ def read_envelope(evidence, run_id, audits):
         return None
 
 
+def _source_period(value):
+    raw = _clean(value)
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}[ T]00:00:00(?:\.0{1,6})?", raw):
+        raw = raw[:10]
+    if re.fullmatch(r"\d{8}", raw):
+        raw = f"{raw[:4]}-{raw[4:6]}-{raw[6:]}"
+    return _period(raw)
+
+
 def _read_period(schema, row):
-    period = _period(schema.get("period") if "period" in schema else row.get(schema.get("period_field")))
+    period = _source_period(schema.get("period") if "period" in schema else row.get(schema.get("period_field")))
     if not period:
         return ""
+    # For a DSH-attested annual history, REPORT_DATE is the original Dec 31
+    # label, not the normalized annual period. Non-year-end rows fail closed.
+    if schema.get("scope", {}).get("basis") == "annual":
+        if period.endswith("-12-31"):
+            period = period[:4] + "年"
+        elif not period.endswith("年"):
+            return ""
     for field in schema.get("period_label_fields", []):
         if field not in row or row[field] is None:
             continue
-        raw = _clean(row[field])
-        if re.fullmatch(r"\d{4}-\d{2}-\d{2}[ T]00:00:00(?:\.0{1,6})?",raw):
-            raw = raw[:10]
-        if re.fullmatch(r"\d{8}",raw):
-            raw = f"{raw[:4]}-{raw[4:6]}-{raw[6:]}"
-        label = _period(raw)
+        label = _source_period(row[field])
         if label != period and not (period.endswith("年") and label == period[:4]+"-12-31"):
             return ""
     return period

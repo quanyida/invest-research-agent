@@ -477,6 +477,12 @@ class MCPGovernance(ToolMiddlewareBase):
         bound=bind(result)
         bound["evidence_ids"]=list(dict.fromkeys(eid for ids in bindings.values() for eid in ids))
         if schemas:bound["numeric_schemas"]=schemas
+        # Lack of a schema is a source limitation, not a misspelled field path.
+        # Keep all original Evidence citable; only declared fields can calculate.
+        if bound["evidence_ids"]:
+            bound["calculation_eligible_evidence_ids"] = list(schemas)
+            if not schemas:
+                bound["calculation_limitation"] = "no_verified_numeric_schema"
         reads=[]
         for item in response["reads"]:
             if not isinstance(item,dict) or not isinstance(item.get("interface"),str):raise ValueError("Invalid source audit")

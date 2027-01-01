@@ -88,3 +88,56 @@ def test_split_articles_bind_exact_rows_and_preserve_audit():
         assert public_evidence_payload(e)["source_url"]==rows[idx]["链接"]
     [audit]=collector.audits()
     assert audit["evidence_ids"]==["E3-1","E3-2","E3-3"] and len(audit["evidence_sha256"])==3
+
+
+def test_yearly_company_history_source_fields_recompute(tmp_path):
+    platform = Path(__file__).resolve().parents[1] / "services/investment-data-platform"
+    env = dict(os.environ, PYTHONUTF8="1",
+               PYTHONPATH=str(platform)+os.pathsep+os.environ.get("PYTHONPATH",""))
+    fixture = """
+import pandas as pd, json, sys
+from pathlib import Path
+from types import SimpleNamespace
+from app.data import Catalog, DataService, AKShareProvider, Cache
+from app.business.contracts import FAMILIES
+from app.business.query import execute
+catalog=Catalog(Path("app/providers/catalog.json"))
+def annual(symbol:str="SZ000858"):
+    return pd.DataFrame([{
+        "SECURITY_CODE":"000858","SECUCODE":"000858.SZ","SECURITY_NAME_ABBR":"示例股份",
+        "REPORT_DATE":f"{year}-12-31 00:00:00","REPORT_DATE_NAME":f"{year}年报",
+        "REPORT_TYPE":"年报","CURRENCY":"CNY","PARENT_NETPROFIT":value,"NETPROFIT":value+1
+    } for year,value in [(2025,40),(2024,30),(2023,20)]])
+service=DataService(catalog,AKShareProvider(SimpleNamespace(stock_profit_sheet_by_yearly_em=annual)),Cache(Path(sys.argv[1])))
+query={"symbol":"000858","statement":"income","market":"A","period_basis":"annual",
+       "report_scope":"as_reported","start_date":"20231231","end_date":"20241231",
+       "fields":["PARENT_NETPROFIT","NETPROFIT"]}
+print(json.dumps(execute(service,"get_financial_statements",FAMILIES["get_financial_statements"]["company_history"].spec,query),ensure_ascii=False))
+"""
+    result = subprocess.run([sys.executable, "-c", fixture, str(tmp_path)], cwd=platform, env=env,
+                            capture_output=True, text=True, encoding="utf8", check=True)
+    payload = json.loads(result.stdout)
+    p = payload["parts"][0]["envelope"]
+    assert p["data"]["source_row_indices"] == [1,2]
+    assert p["meta"]["numeric_schema"]["fields"]["PARENT_NETPROFIT"]["unit"]=="元"
+    run_id = uuid4()
+    collector = EvidenceCollector(1,run_id)
+    mw = MCPGovernance(SimpleNamespace(collector=collector))
+    endpoint = "get_financial_statements"
+    policy = {"server":"investment_data","tool":endpoint,"result_policy":"investment_data"}
+    chunk = mw._business_result("mcp__investment_data__"+endpoint,policy,
+                                {"request":{"view":"company_history",**payload["request"]}},
+                                json.dumps(payload,ensure_ascii=False),32000,time.monotonic())
+    bound = json.loads(chunk.content[0].text)
+    assert bound["calculation_eligible_evidence_ids"] == ["E1-1"]
+    assert [record["source_row_index"] for record in bound["records"]]==[1,2]
+    evs=collector.public_evidences(); audits=collector.audits()
+    idx=EvidenceInputs(run_id,evs,audits)
+    receipt=create_receipt(idx,"percentage_change",[ref(evs[0],"PARENT_NETPROFIT",1),ref(evs[0],"PARENT_NETPROFIT",2)])
+    assert receipt["output"]=="50" and verify_receipt(receipt,idx)
+    assert [item["period"] for item in receipt["inputs"]]==["2024年","2023年"]
+    assert receipt["scope"]["claim_prefix"]=="示例股份2024年归母净利润同比变动为"
+    guarded=guard_answer("示例股份2024年归母净利润为30元[E1-1]。",evs,run_id=run_id)
+    assert check_claims(guarded.claims,evs,tool_audits=audits,run_id=run_id)[0]["status"]=="sourced"
+    with pytest.raises(CalculationError):
+        create_receipt(idx,"percentage_change",[ref(evs[0],"PARENT_NETPROFIT",0),ref(evs[0],"PARENT_NETPROFIT",2)])

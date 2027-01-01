@@ -28,3 +28,45 @@ def test_missing_provider_contract_does_not_certify(mutation):
     elif mutation=="missing_date":e["meta"]["parameters"]={}
     else:e["meta"]["parameters"]["date"]="20240929"
     assert numeric_schema(e) is None
+
+
+def annual_envelope():
+    row = {"SECURITY_CODE":"000858", "SECUCODE":"000858.SZ",
+           "SECURITY_NAME_ABBR":"示例股份", "REPORT_DATE":"2024-12-31 00:00:00",
+           "REPORT_TYPE":"年报", "REPORT_DATE_NAME":"2024年报", "CURRENCY":"CNY",
+           "PARENT_NETPROFIT":30, "NETPROFIT":32, "OPERATE_INCOME":100,
+           "PARENT_NETPROFIT_YOY":50, "BASIC_EPS":1.5}
+    return {"meta":{"interface":"stock_profit_sheet_by_yearly_em","parameters":{"symbol":"SZ000858"}},
+            "data":{"type":"table","columns":list(row),"rows":[row]},
+            "quality":{"status":"valid","warnings":[],"contract":{"field_status":"dynamic"}}}
+
+
+def test_yearly_history_explicit_provider_columns():
+    e = annual_envelope()
+    e["data"]["rows"].append({**e["data"]["rows"][0], "REPORT_DATE":"2023-12-31",
+                             "REPORT_DATE_NAME":"2023年报", "PARENT_NETPROFIT":20})
+    s = numeric_schema(e)
+    assert s["period_field"] == "REPORT_DATE" and s["scope"]["basis"] == "annual"
+    assert s["entity_id_field"] == "SECURITY_CODE"
+    assert s["fields"]["PARENT_NETPROFIT"] == {"metric":"归母净利润","unit":"元","kind":"source_value"}
+    assert s["fields"]["NETPROFIT"]["metric"] == "净利润"
+    assert s["fields"]["OPERATE_INCOME"]["metric"] == "营业收入"
+    assert not {"PARENT_NETPROFIT_YOY","BASIC_EPS"} & s["fields"].keys()
+
+
+@pytest.mark.parametrize(("key","value"), [
+    ("SECURITY_CODE","600519"),("SECUCODE","000858.SH"),("SECURITY_NAME_ABBR",""),
+    ("CURRENCY","USD"),("CURRENCY",None),("REPORT_TYPE","三季报"),
+    ("REPORT_DATE","2024-09-30 00:00:00"),("REPORT_DATE","2024-12-31 12:30:00"),
+    ("REPORT_DATE_NAME","2023年报"),
+])
+def test_yearly_history_invalid_row_labels_fail_closed(key,value):
+    e = annual_envelope()
+    e["data"]["rows"][0][key] = value
+    assert numeric_schema(e) is None
+
+
+def test_yearly_history_contract_does_not_upgrade_other_endpoints():
+    e=annual_envelope()
+    e["meta"]["interface"]="stock_profit_sheet_by_report_em"
+    assert numeric_schema(e) is None

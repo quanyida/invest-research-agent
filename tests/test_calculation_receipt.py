@@ -273,3 +273,82 @@ def test_mean_annotation_and_weight_specific_conflict():
     guard=guard_answer("甲、乙2024年营业收入按1:3加权平均为25亿元[E1-4]。",ds)
     [check]=check_claims(guard.claims,ds,tool_audits=fixture_audits(ds),run_id=run)
     assert check["status"]=="unverified" and check["issues"][0]["code"]=="conflicting_calculations"
+
+
+@pytest.mark.asyncio
+async def test_untyped_evidence_blocks_calculator_until_new_authorized_source():
+    import json
+    from types import SimpleNamespace
+    from agent_service.agents.evidence_collector import EvidenceCollector, ToolOutcome
+    from agent_service.tools.tool.calculation import calculate, CalculationAvailabilityMiddleware
+    from agentscope.message import ToolResultState
+    run=uuid4()
+    collector=EvidenceCollector(1,run)
+    ctx=SimpleNamespace(run=SimpleNamespace(run_id=run),collector=collector)
+    # Real-looking but untyped raw reference must not become a receipt.
+    unknown=fact(run,1,value="30",tool="test_data")
+    unknown.pop("source_verification_contract")
+    collector.add_outcome("test_data",{"scope":"untyped"},ToolOutcome("ok",unknown,None,0,False,"",[]),channel="calculation")
+    row=collector.public_evidences()[0]
+    refs=[ref(row),{**ref(row),"row_index":1}]
+    mw=CalculationAvailabilityMiddleware(ctx)
+    schemas=[{"type":"function","function":{"name":"calculate_evidence"}},
+             {"type":"function","function":{"name":"get_data"}}]
+    async def next_handler(**kw):return kw
+    assert len((await mw.on_model_call(None,{"tools":schemas},next_handler))["tools"])==2
+    fail=await calculate(ctx,"percentage_change",refs)
+    body=json.loads(fail.content[0].text)
+    assert fail.state==ToolResultState.ERROR and body["reason"]=="source_contract_unavailable"
+    assert body["retryable"] is False and body["recoverable_by"]=="new_verified_evidence"
+    assert [t["function"]["name"] for t in (await mw.on_model_call(None,{"tools":schemas},next_handler))["tools"]]==["get_data"]
+    # A stale/manual call cannot mint a receipt or reset the guard.
+    failed_again=await calculate(ctx,"divide",refs)
+    assert json.loads(failed_again.content[0].text)["retryable"] is False
+    assert len(collector.public_evidences())==1
+    # New untyped evidence is not sufficient to reopen the calculator.
+    other=fact(run,2,tool="test_data")
+    other.pop("source_verification_contract")
+    collector.add_outcome("test_data",{"scope":"still-untyped"},ToolOutcome("ok",other,None,0,False,"",[]),channel="calculation")
+    assert len((await mw.on_model_call(None,{"tools":schemas},next_handler))["tools"])==1
+    # New authorized numeric source opens the tool again; it can compute.
+    for n,period,value in [(3,"2024年","30"),(4,"2023年","20")]:
+        ev=fact(run,n,period=period,value=value,tool="test_data")
+        collector.add_outcome("test_data",{"period":period},ToolOutcome("ok",ev,None,0,False,"",[]),channel="calculation")
+    assert len((await mw.on_model_call(None,{"tools":schemas},next_handler))["tools"])==2
+    meaningful=[ref(x) for x in collector.public_evidences()[-2:]]
+    ok=await calculate(ctx,"percentage_change",meaningful)
+    assert ok.state==ToolResultState.SUCCESS
+    assert collector.public_evidences()[-1]["calculation_receipt"]["output"]=="50"
+    # No shared mutation across unrelated Run contexts.
+    other_ctx=SimpleNamespace(run=SimpleNamespace(run_id=uuid4()),collector=EvidenceCollector(1,uuid4()))
+    assert len((await CalculationAvailabilityMiddleware(other_ctx).on_model_call(None,{"tools":schemas},next_handler))["tools"])==2
+
+
+@pytest.mark.asyncio
+async def test_wrong_reference_can_be_corrected_once_then_blocked_without_mutating_schemas():
+    import json
+    from types import SimpleNamespace
+    from agent_service.agents.evidence_collector import EvidenceCollector, ToolOutcome
+    from agent_service.tools.tool.calculation import calculate, CalculationAvailabilityMiddleware
+    from agentscope.message import ToolResultState
+    run=uuid4()
+    collector=EvidenceCollector(1,run)
+    ctx=SimpleNamespace(run=SimpleNamespace(run_id=run),collector=collector)
+    for n,period,value in [(1,"2024年","30"),(2,"2023年","20")]:
+        ev=fact(run,n,period=period,value=value,tool="test_data")
+        collector.add_outcome("test_data",{"period":period},ToolOutcome("ok",ev,None,0,False,"",[]),channel="calculation")
+    good=[ref(x) for x in collector.public_evidences()]
+    bad=[{**good[0],"field_path":"wrong"},good[1]]
+    fail=await calculate(ctx,"percentage_change",bad)
+    body=json.loads(fail.content[0].text)
+    assert body["retryable"] and body["available_inputs"]
+    # Corrected operation is permitted and resets the consecutive failure count.
+    ok=await calculate(ctx,"percentage_change",good)
+    assert ok.state==ToolResultState.SUCCESS
+    assert json.loads((await calculate(ctx,"percentage_change",bad)).content[0].text)["retryable"]
+    assert not json.loads((await calculate(ctx,"percentage_change",bad)).content[0].text)["retryable"]
+    schemas=[{"function":{"name":"calculate_evidence"}},{"function":{"name":"get_data"}}]
+    async def next_handler(**kw): return kw
+    out=await CalculationAvailabilityMiddleware(ctx).on_model_call(None,{"tools":schemas},next_handler)
+    assert [x["function"]["name"] for x in out["tools"]]==["get_data"]
+    assert len(schemas)==2
