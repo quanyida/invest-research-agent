@@ -89,11 +89,11 @@ async def disclosure_schedule(c,symbol,date,market="沪深A股"):
     code=ticker(symbol);d=period_end(date)
     return display(await collect(c,"stock_yysj_em",{"symbol":market,"date":d},[by_code(code),bound_report_date(d)]))
 SCRIPTS=(
- script("period_statement","东方财富指定报告期全市场报表，按股票代码找原行；用于季度利润、货币资金和现金流，不能混个股历年报表",{"symbol":SYM,"date":day("报告期末日期"),"statement":ST,"market":choice("沪深A股","京市A股",default="沪深A股"),"fields":metrics(*tuple(dict.fromkeys([*TABLE_FIELDS,*(k for m in CANONICAL.values() for k in m)])))},["symbol","date","statement"],[*TABLES.values(),"stock_zcfz_bj_em"],period_statement),
- script("company_statement","个股财务三表，A/H/US按明确报告口径查询原表；不替代全市场业绩表",{"symbol":text("证券代码"),"statement":ST,"start_date":day(),"end_date":day(),
+ script("period_statement","东方财富指定报告期全市场截面，净利润不等于归母净利润；单公司归母/营业收入或历史财报优先company_history",{"symbol":SYM,"date":day("报告期末日期"),"statement":ST,"market":choice("沪深A股","京市A股",default="沪深A股"),"fields":metrics(*tuple(dict.fromkeys([*TABLE_FIELDS,*(k for n in TABLES.values() for k in CANONICAL.get(n,{}))])))},["symbol","date","statement"],[*TABLES.values(),"stock_zcfz_bj_em"],period_statement),
+ script("company_statement","单公司财务三表，明确市场、报告期与单季或累计口径；A股归母净利润用net_profit_parent，营业收入用operating_revenue，营业总收入用total_operating_revenue；不能混用",{"symbol":text("证券代码"),"statement":ST,"start_date":day(),"end_date":day(),
     "market":choice("A","HK","US",default="A"),"period_basis":choice("reported","annual","single_quarter","cumulative",default="reported"),
     "report_scope":choice("as_reported","consolidated","parent",default="as_reported",desc="来源未证明合并或母公司口径时拒绝"),
-    "metric_name":text("港美股长表原始项目名称"),"fields":{"type":"array","minItems":1,"maxItems":12,"items":text("标准或原始报表列名")}},
+    "metric_name":text("港美股长表原始项目名称"),"fields":{"type":"array","minItems":1,"maxItems":12,"items":text("A股标准字段如net_profit_parent、operating_revenue、total_operating_revenue、total_assets；或确切原始列名")}},
     ["symbol","statement"],[*COMPANY.values(),*ANNUAL.values(),*QUARTER.values(),*GLOBAL.values()],company_statement),
  script("goodwill","个股商誉减值明细（商誉金额不是商誉减值）",{"symbol":SYM,"date":day("报告期末"),"fields":metrics("商誉","商誉减值","商誉占净资产比例","商誉减值占净资产比例","净利润","商誉减值占净利润比例")},["symbol","date"],["stock_sy_jz_em"],goodwill),
  script("disclosure_schedule","东方财富年报季报预约披露时间，首次预约/变更/实际披露日分别保留",{"symbol":SYM,"date":day("报告期末"),"market":choice("沪深A股","沪市A股","科创板","深市A股","创业板","京市A股","ST板",default="沪深A股")},["symbol","date"],["stock_yysj_em"],disclosure_schedule))

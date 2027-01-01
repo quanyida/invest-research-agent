@@ -4,7 +4,7 @@ import copy
 import hashlib
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 from urllib.parse import urlparse
@@ -532,6 +532,25 @@ class EvidenceCollector:
         if outcome.status != "ok":
             self.errors.append(outcome.error_code or outcome.status)
         return primary
+
+    def reuse_run_evidence(self, tool: str, args: dict[str, Any], evidence_id: str, latency_ms: int = 0) -> ToolRecord:
+        """Audit an exact Run-local cache hit without minting another Evidence.
+        The caller selects an existing authorized evidence ID from this
+        collector, never a model-supplied or other-Run evidence snapshot.
+        """
+        original=next((r for r in self.records if r.tool==tool and r.status=="ok"
+                       and r.evidence and r.evidence.get("id")==evidence_id
+                       and not r.evidence.get("empty_result")),None)
+        if original is None:
+            raise ValueError("Cached source is not in this Run")
+        key=args_hash(args)
+        record=replace(original,seq=len(self.records)+1,args=copy.deepcopy(args),args_hash=key,
+                       latency_ms=int(latency_ms),cached=True,emitted=False,observation="",
+                       upstreams=[],split_group="",is_primary=True,evidence_reused=True)
+        record.observation=self._observation(record)
+        self.records.append(record)
+        self._by_key[(tool,key)]=record
+        return record
 
     def add_error(
         self,

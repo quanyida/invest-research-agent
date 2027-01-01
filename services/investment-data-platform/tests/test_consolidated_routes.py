@@ -1,0 +1,95 @@
+"""Each newly folded adapter has an executable, reviewed business binding.
+
+The first test checks real pinned callable signatures, not network availability.
+The second stimulates the actual query/validation/projection path with a
+route-specific synthetic cell. Existing 392 raw contract tests remain separate.
+"""
+import json
+import hashlib
+import pytest
+from pydantic import TypeAdapter, ValidationError
+from jsonschema import Draft202012Validator
+from app.business.contracts import FAMILIES, ROUTES, native_request_type, validate_request
+from app.business.consolidated import GROUPS, public_query, _request, choose_variant
+from app.business.common import catalog
+from app.business.query import execute
+from app.data import AKShareProvider, DataError
+
+CASES=[(g[1],g[2],v) for g,vs in GROUPS.items() for v in vs]
+DOCS={"stock_research_report_em","stock_zh_a_disclosure_report_cninfo","stock_zh_a_disclosure_relation_cninfo"}
+
+def test_all_catalog_adapters_and_exact_35_public_tools():
+    assert len(CASES)==312 and len({v.interface for _,_,v in CASES})==312
+    assert len(FAMILIES)==31 and len(FAMILIES)+4==35
+    assert len(ROUTES)==93
+    mapped={i for r in ROUTES for i in r.spec.interfaces}|DOCS
+    assert mapped==set(catalog()) and len(mapped)==392
+
+@pytest.mark.parametrize("endpoint,view,variant",CASES,ids=[v.interface for _,_,v in CASES])
+def test_consolidated_variant_real_signature(endpoint,view,variant):
+    q=public_query(variant);spec=FAMILIES[endpoint][view].spec
+    validate_request(spec,q)
+    request=TypeAdapter(native_request_type(endpoint)).validate_python({"view":view,**q})
+    given=request.model_dump(exclude_unset=True);given.pop("view")
+    assert given==q
+    args=_request(variant,q)
+    _,bound,_=AKShareProvider().prepare(catalog()[variant.interface],args)
+    assert bound==args
+    assert not {"token","cookie","api_key"}&args.keys()
+    assert not {"name","params","token","cookie","api_key"}&q.keys()
+
+class Snapshot:
+    def __init__(self,interface,params,name):
+        self.interface=interface;self.params=params;self.name=name;self.calls=[]
+    def snapshot(self,interface,params,mode):
+        self.calls.append((interface,params,mode))
+        assert (interface,params)==(self.interface,self.params)
+        rows=[{self.name:42}]
+        snap=hashlib.sha256(json.dumps(rows,sort_keys=True).encode()).hexdigest()
+        return {"meta":{"cache":{"hit":False},"snapshot_id":snap,"parameters":params,
+                        "interface":interface,"retrieved_at":"2027-01-01T00:00:00Z"},
+                "source":{"interface":interface},"quality":{"status":"valid","warnings":[]},
+                "data":{"type":"table","rows":rows}}
+
+@pytest.mark.parametrize("endpoint,view,variant",CASES,ids=[v.interface for _,_,v in CASES])
+def test_consolidated_variant_projection_and_audit(endpoint,view,variant):
+    q=public_query(variant);params=_request(variant,q);spec=FAMILIES[endpoint][view].spec
+    # Use a unique original field where declared and distinguish dispatch
+    # from the independent upstream data contract suite. No live claim.
+    declared=[f["name"] for f in catalog()[variant.interface]["response_fields"]]
+    avoid={"code","symbol","SECURITY_CODE","SECUCODE","REPORT_DATE","date","日期","报告期","股票代码","证券代码","代码",
+           "交易日","交易日期","数据日期","时间","报告日期","报告期末","报告期日期","交易时间"}
+    field=next((f for f in declared if f not in avoid), "raw_fixture_field")
+    spy=Snapshot(variant.interface,params,field)
+    result=execute(spy,endpoint,spec,{**q,"fields":[field]},limit=1)
+    assert spy.calls==[(variant.interface,params,"normal")]
+    assert result["endpoint"]==endpoint and result["view"]==view
+    assert result["reads"][0]["interface"]==variant.interface
+    assert result["result"]["records"][0]["values"]=={field:42}
+    assert result["parts"][0]["envelope"]["data"]["rows"]==[{field:42}]
+    assert result["parts"][0]["envelope"]["data"]["source_row_indices"]==[0]
+    assert "evidence_id" not in result["result"]["records"][0]
+
+def test_family_schema_rejects_invalid_view_and_variant():
+    typ=TypeAdapter(native_request_type("get_quotes"))
+    with pytest.raises(ValidationError):
+        typ.validate_python({"view":"alternative_bars","kind":"bars","source":"tencent","market":"A","symbol":"600519"})
+    with pytest.raises(ValidationError):
+        typ.validate_python({"view":"market_snapshot","kind":"listed_quotes","source":"eastmoney","market":"SH","symbol":"600519"})
+    with pytest.raises(ValidationError):
+        typ.validate_python({"view":"market_snapshot","kind":"listed_quotes","source":"eastmoney","market":"SH","name":"stock_lrb_em"})
+    with pytest.raises(ValidationError):
+        typ.validate_python({"view":"minute_bars","kind":"bars","source":"eastmoney","market":"A",
+            "symbol":"600519","start_at":"2026-09-30 09:30:00","end_at":"2026-09-30 15:00:00","frequency":"1","adjustment":"forward"})
+
+def test_scope_wrong_subject_is_not_returned():
+    q={"kind":"company_profile","source":"xueqiu","market":"A","symbol":"600519"}
+    v=choose_variant(GROUPS[next(g for g in GROUPS if g[1:3]==("get_company_profile","company_reference"))],q)
+    class Wrong(Snapshot):
+        def snapshot(self,interface,params,mode):
+            out=super().snapshot(interface,params,mode)
+            out["data"]["rows"]=[{"股票代码":"001270","名称":"wrong"}]
+            return out
+    spy=Wrong(v.interface,_request(v,q),"名称")
+    result=execute(spy,"get_company_profile",FAMILIES["get_company_profile"]["company_reference"].spec,q)
+    assert result["result"]["status"]=="no_match" and not result["parts"]

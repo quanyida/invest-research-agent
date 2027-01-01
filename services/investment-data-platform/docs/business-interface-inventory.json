@@ -2,37 +2,47 @@
   {
     "interface": "stock_comment_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_ranking"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_comment_detail_zlkp_jgcyd_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_comment_detail_zhpj_lspf_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_comment_detail_scrd_focus_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_comment_detail_scrd_desire_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_sector_spot",
@@ -46,16 +56,20 @@
   {
     "interface": "stock_sector_detail",
     "category": "realtime_board",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_board_members/board_members_alt"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_classify_sina",
     "category": "realtime_board",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_board_members/board_members_alt"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_board_concept_index_ths",
@@ -78,16 +92,20 @@
   {
     "interface": "stock_board_concept_name_ths",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_boards/board_taxonomy"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_board_concept_summary_ths",
     "category": "unknown",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_boards/board_taxonomy"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_board_concept_name_em",
@@ -101,9 +119,11 @@
   {
     "interface": "stock_board_concept_spot_em",
     "category": "realtime_board",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_boards/board_spot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_board_concept_cons_em",
@@ -117,44 +137,56 @@
   {
     "interface": "stock_board_concept_hist_em",
     "category": "historical_board",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/board_series"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_board_concept_hist_min_em",
     "category": "intraday_board",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/board_series"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_board_industry_summary_ths",
     "category": "realtime_board",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_boards/board_spot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_board_industry_info_ths",
     "category": "realtime_board",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_boards/board_spot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_board_industry_name_ths",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_boards/board_taxonomy"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_board_industry_index_ths",
     "category": "historical_board",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/board_series"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_board_industry_name_em",
@@ -168,9 +200,11 @@
   {
     "interface": "stock_board_industry_spot_em",
     "category": "realtime_board",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_boards/board_spot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_board_industry_cons_em",
@@ -193,65 +227,83 @@
   {
     "interface": "stock_board_industry_hist_min_em",
     "category": "intraday_board",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/board_series"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hot_follow_xq",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_ranking"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hot_tweet_xq",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_ranking"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hot_deal_xq",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_ranking"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hot_rank_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_ranking"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hot_up_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_ranking"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_hot_rank_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_ranking"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hot_rank_detail_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_hot_rank_detail_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_irm_cninfo",
@@ -265,86 +317,110 @@
   {
     "interface": "stock_irm_ans_cninfo",
     "category": "investor_relations",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_research_activity/investor_interactions"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_sns_sseinfo",
     "category": "investor_relations",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_research_activity/investor_interactions"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hot_rank_detail_realtime_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_hot_rank_detail_realtime_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hot_keyword_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_inner_trade_xq",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/insider_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hot_rank_latest_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_hot_rank_latest_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hot_search_baidu",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_ranking"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hot_rank_relate_em",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_board_change_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_boards/board_spot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zyjs_ths",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_company_profile/company_reference"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zygc_em",
@@ -358,16 +434,20 @@
   {
     "interface": "stock_sy_profile_em",
     "category": "financial_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_indicators/goodwill_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_sy_yq_em",
     "category": "financial_forecast",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_indicators/goodwill_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_sy_jz_em",
@@ -381,30 +461,38 @@
   {
     "interface": "stock_sy_em",
     "category": "financial_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_indicators/goodwill_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_sy_hy_em",
     "category": "financial_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_indicators/goodwill_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_calendar_report_baidu",
     "category": "disclosure_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_calendar/publication_calendar"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_yjbb_em",
     "category": "financial_statement",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_statements/statement_alternatives"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_yjkb_em",
@@ -436,9 +524,11 @@
   {
     "interface": "stock_report_disclosure",
     "category": "disclosure_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_calendar/publication_calendar"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_a_disclosure_report_cninfo",
@@ -461,30 +551,38 @@
   {
     "interface": "stock_industry_category_cninfo",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_company_profile/company_industry"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_industry_change_cninfo",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_company_profile/company_industry"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_share_change_cninfo",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/capital_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_allotment_cninfo",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/company_issuance"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_profile_cninfo",
@@ -498,9 +596,11 @@
   {
     "interface": "stock_ipo_summary_cninfo",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/company_issuance"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zcfz_em",
@@ -541,9 +641,11 @@
   {
     "interface": "stock_financial_report_sina",
     "category": "financial_statement",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_statements/statement_alternatives"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_balance_sheet_by_report_em",
@@ -620,44 +722,56 @@
   {
     "interface": "stock_balance_sheet_ths",
     "category": "financial_statement",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_statements/statement_alternatives"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_profit_sheet_ths",
     "category": "financial_statement",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_statements/statement_alternatives"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_cash_flow_sheet_ths",
     "category": "financial_statement",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_statements/statement_alternatives"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_balance_sheet_by_report_delisted_em",
     "category": "financial_statement",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_statements/statement_alternatives"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_profit_sheet_by_report_delisted_em",
     "category": "financial_statement",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_statements/statement_alternatives"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_cash_flow_sheet_by_report_delisted_em",
     "category": "financial_statement",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_statements/statement_alternatives"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_financial_hk_report_em",
@@ -680,16 +794,20 @@
   {
     "interface": "stock_financial_abstract",
     "category": "financial_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_indicators/indicator_sources"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_financial_key_indicator_ths",
     "category": "financial_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_indicators/indicator_sources"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_financial_analysis_indicator_em",
@@ -703,58 +821,74 @@
   {
     "interface": "stock_financial_analysis_indicator",
     "category": "financial_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_indicators/indicator_sources"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_financial_hk_analysis_indicator_em",
     "category": "financial_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_indicators/indicator_sources"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_financial_us_analysis_indicator_em",
     "category": "financial_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_indicators/indicator_sources"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_a_gbjg_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/capital_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_account_statistics_em",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_statistics/market_activity"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hsgt_fund_flow_summary_em",
     "category": "capital_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_capital_flow/flow_series"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_sgt_settlement_exchange_rate_szse",
     "category": "exchange_rate_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_exchange_rates/connect_rates"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_sgt_settlement_exchange_rate_sse",
     "category": "exchange_rate_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_exchange_rates/connect_rates"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_sgt_reference_exchange_rate_szse",
@@ -768,23 +902,29 @@
   {
     "interface": "stock_sgt_reference_exchange_rate_sse",
     "category": "exchange_rate_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_exchange_rates/connect_rates"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_ggt_components_em",
     "category": "market_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_board_members/board_members_alt"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hsgt_fund_min_em",
     "category": "intraday_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_capital_flow/flow_series"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hsgt_stock_statistics_em",
@@ -798,16 +938,20 @@
   {
     "interface": "stock_hsgt_institution_statistics_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_connect_holdings/connect_hold_detail"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hsgt_sh_hk_spot_em",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hsgt_hist_em",
@@ -821,44 +965,56 @@
   {
     "interface": "stock_hsgt_individual_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_connect_holdings/connect_hold_detail"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hsgt_individual_detail_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_connect_holdings/connect_hold_detail"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_fund_flow_individual_ths",
     "category": "capital_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_capital_flow/flow_ranking"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_fund_flow_concept_ths",
     "category": "capital_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_capital_flow/flow_ranking"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_fund_flow_industry_ths",
     "category": "capital_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_capital_flow/flow_ranking"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_fund_flow_big_deal_ths",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_capital_flow/flow_series"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_fund_flow_individual_hist_em",
@@ -872,58 +1028,74 @@
   {
     "interface": "stock_fund_flow_individual_rank_em",
     "category": "capital_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_capital_flow/flow_ranking"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_fund_flow_market_em",
     "category": "historical_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_capital_flow/flow_series"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_fund_flow_sector_rank_em",
     "category": "capital_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_capital_flow/flow_ranking"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_fund_flow_main_em",
     "category": "capital_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_capital_flow/flow_ranking"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_fund_flow_sector_summary_em",
     "category": "capital_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_capital_flow/flow_ranking"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_fund_flow_sector_hist_em",
     "category": "historical_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_capital_flow/flow_series"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_fund_flow_concept_hist_em",
     "category": "historical_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_capital_flow/flow_series"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_cyq_em",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/technical_signal"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lhb_detail_em",
@@ -937,135 +1109,173 @@
   {
     "interface": "stock_lhb_stock_detail_date_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lhb_stock_statistic_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lhb_jgmmtj_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lhb_jgstatistic_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lhb_hyyyb_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lhb_yyb_detail_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lhb_yybph_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lhb_traderstatistic_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lhb_stock_detail_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lh_yyb_most",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lh_yyb_capital",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lh_yyb_control",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lhb_detail_daily_sina",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lhb_ggtj_sina",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lhb_yytj_sina",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lhb_jgzz_sina",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_lhb_jgmx_sina",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/dragon_tiger_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_dzjy_sctj",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/block_trade_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_dzjy_mrmx",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/block_trade_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_dzjy_detail_em",
@@ -1079,51 +1289,65 @@
   {
     "interface": "stock_dzjy_mrtj",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/block_trade_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_dzjy_hygtj",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/block_trade_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_dzjy_hyyybtj",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/block_trade_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_dzjy_yybph",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_trade_events/block_trade_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_margin_ratio_pa",
     "category": "market_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_margin_financing/margin_eligibility"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_margin_account_info",
     "category": "capital_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_margin_financing/market_financing"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_margin_sse",
     "category": "historical_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_margin_financing/market_financing"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_margin_detail_sse",
@@ -1137,9 +1361,11 @@
   {
     "interface": "stock_margin_szse",
     "category": "capital_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_margin_financing/market_financing"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_margin_detail_szse",
@@ -1153,16 +1379,20 @@
   {
     "interface": "stock_margin_underlying_info_szse",
     "category": "capital_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_margin_financing/margin_eligibility"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_margin_bse",
     "category": "capital_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_margin_financing/market_financing"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_margin_detail_bse",
@@ -1176,23 +1406,29 @@
   {
     "interface": "stock_margin_underlying_info_bse",
     "category": "market_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_margin_financing/margin_eligibility"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_margin_sse_js",
     "category": "capital_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_margin_financing/market_financing"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_margin_szse_js",
     "category": "capital_flow",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_margin_financing/market_financing"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_jgdy_tj_em",
@@ -1206,37 +1442,47 @@
   {
     "interface": "stock_jgdy_detail_em",
     "category": "research_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_research_activity/research_detail"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gpzy_profile_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/pledge_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gpzy_pledge_ratio_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/pledge_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gpzy_pledge_ratio_chinaclear",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/pledge_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gpzy_pledge_ratio_detail_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/pledge_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gpzy_individual_pledge_ratio_detail_em",
@@ -1250,37 +1496,47 @@
   {
     "interface": "stock_gpzy_distribute_statistics_company_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/pledge_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gpzy_distribute_statistics_bank_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/pledge_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gpzy_industry_data_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/pledge_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_ggcg_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/insider_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gddh_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/capital_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gdfx_free_top_10_em",
@@ -1303,65 +1559,83 @@
   {
     "interface": "stock_gdfx_free_holding_change_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/holder_analysis"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gdfx_holding_change_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/holder_analysis"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_management_change_ths",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/insider_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_shareholder_change_ths",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/insider_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gdfx_free_holding_analyse_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/holder_analysis"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gdfx_holding_analyse_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/holder_analysis"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gdfx_free_holding_detail_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/holder_analysis"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gdfx_holding_detail_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/holder_analysis"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gdfx_free_holding_statistics_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/holder_analysis"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gdfx_holding_statistics_em",
@@ -1375,16 +1649,20 @@
   {
     "interface": "stock_gdfx_free_holding_teamwork_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/holder_analysis"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gdfx_holding_teamwork_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/holder_analysis"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_a_gdhs",
@@ -1398,93 +1676,119 @@
   {
     "interface": "stock_zh_a_gdhs_detail_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/holder_analysis"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_circulate_stock_holder",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/company_ownership"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_fund_stock_holder",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/company_ownership"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_main_stock_holder",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/company_ownership"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_institute_hold",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/company_ownership"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_institute_hold_detail",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/company_ownership"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_report_fund_hold",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/company_ownership"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_report_fund_hold_detail",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/company_ownership"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_yzxdr_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/capital_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_gsrl_gsdt_em",
     "category": "unknown",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_calendar/publication_calendar"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_tfp_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_listing_status/listing_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_calendar_suspend_baidu",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_calendar/publication_calendar"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_calendar_dividend_baidu",
     "category": "dividend_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_calendar/publication_calendar"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_dxsyl_em",
@@ -1498,9 +1802,11 @@
   {
     "interface": "stock_xgsglb_em",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_ipo_ths",
@@ -1514,16 +1820,20 @@
   {
     "interface": "stock_ipo_hk_ths",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_fhps_em",
     "category": "dividend_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_corporate_events/dividend_distribution"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_fhps_detail_em",
@@ -1537,86 +1847,110 @@
   {
     "interface": "stock_fhps_detail_ths",
     "category": "dividend_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_corporate_events/dividend_distribution"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_fhpx_detail_ths",
     "category": "dividend_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_corporate_events/dividend_distribution"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_history_dividend",
     "category": "dividend_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_corporate_events/dividend_distribution"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_history_dividend_detail",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_corporate_events/dividend_distribution"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_dividend_cninfo",
     "category": "dividend_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_corporate_events/dividend_distribution"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_ipo_info",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/company_issuance"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_ipo_review_em",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_ipo_tutor_em",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_add_stock",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/company_issuance"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_restricted_release_queue_sina",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/restricted_release"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_restricted_release_summary_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/restricted_release"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_restricted_release_detail_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/restricted_release"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_restricted_release_queue_em",
@@ -1630,9 +1964,11 @@
   {
     "interface": "stock_restricted_release_stockholder_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/restricted_release"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_info_a_code_name",
@@ -1646,121 +1982,155 @@
   {
     "interface": "stock_info_sh_name_code",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "search_securities/security_universe"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_info_sz_name_code",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "search_securities/security_universe"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_info_bj_name_code",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "search_securities/security_universe"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_info_sz_delist",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_listing_status/listing_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_info_sh_delist",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_listing_status/listing_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_info_change_name",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_listing_status/listing_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_info_sz_change_name",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_listing_status/listing_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_ipo_declare_em",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_register_all_em",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_register_kcb",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_register_cyb",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_register_sh",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_register_sz",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_register_bj",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_register_db",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_qbzf_em",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_pg_em",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_repurchase_em",
@@ -1783,93 +2153,119 @@
   {
     "interface": "stock_rank_cxd_ths",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/technical_signal"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_rank_lxsz_ths",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/technical_signal"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_rank_lxxd_ths",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/technical_signal"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_rank_cxfl_ths",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/technical_signal"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_rank_cxsl_ths",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/technical_signal"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_rank_xstp_ths",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/technical_signal"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_rank_xxtp_ths",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/technical_signal"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_rank_ljqs_ths",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/technical_signal"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_rank_ljqd_ths",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/technical_signal"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_rank_xzjp_ths",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/technical_signal"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_esg_msci_sina",
     "category": "esg_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_esg_ratings/ratings_source"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_esg_rft_sina",
     "category": "esg_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_esg_ratings/ratings_source"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_esg_zd_sina",
     "category": "esg_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_esg_ratings/ratings_source"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_esg_hz_sina",
@@ -1901,37 +2297,47 @@
   {
     "interface": "stock_area_summary_szse",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_statistics/market_activity"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_sector_summary_szse",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_statistics/market_activity"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_deal_daily_sse",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_statistics/market_activity"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_individual_info_em",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_company_profile/company_reference"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_individual_basic_info_xq",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_company_profile/company_reference"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_bid_ask_em",
@@ -1954,72 +2360,92 @@
   {
     "interface": "stock_sh_a_spot_em",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_sz_a_spot_em",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_bj_a_spot_em",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_new_a_spot_em",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_cy_a_spot_em",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_kc_a_spot_em",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_ab_comparison_em",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_statistics/market_activity"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_a_spot_sina",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_a_spot_tx",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_individual_spot_xq",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_a_hist_em",
@@ -2033,44 +2459,56 @@
   {
     "interface": "stock_zh_a_hist_sina",
     "category": "historical_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/alternative_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_a_hist_tx",
     "category": "historical_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/alternative_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_a_hist_min_sina",
     "category": "intraday_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/minute_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_a_hist_min_em",
     "category": "intraday_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/minute_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_intraday_em",
     "category": "intraday_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/minute_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_intraday_sina",
     "category": "intraday_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/minute_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_a_tick_tx",
@@ -2084,163 +2522,209 @@
   {
     "interface": "stock_zh_a_hist_pre_min_em",
     "category": "intraday_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/minute_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_growth_comparison_em",
     "category": "financial_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_peer_comparison/peer_metrics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_valuation_comparison_em",
     "category": "valuation",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_peer_comparison/peer_metrics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_dupont_comparison_em",
     "category": "financial_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_peer_comparison/peer_metrics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_scale_comparison_em",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_peer_comparison/peer_metrics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_a_cdr_hist_sina",
     "category": "historical_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/alternative_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_b_spot_em",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_b_spot_sina",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_b_hist_sina",
     "category": "historical_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/alternative_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_b_hist_min_sina",
     "category": "intraday_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/minute_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_a_new",
     "category": "unknown",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_listing_status/listing_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_a_st_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_listing_status/listing_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_a_new_em",
     "category": "unknown",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_listing_status/listing_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_xgsr_ths",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_ipo_benefit_ths",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_a_stop_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_listing_status/listing_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_kcb_spot_sina",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_kcb_hist_sina",
     "category": "historical_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/alternative_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_kcb_report_em",
     "category": "disclosure_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_earnings_updates/disclosure_index"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_ah_spot_em",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_ah_spot_tx",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_ah_daily_tx",
     "category": "historical_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/alternative_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_ah_name_tx",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "search_securities/security_universe"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_us_spot_em",
@@ -2255,16 +2739,20 @@
   {
     "interface": "stock_us_spot_sina",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_us_name_sina",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "search_securities/security_universe"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_us_hist_em",
@@ -2278,37 +2766,47 @@
   {
     "interface": "stock_individual_basic_info_us_xq",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_company_profile/company_reference"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_us_hist_min_em",
     "category": "intraday_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/minute_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_us_hist_sina",
     "category": "historical_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/alternative_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_us_pink_spot_em",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_us_famous_spot_em",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_spot_em",
@@ -2322,30 +2820,38 @@
   {
     "interface": "stock_hk_main_board_spot_em",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_spot_sina",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_individual_basic_info_hk_xq",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_company_profile/company_reference"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_hist_min_em",
     "category": "intraday_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/minute_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_hist_em",
@@ -2359,23 +2865,29 @@
   {
     "interface": "stock_hk_hist_sina",
     "category": "historical_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/alternative_bars"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_famous_spot_em",
     "category": "realtime_quote",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_quotes/market_snapshot"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_security_profile_em",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_company_profile/company_reference"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_company_profile_em",
@@ -2389,86 +2901,110 @@
   {
     "interface": "stock_hk_financial_indicator_em",
     "category": "financial_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_indicators/indicator_sources"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_dividend_payout_em",
     "category": "dividend_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_corporate_events/dividend_distribution"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_growth_comparison_em",
     "category": "financial_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_peer_comparison/peer_metrics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_valuation_comparison_em",
     "category": "valuation",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_peer_comparison/peer_metrics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_scale_comparison_em",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_peer_comparison/peer_metrics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_changes_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/market_movement"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zt_pool_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/market_movement"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zt_pool_previous_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/market_movement"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zt_pool_strong_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/market_movement"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zt_pool_sub_new_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/market_movement"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zt_pool_zbgc_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/market_movement"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zt_pool_dtgc_em",
     "category": "market_events",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_signals/market_movement"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_analyst_rank_em",
@@ -2482,9 +3018,11 @@
   {
     "interface": "stock_analyst_detail_em",
     "category": "research_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_research_activity/research_detail"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_news_em",
@@ -2498,9 +3036,11 @@
   {
     "interface": "stock_news_main_cx",
     "category": "news_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "search_news/market_headlines"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zdhtmx_em",
@@ -2523,44 +3063,56 @@
   {
     "interface": "stock_notice_report",
     "category": "disclosure_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_earnings_updates/disclosure_index"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_individual_notice_report",
     "category": "disclosure_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_earnings_updates/disclosure_index"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_institute_recommend",
     "category": "research_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_research_forecasts/forecast_ratings"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_institute_recommend_detail",
     "category": "research_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_research_forecasts/forecast_ratings"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_rating_forecast_cninfo",
     "category": "financial_forecast",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_research_forecasts/forecast_ratings"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_industry_clf_hist_sw",
     "category": "company_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_company_profile/company_industry"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_industry_pe_ratio_cninfo",
@@ -2574,128 +3126,164 @@
   {
     "interface": "stock_new_gh_cninfo",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_new_ipo_cninfo",
     "category": "issuance",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_issuance/ipo_lifecycle"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_share_hold_change_sse",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/insider_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_share_hold_change_szse",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/insider_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_share_hold_change_bse",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/insider_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hold_num_cninfo",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_shareholders/holder_analysis"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_share_change_all_cninfo",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/capital_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hold_control_cninfo",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/capital_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hold_management_detail_cninfo",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/insider_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hold_management_detail_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/insider_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hold_management_person_em",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/insider_changes"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_cg_guarantee_cninfo",
     "category": "corporate_event",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_corporate_events/governance_events"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_cg_lawsuit_cninfo",
     "category": "corporate_event",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_corporate_events/governance_events"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_cg_equity_mortgage_cninfo",
     "category": "shareholder",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_ownership_events/pledge_statistics"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_target_price_js",
     "category": "financial_forecast",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_research_forecasts/forecast_ratings"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_qsjy_em",
     "category": "financial_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_financial_indicators/indicator_sources"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_profit_forecast_em",
     "category": "financial_forecast",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_research_forecasts/forecast_ratings"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_profit_forecast_et",
     "category": "financial_forecast",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_research_forecasts/forecast_ratings"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_profit_forecast_ths",
@@ -2709,44 +3297,56 @@
   {
     "interface": "stock_news_cjzc_em",
     "category": "news_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "search_news/market_headlines"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_news_global_em",
     "category": "news_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "search_news/market_headlines"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_news_global_sina",
     "category": "news_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "search_news/market_headlines"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_news_global_futu",
     "category": "news_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "search_news/market_headlines"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_news_global_ths",
     "category": "news_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "search_news/market_headlines"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_news_global_cls",
     "category": "news_reference",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "search_news/market_headlines"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_a_gxl_lg",
@@ -2760,44 +3360,56 @@
   {
     "interface": "stock_hk_gxl_lg",
     "category": "valuation",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_valuation/aggregate_valuation"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_a_congestion_lg",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_statistics/market_activity"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_ebs_lg",
     "category": "valuation",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_valuation/aggregate_valuation"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_buffett_index_lg",
     "category": "valuation",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_valuation/aggregate_valuation"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_a_ttm_lyr",
     "category": "valuation",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_valuation/aggregate_valuation"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_a_all_pb",
     "category": "valuation",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_valuation/aggregate_valuation"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_market_pe_lg",
@@ -2811,9 +3423,11 @@
   {
     "interface": "stock_index_pe_lg",
     "category": "valuation",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_valuation/aggregate_valuation"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_market_pb_lg",
@@ -2827,9 +3441,11 @@
   {
     "interface": "stock_index_pb_lg",
     "category": "valuation",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_valuation/aggregate_valuation"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_zh_valuation_baidu",
@@ -2856,9 +3472,11 @@
   {
     "interface": "stock_zh_vote_baidu",
     "category": "market_attention",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_attention/attention_company"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_hk_indicator_eniu",
@@ -2896,22 +3514,28 @@
   {
     "interface": "stock_a_high_low_statistics",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_statistics/market_activity"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_a_below_net_asset_statistics",
     "category": "valuation",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_valuation/aggregate_valuation"
+    ],
+    "status": "mapped",
+    "reason": null
   },
   {
     "interface": "stock_market_activity_legu",
     "category": "market_statistics",
-    "routes": [],
-    "status": "internal_only",
-    "reason": "Not exposed until a compatible business field/parameter/period contract is verified"
+    "routes": [
+      "get_market_statistics/market_activity"
+    ],
+    "status": "mapped",
+    "reason": null
   }
 ]

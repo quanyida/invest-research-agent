@@ -107,10 +107,17 @@ def req(skill,script,params):return (TOOL,{"requests":[{"skill":skill,"script":s
 def test_deployment_contracts_no_392_wrapper():
     from agent_service.tools.akshare.official import official_registry
     configured=scripts();assert set(configured)==set(SKILL_NAMES) and len(configured)==9
-    assert sum(len(x) for x in configured.values())==46
+    assert sum(len(x) for x in configured.values())==93
     endpoints={spec.endpoint for ss in configured.values() for spec in ss.values()}
-    assert endpoints==set(FAMILIES) and len(endpoints)==26
-    assert {n for r in ROUTES for n in r.spec.interfaces}<=set(official_registry()[0])
+    assert endpoints==set(FAMILIES) and len(endpoints)==31
+    names={n for r in ROUTES for n in r.spec.interfaces}
+    # The legacy AKShare Search registry deliberately excludes six raw
+    # signatures. The consolidated contract binds each using the pinned
+    # provider and validates the real callable signature in 312 new tests.
+    assert names-set(official_registry()[0])=={
+        "stock_individual_spot_xq","stock_individual_basic_info_xq",
+        "stock_individual_basic_info_us_xq","stock_individual_basic_info_hk_xq",
+        "stock_dzjy_mrmx","stock_dzjy_mrtj"}
 
 @pytest.mark.asyncio
 async def test_native_skill_to_governed_script_and_no_dynamic_tools(script_bridge,captured):

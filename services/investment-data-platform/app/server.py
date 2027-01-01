@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import time
 from typing import Annotated, Any, Literal
-from app.business.contracts import FAMILIES, request_type
+from app.business.contracts import FAMILIES, native_request_type, family_description
 from app.business.query import execute as execute_business
 from app.business.documents import search_documents as query_documents
 
@@ -79,8 +79,8 @@ def build_app(root: Path, *, catalog=None, provider=None, document_service=None,
                 raise ToolError("INVALID_ARGUMENTS: unknown business view")
             return await jobs.call(execute_business, data, endpoint, route.spec, values,
                                    offset=offset, limit=limit, refresh=refresh)
-        query.__annotations__["request"]=request_type(endpoint)
-        mcp.add_tool(query, name=endpoint, description="Typed financial business query: "+endpoint,
+        query.__annotations__["request"]=native_request_type(endpoint)
+        mcp.add_tool(query, name=endpoint, description=family_description(endpoint),
                      annotations=read_only)
 
     for endpoint in FAMILIES:

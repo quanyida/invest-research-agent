@@ -122,7 +122,7 @@ async def industry_valuation(c,industry,date,classification="证监会行业分�
     data=await collect(c,"stock_industry_pe_ratio_cninfo",{"symbol":classification,"date":d},
         [Filter(("行业名称",),industry),by_date(d,d,("变动日期",))],fields or ())
     return display(data,fields=fields)
-async def market_dividend_yield(c,market,start_date,end_date=None):
+async def market_dividend_yield(c,market,start_date,end_date=None,source="legu"):
     start,end=interval(start_date,end_date)
     return display(await collect(c,"stock_a_gxl_lg",{"symbol":market},[by_date(start,end)],["日期","股息率"]))
 async def market_valuation(c,market,start_date,end_date=None,measure="PE"):
@@ -133,5 +133,5 @@ SCRIPTS=(
  script("current_valuation","个股最新可得估值PE/PB，标注源数据日期，非实时保证",PROP,["symbol"],ENDPOINTS,current_valuation),
  script("valuation_percentile","指定历史区间PE/PB分位：完整原始序列、剔除null/非正数、同日冲突拒绝；输出样本和方法（非计算凭证）",{**PROP,"start_date":day(),"end_date":day()},["symbol","start_date","end_date"],ENDPOINTS,valuation_percentile),
  script("industry_valuation","巨潮行业静态市盈率，行业名称和日期，区分加权/中位/算术平均",{"industry":text("行业名称"),"date":day(),"classification":choice("证监会行业分类","国证行业分类",default="证监会行业分类"),"fields":metrics("静态市盈率-加权平均","静态市盈率-中位数","静态市盈率-算术平均","公司数量","总市值-静态","净利润-静态")},["industry","date"],["stock_industry_pe_ratio_cninfo"],industry_valuation),
- script("market_dividend_yield","乐咕乐股A股市场历史股息率，不是个股股息率",{"market":choice("上证A股","深证A股","创业板","科创板"),"start_date":day(),"end_date":day()},["market","start_date"],["stock_a_gxl_lg"],market_dividend_yield),
+ script("market_dividend_yield","乐咕乐股A股市场历史股息率，不是个股股息率",{"market":choice("上证A股","深证A股","创业板","科创板"),"source":choice("legu",default="legu"),"start_date":day(),"end_date":day()},["market","start_date"],["stock_a_gxl_lg"],market_dividend_yield),
  script("market_valuation","乐咕乐股主板市场历史PE或PB，不同市场与个股区分",{"market":choice("上证","深证","创业板","科创版"),"start_date":day(),"end_date":day(),"measure":choice("PE","PB",default="PE")},["market","start_date"],["stock_market_pe_lg","stock_market_pb_lg"],market_valuation))

@@ -47,6 +47,13 @@ def load_registry(path):
         for i, spec in enumerate(cfg[group]):
             label = spec.get("name", i) if isinstance(spec, dict) else i
             try:
+                if group=="mcp" and isinstance(spec,dict) and "tool_contract" in spec:
+                    spec=dict(spec)
+                    if (spec.pop("tool_contract")!="investment_business_v1" or spec.get("name")!="investment_data"
+                            or spec.get("result_policy")!="investment_data" or "tools" in spec):
+                        raise ValueError("invalid deployed business MCP contract")
+                    from agent_service.tools.financial_scripts.contracts import BUSINESS_ENDPOINTS
+                    spec["tools"]=[{"name":n} for n in [*sorted(BUSINESS_ENDPOINTS),"search_documents","download_document","grep_document","read_document"]]
                 result = validate(spec)
                 name = spec["name"]
                 if name in names:
@@ -155,7 +162,7 @@ class ToolLoader:
                     continue
                 execution_timeout = validators.timeout_seconds(ctx, spec["execution"])
                 client = create_http_client(spec, exposed, timeout=max(discovery_timeout, execution_timeout),
-                                            governance=MCPGovernance(ctx))
+                                            governance=MCPGovernance(ctx,native_cache=manifest.env_bool("INVESTMENT_DATA_NATIVE_MCP_ENABLED",False)))
                 if client is None:
                     continue
                 async with asyncio.timeout(discovery_timeout):
@@ -184,7 +191,11 @@ class ToolLoader:
         )
         runtime = None
         platform = next((c for c in clients if c.name=="investment_data"),None)
-        if platform is not None:
+        native_mode=manifest.env_bool("INVESTMENT_DATA_NATIVE_MCP_ENABLED",False)
+        if native_mode:
+            ctx.allowed_skills=[n for n in getattr(ctx,"allowed_skills",[]) if n not in SKILL_NAMES]
+            ctx.skill_paths=[p for p in ctx.skill_paths if Path(p).name not in SKILL_NAMES]
+        if platform is not None and not native_mode:
             # Native typed business tools are private to the script executor.
             # Only document search/read operations are model-facing.
             native = await platform.list_tools()
@@ -200,7 +211,7 @@ class ToolLoader:
             ctx.skill_paths = [p for p in ctx.skill_paths if Path(p).name not in SKILL_NAMES]
         # Internal business tools have dedicated ScriptClient governance permission,
         # not a model-facing allowed tool. No dynamic registration or selector.
-        exposed = {t.name for t in local} | {n for n in ctx.mcp_policies if n not in HIDDEN}
+        exposed = {t.name for t in local} | {n for n in ctx.mcp_policies if native_mode or n not in HIDDEN}
         ctx.allowed_tools.extend(n for n in sorted(exposed) if n not in ctx.allowed_tools)
         ctx.mcp_tool_names = frozenset(name for name, policy in ctx.mcp_policies.items()
                                       if policy["public_research"])

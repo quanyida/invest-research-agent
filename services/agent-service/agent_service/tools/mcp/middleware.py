@@ -1,5 +1,6 @@
 """Run governance around AgentScope's native MCP execution, without tool wrappers."""
 from contextlib import aclosing
+from copy import deepcopy
 import asyncio
 import hashlib
 import json
@@ -16,7 +17,7 @@ from jsonschema import Draft202012Validator, ValidationError
 from agent_service.agents.budget import BudgetExceeded
 from agent_service.agents.evidence_collector import ToolOutcome
 from agent_service.tools.validators import timeout_seconds
-from agent_service.tools.financial_scripts.contracts import BUSINESS_ENDPOINTS
+from agent_service.tools.financial_scripts.contracts import BUSINESS_ENDPOINTS, scripts
 from packages.source_meta.presentation import structured_presentation
 from packages.source_meta.source_identity import canonical_url
 
@@ -126,9 +127,13 @@ def _investment_document_evidences(envelope, base):
 
 
 class MCPGovernance(ToolMiddlewareBase):
-    def __init__(self, ctx, *, internal_tools=()):
+    def __init__(self, ctx, *, internal_tools=(), native_cache=False):
         self.ctx = ctx
         self.internal_tools = frozenset(internal_tools)
+        self.native_cache = native_cache
+        self._native_queries={}
+        self._native_pages={}
+        self._native_locks={}
 
     def _error(self, name, policy, args, code, started):
         record = self.ctx.collector.add_error(
@@ -160,6 +165,47 @@ class MCPGovernance(ToolMiddlewareBase):
             return
 
     async def on_tool_call(self, tool, input_kwargs, next_handler):
+        policy=self.ctx.mcp_policies[tool.name]
+        if self.native_cache and policy.get("result_policy")=="investment_data" and policy.get("tool") in BUSINESS_ENDPOINTS:
+            lock=self._native_locks.setdefault(tool.name,asyncio.Lock())
+            async with lock:
+                async for chunk in self._execute(tool,input_kwargs,next_handler,cache_business=True):yield chunk
+        else:
+            async for chunk in self._execute(tool,input_kwargs,next_handler):yield chunk
+
+    def _native_key(self,name,args):
+        return (name,json.dumps(args.get("request",{}),sort_keys=True,ensure_ascii=False,separators=(",",":")),
+                args.get("offset",0),args.get("limit",24))
+
+    def _native_reuse(self,name,policy,args,key,started):
+        saved=self._native_queries.get(key)
+        if saved is None:return None
+        chunk,evidences=saved
+        for evidence_id in evidences:
+            self.ctx.collector.reuse_run_evidence(name,_audit_args(args),evidence_id,
+                                                   int((time.monotonic()-started)*1000))
+        metadata=deepcopy(chunk.metadata or {})
+        for item in metadata.get("business_reads",[]):item.update(reused=True,upstream_executed=False,platform_request=False)
+        return chunk.model_copy(deep=True,update={"metadata":metadata})
+
+    def _native_validate_view(self,policy,args):
+        request=dict(args.get("request") or {})
+        view=request.pop("view",None)
+        spec=next((s for group in scripts().values() for s in group.values()
+                   if s.endpoint==policy["tool"] and s.view==view),None)
+        if spec is None:return "Unknown business view"
+        errors=list(Draft202012Validator(spec.schema).iter_errors(request))
+        if not errors:return None
+        unexpected=set(request)-set(spec.schema["properties"])
+        missing=set(spec.schema["required"])-set(request)
+        if unexpected or missing:
+            return "view="+str(view)+"; unsupported fields="+",".join(sorted(unexpected))+"; missing="+",".join(sorted(missing))+"; allowed="+",".join(spec.schema["properties"])
+        # Do not include arbitrary argument values or upstream exception text.
+        error=errors[0];field=".".join(map(str,error.absolute_path))
+        if error.validator=="oneOf":return "view="+str(view)+"; select one exact kind/source/market combination and only its required fields"
+        return "view="+str(view)+"; invalid field "+field+"; use this view's documented enum/type/period"
+
+    async def _execute(self, tool, input_kwargs, next_handler,cache_business=False):
         name = tool.name
         policy = self.ctx.mcp_policies[name]
         # Toolkit has already repaired the model's JSON arguments; audit
@@ -172,6 +218,23 @@ class MCPGovernance(ToolMiddlewareBase):
                 raise BudgetExceeded("TOOL_NOT_ALLOWED")
             self.ctx.budget.take_tool()
             Draft202012Validator(tool.input_schema).validate(args)
+            key=None
+            if cache_business:
+                if detail:=self._native_validate_view(policy,args):
+                    self.ctx.collector.add_error(name,_audit_args(args),"INVALID_ARGUMENTS",detail,
+                      latency_ms=int((time.monotonic()-started)*1000),**_fields(name,policy))
+                    yield ToolChunk(content=[TextBlock(text="INVALID_ARGUMENTS: "+detail)],state=ToolResultState.ERROR,metadata={"mcp_governed":True})
+                    return
+                key=self._native_key(name,args)
+                if args.get("refresh") is True:
+                    self._native_queries={k:v for k,v in self._native_queries.items() if k[0]!=name}
+                    self._native_pages={k:v for k,v in self._native_pages.items() if k[0]!=name}
+                else:
+                    reused=self._native_reuse(name,policy,args,key,started)
+                    if reused is not None:
+                        yield reused.model_copy(update={"metadata":{**(reused.metadata or {}),"mcp_governed":True}})
+                        return
+            before=len(self.ctx.collector.records)
             result = None
             async with asyncio.timeout(min(self.ctx.budget.remaining(), timeout_seconds(self.ctx, policy["execution"]))):
                 async with aclosing(next_handler(**args)) as native:
@@ -186,10 +249,43 @@ class MCPGovernance(ToolMiddlewareBase):
                     ToolResultState.INTERRUPTED: "TOOL_INTERRUPTED",
                     ToolResultState.ERROR: _error_code(policy, "UPSTREAM_ERROR"),
                 }[result.state]
-                chunk = self._error(name, policy, args, code, started)
+                if cache_business and result.state==ToolResultState.ERROR:
+                    err=" ".join(block.text for block in result.content if isinstance(block,TextBlock))
+                    known=re.search(r"\b(INVALID_ARGUMENTS|RESULT_TOO_LARGE|QUERY_LIMIT|INVALID_ROUTE):\s*([^\r\n]{1,600})",err)
+                    if known:
+                        code=known[1]
+                        detail=_SECRET_TEXT.sub("[REDACTED]",known[2])
+                        self.ctx.collector.add_error(name,_audit_args(args),code,detail,
+                           latency_ms=int((time.monotonic()-started)*1000),**_fields(name,policy))
+                        chunk=ToolChunk(content=[TextBlock(text=code+": "+detail)],state=ToolResultState.ERROR)
+                    else:chunk=self._error(name,policy,args,code,started)
+                else:chunk=self._error(name,policy,args,code,started)
             else:
                 raw = "\n".join(block.text for block in result.content if isinstance(block, TextBlock))
+                if cache_business:
+                    response=json.loads(raw)
+                    reads=response.get("reads",[])
+                    snap=tuple(sorted((str(x.get("interface")),str(x.get("snapshot_id"))) for x in reads if x.get("status")=="ok"))
+                    base=key[:2];old=self._native_pages.get(base)
+                    if key[2]>0 and old and snap and old!=snap:
+                        self._native_queries={k:v for k,v in self._native_queries.items() if k[:2]!=base}
+                        self._native_pages.pop(base,None)
+                        self.ctx.collector.add_error(name,_audit_args(args),"SNAPSHOT_CHANGED","Source snapshot changed; restart pagination at offset=0.",
+                            latency_ms=int((time.monotonic()-started)*1000),**_fields(name,policy))
+                        yield ToolChunk(content=[TextBlock(text="SNAPSHOT_CHANGED: restart pagination at offset=0, do not mix source snapshots")],
+                            state=ToolResultState.ERROR,metadata={"mcp_governed":True})
+                        return
                 chunk = self._result(name, policy, args, raw, limit, started)
+                if cache_business:
+                    metadata=chunk.metadata or {}
+                    business=metadata.get("business_result") or {}
+                    evidence=[r.evidence["id"] for r in self.ctx.collector.records[before:] if r.evidence and r.evidence.get("id") and r.status=="ok"]
+                    if business.get("status")=="ok" and business.get("records") and evidence and not business.get("issues") and chunk.state==ToolResultState.SUCCESS:
+                        if snap:
+                            if key[2]==0 and old and old!=snap:
+                                self._native_queries={k:v for k,v in self._native_queries.items() if k[:2]!=base}
+                            self._native_pages[base]=snap
+                        self._native_queries[key]=(chunk.model_copy(deep=True),evidence)
         except BudgetExceeded as exc:
             chunk = self._error(name, policy, args, str(exc), started)
         except ValidationError:

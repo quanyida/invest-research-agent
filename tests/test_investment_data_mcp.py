@@ -248,3 +248,40 @@ async def test_business_source_integrity_fails_before_collection(platform,monkey
     result=await _internal_query(ctx,agent,{"request":{"view":"company_history",**params}})
     assert result.state==ToolResultState.ERROR
     assert not any(r.evidence and r.evidence.get("id") for r in ctx.collector.records)
+
+@pytest.mark.asyncio
+async def test_direct_native_all_tools_no_financial_skill_and_exact_run_cache(platform,monkeypatch):
+    from agentscope.message import ToolCallBlock, ToolResultState
+    monkeypatch.setenv("INVESTMENT_DATA_MCP_ENABLED","true")
+    monkeypatch.setenv("INVESTMENT_DATA_NATIVE_MCP_ENABLED","true")
+    calls,payloads=platform
+    params={"symbol":"600519","statement":"income"}
+    part=envelope({"type":"table","columns":["value"],"rows":[{"value":42}]},interface="stock_fixture")
+    payloads["get_financial_statements"]=business_payload("get_financial_statements",params,part)
+    ctx=ctx_for();agent=await agent_for(ctx);wire=await agent._prepare_model_input()
+    names={r["function"]["name"] for r in wire["tools"]}
+    assert names.intersection(NAMES)==NAMES and len(NAMES)==35
+    assert "run_financial_skill" not in names
+    assert not any(s in ctx.allowed_skills for s in ("stock-financial","stock-valuation"))
+    assert isinstance(await agent.toolkit.get_tool(PREFIX+"get_financial_statements"),MCPTool)
+    async def call(id,**kw):
+        req=ToolCallBlock(id=id,name=PREFIX+"get_financial_statements",input=json.dumps({"request":{"view":"company_history",**params},**kw}))
+        return [p async for p in agent.toolkit.call_tool(req,agent.state)][-1]
+    first=await call("one");second=await call("two")
+    assert first.state==second.state==ToolResultState.SUCCESS
+    assert calls.count("get_financial_statements")==1
+    assert len(ctx.collector.public_evidences())==1
+    assert ctx.collector.records[0].evidence["id"]==ctx.collector.records[-1].evidence["id"]
+    assert ctx.collector.records[-1].cached
+    assert ctx.budget.tools_used==2
+    more=envelope({"type":"table","columns":["value"],"rows":[{"value":43}]},interface="stock_fixture")
+    payloads["get_financial_statements"]=business_payload("get_financial_statements",params,more)
+    changed=await call("three",offset=1)
+    assert changed.state==ToolResultState.ERROR
+    assert "SNAPSHOT_CHANGED" in changed.content[0].text
+    assert len(ctx.collector.public_evidences())==1
+    other=ctx_for();agent2=await agent_for(other)
+    req=ToolCallBlock(id="other",name=PREFIX+"get_financial_statements",input=json.dumps({"request":{"view":"company_history",**params}}))
+    result=[r async for r in agent2.toolkit.call_tool(req,agent2.state)][-1]
+    assert result.state==ToolResultState.SUCCESS
+    assert calls.count("get_financial_statements")==3

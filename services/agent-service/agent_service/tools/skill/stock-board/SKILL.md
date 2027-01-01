@@ -58,6 +58,47 @@ metadata:
 - board*：string
 - symbol：string 证券代码
 
+### boards_board_taxonomy
+同花顺行业、概念板块代码和概念题材时间表。适用组合（需填写其参数）：concept_codes/ths/A: 无其它参数；industry_codes/ths/A: 无其它参数；concept_timeline/ths/A: 无其它参数
+参数（必填标*）：
+- kind*：string 业务数据类别；可选值：concept_codes/industry_codes/concept_timeline
+- source：string 数据来源，歧义时必须指定；可选值：ths；默认 'ths'
+- market：string 数据适用市场；可选值：A；默认 'A'
+- fields：array 可选原始字段；不填返回该数据集默认字段
+
+### boards_board_spot
+板块个别实时行情、同花顺行业一览及板块简介、板块异动。适用组合（需填写其参数）：concept_quote/eastmoney/A: board；industry_quote/eastmoney/A: board；industry_overview/ths/A: 无其它参数；industry_profile/ths/A: board；intraday_changes/eastmoney/A: 无其它参数
+参数（必填标*）：
+- kind*：string 业务数据类别；可选值：concept_quote/industry_quote/industry_overview/industry_profile/intraday_changes
+- source：string 数据来源，歧义时必须指定；可选值：eastmoney/ths
+- market：string 数据适用市场；可选值：A；默认 'A'
+- board：string 板块名称或官方板块代码
+- fields：array 可选原始字段；不填返回该数据集默认字段
+
+### board_members_board_members_alt
+新浪板块成分股与分类股票列表，及港股通成分股。适用组合（需填写其参数）：sector_constituents/sina/A: board；classified_quotes/sina/A: classification；connect_constituents/eastmoney/HK: 无其它参数
+参数（必填标*）：
+- kind*：string 业务数据类别；可选值：sector_constituents/classified_quotes/connect_constituents
+- source：string 数据来源，歧义时必须指定；可选值：sina/eastmoney
+- market：string 数据适用市场；可选值：A/HK
+- board：string 板块名称或官方板块代码
+- classification：string 该数据集的分类口径；可选值：申万行业/申万二级/热门概念/地域板块
+- filter_symbol：string 仅该市场清单包含明确证券代码时过滤目标证券，非上游参数
+- fields：array 可选原始字段；不填返回该数据集默认字段
+
+### quotes_board_series
+概念和行业板块日周月历史或分钟行情。适用组合（需填写其参数）：concept_bars/eastmoney/A: board,frequency,start_date,end_date,adjustment；industry_daily/ths/A: board,start_date,end_date；concept_minutes/eastmoney/A: board,frequency；industry_minutes/eastmoney/A: board,frequency
+参数（必填标*）：
+- kind*：string 业务数据类别；可选值：concept_bars/industry_daily/concept_minutes/industry_minutes
+- source：string 数据来源，歧义时必须指定；可选值：eastmoney/ths
+- market：string 数据适用市场；可选值：A；默认 'A'
+- board*：string 板块名称或官方板块代码
+- frequency：string 行情采样频率；可选值：day/week/month/1/5/15/30/60
+- start_date：string 查询起始日期
+- end_date：string 查询结束日期
+- adjustment：string 复权口径；可选值：none/forward/backward
+- fields：array 可选原始字段；不填返回该数据集默认字段
+
 ## 结果规则
 - records 中 values 是原始字段，labels 为定位标签，citation/evidence_id 为本轮真实证据。每项数值立即引用对应编号，先写数值和单位及对应引用，再写分号、括号解释或下一事实。Markdown 表格也在数值所在单元格内紧接真实引用，不另设引用列或将引用放到解释之后。
 - scope=unverified 或 partial/insufficient 只能如实报告查询原值及未核实部分；null 非零，查询失败不是无结果。有明确日期/主体冲突的记录不代替目标。
