@@ -419,6 +419,8 @@ class MCPGovernance(ToolMiddlewareBase):
             evidence={**base,"source_id":source_id,"source_identity_version":1,
                       "source_query_sha256":hashlib.sha256(json.dumps(meta["parameters"],sort_keys=True,ensure_ascii=False).encode("utf8")).hexdigest(),
                       "source_raw_json":part_raw,"source_snapshot_sha256":hashlib.sha256(part_raw.encode("utf8")).hexdigest()}
+            if isinstance(meta.get("numeric_schema"), dict):
+                evidence["source_verification_contract"]="dsh_numeric_v1"
             try:
                 table=json.dumps({"columns":data["columns"],"rows":data["rows"],"total_rows":len(data["rows"]),
                                   "returned_rows":len(data["rows"]),"truncated":False},ensure_ascii=False)

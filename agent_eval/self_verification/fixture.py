@@ -30,7 +30,7 @@ def source_evidence(run_id, seq, *, entity="贵州茅台", period="2024年", met
     return {"id": f"E{turn}-{seq}", "seq": seq, "run_id": str(run_id),
             "tool": tool, "source_tool": tool, "source_title": f"示例公告 {seq}",
             "source_url": source_url or f"https://example.com/report/{seq}",
-            "source_raw_json": raw, "raw_text": raw,
+            "source_raw_json": raw, "raw_text": raw, "source_verification_contract": "dsh_numeric_v1",
             "source_snapshot_sha256": hashlib.sha256(raw.encode("utf8")).hexdigest()}
 
 def ref(row, field="value", row_index=0):

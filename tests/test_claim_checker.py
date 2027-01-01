@@ -153,3 +153,21 @@ def test_uncited_contradictory_authorized_original_data_blocks_source_verdict():
     result=check(ds,CLAIM)
     assert result["status"]=="unverified"
     assert result["issues"][0]["code"]=="conflicting_values"
+
+def test_redundant_conversion_and_annual_annotation_with_real_binding():
+    ds=[evidence({**FACT,"value":"12000","unit":"万元"})]
+    def checked(body):
+        guard=guard_answer(body+"[E3-1]。",ds,run_id=RUN)
+        return check_claims(guard.claims,ds,tool_audits=fixture_audits(ds),run_id=RUN)[0]
+    assert checked("贵州茅台 2024 年营业收入为 **1.2 亿元**（按年报口径，单位：亿元）")["status"]=="sourced"
+    good=checked("贵州茅台 2024 年营业收入为 **12,000 万元**，即 **1.2 亿元**（按 12,000 ÷ 10,000 换算）")
+    assert good["status"]=="sourced" and good["extracted"]["unit"]=="亿元" and good["extracted"]["value"]=="1.2"
+    for false in ("贵州茅台2024年营业收入为12000万元，即1.3亿元",
+                  "贵州茅台2024年营业收入为12000万元，即1.2亿美元",
+                  "贵州茅台2024年营业收入为12000万元，即1.2亿元（按12000÷1000换算）",
+                  "贵州茅台2024年营业收入为12000万元，即1.2亿元（另有利润5亿元）"):
+        assert checked(false)["status"]=="unverified"
+
+def test_schema_like_untrusted_result_without_adapter_attestation_is_unverified():
+    e=evidence(FACT);e.pop("source_verification_contract")
+    assert check([e])["status"]=="unverified"

@@ -221,7 +221,7 @@ run_financial_skill(requests=[{skill,script,params}])，每项须先实际成功
 
 ### Evidence 原始字段与 Calculation Receipt v2
 
-- DSH business_query_v1 返回完整的被选原始行/列投影与 source_row_indices、source metadata；Agent 保存 source_raw_json 和 SHA256。可验证源在 meta.numeric_schema 声明原始列名、指标、单位、主体/代码列、报告期及 scope。没有明确契约时仍可引用 Evidence，但不得判 sourced 或作为计算输入。
+- DSH business_query_v1 返回完整的被选原始行/列投影与 source_row_indices、source metadata；Agent 保存 source_raw_json 和 SHA256。可验证源在 meta.numeric_schema 声明原始列名、指标、单位、主体/代码列、报告期及 scope。只有 DSH 治理层标记 source_verification_contract=dsh_numeric_v1 的 Evidence 才用于确定性校验；没有明确契约时仍可引用 Evidence，但不得判 sourced 或作为计算输入。
 - calculate_evidence 的 inputs 和 weights（加权时）均为 {evidence_id, field_path: "data.rows.原始列名", row_index: 原始 source_row_index}，不得传数值、跨 Run 编号或派生凭证。Receipt v2 绑定 Run、成功 ToolRecord、原始数据 SHA256、范围、表达式和 Decimal 结果。
 - 交付事务会重新读取原 Evidence 独立复算，失败/失去 Worker 所有权不交付有效凭证。历史 UI 继续收到 presentation、Evidence ID、来源链接及 Receipt；内部 read_run_evidence_for_replay 在租户/用户/Run 范围读取原始投影和真实 tool_calls 授权供复核，不把完整快照放入 SSE。
 - 历史数据库 facts 列及旧版凭证作为存量归档保留；v2 运行时不读、不写、不重新分配它们，也不把 v1 凭证误标为经 v2 验证。旧记录如仅含已退役 Fact ID，不承诺 v2 独立复算。

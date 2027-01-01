@@ -54,7 +54,13 @@ def _claim_text(claim: Claim) -> str:
     plain = _CITATION_LABEL.sub("", text) if claim.evidence_ids else text
     # A trailing label is not a second assertion. The closed numeric grammar
     # still has to match the entire remaining sentence, with all scope present.
-    return "" if "ambiguous_citation_scope" in claim.issues and plain == text else plain
+    if "ambiguous_citation_scope" in claim.issues and plain == text:
+        base, unit = _annual_annotation(plain)
+        # Only closed equivalent-unit/annual-scope forms can safely retain one
+        # reference for the entire assertion. Never split and spread a citation.
+        if not ((unit is not None and _ASSERTION.fullmatch(base)) or _conversion_claim(plain)):
+            return ""
+    return plain
 
 
 def _calculation_text(text: str) -> str:
@@ -67,18 +73,52 @@ def _annual_annotation(text):
     return (match[1].rstrip(), _clean(match[2])) if match else (text, None)
 
 
-def _extract(claim: Claim) -> NumericClaim | None:
-    text, annotation_unit = _annual_annotation(_claim_text(claim))
+def _parse_assertion(text):
     match = _ASSERTION.fullmatch(text)
     if not match:
         return None
-    entity, period, metric, value, unit = (
-        match[k] for k in ("entity", "period", "metric", "value", "unit")
-    )
-    if not (normalized := _period(period)) or (annotation_unit is not None and
-            (annotation_unit != unit or not normalized.endswith("年"))):
+    entity, period, metric, value, unit = (match[k] for k in ("entity", "period", "metric", "value", "unit"))
+    if not (normalized := _period(period)):
         return None
     return NumericClaim(entity, _METRICS[metric], str(_value(value)), unit, normalized)
+
+
+def _conversion_claim(text):
+    # Same explicit subject, metric and period, one redundant equivalent
+    # currency representation. Validate BOTH amounts and any stated formula.
+    units = "|".join(map(re.escape, _UNITS))
+    match = re.fullmatch(
+        rf"(?P<base>.*?)\s*,\s*(?:即|折合)\s*(?P<value>{_NUMBER})\s*(?P<unit>{units})"
+        rf"(?:\s*\(按\s*(?P<a>{_NUMBER})\s*(?P<op>[÷×*/])\s*(?P<b>{_NUMBER})\s*换算\))?",
+        text)
+    if not match or not (first := _parse_assertion(match["base"].rstrip())):
+        return None
+    value, unit = _value(match["value"]), match["unit"]
+    old, converted = _normalized(first.value, first.unit), _normalized(value, unit)
+    if (value is None or first.unit == unit or old != converted
+            or old is None or old[0] not in {"CNY", "USD", "HKD", "share"}):
+        return None
+    if match["a"] is not None:
+        lhs, rhs = _value(match["a"]), _value(match["b"])
+        if lhs != Decimal(first.value) or rhs is None or rhs <= 0:
+            return None
+        with localcontext() as ctx:
+            ctx.prec = 64
+            if ((lhs / rhs if match["op"] in {"÷", "/"} else lhs * rhs) != value):
+                return None
+    return NumericClaim(first.entity, first.metric, str(value), unit, first.period)
+
+
+def _extract(claim: Claim) -> NumericClaim | None:
+    raw = _claim_text(claim)
+    if converted := _conversion_claim(raw):
+        return converted
+    text, annotation_unit = _annual_annotation(raw)
+    claim_value = _parse_assertion(text)
+    if claim_value and annotation_unit is not None and (
+            annotation_unit != claim_value.unit or not claim_value.period.endswith("年")):
+        return None
+    return claim_value
 
 
 def _normalized(value, unit):

@@ -62,6 +62,7 @@ def read_envelope(evidence, run_id, audits):
     if (not run_id or evidence.get("run_id") != str(run_id) or not isinstance(key, str)
             or not _ID.fullmatch(key) or evidence.get("evidence_type") == "calculation_receipt"
             or evidence.get("calculation_receipt") or evidence.get("empty_result")
+            or evidence.get("source_verification_contract") != "dsh_numeric_v1"
             or not any(evidence.get(k) for k in ("source_id", "source_title", "source_url"))):
         return None
     digest = source_digest(evidence)

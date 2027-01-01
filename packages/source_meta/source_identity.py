@@ -10,7 +10,7 @@ from urllib.parse import urlsplit, urlunsplit
 SOURCE_FIELDS = (
     "source_identity_version", "source_type", "source_document_title",
     "source_document_url", "source_provider", "source_interface", "source_link_kind",
-    "source_query_sha256", "source_snapshot_sha256",
+    "source_query_sha256", "source_snapshot_sha256", "source_verification_contract",
     "file_sha256", "file_version", "file_location", "document_id", "source_row_index",
 )
 _FILE_TOOLS = {"grep", "read_file"}
