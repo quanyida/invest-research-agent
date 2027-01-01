@@ -154,7 +154,7 @@ class DataSet:
     raw_count:int=0
     errors:list=field(default_factory=list)
 
-async def collect(client,interface,params,filters=(),fields=(),*,latest_by=None,order_by=(),descending=False):
+async def collect(client,interface,params,filters=(),fields=(),*,latest_by=None,order_by=(),descending=False,identity_fields=(),order_key=None):
     """Scan the complete cached provider snapshot, then project matching rows.
     """
     out=DataSet(interface,offset=client.offset,limit=client.limit)
@@ -173,7 +173,9 @@ async def collect(client,interface,params,filters=(),fields=(),*,latest_by=None,
     if latest_by:
         latest=max((date_key(row.get(latest_by)) for row,_,_ in matched if date_key(row.get(latest_by))),default=None)
         matched=[(row,ref,matches) for row,ref,matches in matched if latest and date_key(row.get(latest_by))==latest]
-    if order_by:
+    if order_key is not None:
+        matched.sort(key=lambda item:order_key(item[0]),reverse=descending)
+    elif order_by:
         def date_order(item):
             return next((date_key(item[0].get(k)) for k in order_by if date_key(item[0].get(k))),"")
         matched.sort(key=date_order,reverse=descending)
@@ -184,7 +186,7 @@ async def collect(client,interface,params,filters=(),fields=(),*,latest_by=None,
             continue
         if fields and any(f not in row for f in fields):
             if "requested_fields_partial" not in out.errors:out.errors.append("requested_fields_partial")
-        labels={k:row[k] for k in (*CODE,*DATE,*(key for f in filters for key in f.keys)) if k in row and present(row[k])}
+        labels={k:row[k] for k in (*CODE,*DATE,*identity_fields,*(key for f in filters for key in f.keys)) if k in row and present(row[k])}
         key=client.capture(ref,row,{**labels,**values})
         out.records.append({"values":values,"labels":labels,"evidence_id":ref,
                             "scope":"matched" if None not in matches and page.metadata_verified else "unverified",

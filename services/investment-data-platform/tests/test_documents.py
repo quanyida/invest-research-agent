@@ -74,7 +74,12 @@ def test_pdf_find_read_reference_and_content_dedup(tmp_path, monkeypatch):
     assert docs[0]["parse_status"] == "parsed"
     found = service.grep(doc_id, "cash flow")
     assert found["matches"][0]["page"] == 2
-    excerpt = service.read(doc_id, 2)["sections"][0]
+    assert found["result_type"] == "search_matches" and found["citation_eligible"] is False
+    assert found["next_actions"] == [
+        {"tool": "read_document", "arguments": {"document_id": doc_id, "start": 2, "end": 2}}
+    ]
+    assert "evidence_id" not in found and "evidence_id" not in found["matches"][0]
+    excerpt = service.read(**found["next_actions"][0]["arguments"])["sections"][0]
     assert excerpt["page"] == 2 and "Operating cash flow" in excerpt["text"]
     assert DocumentService(tmp_path).read(doc_id, 2)["file_version"] == 1
 
@@ -181,3 +186,41 @@ def test_stream_checks_redirect_encoding_and_max_size(tmp_path, monkeypatch, sta
     assert exc.value.code == code
     assert seen == ["https://static.cninfo.com.cn/report.pdf"]
     assert not list((tmp_path / "documents").iterdir())
+
+
+def test_grep_read_hints_deduplicate_and_respect_returned_hits(tmp_path, monkeypatch):
+    service = DocumentService(tmp_path)
+    rows = [
+        {"position": 1, "page": 1, "body": "target\ntarget"},
+        {"position": 2, "page": 2, "body": "target"},
+        {"position": 3, "page": 3, "body": "target"},
+    ]
+    monkeypatch.setattr(service, "_contents", lambda doc_id: ({"document_id": doc_id}, rows))
+    result = service.grep("doc_fixture", "target", limit=3)
+    assert result["total_matches"] == 4 and result["truncated"] is True
+    assert [a["arguments"]["start"] for a in result["next_actions"]] == [1, 2]
+    assert all(a["tool"] == "read_document" and a["arguments"]["start"] == a["arguments"]["end"]
+               for a in result["next_actions"])
+    empty = service.grep("doc_fixture", "not-present")
+    assert empty["matches"] == [] and empty["next_actions"] == []
+    assert empty["total_matches"] == 0 and empty["citation_eligible"] is False
+
+
+def test_grep_read_xlsx_hints_use_document_position_not_sheet_row(tmp_path, monkeypatch):
+    service = DocumentService(tmp_path)
+    book = Workbook()
+    book.active.append(["first sheet", 1])
+    book.active.append(["another row", 2])
+    book.create_sheet("second").append(["target", 3])
+    out = BytesIO()
+    book.save(out)
+    use_download(monkeypatch, service, [out.getvalue()])
+    doc = service.download(register(service, slug="positions.xlsx"))
+    found = service.grep(doc["document_id"], "target")
+    assert found["matches"][0]["row"] == 1
+    assert found["matches"][0]["position"] == 3
+    args = found["next_actions"][0]["arguments"]
+    assert args["start"] == args["end"] == 3
+    excerpt = service.read(**args)["sections"][0]
+    assert excerpt["sheet"] == "second" and excerpt["row"] == 1
+    assert "target" in excerpt["text"]

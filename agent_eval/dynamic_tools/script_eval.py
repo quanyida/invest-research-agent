@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parents[2]
 CASE_PATH = HERE / "agent_eval/cases/dynamic_akshare/skill_workflow_v1.jsonl"
 SOURCE_PATH = HERE / "agent_eval/cases/dynamic_akshare/cases_v1.jsonl"
 CATALOG = HERE / "services/investment-data-platform/app/providers/catalog.json"
-EXPECTED_SCRIPTS = {'stock_bid_ask_em': 'order_book', 'stock_lrb_em': 'period_statement', 'stock_zcfz_em': 'period_statement', 'stock_a_gxl_lg': 'market_dividend_yield', 'stock_jgdy_tj_em': 'institution_research', 'stock_dxsyl_em': 'ipo_return', 'stock_zh_a_hist_em': 'historical_quote', 'stock_yysj_em': 'disclosure_schedule', 'stock_sy_jz_em': 'goodwill', 'stock_hsgt_stock_statistics_em': 'connect_holdings', 'stock_hk_indicator_eniu': 'historical_valuation', 'stock_board_concept_index_ths': 'concept_index', 'stock_board_concept_info_ths': 'concept_snapshot', 'stock_sector_spot': 'industry_quote', 'stock_hsgt_hist_em': 'connect_flow', 'stock_analyst_rank_em': 'analyst_rank', 'stock_sgt_reference_exchange_rate_szse': 'exchange_rate', 'stock_rank_cxg_ths': 'technical_breakout'}
+EXPECTED_SCRIPTS = {'stock_bid_ask_em': 'order_book', 'stock_lrb_em': 'period_statement', 'stock_zcfz_em': 'period_statement', 'stock_a_gxl_lg': 'market_dividend_yield', 'stock_jgdy_tj_em': 'institution_research', 'stock_dxsyl_em': 'ipo_return', 'stock_zh_a_hist_em': 'historical_quote', 'stock_yysj_em': 'disclosure_schedule', 'stock_sy_jz_em': 'goodwill', 'stock_hsgt_stock_statistics_em': 'connect_holdings', 'stock_hk_indicator_eniu': 'historical_valuation', 'stock_board_concept_index_ths': 'board_history', 'stock_board_concept_info_ths': 'concept_snapshot', 'stock_sector_spot': 'industry_quote', 'stock_hsgt_hist_em': 'connect_flow', 'stock_analyst_rank_em': 'analyst_rank', 'stock_sgt_reference_exchange_rate_szse': 'exchange_rate', 'stock_rank_cxg_ths': 'technical_breakout'}
 SKILLS = dict(zip(("stock_quote","stock_finance","stock_holder","stock_issue","stock_valuation",
                    "stock_flow","stock_board","stock_research","stock_other"),
                   ("quote","financial","holder","issuance","valuation","flow","board","research","other")))
@@ -185,7 +185,7 @@ def load_model_env(path):
 
 
 
-def evaluate_business_facts(case,result,rounds):
+def evaluate_business_facts(case,result,rounds,native=False):
     """Same Gold values, labels, params and inline-citation assertions;
     source parts now carry the actual provider identity independently of the
     business tool name. Only matching persisted raw rows can satisfy Gold.
@@ -195,13 +195,21 @@ def evaluate_business_facts(case,result,rounds):
     from agent_eval.dynamic_tools.tool_discovery_eval import returned_fact
     from agent_service.tools.akshare.catalog import load_definitions
     definitions={d.name:d for d in load_definitions()}
+    pinned={r["name"]:r for r in json.loads(CATALOG.read_text("utf8"))["interfaces"]}
     text=mask_code(result.answer or "")
     executions=result.meta.get("financial_script_runtime",{}).get("executions",[])
     audited={eid for x in executions for r in x.get("reads",[]) if r.get("status")=="ok"
              for eid in r.get("evidence_ids",[])}
+    if native:
+        valid={r["step"]:r["tool"] for r in result.tool_audits if r.get("status")=="ok"}
+        audited={e.get("id") for e in result.evidences
+                 if valid.get(e.get("seq"))==e.get("source_tool") and str(e.get("source_tool","")).startswith("mcp__investment_data__")}
     facts=[]
     for w in case["want"]:
-        defaults={k:v["default"] for k,v in definitions[w["name"]].parameters_schema()["properties"].items() if "default" in v}
+        if w["name"] in definitions:
+            defaults={k:v["default"] for k,v in definitions[w["name"]].parameters_schema()["properties"].items() if "default" in v}
+        else:
+            defaults={p["name"]:p["default"] for p in pinned[w["name"]]["parameters"] if p.get("default_known")}
         matches=[]
         for e in result.evidences:
             eid=e.get("id")
@@ -235,6 +243,8 @@ async def run(args):
         INVESTMENT_TOOL_SELECTOR_CATALOG_ENABLED="false" if args.baseline_catalog_mode=="precise" else "true",
         INVESTMENT_TOOL_SELECTOR_CATALOG_MODE=args.baseline_catalog_mode,
         INVESTMENT_TOOL_SELECTOR_CATALOG_TIMEOUT="12",INVESTMENT_TOOL_SELECTOR_CATALOG_FINE_TIMEOUT="8")
+    native=args.arm=="native"
+    os.environ["INVESTMENT_DATA_NATIVE_MCP_ENABLED"]="true" if native else "false"
     if args.trace_port:
         os.environ.update(OBSERVABILITY_ENABLED="true",OTEL_EXPORTER_OTLP_ENDPOINT=f"http://127.0.0.1:{args.trace_port}",
                           OBSERVABILITY_CAPTURE_INPUT="false",OBSERVABILITY_CAPTURE_OUTPUT="false",
@@ -264,7 +274,8 @@ async def run(args):
         model=runner._model()
         original=model._call_api
         async def measured(model_name,messages,tools=None,tool_choice=None,**kw):
-            rounds.append({"tool_names":[s.get("function",{}).get("name") or s.get("name") for s in tools or []]})
+            rounds.append({"tool_names":[s.get("function",{}).get("name") or s.get("name") for s in tools or []],
+                           "serialized_schema_chars":len(json.dumps(tools or [],ensure_ascii=False,separators=(",",":")))})
             return await original(model_name,messages,tools=tools,tool_choice=tool_choice,**kw)
         object.__setattr__(model,"_call_api",measured)
         runner._model=lambda:model
@@ -290,11 +301,27 @@ async def run(args):
             usage=meta.get("provider_token_usage",[])
             main=sum(u["input"]+u["output"] for u in usage) if usage and all(u["status"]=="available" for u in usage) else None
             sel=0
-            facts=evaluate_business_facts(case,result,rounds)
+            if native:
+                usage=[{"input":u.get("prompt_tokens"),"output":u.get("completion_tokens"),
+                        "status":"available" if isinstance(u.get("prompt_tokens"),int) and u.get("prompt_tokens")>0 and isinstance(u.get("completion_tokens"),int) else "unavailable"}
+                       for u in result.llm_audits]
+                main=sum(u["input"]+u["output"] for u in usage) if usage and all(u["status"]=="available" for u in usage) else None
+            facts=evaluate_business_facts(case,result,rounds,native=native)
             expected_scripts=case.get("expected_scripts",sorted(set(EXPECTED_SCRIPTS.get(w["name"],"unknown") for w in case["want"])))
+            expected_scripts=[{"exchange_rates_connect_rates":"exchange_rate"}.get(name,name) for name in expected_scripts]
             actual_scripts={ev["script"] for ev in meta.get("executions",[]) if ev.get("script")}
+            if native:
+                from agent_service.tools.financial_scripts.contracts import scripts
+                by_route={(s.endpoint,s.view):s.name for group in scripts().values() for s in group.values()}
+                for a in result.tool_audits:
+                    tool=a.get("tool","")
+                    if tool.startswith("mcp__investment_data__") and a.get("status")=="ok":
+                        v=(a.get("args") or {}).get("request") or {}
+                        if (name:=by_route.get((tool.removeprefix("mcp__investment_data__"),v.get("view")))):actual_scripts.add(name)
             selected=expected_scripts and set(expected_scripts)<=actual_scripts
             no_finance=not expected_scripts and not meta.get("activations",[]) and not actual_scripts
+            if native and case.get("no_finance"):
+                no_finance=no_finance and not any(a.get("tool","").startswith("mcp__investment_data__") for a in result.tool_audits)
             strict=bool(facts) and all(f["data_satisfied"] and f["value_correct"] and f["cited_with_value"] for f in facts)
             if case.get("no_finance"):strict=no_finance and result.status=="done"
             derived=None;derived_diagnostic=None;legacy_percentile_strict=None
@@ -419,7 +446,7 @@ def main():
     f=sub.add_parser("fixture");f.add_argument("--checkout",type=Path,default=HERE)
     f.add_argument("--root",type=Path,required=True); f.add_argument("--port",type=int,default=19108)
     f.add_argument("--cases",type=Path,default=CASE_PATH);f.set_defaults(fn=fixture)
-    r=sub.add_parser("run");r.add_argument("--checkout",type=Path,required=True);r.add_argument("--arm",choices=("scripts",),default="scripts")
+    r=sub.add_parser("run");r.add_argument("--checkout",type=Path,required=True);r.add_argument("--arm",choices=("scripts","native"),default="scripts")
     r.add_argument("--model-env",type=Path,required=True);r.add_argument("--out",type=Path,required=True)
     r.add_argument("--port",type=int,default=19108);r.add_argument("--trace-port",type=int,default=0)
     r.add_argument("--cases",type=Path,default=CASE_PATH);r.add_argument("--jobs",type=int,default=2)

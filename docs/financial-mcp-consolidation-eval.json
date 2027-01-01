@@ -1,0 +1,4135 @@
+{
+  "candidate": "12d1b8a51a0675afd523e14696ba42381030e547",
+  "method": "Configured real LLM, existing fixed data and immutable Gold; new six have synthetic fixed rows, no live claims. Original full20 started before candidate code commit while working tree contained direct implementation; later new-route label/exchange changes do not affect original Gold source routes. New paired runs record final code commit.",
+  "catalog": {
+    "raw": 392,
+    "mapped": 392,
+    "structured_endpoints": 31,
+    "document_endpoints": 4,
+    "views": 93,
+    "new_bindings": 312
+  },
+  "regression": {
+    "agent_windows_postgresql16": {
+      "passed": 1264,
+      "warnings": 1
+    },
+    "platform": {
+      "passed": 1499
+    },
+    "new_route_tests": 628,
+    "manifest_check": "passed",
+    "skill_generation_check": "passed"
+  },
+  "baseline_pr60_original_20": {
+    "cases": 20,
+    "strict": 19,
+    "target_facts": 39,
+    "data_satisfied": 39,
+    "value_correct": 39,
+    "cited_with_value": 38,
+    "usage_available": 20,
+    "avg_total_tokens": 25319.25,
+    "main_rounds": 78,
+    "p50_ms": 14664.0,
+    "p95_ms": 32266,
+    "failed_case_ids": [
+      "K11"
+    ],
+    "script_statuses": {
+      "ok": 40,
+      "failed": 20,
+      "no_match": 1,
+      "partial": 8
+    },
+    "platform_requests": 65,
+    "max_model_tools": 10
+  },
+  "runs": {
+    "native_pilot_initial": {
+      "raw_jsonl_sha256": "c1afb648732acd2b3cf326929ffdd79886f75bc7680b03b3937bd05b6c240d93",
+      "commits_recorded": [
+        "b3494975c8c02b3ba9555aeebe4832e8d1874d24"
+      ],
+      "summary": {
+        "cases": 3,
+        "strict": 1,
+        "completed": 2,
+        "target_facts": 5,
+        "raw_satisfied": 4,
+        "inline_cited": 3,
+        "llm_rounds": 17,
+        "avg_tokens": 217544.5,
+        "usage_available": 2,
+        "avg_first_input_tokens": 37576,
+        "p50_ms": 21485,
+        "p95_ms": 40640,
+        "schema_chars": 96180,
+        "model_tools": 40,
+        "failed": [
+          "K19",
+          "K11"
+        ]
+      },
+      "cases": [
+        {
+          "id": "K03",
+          "scenario": "single",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 75559,
+          "elapsed_ms": 8407,
+          "error_type": null,
+          "actual_scripts": [
+            "market_dividend_yield"
+          ],
+          "llm_rounds": 2,
+          "facts": [
+            {
+              "name": "stock_a_gxl_lg",
+              "params": {
+                "symbol": "上证A股"
+              },
+              "field": "股息率",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "view": "market_dividend_yield",
+                  "market": "上证A股",
+                  "start_date": "20240603",
+                  "end_date": "20240603"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "K19",
+          "scenario": "cross_domain",
+          "status": "done",
+          "strict": false,
+          "target_count": 3,
+          "total_tokens": 359530,
+          "elapsed_ms": 40640,
+          "error_type": null,
+          "actual_scripts": [
+            "historical_quote",
+            "market_dividend_yield",
+            "period_statement"
+          ],
+          "llm_rounds": 9,
+          "facts": [
+            {
+              "name": "stock_zh_a_hist_em",
+              "params": {
+                "symbol": "600519",
+                "period": "daily",
+                "start_date": "20240603",
+                "end_date": "20240603",
+                "adjust": ""
+              },
+              "field": "收盘",
+              "data_satisfied": true,
+              "value_correct": false,
+              "cited_with_value": false,
+              "evidence_ids": [
+                "E1-4"
+              ]
+            },
+            {
+              "name": "stock_lrb_em",
+              "params": {
+                "date": "20240331"
+              },
+              "field": "净利润",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-2"
+              ]
+            },
+            {
+              "name": "stock_a_gxl_lg",
+              "params": {
+                "symbol": "上证A股"
+              },
+              "field": "股息率",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-5",
+                "E1-9"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "history",
+                  "symbol": "600519",
+                  "start_date": "20240603",
+                  "end_date": "20240603",
+                  "market": "A",
+                  "source": "eastmoney",
+                  "period": "daily",
+                  "adjust": ""
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_UPSTREAM_ERROR"
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "view": "period_snapshot",
+                  "symbol": "600519",
+                  "date": "20240331",
+                  "statement": "income",
+                  "market": "沪深A股",
+                  "fields": [
+                    "net_profit"
+                  ]
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "view": "market_dividend_yield",
+                  "market": "上证A股",
+                  "start_date": "20240603",
+                  "end_date": "20240603",
+                  "source": "legu"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_UPSTREAM_ERROR"
+            },
+            {
+              "step": 4,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "history",
+                  "symbol": "600519",
+                  "start_date": "20240603",
+                  "end_date": "20240603",
+                  "market": "A",
+                  "period": "daily",
+                  "adjust": ""
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 5,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "view": "market_dividend_yield",
+                  "market": "上证A股",
+                  "start_date": "20240603",
+                  "end_date": "20240603"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 6,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "history",
+                  "symbol": "600519",
+                  "start_date": "20240603",
+                  "end_date": "20240603",
+                  "market": "A",
+                  "period": "daily",
+                  "adjust": "",
+                  "fields": [
+                    "close",
+                    "symbol",
+                    "name",
+                    "date"
+                  ]
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_UPSTREAM_ERROR"
+            },
+            {
+              "step": 7,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "market_dividend_yield",
+                  "market": "上证A股",
+                  "start_date": "20240531",
+                  "end_date": "20240605"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 8,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "adjust": "",
+                  "end_date": "20240604",
+                  "market": "A",
+                  "period": "daily",
+                  "start_date": "20240603",
+                  "symbol": "600519",
+                  "view": "history"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 9,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "end_date": "20240607",
+                  "market": "上证A股",
+                  "start_date": "20240527",
+                  "view": "market_dividend_yield"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 10,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "kind": "daily_bars",
+                  "market": "A",
+                  "symbol": "600519",
+                  "end_date": "20240603",
+                  "start_date": "20240531",
+                  "adjustment": "none",
+                  "source": "tencent",
+                  "view": "alternative_bars"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 11,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "adjustment": "none",
+                  "end_date": "20240603",
+                  "frequency": "day",
+                  "kind": "bars",
+                  "market": "A",
+                  "source": "sina",
+                  "start_date": "20240603",
+                  "symbol": "600519",
+                  "view": "alternative_bars"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 12,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "adjust": "",
+                  "end_date": "20240604",
+                  "market": "A",
+                  "period": "daily",
+                  "start_date": "20240601",
+                  "symbol": "600519",
+                  "view": "history",
+                  "fields": [
+                    "日期",
+                    "收盘",
+                    "股票代码",
+                    "名称"
+                  ]
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_UPSTREAM_ERROR"
+            },
+            {
+              "step": 13,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "adjust": "",
+                  "end_date": "20240603",
+                  "market": "SH",
+                  "period": "daily",
+                  "start_date": "20240603",
+                  "symbol": "600519",
+                  "view": "history"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_UPSTREAM_ERROR"
+            }
+          ]
+        },
+        {
+          "id": "K11",
+          "scenario": "followup",
+          "status": "benchmark_error",
+          "strict": false,
+          "target_count": 1,
+          "total_tokens": null,
+          "elapsed_ms": 21485,
+          "error_type": "RateLimitError",
+          "actual_scripts": null,
+          "llm_rounds": 6,
+          "facts": [],
+          "audit": []
+        }
+      ]
+    },
+    "native_pilot_compact": {
+      "raw_jsonl_sha256": "f7ad6c67178642da604f9489e449f61f0bd5af1101dd124aa64909168ec1730e",
+      "commits_recorded": [
+        "b3494975c8c02b3ba9555aeebe4832e8d1874d24"
+      ],
+      "summary": {
+        "cases": 3,
+        "strict": 2,
+        "completed": 3,
+        "target_facts": 5,
+        "raw_satisfied": 4,
+        "inline_cited": 4,
+        "llm_rounds": 10,
+        "avg_tokens": 104702.33333333333,
+        "usage_available": 3,
+        "avg_first_input_tokens": 30472,
+        "p50_ms": 16484,
+        "p95_ms": 20140,
+        "schema_chars": 78583,
+        "model_tools": 40,
+        "failed": [
+          "K11"
+        ]
+      },
+      "cases": [
+        {
+          "id": "K03",
+          "scenario": "single",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 61316,
+          "elapsed_ms": 6906,
+          "error_type": null,
+          "actual_scripts": [
+            "market_dividend_yield"
+          ],
+          "llm_rounds": 2,
+          "facts": [
+            {
+              "name": "stock_a_gxl_lg",
+              "params": {
+                "symbol": "上证A股"
+              },
+              "field": "股息率",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "view": "market_dividend_yield",
+                  "market": "上证A股",
+                  "source": "legu",
+                  "start_date": "20240603",
+                  "end_date": "20240603"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "K11",
+          "scenario": "followup",
+          "status": "done",
+          "strict": false,
+          "target_count": 1,
+          "total_tokens": 156930,
+          "elapsed_ms": 16484,
+          "error_type": null,
+          "actual_scripts": [],
+          "llm_rounds": 5,
+          "facts": [
+            {
+              "name": "stock_lrb_em",
+              "params": {
+                "date": "20240331"
+              },
+              "field": "净利润",
+              "data_satisfied": false,
+              "value_correct": false,
+              "cited_with_value": false,
+              "evidence_ids": []
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "limit": 10,
+                "request": {
+                  "view": "period_snapshot",
+                  "date": "2024-03-31",
+                  "statement": "income",
+                  "market": "沪深A股",
+                  "symbol": "600519",
+                  "fields": [
+                    "net_profit"
+                  ],
+                  "filter_symbol": "600519"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_UPSTREAM_ERROR"
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "end_date": "2024-06-30",
+                  "fields": [
+                    "net_profit"
+                  ],
+                  "market": "A",
+                  "period_basis": "reported",
+                  "start_date": "2024-03-31",
+                  "statement": "income",
+                  "symbol": "600519",
+                  "view": "company_history"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "kind": "income",
+                  "market": "A",
+                  "period": "q1",
+                  "source": "ths",
+                  "symbol": "600519",
+                  "view": "statement_alternatives"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 4,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "category": "income",
+                  "kind": "company_statement",
+                  "market": "A",
+                  "source": "sina",
+                  "symbol": "600519",
+                  "view": "statement_alternatives"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            }
+          ]
+        },
+        {
+          "id": "K19",
+          "scenario": "cross_domain",
+          "status": "done",
+          "strict": true,
+          "target_count": 3,
+          "total_tokens": 95861,
+          "elapsed_ms": 20140,
+          "error_type": null,
+          "actual_scripts": [
+            "historical_quote",
+            "market_dividend_yield",
+            "period_statement"
+          ],
+          "llm_rounds": 3,
+          "facts": [
+            {
+              "name": "stock_zh_a_hist_em",
+              "params": {
+                "symbol": "600519",
+                "period": "daily",
+                "start_date": "20240603",
+                "end_date": "20240603",
+                "adjust": ""
+              },
+              "field": "收盘",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            },
+            {
+              "name": "stock_lrb_em",
+              "params": {
+                "date": "20240331"
+              },
+              "field": "净利润",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-2"
+              ]
+            },
+            {
+              "name": "stock_a_gxl_lg",
+              "params": {
+                "symbol": "上证A股"
+              },
+              "field": "股息率",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-3",
+                "E1-5"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "history",
+                  "symbol": "600519",
+                  "start_date": "2024-06-03",
+                  "end_date": "2024-06-03",
+                  "market": "A",
+                  "source": "eastmoney",
+                  "period": "daily",
+                  "adjust": "",
+                  "fields": [
+                    "close"
+                  ]
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "view": "period_snapshot",
+                  "symbol": "600519",
+                  "date": "20240331",
+                  "statement": "income",
+                  "market": "沪深A股",
+                  "fields": [
+                    "net_profit"
+                  ]
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "view": "market_dividend_yield",
+                  "market": "上证A股",
+                  "start_date": "2024-06-03",
+                  "end_date": "2024-06-03",
+                  "source": "legu"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 4,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "history",
+                  "symbol": "600519",
+                  "start_date": "2024-05-30",
+                  "end_date": "2024-06-05",
+                  "market": "A",
+                  "source": "eastmoney",
+                  "period": "daily",
+                  "adjust": "",
+                  "fields": [
+                    "close",
+                    "open",
+                    "high",
+                    "low"
+                  ]
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 5,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "view": "market_dividend_yield",
+                  "market": "上证A股",
+                  "start_date": "2024-05-30",
+                  "end_date": "2024-06-05",
+                  "source": "legu"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        }
+      ]
+    },
+    "native_original_20": {
+      "raw_jsonl_sha256": "c6bddf9bd52b7b34218844571a30cd7f191e7194bebaf72cb8a401e970fc5544",
+      "commits_recorded": [
+        "b3494975c8c02b3ba9555aeebe4832e8d1874d24"
+      ],
+      "summary": {
+        "cases": 20,
+        "strict": 20,
+        "completed": 20,
+        "target_facts": 39,
+        "raw_satisfied": 39,
+        "inline_cited": 39,
+        "llm_rounds": 69,
+        "avg_tokens": 108868.65,
+        "usage_available": 20,
+        "avg_first_input_tokens": 30409.8,
+        "p50_ms": 13296.5,
+        "p95_ms": 34953,
+        "schema_chars": 78583,
+        "model_tools": 40,
+        "failed": []
+      },
+      "cases": [
+        {
+          "id": "K01",
+          "scenario": "single",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 124400,
+          "elapsed_ms": 14844,
+          "error_type": null,
+          "actual_scripts": [
+            "order_book"
+          ],
+          "llm_rounds": 4,
+          "facts": [
+            {
+              "name": "stock_bid_ask_em",
+              "params": {
+                "symbol": "000001"
+              },
+              "field": "value",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_order_book",
+              "args": {
+                "request": {
+                  "view": "level",
+                  "symbol": "000001",
+                  "side": "sell",
+                  "level": 1,
+                  "measure": "price"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "latest",
+                  "symbol": "000001",
+                  "market": "A"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_order_book",
+              "args": {
+                "request": {
+                  "level": 1,
+                  "measure": "price",
+                  "side": "sell",
+                  "symbol": "000001",
+                  "view": "level",
+                  "refresh": true
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 4,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "market_snapshot",
+                  "kind": "listed_quotes",
+                  "source": "eastmoney",
+                  "market": "SZ",
+                  "filter_symbol": "000001",
+                  "fields": [
+                    "最新价",
+                    "代码",
+                    "名称"
+                  ]
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 5,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "history",
+                  "symbol": "000001",
+                  "market": "A",
+                  "start_date": "20261201",
+                  "end_date": "20270101",
+                  "period": "daily",
+                  "adjust": ""
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            }
+          ]
+        },
+        {
+          "id": "K02",
+          "scenario": "single",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 157626,
+          "elapsed_ms": 18219,
+          "error_type": null,
+          "actual_scripts": [
+            "period_statement"
+          ],
+          "llm_rounds": 5,
+          "facts": [
+            {
+              "name": "stock_lrb_em",
+              "params": {
+                "date": "20240331"
+              },
+              "field": "净利润",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-7"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "view": "company_history",
+                  "symbol": "600519",
+                  "statement": "income",
+                  "market": "A",
+                  "start_date": "2024-01-01",
+                  "end_date": "2024-03-31",
+                  "period_basis": "reported",
+                  "fields": [
+                    "net_profit",
+                    "net_profit_parent",
+                    "operating_revenue",
+                    "report_date"
+                  ]
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "view": "period_snapshot",
+                  "symbol": "600519",
+                  "date": "2024-03-31",
+                  "statement": "income",
+                  "market": "沪深A股",
+                  "limit": 5,
+                  "filter_symbol": "600519"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "limit": 10,
+                "request": {
+                  "date": "2024-03-31",
+                  "filter_symbol": "600519",
+                  "market": "沪深A股",
+                  "statement": "income",
+                  "view": "period_snapshot"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 4,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "end_date": "2024-03-31",
+                  "fields": [
+                    "net_profit",
+                    "net_profit_parent",
+                    "report_date"
+                  ],
+                  "market": "沪深A股",
+                  "period_basis": "reported",
+                  "start_date": "2024-01-01",
+                  "statement": "income",
+                  "symbol": "600519",
+                  "view": "company_history"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 5,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "date": "2024-03-31",
+                  "fields": [
+                    "net_profit",
+                    "net_profit_parent",
+                    "operating_revenue"
+                  ],
+                  "market": "沪深A股",
+                  "statement": "income",
+                  "symbol": "600519",
+                  "view": "period_snapshot"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 6,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "end_date": "2024-03-31",
+                  "fields": [
+                    "net_profit",
+                    "net_profit_parent",
+                    "report_date"
+                  ],
+                  "period_basis": "reported",
+                  "start_date": "2024-01-01",
+                  "statement": "income",
+                  "symbol": "600519",
+                  "view": "company_history"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 7,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "date": "2024-03-31",
+                  "market": "沪深A股",
+                  "statement": "income",
+                  "symbol": "600519",
+                  "view": "period_snapshot"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "K03",
+          "scenario": "single",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 61293,
+          "elapsed_ms": 6218,
+          "error_type": null,
+          "actual_scripts": [
+            "market_dividend_yield"
+          ],
+          "llm_rounds": 2,
+          "facts": [
+            {
+              "name": "stock_a_gxl_lg",
+              "params": {
+                "symbol": "上证A股"
+              },
+              "field": "股息率",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "view": "market_dividend_yield",
+                  "market": "上证A股",
+                  "source": "legu",
+                  "start_date": "20240603",
+                  "end_date": "20240603"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "K04",
+          "scenario": "single",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 61379,
+          "elapsed_ms": 7203,
+          "error_type": null,
+          "actual_scripts": [
+            "institution_research"
+          ],
+          "llm_rounds": 2,
+          "facts": [
+            {
+              "name": "stock_jgdy_tj_em",
+              "params": {
+                "date": "20261101"
+              },
+              "field": "接待机构数量",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_research_activity",
+              "args": {
+                "limit": 24,
+                "request": {
+                  "view": "institution_visit",
+                  "symbol": "600519",
+                  "start_date": "2026-11-01"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "K05",
+          "scenario": "single",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 91654,
+          "elapsed_ms": 7797,
+          "error_type": null,
+          "actual_scripts": [
+            "ipo_return"
+          ],
+          "llm_rounds": 3,
+          "facts": [
+            {
+              "name": "stock_dxsyl_em",
+              "params": {},
+              "field": "发行价",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-2"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_corporate_events",
+              "args": {
+                "request": {
+                  "view": "ipo_return",
+                  "symbol": "688123",
+                  "fields": [
+                    "issue_price"
+                  ]
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_corporate_events",
+              "args": {
+                "request": {
+                  "symbol": "688123",
+                  "view": "ipo_return"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "K06",
+          "scenario": "company",
+          "status": "done",
+          "strict": true,
+          "target_count": 2,
+          "total_tokens": 159525,
+          "elapsed_ms": 26782,
+          "error_type": null,
+          "actual_scripts": [
+            "historical_quote",
+            "period_statement"
+          ],
+          "llm_rounds": 5,
+          "facts": [
+            {
+              "name": "stock_zh_a_hist_em",
+              "params": {
+                "symbol": "600519",
+                "period": "daily",
+                "start_date": "20240603",
+                "end_date": "20240603",
+                "adjust": ""
+              },
+              "field": "收盘",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            },
+            {
+              "name": "stock_zcfz_em",
+              "params": {
+                "date": "20240331"
+              },
+              "field": "资产-货币资金",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-3"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "history",
+                  "symbol": "600519",
+                  "start_date": "2024-06-03",
+                  "end_date": "2024-06-03",
+                  "market": "A",
+                  "source": "eastmoney",
+                  "period": "daily",
+                  "adjust": ""
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "view": "period_snapshot",
+                  "symbol": "600519",
+                  "date": "20240331",
+                  "statement": "balance",
+                  "market": "沪深A股",
+                  "fields": [
+                    "monetary_fund"
+                  ]
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "view": "period_snapshot",
+                  "symbol": "600519",
+                  "date": "20240331",
+                  "statement": "balance",
+                  "market": "沪深A股"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 4,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "history",
+                  "symbol": "600519",
+                  "start_date": "2024-05-30",
+                  "end_date": "2024-06-05",
+                  "market": "A",
+                  "source": "eastmoney",
+                  "period": "daily",
+                  "adjust": "none"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 5,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "adjust": "",
+                  "end_date": "2024-06-05",
+                  "market": "A",
+                  "period": "daily",
+                  "source": "eastmoney",
+                  "start_date": "2024-05-31",
+                  "symbol": "600519",
+                  "view": "history"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 6,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "market": "A",
+                  "report_scope": "consolidated",
+                  "period_basis": "reported",
+                  "statement": "balance",
+                  "symbol": "600519",
+                  "view": "company_history",
+                  "start_date": "20240331",
+                  "end_date": "20240331"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 7,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "adjustment": "none",
+                  "end_date": "2024-06-03",
+                  "frequency": "day",
+                  "kind": "bars",
+                  "market": "A",
+                  "source": "sina",
+                  "start_date": "2024-06-03",
+                  "symbol": "600519",
+                  "view": "alternative_bars"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 8,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "end_date": "20240331",
+                  "market": "A",
+                  "period_basis": "reported",
+                  "start_date": "20240331",
+                  "statement": "balance",
+                  "symbol": "600519",
+                  "view": "company_history"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            }
+          ]
+        },
+        {
+          "id": "K07",
+          "scenario": "company",
+          "status": "done",
+          "strict": true,
+          "target_count": 3,
+          "total_tokens": 64073,
+          "elapsed_ms": 14609,
+          "error_type": null,
+          "actual_scripts": [
+            "disclosure_schedule",
+            "period_statement"
+          ],
+          "llm_rounds": 2,
+          "facts": [
+            {
+              "name": "stock_zcfz_em",
+              "params": {
+                "date": "20240331"
+              },
+              "field": "资产-货币资金",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            },
+            {
+              "name": "stock_lrb_em",
+              "params": {
+                "date": "20240331"
+              },
+              "field": "净利润",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-2"
+              ]
+            },
+            {
+              "name": "stock_yysj_em",
+              "params": {
+                "symbol": "沪深A股",
+                "date": "20211231"
+              },
+              "field": "首次预约时间",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-3"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "view": "period_snapshot",
+                  "date": "20240331",
+                  "statement": "balance",
+                  "symbol": "600519",
+                  "market": "沪深A股"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "view": "period_snapshot",
+                  "date": "20240331",
+                  "statement": "income",
+                  "symbol": "600519",
+                  "market": "沪深A股"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_earnings_updates",
+              "args": {
+                "request": {
+                  "view": "schedule",
+                  "symbol": "600519",
+                  "date": "20211231",
+                  "market": "沪深A股"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "K08",
+          "scenario": "company",
+          "status": "done",
+          "strict": true,
+          "target_count": 2,
+          "total_tokens": 125880,
+          "elapsed_ms": 21859,
+          "error_type": null,
+          "actual_scripts": [
+            "institution_research",
+            "period_statement"
+          ],
+          "llm_rounds": 4,
+          "facts": [
+            {
+              "name": "stock_lrb_em",
+              "params": {
+                "date": "20240331"
+              },
+              "field": "净利润",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-5"
+              ]
+            },
+            {
+              "name": "stock_jgdy_tj_em",
+              "params": {
+                "date": "20261101"
+              },
+              "field": "接待机构数量",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-4"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "view": "period_snapshot",
+                  "symbol": "600519",
+                  "date": "2024-03-31",
+                  "statement": "income",
+                  "market": "沪深A股",
+                  "fields": [
+                    "net_profit",
+                    "net_profit_parent",
+                    "total_operating_revenue",
+                    "operating_revenue"
+                  ],
+                  "limit": 5
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_research_activity",
+              "args": {
+                "request": {
+                  "view": "institution_visit",
+                  "symbol": "600519",
+                  "start_date": "2026-11-01",
+                  "limit": 20
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "limit": 5,
+                "request": {
+                  "date": "2024-03-31",
+                  "fields": [
+                    "net_profit",
+                    "net_profit_parent"
+                  ],
+                  "market": "沪深A股",
+                  "statement": "income",
+                  "symbol": "600519",
+                  "view": "period_snapshot"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 4,
+              "tool": "mcp__investment_data__get_research_activity",
+              "args": {
+                "limit": 20,
+                "request": {
+                  "start_date": "2026-11-01",
+                  "symbol": "600519",
+                  "view": "institution_visit"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 5,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "limit": 5,
+                "request": {
+                  "date": "2024-03-31",
+                  "market": "沪深A股",
+                  "statement": "income",
+                  "symbol": "600519",
+                  "view": "period_snapshot"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "K09",
+          "scenario": "company",
+          "status": "done",
+          "strict": true,
+          "target_count": 3,
+          "total_tokens": 127107,
+          "elapsed_ms": 19313,
+          "error_type": null,
+          "actual_scripts": [
+            "historical_quote",
+            "institution_research",
+            "period_statement"
+          ],
+          "llm_rounds": 4,
+          "facts": [
+            {
+              "name": "stock_zh_a_hist_em",
+              "params": {
+                "symbol": "600519",
+                "period": "daily",
+                "start_date": "20240603",
+                "end_date": "20240603",
+                "adjust": ""
+              },
+              "field": "收盘",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-4"
+              ]
+            },
+            {
+              "name": "stock_lrb_em",
+              "params": {
+                "date": "20240331"
+              },
+              "field": "净利润",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-5"
+              ]
+            },
+            {
+              "name": "stock_jgdy_tj_em",
+              "params": {
+                "date": "20261101"
+              },
+              "field": "接待机构数量",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-3"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "history",
+                  "symbol": "600519",
+                  "start_date": "2024-06-03",
+                  "end_date": "2024-06-03",
+                  "market": "A",
+                  "source": "eastmoney",
+                  "period": "daily",
+                  "adjust": "",
+                  "fields": [
+                    "close",
+                    "date",
+                    "symbol",
+                    "name"
+                  ]
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "view": "period_snapshot",
+                  "date": "20240331",
+                  "statement": "income",
+                  "market": "沪深A股",
+                  "filter_symbol": "600519",
+                  "fields": [
+                    "net_profit",
+                    "net_profit_parent",
+                    "symbol",
+                    "name"
+                  ]
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_research_activity",
+              "args": {
+                "request": {
+                  "view": "institution_visit",
+                  "symbol": "600519",
+                  "start_date": "2026-11-01"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 4,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "history",
+                  "symbol": "600519",
+                  "start_date": "2024-06-03",
+                  "end_date": "2024-06-03",
+                  "market": "A",
+                  "source": "eastmoney",
+                  "period": "daily",
+                  "adjust": ""
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 5,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "view": "period_snapshot",
+                  "date": "20240331",
+                  "statement": "income",
+                  "market": "沪深A股",
+                  "symbol": "600519"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 6,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "latest",
+                  "symbol": "600519",
+                  "market": "A",
+                  "source": "eastmoney"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 7,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "market": "A",
+                  "statement": "income",
+                  "symbol": "600519",
+                  "view": "company_history",
+                  "period_basis": "reported",
+                  "start_date": "2024-03-31",
+                  "end_date": "2024-03-31",
+                  "fields": [
+                    "net_profit",
+                    "net_profit_parent",
+                    "operating_revenue",
+                    "report_date"
+                  ]
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            }
+          ]
+        },
+        {
+          "id": "K10",
+          "scenario": "company",
+          "status": "done",
+          "strict": true,
+          "target_count": 4,
+          "total_tokens": 95364,
+          "elapsed_ms": 16875,
+          "error_type": null,
+          "actual_scripts": [
+            "disclosure_schedule",
+            "institution_research",
+            "period_statement"
+          ],
+          "llm_rounds": 3,
+          "facts": [
+            {
+              "name": "stock_zcfz_em",
+              "params": {
+                "date": "20240331"
+              },
+              "field": "资产-货币资金",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-5"
+              ]
+            },
+            {
+              "name": "stock_lrb_em",
+              "params": {
+                "date": "20240331"
+              },
+              "field": "净利润",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-6"
+              ]
+            },
+            {
+              "name": "stock_yysj_em",
+              "params": {
+                "symbol": "沪深A股",
+                "date": "20211231"
+              },
+              "field": "首次预约时间",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-3"
+              ]
+            },
+            {
+              "name": "stock_jgdy_tj_em",
+              "params": {
+                "date": "20261101"
+              },
+              "field": "接待机构数量",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-4"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "view": "period_snapshot",
+                  "symbol": "600519",
+                  "date": "20240331",
+                  "statement": "balance",
+                  "market": "沪深A股",
+                  "fields": [
+                    "货币资金"
+                  ],
+                  "limit": 5
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "view": "period_snapshot",
+                  "symbol": "600519",
+                  "date": "20240331",
+                  "statement": "income",
+                  "market": "沪深A股",
+                  "fields": [
+                    "净利润"
+                  ],
+                  "limit": 5
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_earnings_updates",
+              "args": {
+                "request": {
+                  "view": "schedule",
+                  "symbol": "600519",
+                  "date": "20211231",
+                  "market": "沪深A股"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 4,
+              "tool": "mcp__investment_data__get_research_activity",
+              "args": {
+                "request": {
+                  "view": "institution_visit",
+                  "symbol": "600519",
+                  "start_date": "20261101"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 5,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "limit": 5,
+                "request": {
+                  "date": "20240331",
+                  "fields": [
+                    "货币资金"
+                  ],
+                  "market": "沪深A股",
+                  "statement": "balance",
+                  "symbol": "600519",
+                  "view": "period_snapshot"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 6,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "limit": 5,
+                "request": {
+                  "date": "20240331",
+                  "fields": [
+                    "净利润"
+                  ],
+                  "market": "沪深A股",
+                  "statement": "income",
+                  "symbol": "600519",
+                  "view": "period_snapshot"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "K11",
+          "scenario": "followup",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 92532,
+          "elapsed_ms": 10578,
+          "error_type": null,
+          "actual_scripts": [
+            "period_statement"
+          ],
+          "llm_rounds": 3,
+          "facts": [
+            {
+              "name": "stock_lrb_em",
+              "params": {
+                "date": "20240331"
+              },
+              "field": "净利润",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E2-2"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "view": "period_snapshot",
+                  "symbol": "600519",
+                  "date": "20240331",
+                  "statement": "income",
+                  "market": "沪深A股",
+                  "fields": [
+                    "net_profit",
+                    "net_profit_parent",
+                    "operating_revenue",
+                    "total_operating_revenue"
+                  ]
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "date": "20240331",
+                  "fields": [
+                    "net_profit"
+                  ],
+                  "market": "沪深A股",
+                  "statement": "income",
+                  "symbol": "600519",
+                  "view": "period_snapshot"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "K12",
+          "scenario": "followup",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 61576,
+          "elapsed_ms": 7938,
+          "error_type": null,
+          "actual_scripts": [
+            "goodwill"
+          ],
+          "llm_rounds": 2,
+          "facts": [
+            {
+              "name": "stock_sy_jz_em",
+              "params": {
+                "date": "20251231"
+              },
+              "field": "商誉",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E2-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_financial_indicators",
+              "args": {
+                "request": {
+                  "view": "goodwill",
+                  "symbol": "600519",
+                  "date": "20251231"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "K13",
+          "scenario": "followup",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 124249,
+          "elapsed_ms": 17250,
+          "error_type": null,
+          "actual_scripts": [
+            "institution_research"
+          ],
+          "llm_rounds": 4,
+          "facts": [
+            {
+              "name": "stock_jgdy_tj_em",
+              "params": {
+                "date": "20261101"
+              },
+              "field": "接待机构数量",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E2-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_research_activity",
+              "args": {
+                "request": {
+                  "view": "institution_visit",
+                  "symbol": "600519",
+                  "start_date": "2026-11-01"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_research_activity",
+              "args": {
+                "request": {
+                  "start_date": "2026-11-01",
+                  "symbol": "600519",
+                  "view": "institution_visit",
+                  "fields": [
+                    "接待机构数量",
+                    "接待方式",
+                    "接待日期",
+                    "接待地点",
+                    "接待人员"
+                  ]
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_research_activity",
+              "args": {
+                "request": {
+                  "fields": [
+                    "代码",
+                    "接待机构数量",
+                    "接待日期",
+                    "公告日期",
+                    "接待方式"
+                  ],
+                  "start_date": "2026-11-01",
+                  "symbol": "600519",
+                  "view": "institution_visit"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            }
+          ]
+        },
+        {
+          "id": "K14",
+          "scenario": "followup",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 61670,
+          "elapsed_ms": 9437,
+          "error_type": null,
+          "actual_scripts": [
+            "connect_holdings"
+          ],
+          "llm_rounds": 2,
+          "facts": [
+            {
+              "name": "stock_hsgt_stock_statistics_em",
+              "params": {
+                "symbol": "南向持股",
+                "start_date": "20261112",
+                "end_date": "20261112"
+              },
+              "field": "当日收盘价",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E2-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_connect_holdings",
+              "args": {
+                "request": {
+                  "view": "holdings",
+                  "symbol": "00700",
+                  "direction": "南向持股",
+                  "start_date": "20261112",
+                  "end_date": "20261112"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "K15",
+          "scenario": "followup",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 61787,
+          "elapsed_ms": 8875,
+          "error_type": null,
+          "actual_scripts": [
+            "concept_index"
+          ],
+          "llm_rounds": 2,
+          "facts": [
+            {
+              "name": "stock_board_concept_index_ths",
+              "params": {
+                "symbol": "阿里巴巴概念",
+                "start_date": "20250321",
+                "end_date": "20250321"
+              },
+              "field": "开盘价",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E2-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "concept_history",
+                  "concept": "阿里巴巴概念",
+                  "start_date": "2025-03-21",
+                  "end_date": "2025-03-21"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "kind": "concept_bars",
+                  "source": "eastmoney",
+                  "market": "A",
+                  "board": "阿里巴巴概念",
+                  "frequency": "day",
+                  "start_date": "2025-03-21",
+                  "end_date": "2025-03-21",
+                  "adjustment": "none",
+                  "view": "board_series"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            }
+          ]
+        },
+        {
+          "id": "K16",
+          "scenario": "cross_domain",
+          "status": "done",
+          "strict": true,
+          "target_count": 3,
+          "total_tokens": 94744,
+          "elapsed_ms": 11984,
+          "error_type": null,
+          "actual_scripts": [
+            "connect_holdings",
+            "historical_valuation",
+            "institution_research"
+          ],
+          "llm_rounds": 3,
+          "facts": [
+            {
+              "name": "stock_hk_indicator_eniu",
+              "params": {
+                "symbol": "hk00700",
+                "indicator": "市盈率"
+              },
+              "field": "pe",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            },
+            {
+              "name": "stock_hsgt_stock_statistics_em",
+              "params": {
+                "symbol": "南向持股",
+                "start_date": "20261112",
+                "end_date": "20261112"
+              },
+              "field": "当日收盘价",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-2"
+              ]
+            },
+            {
+              "name": "stock_jgdy_tj_em",
+              "params": {
+                "date": "20261101"
+              },
+              "field": "接待机构数量",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-3"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "view": "history",
+                  "symbol": "00700",
+                  "market": "HK",
+                  "source": "eniu",
+                  "measures": [
+                    "PE"
+                  ],
+                  "start_date": "2024-06-03",
+                  "end_date": "2024-06-03"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_connect_holdings",
+              "args": {
+                "request": {
+                  "view": "holdings",
+                  "symbol": "00700",
+                  "direction": "南向持股",
+                  "start_date": "2026-11-12",
+                  "end_date": "2026-11-12"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_research_activity",
+              "args": {
+                "request": {
+                  "view": "institution_visit",
+                  "symbol": "600519",
+                  "start_date": "2026-11-01"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 4,
+              "tool": "mcp__investment_data__get_research_activity",
+              "args": {
+                "limit": 10,
+                "request": {
+                  "start_date": "2026-11-01",
+                  "symbol": "600519",
+                  "view": "institution_visit",
+                  "fields": [
+                    "代码",
+                    "名称",
+                    "接待机构数量",
+                    "接待方式",
+                    "接待人员",
+                    "接待地点",
+                    "接待日期",
+                    "公告日期"
+                  ]
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            }
+          ]
+        },
+        {
+          "id": "K17",
+          "scenario": "cross_domain",
+          "status": "done",
+          "strict": true,
+          "target_count": 3,
+          "total_tokens": 226720,
+          "elapsed_ms": 36937,
+          "error_type": null,
+          "actual_scripts": [
+            "concept_index",
+            "industry_quote",
+            "market_dividend_yield"
+          ],
+          "llm_rounds": 7,
+          "facts": [
+            {
+              "name": "stock_sector_spot",
+              "params": {
+                "indicator": "新浪行业"
+              },
+              "field": "公司家数",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1",
+                "E1-10"
+              ]
+            },
+            {
+              "name": "stock_board_concept_index_ths",
+              "params": {
+                "symbol": "阿里巴巴概念",
+                "start_date": "20250321",
+                "end_date": "20250321"
+              },
+              "field": "开盘价",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-2"
+              ]
+            },
+            {
+              "name": "stock_a_gxl_lg",
+              "params": {
+                "symbol": "上证A股"
+              },
+              "field": "股息率",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-11",
+                "E1-3",
+                "E1-4"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "industry_latest",
+                  "industry": "酿酒"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "concept_history",
+                  "concept": "阿里巴巴概念",
+                  "start_date": "20250321",
+                  "end_date": "20250321"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "view": "market_dividend_yield",
+                  "market": "上证A股",
+                  "start_date": "20240603",
+                  "end_date": "20240603",
+                  "source": "legu"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 4,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "market": "上证A股",
+                  "end_date": "20240605",
+                  "source": "legu",
+                  "start_date": "20240530",
+                  "view": "market_dividend_yield"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 5,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "refresh": true,
+                "request": {
+                  "industry": "酿酒",
+                  "view": "industry_latest",
+                  "fields": [
+                    "板块",
+                    "公司家数"
+                  ]
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 6,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "industry": "银行",
+                  "view": "industry_latest"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 7,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "industry": "酿酒",
+                  "view": "industry_latest",
+                  "refresh": true
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 8,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "industry": "酿酒",
+                  "view": "industry_latest",
+                  "fields": [
+                    "板块",
+                    "公司家数",
+                    "平均价格",
+                    "涨跌幅",
+                    "总成交量"
+                  ]
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 9,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "industry": "半导体",
+                  "view": "industry_latest",
+                  "limit": 5
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 10,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "industry": "酿酒",
+                  "view": "industry_latest",
+                  "fields": [
+                    "公司家数"
+                  ]
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 11,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "market": "上证A股",
+                  "start_date": "20240601",
+                  "end_date": "20240610",
+                  "source": "legu",
+                  "view": "market_dividend_yield"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 12,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "market": "深证A股",
+                  "start_date": "20240603",
+                  "end_date": "20240603",
+                  "source": "legu",
+                  "view": "market_dividend_yield"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            }
+          ]
+        },
+        {
+          "id": "K18",
+          "scenario": "cross_domain",
+          "status": "done",
+          "strict": true,
+          "target_count": 3,
+          "total_tokens": 62381,
+          "elapsed_ms": 6766,
+          "error_type": null,
+          "actual_scripts": [
+            "analyst_rank",
+            "connect_flow",
+            "ipo_return"
+          ],
+          "llm_rounds": 2,
+          "facts": [
+            {
+              "name": "stock_hsgt_hist_em",
+              "params": {
+                "symbol": "北向资金"
+              },
+              "field": "当日成交净买额",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            },
+            {
+              "name": "stock_analyst_rank_em",
+              "params": {
+                "year": "2024"
+              },
+              "field": "年度指数",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-2"
+              ]
+            },
+            {
+              "name": "stock_dxsyl_em",
+              "params": {},
+              "field": "发行价",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-3"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_capital_flow",
+              "args": {
+                "request": {
+                  "view": "connect",
+                  "direction": "北向资金",
+                  "start_date": "20240603",
+                  "end_date": "20240603"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_research_activity",
+              "args": {
+                "request": {
+                  "view": "analyst_rank",
+                  "year": "2024",
+                  "rank": 1
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_corporate_events",
+              "args": {
+                "request": {
+                  "view": "ipo_return",
+                  "symbol": "688123"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "K19",
+          "scenario": "cross_domain",
+          "status": "done",
+          "strict": true,
+          "target_count": 3,
+          "total_tokens": 229437,
+          "elapsed_ms": 34953,
+          "error_type": null,
+          "actual_scripts": [
+            "historical_quote",
+            "market_dividend_yield",
+            "period_statement"
+          ],
+          "llm_rounds": 7,
+          "facts": [
+            {
+              "name": "stock_zh_a_hist_em",
+              "params": {
+                "symbol": "600519",
+                "period": "daily",
+                "start_date": "20240603",
+                "end_date": "20240603",
+                "adjust": ""
+              },
+              "field": "收盘",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1",
+                "E1-4"
+              ]
+            },
+            {
+              "name": "stock_lrb_em",
+              "params": {
+                "date": "20240331"
+              },
+              "field": "净利润",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-2"
+              ]
+            },
+            {
+              "name": "stock_a_gxl_lg",
+              "params": {
+                "symbol": "上证A股"
+              },
+              "field": "股息率",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-12",
+                "E1-3",
+                "E1-7"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "view": "history",
+                  "symbol": "600519",
+                  "start_date": "2024-06-03",
+                  "end_date": "2024-06-03",
+                  "market": "A",
+                  "source": "eastmoney",
+                  "period": "daily",
+                  "adjust": "",
+                  "fields": [
+                    "close"
+                  ]
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "view": "period_snapshot",
+                  "symbol": "600519",
+                  "date": "20240331",
+                  "statement": "income",
+                  "market": "沪深A股",
+                  "fields": [
+                    "net_profit"
+                  ]
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "view": "market_dividend_yield",
+                  "market": "上证A股",
+                  "start_date": "20240603",
+                  "end_date": "20240603",
+                  "source": "legu"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 4,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "adjust": "",
+                  "end_date": "20240603",
+                  "fields": [
+                    "close",
+                    "open",
+                    "high",
+                    "low"
+                  ],
+                  "market": "A",
+                  "period": "daily",
+                  "source": "eastmoney",
+                  "start_date": "20240603",
+                  "symbol": "600519",
+                  "view": "history"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 5,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "date": "20240331",
+                  "fields": [
+                    "net_profit",
+                    "net_profit_parent",
+                    "total_operating_revenue"
+                  ],
+                  "market": "沪深A股",
+                  "statement": "income",
+                  "symbol": "600519",
+                  "view": "company_history",
+                  "period_basis": "cumulative",
+                  "start_date": "20240101",
+                  "end_date": "20240331"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 6,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "end_date": "20240331",
+                  "fields": [
+                    "net_profit",
+                    "net_profit_parent",
+                    "operating_revenue"
+                  ],
+                  "market": "沪深A股",
+                  "period_basis": "cumulative",
+                  "start_date": "20240101",
+                  "statement": "income",
+                  "symbol": "600519",
+                  "view": "company_history"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 7,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "end_date": "20240607",
+                  "market": "上证A股",
+                  "source": "legu",
+                  "start_date": "20240527",
+                  "view": "market_dividend_yield"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 8,
+              "tool": "mcp__investment_data__get_quotes",
+              "args": {
+                "request": {
+                  "adjust": "",
+                  "end_date": "20240605",
+                  "market": "A",
+                  "period": "daily",
+                  "source": "eastmoney",
+                  "start_date": "20240531",
+                  "symbol": "600519",
+                  "view": "history"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 9,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "end_date": "20240331",
+                  "fields": [
+                    "net_profit",
+                    "net_profit_parent"
+                  ],
+                  "market": "A",
+                  "period_basis": "cumulative",
+                  "start_date": "20240101",
+                  "statement": "income",
+                  "symbol": "600519",
+                  "view": "company_history"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 10,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "end_date": "20240331",
+                  "fields": [
+                    "net_profit"
+                  ],
+                  "period_basis": "cumulative",
+                  "start_date": "20240101",
+                  "statement": "income",
+                  "symbol": "600519",
+                  "view": "company_history"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 11,
+              "tool": "mcp__investment_data__get_financial_statements",
+              "args": {
+                "request": {
+                  "category": "income",
+                  "kind": "company_statement",
+                  "market": "A",
+                  "source": "sina",
+                  "symbol": "600519",
+                  "view": "statement_alternatives"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 12,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "end_date": "20240603",
+                  "market": "上证A股",
+                  "source": "legu",
+                  "start_date": "20240531",
+                  "view": "market_dividend_yield"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "K20",
+          "scenario": "cross_domain",
+          "status": "done",
+          "strict": true,
+          "target_count": 3,
+          "total_tokens": 93976,
+          "elapsed_ms": 9672,
+          "error_type": null,
+          "actual_scripts": [
+            "analyst_rank",
+            "exchange_rate",
+            "technical_breakout"
+          ],
+          "llm_rounds": 3,
+          "facts": [
+            {
+              "name": "stock_sgt_reference_exchange_rate_szse",
+              "params": {},
+              "field": "参考汇率买入价",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            },
+            {
+              "name": "stock_analyst_rank_em",
+              "params": {
+                "year": "2024"
+              },
+              "field": "年度指数",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-2",
+                "E1-4"
+              ]
+            },
+            {
+              "name": "stock_rank_cxg_ths",
+              "params": {
+                "symbol": "创月新高"
+              },
+              "field": "前期高点",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-3"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_exchange_rates",
+              "args": {
+                "request": {
+                  "view": "connect_reference",
+                  "date": "20240603",
+                  "side": "buy"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_research_activity",
+              "args": {
+                "request": {
+                  "view": "analyst_rank",
+                  "year": "2024",
+                  "rank": 1
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 3,
+              "tool": "mcp__investment_data__get_market_signals",
+              "args": {
+                "request": {
+                  "view": "technical_breakout",
+                  "symbol": "600519",
+                  "window": "创月新高"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 4,
+              "tool": "mcp__investment_data__get_research_activity",
+              "args": {
+                "request": {
+                  "view": "analyst_rank",
+                  "year": "2024"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        }
+      ]
+    },
+    "native_new_6": {
+      "raw_jsonl_sha256": "ca9a7182ddc13e588b3360345e771bef98f8434cb84279f488b072c1e1f02de4",
+      "commits_recorded": [
+        "12d1b8a51a0675afd523e14696ba42381030e547"
+      ],
+      "summary": {
+        "cases": 6,
+        "strict": 6,
+        "completed": 6,
+        "target_facts": 6,
+        "raw_satisfied": 6,
+        "inline_cited": 6,
+        "llm_rounds": 13,
+        "avg_tokens": 66584.33333333333,
+        "usage_available": 6,
+        "avg_first_input_tokens": 30326.666666666668,
+        "p50_ms": 6562.5,
+        "p95_ms": 9843,
+        "schema_chars": 78583,
+        "model_tools": 40,
+        "failed": []
+      },
+      "cases": [
+        {
+          "id": "C01",
+          "scenario": "consolidated_new_route",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 61252,
+          "elapsed_ms": 6109,
+          "error_type": null,
+          "actual_scripts": [
+            "market_attention_attention_ranking"
+          ],
+          "llm_rounds": 2,
+          "facts": [
+            {
+              "name": "stock_hot_rank_em",
+              "params": {},
+              "field": "当前排名",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_market_attention",
+              "args": {
+                "limit": 100,
+                "request": {
+                  "view": "attention_ranking",
+                  "kind": "popularity",
+                  "source": "eastmoney",
+                  "market": "A",
+                  "filter_symbol": "600519"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "C02",
+          "scenario": "consolidated_new_route",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 61349,
+          "elapsed_ms": 6078,
+          "error_type": null,
+          "actual_scripts": [
+            "trade_events_block_trade_statistics"
+          ],
+          "llm_rounds": 2,
+          "facts": [
+            {
+              "name": "stock_dzjy_mrtj",
+              "params": {
+                "start_date": "20240930",
+                "end_date": "20240930"
+              },
+              "field": "成交笔数",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_trade_events",
+              "args": {
+                "request": {
+                  "view": "block_trade_statistics",
+                  "kind": "daily_statistics",
+                  "source": "eastmoney",
+                  "market": "A",
+                  "start_date": "20240930",
+                  "end_date": "20240930",
+                  "filter_symbol": "600519"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "C03",
+          "scenario": "consolidated_new_route",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 61495,
+          "elapsed_ms": 7016,
+          "error_type": null,
+          "actual_scripts": [
+            "market_signals_technical_signal"
+          ],
+          "llm_rounds": 2,
+          "facts": [
+            {
+              "name": "stock_rank_cxd_ths",
+              "params": {
+                "symbol": "创月新低"
+              },
+              "field": "前期低点",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_market_signals",
+              "args": {
+                "limit": 24,
+                "request": {
+                  "view": "technical_signal",
+                  "kind": "new_low",
+                  "source": "ths",
+                  "market": "A",
+                  "window": "创月新低",
+                  "filter_symbol": "000001"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "C04",
+          "scenario": "consolidated_new_route",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 61281,
+          "elapsed_ms": 4688,
+          "error_type": null,
+          "actual_scripts": [
+            "exchange_rates_connect_rates"
+          ],
+          "llm_rounds": 2,
+          "facts": [
+            {
+              "name": "stock_sgt_reference_exchange_rate_sse",
+              "params": {},
+              "field": "参考汇率买入价",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_exchange_rates",
+              "args": {
+                "request": {
+                  "view": "connect_rates",
+                  "kind": "reference",
+                  "source": "sse",
+                  "market": "AH"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "C05",
+          "scenario": "consolidated_new_route",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 92388,
+          "elapsed_ms": 9843,
+          "error_type": null,
+          "actual_scripts": [
+            "valuation_aggregate_valuation"
+          ],
+          "llm_rounds": 3,
+          "facts": [
+            {
+              "name": "stock_index_pe_lg",
+              "params": {
+                "symbol": "沪深300"
+              },
+              "field": "滚动市盈率",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-2"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "view": "aggregate_valuation",
+                  "kind": "index_pe",
+                  "source": "legu",
+                  "market": "A",
+                  "index": "沪深300",
+                  "date": "20240930"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "index": "沪深300",
+                  "kind": "index_pe",
+                  "market": "A",
+                  "source": "legu",
+                  "view": "aggregate_valuation"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "C06",
+          "scenario": "consolidated_new_route",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 61741,
+          "elapsed_ms": 7969,
+          "error_type": null,
+          "actual_scripts": [
+            "issuance_ipo_lifecycle"
+          ],
+          "llm_rounds": 2,
+          "facts": [
+            {
+              "name": "stock_ipo_review_em",
+              "params": {},
+              "field": "拟融资额(元)",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_issuance",
+              "args": {
+                "limit": 24,
+                "request": {
+                  "kind": "review_meeting",
+                  "market": "A",
+                  "source": "eastmoney",
+                  "view": "ipo_lifecycle"
+                }
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_issuance",
+              "args": {
+                "limit": 24,
+                "request": {
+                  "kind": "review_meeting",
+                  "market": "A",
+                  "source": "eastmoney",
+                  "filter_symbol": "测试企业甲",
+                  "view": "ipo_lifecycle"
+                }
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVALID_ARGUMENTS"
+            }
+          ]
+        }
+      ]
+    },
+    "skill_new_6": {
+      "raw_jsonl_sha256": "5f2bb0d9351f433e520afb723b903dc44bbeb63575c1b9906dafa8e7d4d5d167",
+      "commits_recorded": [
+        "12d1b8a51a0675afd523e14696ba42381030e547"
+      ],
+      "summary": {
+        "cases": 6,
+        "strict": 6,
+        "completed": 6,
+        "target_facts": 6,
+        "raw_satisfied": 6,
+        "inline_cited": 6,
+        "llm_rounds": 22,
+        "avg_tokens": 26001.166666666668,
+        "usage_available": 6,
+        "avg_first_input_tokens": 4159.666666666667,
+        "p50_ms": 10351.0,
+        "p95_ms": 12610,
+        "schema_chars": 6093,
+        "model_tools": 10,
+        "failed": []
+      },
+      "cases": [
+        {
+          "id": "C01",
+          "scenario": "consolidated_new_route",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 30045,
+          "elapsed_ms": 10984,
+          "error_type": null,
+          "actual_scripts": [
+            "market_attention_attention_company",
+            "market_attention_attention_ranking"
+          ],
+          "llm_rounds": 4,
+          "facts": [
+            {
+              "name": "stock_hot_rank_em",
+              "params": {},
+              "field": "当前排名",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-2"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_market_attention",
+              "args": {
+                "request": {
+                  "view": "attention_company",
+                  "kind": "latest_rank",
+                  "source": "eastmoney",
+                  "market": "A",
+                  "symbol": "600519"
+                },
+                "offset": 0,
+                "limit": 24,
+                "refresh": false
+              },
+              "status": "bad_request",
+              "cached": false,
+              "error_code": "INVESTMENT_DATA_QUERY_FAILED"
+            },
+            {
+              "step": 2,
+              "tool": "mcp__investment_data__get_market_attention",
+              "args": {
+                "request": {
+                  "view": "attention_ranking",
+                  "kind": "popularity",
+                  "source": "eastmoney",
+                  "market": "A",
+                  "filter_symbol": "600519"
+                },
+                "offset": 0,
+                "limit": 24,
+                "refresh": false
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "C02",
+          "scenario": "consolidated_new_route",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 39614,
+          "elapsed_ms": 11141,
+          "error_type": null,
+          "actual_scripts": [
+            "trade_events_block_trade_statistics"
+          ],
+          "llm_rounds": 4,
+          "facts": [
+            {
+              "name": "stock_dzjy_mrtj",
+              "params": {
+                "start_date": "20240930",
+                "end_date": "20240930"
+              },
+              "field": "成交笔数",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_trade_events",
+              "args": {
+                "request": {
+                  "view": "block_trade_statistics",
+                  "kind": "daily_statistics",
+                  "source": "eastmoney",
+                  "market": "A",
+                  "start_date": "20240930",
+                  "end_date": "20240930",
+                  "filter_symbol": "600519"
+                },
+                "offset": 0,
+                "limit": 24,
+                "refresh": false
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "C03",
+          "scenario": "consolidated_new_route",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 17818,
+          "elapsed_ms": 7047,
+          "error_type": null,
+          "actual_scripts": [
+            "market_signals_technical_signal"
+          ],
+          "llm_rounds": 3,
+          "facts": [
+            {
+              "name": "stock_rank_cxd_ths",
+              "params": {
+                "symbol": "创月新低"
+              },
+              "field": "前期低点",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_market_signals",
+              "args": {
+                "request": {
+                  "view": "technical_signal",
+                  "kind": "new_low",
+                  "source": "ths",
+                  "market": "A",
+                  "window": "创月新低",
+                  "filter_symbol": "000001",
+                  "fields": [
+                    "前期低点",
+                    "前期低点日期",
+                    "最新价"
+                  ]
+                },
+                "offset": 0,
+                "limit": 24,
+                "refresh": false
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "C04",
+          "scenario": "consolidated_new_route",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 19611,
+          "elapsed_ms": 7609,
+          "error_type": null,
+          "actual_scripts": [
+            "exchange_rates_connect_rates"
+          ],
+          "llm_rounds": 3,
+          "facts": [
+            {
+              "name": "stock_sgt_reference_exchange_rate_sse",
+              "params": {},
+              "field": "参考汇率买入价",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_exchange_rates",
+              "args": {
+                "request": {
+                  "view": "connect_rates",
+                  "kind": "reference",
+                  "source": "sse",
+                  "market": "AH"
+                },
+                "offset": 0,
+                "limit": 100,
+                "refresh": false
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "C05",
+          "scenario": "consolidated_new_route",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 23266,
+          "elapsed_ms": 12610,
+          "error_type": null,
+          "actual_scripts": [
+            "valuation_aggregate_valuation"
+          ],
+          "llm_rounds": 4,
+          "facts": [
+            {
+              "name": "stock_index_pe_lg",
+              "params": {
+                "symbol": "沪深300"
+              },
+              "field": "滚动市盈率",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_valuation",
+              "args": {
+                "request": {
+                  "view": "aggregate_valuation",
+                  "index": "沪深300",
+                  "kind": "index_pe",
+                  "market": "A",
+                  "source": "legu"
+                },
+                "offset": 0,
+                "limit": 24,
+                "refresh": false
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "id": "C06",
+          "scenario": "consolidated_new_route",
+          "status": "done",
+          "strict": true,
+          "target_count": 1,
+          "total_tokens": 25653,
+          "elapsed_ms": 9718,
+          "error_type": null,
+          "actual_scripts": [
+            "issuance_ipo_lifecycle"
+          ],
+          "llm_rounds": 4,
+          "facts": [
+            {
+              "name": "stock_ipo_review_em",
+              "params": {},
+              "field": "拟融资额(元)",
+              "data_satisfied": true,
+              "value_correct": true,
+              "cited_with_value": true,
+              "evidence_ids": [
+                "E1-1"
+              ]
+            }
+          ],
+          "audit": [
+            {
+              "step": 1,
+              "tool": "mcp__investment_data__get_issuance",
+              "args": {
+                "request": {
+                  "view": "ipo_lifecycle",
+                  "kind": "review_meeting",
+                  "source": "eastmoney"
+                },
+                "offset": 0,
+                "limit": 24,
+                "refresh": false
+              },
+              "status": "ok",
+              "cached": false,
+              "error_code": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "live_sample": [
+    {
+      "interface": "stock_individual_info_em",
+      "endpoint": "get_company_profile",
+      "view": "company_reference",
+      "status": "failed",
+      "issues": [
+        "UPSTREAM_FAILURE"
+      ],
+      "source_rows": 0,
+      "returned": 0,
+      "warnings": [],
+      "elapsed_ms": 3203
+    },
+    {
+      "interface": "stock_hot_rank_em",
+      "endpoint": "get_market_attention",
+      "view": "attention_ranking",
+      "status": "ok",
+      "issues": [],
+      "source_rows": 100,
+      "returned": 3,
+      "warnings": [
+        []
+      ],
+      "elapsed_ms": 1187
+    },
+    {
+      "interface": "stock_dzjy_mrmx",
+      "endpoint": "get_trade_events",
+      "view": "block_trade_statistics",
+      "status": "ok",
+      "issues": [],
+      "source_rows": 119,
+      "returned": 3,
+      "warnings": [
+        []
+      ],
+      "elapsed_ms": 1203
+    },
+    {
+      "interface": "stock_dzjy_mrtj",
+      "endpoint": "get_trade_events",
+      "view": "block_trade_statistics",
+      "status": "ok",
+      "issues": [],
+      "source_rows": 65,
+      "returned": 3,
+      "warnings": [
+        []
+      ],
+      "elapsed_ms": 875
+    },
+    {
+      "interface": "stock_individual_basic_info_xq",
+      "endpoint": "get_company_profile",
+      "view": "company_reference",
+      "status": "failed",
+      "issues": [
+        "UPSTREAM_FAILURE"
+      ],
+      "source_rows": 0,
+      "returned": 0,
+      "warnings": [],
+      "elapsed_ms": 1610
+    },
+    {
+      "interface": "stock_individual_basic_info_us_xq",
+      "endpoint": "get_company_profile",
+      "view": "company_reference",
+      "status": "failed",
+      "issues": [
+        "UPSTREAM_FAILURE"
+      ],
+      "source_rows": 0,
+      "returned": 0,
+      "warnings": [],
+      "elapsed_ms": 1531
+    },
+    {
+      "interface": "stock_individual_basic_info_hk_xq",
+      "endpoint": "get_company_profile",
+      "view": "company_reference",
+      "status": "failed",
+      "issues": [
+        "UPSTREAM_FAILURE"
+      ],
+      "source_rows": 0,
+      "returned": 0,
+      "warnings": [],
+      "elapsed_ms": 1329
+    },
+    {
+      "interface": "stock_individual_spot_xq",
+      "endpoint": "get_quotes",
+      "view": "market_snapshot",
+      "status": "failed",
+      "issues": [
+        "UPSTREAM_FAILURE"
+      ],
+      "source_rows": 0,
+      "returned": 0,
+      "warnings": [],
+      "elapsed_ms": 1343
+    },
+    {
+      "interface": "stock_zh_a_hist_sina",
+      "endpoint": "get_quotes",
+      "view": "alternative_bars",
+      "status": "ok",
+      "issues": [],
+      "source_rows": 1,
+      "returned": 1,
+      "warnings": [
+        []
+      ],
+      "elapsed_ms": 1781
+    },
+    {
+      "interface": "stock_sgt_reference_exchange_rate_sse",
+      "endpoint": "get_exchange_rates",
+      "view": "connect_rates",
+      "status": "ok",
+      "issues": [],
+      "source_rows": 2000,
+      "returned": 3,
+      "warnings": [
+        []
+      ],
+      "elapsed_ms": 1797
+    },
+    {
+      "interface": "stock_index_pe_lg",
+      "endpoint": "get_valuation",
+      "view": "aggregate_valuation",
+      "status": "ok",
+      "issues": [],
+      "source_rows": 264,
+      "returned": 3,
+      "warnings": [
+        []
+      ],
+      "elapsed_ms": 2031
+    },
+    {
+      "interface": "stock_news_global_em",
+      "endpoint": "search_news",
+      "view": "market_headlines",
+      "status": "ok",
+      "issues": [],
+      "source_rows": 200,
+      "returned": 3,
+      "warnings": [
+        []
+      ],
+      "elapsed_ms": 1203
+    }
+  ]
+}

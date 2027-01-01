@@ -32,7 +32,7 @@ async def resolve_us_symbol(c,code):
     if len(candidates)!=1:raise ValueError("us_symbol_unresolved_or_ambiguous")
     return next(iter(candidates))
 
-async def historical_quote(c,symbol,start_date,end_date=None,market="A",period="daily",adjust="",fields=None):
+async def historical_quote(c,symbol,start_date,end_date=None,market="A",period="daily",adjust="",fields=None,source="eastmoney"):
     code=ticker(symbol,market);start,end=interval(start_date,end_date)
     if market=="US":code=await resolve_us_symbol(c,code)
     filters=[by_date(start,end,bind=start==end)]
@@ -47,7 +47,7 @@ async def order_book(c,symbol,side="sell",level=1,measure="price"):
     code=ticker(symbol);label=f"{side}_{level}"+("_vol" if measure=="volume" else "")
     d=await collect(c,"stock_bid_ask_em",{"symbol":code},[Filter(("item",),label)],("item","value"))
     out=display(d,fields=["item","value"]);out["units"]={"value":"元" if measure=="price" else "unknown"};return out
-async def current_quote(c,symbol,fields=None,market="A"):
+async def current_quote(c,symbol,fields=None,market="A",source="eastmoney"):
     code=ticker(symbol,market);mapping={"last_price":"最新价","volume":"成交量","amount":"成交额","change_pct":"涨跌幅",
       "open":"开盘价" if market=="US" else "今开","high":"最高价" if market=="US" else "最高",
       "low":"最低价" if market=="US" else "最低","previous_close":"昨收价" if market=="US" else "昨收"}
@@ -57,6 +57,5 @@ async def current_quote(c,symbol,fields=None,market="A"):
     d=await collect(c,SPOT[market],{},[fl],names or ())
     result=display(d,fields=names);result["metric_fields"]={m:mapping.get(m,m) for m in fields or []};return result
 SCRIPTS=(
- script("historical_quote","指定证券日/周/月历史行情；单日只传同一天；明确复权",{"symbol":SYM,"start_date":day(),"end_date":day(),"market":MARKET,"period":choice("daily","weekly","monthly",default="daily"),"adjust":choice("","qfq","hfq",default="",desc="空=不复权、qfq前、hfq后"),"fields":metrics(*A_FIELDS,*QUOTE_FIELDS)},["symbol","start_date"],[*HIST.values(),SPOT["US"]],historical_quote),
  script("order_book","A股五档盘口的买卖价格或数量，例如卖一价格 side=sell,level=1",{"symbol":SYM,"side":choice("buy","sell",default="sell"),"level":{"type":"integer","minimum":1,"maximum":5,"default":1},"measure":choice("price","volume",default="price")},["symbol"],["stock_bid_ask_em"],order_book),
- script("current_quote","A/H/美股最新可得行情快照，按证券代码过滤；可能有交易所延迟",{"symbol":SYM,"market":MARKET,"fields":metrics("last_price","open","high","low","previous_close","volume","amount","change_pct","最新价","涨跌幅","涨跌额","今开","昨收","成交量","成交额","总市值","流通市值","市盈率-动态","市净率","最高","最低")},["symbol"],SPOT.values(),current_quote))
+ script("current_quote","A/H/美股最新可得行情快照，按证券代码过滤；可能有交易所延迟",{"symbol":SYM,"market":MARKET,"source":choice("eastmoney",default="eastmoney"),"fields":metrics("last_price","open","high","low","previous_close","volume","amount","change_pct","最新价","涨跌幅","涨跌额","今开","昨收","成交量","成交额","总市值","流通市值","市盈率-动态","市净率","最高","最低")},["symbol"],SPOT.values(),current_quote))

@@ -30,12 +30,13 @@ def period_end(date):
     d=require_day(date)
     if d[4:] not in {"0331","0630","0930","1231"}:raise ValueError("report_period_must_be_quarter_end")
     return d
-async def period_statement(c,symbol,date,statement,market="沪深A股",fields=None):
+async def period_statement(c,symbol,date,statement,market="A",fields=None,source="eastmoney"):
     code=ticker(symbol);d=period_end(date);endpoint=TABLES[statement]
-    if market=="京市A股":
+    if market=="BJ":
         if statement!="balance":raise ValueError("bj_table_unsupported")
+        if not a_prefixed(code).startswith("BJ"):raise ValueError("market_mismatch")
         endpoint="stock_zcfz_bj_em"
-    if market=="沪深A股" and a_prefixed(code).startswith("BJ"):raise ValueError("market_mismatch")
+    if market=="A" and a_prefixed(code).startswith("BJ"):raise ValueError("market_mismatch")
     names=metric_names(endpoint,[ALIASES.get(x,x) for x in fields]) or [] if fields else []
     allowed={f["name"] for f in catalog()[endpoint].get("response_fields",[])}
     if any(f not in allowed for f in names):raise ValueError("metric_not_in_statement")
@@ -85,15 +86,11 @@ async def company_statement(c,symbol,statement,start_date=None,end_date=None,fie
 async def goodwill(c,symbol,date,fields=None):
     code=ticker(symbol);d=period_end(date);names=fields or ["商誉","商誉减值"]
     return display(await collect(c,"stock_sy_jz_em",{"date":d},[by_code(code),bound_report_date(d)],names),fields=names)
-async def disclosure_schedule(c,symbol,date,market="沪深A股"):
+SCHEDULE_MARKET={"A":"沪深A股","SH":"沪市A股","STAR":"科创板","SZ":"深市A股","CHINEXT":"创业板","BJ":"京市A股","ST":"ST板"}
+async def disclosure_schedule(c,symbol,date,market="A",source="eastmoney"):
     code=ticker(symbol);d=period_end(date)
-    return display(await collect(c,"stock_yysj_em",{"symbol":market,"date":d},[by_code(code),bound_report_date(d)]))
+    return display(await collect(c,"stock_yysj_em",{"symbol":SCHEDULE_MARKET[market],"date":d},[by_code(code),bound_report_date(d)]))
 SCRIPTS=(
- script("period_statement","东方财富指定报告期全市场报表，按股票代码找原行；用于季度利润、货币资金和现金流，不能混个股历年报表",{"symbol":SYM,"date":day("报告期末日期"),"statement":ST,"market":choice("沪深A股","京市A股",default="沪深A股"),"fields":metrics(*tuple(dict.fromkeys([*TABLE_FIELDS,*(k for m in CANONICAL.values() for k in m)])))},["symbol","date","statement"],[*TABLES.values(),"stock_zcfz_bj_em"],period_statement),
- script("company_statement","个股财务三表，A/H/US按明确报告口径查询原表；不替代全市场业绩表",{"symbol":text("证券代码"),"statement":ST,"start_date":day(),"end_date":day(),
-    "market":choice("A","HK","US",default="A"),"period_basis":choice("reported","annual","single_quarter","cumulative",default="reported"),
-    "report_scope":choice("as_reported","consolidated","parent",default="as_reported",desc="来源未证明合并或母公司口径时拒绝"),
-    "metric_name":text("港美股长表原始项目名称"),"fields":{"type":"array","minItems":1,"maxItems":12,"items":text("标准或原始报表列名")}},
-    ["symbol","statement"],[*COMPANY.values(),*ANNUAL.values(),*QUARTER.values(),*GLOBAL.values()],company_statement),
+ script("period_statement","东方财富指定报告期全市场截面，净利润不等于归母净利润；单公司归母/营业收入或历史财报优先company_history",{"symbol":SYM,"date":day("报告期末日期"),"statement":ST,"market":choice("A","BJ",default="A"),"source":choice("eastmoney",default="eastmoney"),"fields":metrics(*tuple(dict.fromkeys([*TABLE_FIELDS,*(k for n in TABLES.values() for k in CANONICAL.get(n,{}))])))},["symbol","date","statement"],[*TABLES.values(),"stock_zcfz_bj_em"],period_statement),
  script("goodwill","个股商誉减值明细（商誉金额不是商誉减值）",{"symbol":SYM,"date":day("报告期末"),"fields":metrics("商誉","商誉减值","商誉占净资产比例","商誉减值占净资产比例","净利润","商誉减值占净利润比例")},["symbol","date"],["stock_sy_jz_em"],goodwill),
- script("disclosure_schedule","东方财富年报季报预约披露时间，首次预约/变更/实际披露日分别保留",{"symbol":SYM,"date":day("报告期末"),"market":choice("沪深A股","沪市A股","科创板","深市A股","创业板","京市A股","ST板",default="沪深A股")},["symbol","date"],["stock_yysj_em"],disclosure_schedule))
+ script("disclosure_schedule","东方财富年报季报预约披露时间，首次预约/变更/实际披露日分别保留",{"symbol":SYM,"date":day("报告期末"),"market":choice(*SCHEDULE_MARKET,default="A"),"source":choice("eastmoney",default="eastmoney")},["symbol","date"],["stock_yysj_em"],disclosure_schedule))

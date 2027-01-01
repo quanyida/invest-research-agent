@@ -107,10 +107,17 @@ def req(skill,script,params):return (TOOL,{"requests":[{"skill":skill,"script":s
 def test_deployment_contracts_no_392_wrapper():
     from agent_service.tools.akshare.official import official_registry
     configured=scripts();assert set(configured)==set(SKILL_NAMES) and len(configured)==9
-    assert sum(len(x) for x in configured.values())==46
+    assert sum(len(x) for x in configured.values())==93
     endpoints={spec.endpoint for ss in configured.values() for spec in ss.values()}
-    assert endpoints==set(FAMILIES) and len(endpoints)==26
-    assert {n for r in ROUTES for n in r.spec.interfaces}<=set(official_registry()[0])
+    assert endpoints==set(FAMILIES) and len(endpoints)==37
+    names={n for r in ROUTES for n in r.spec.interfaces}
+    # The legacy AKShare Search registry deliberately excludes six raw
+    # signatures. The consolidated contract binds each using the pinned
+    # provider and validates the real callable signature in 312 new tests.
+    assert names-set(official_registry()[0])=={
+        "stock_individual_spot_xq","stock_individual_basic_info_xq",
+        "stock_individual_basic_info_us_xq","stock_individual_basic_info_hk_xq",
+        "stock_dzjy_mrmx","stock_dzjy_mrtj"}
 
 @pytest.mark.asyncio
 async def test_native_skill_to_governed_script_and_no_dynamic_tools(script_bridge,captured):
@@ -186,7 +193,7 @@ async def test_no_financial_need_no_read(script_bridge):
     ("stock-valuation","historical_valuation",{"symbol":"00700","market":"HK","source":"eniu","start_date":"20240603","measures":["PE"]},"stock_hk_indicator_eniu",{"date":"2024-06-03","pe":42}),
     ("stock-flow","individual_flow",{"symbol":"600519","start_date":"20240603"},"stock_fund_flow_individual_hist_em",{"日期":"2024-06-03","主力净流入-净额":42}),
     ("stock-holder","shareholder_count",{"symbol":"600519","date":"20240331"},"stock_zh_a_gdhs",{"代码":"600519","股东户数-本次":42}),
-    ("stock-board","industry_quote",{"industry":"酿酒","fields":["公司家数"]},"stock_sector_spot",{"板块":"酿酒","公司家数":42}),
+    ("stock-board","industry_quote",{"board":"酿酒","fields":["公司家数"]},"stock_sector_spot",{"板块":"酿酒","公司家数":42}),
     ("stock-research","institution_research",{"symbol":"600519","start_date":"20261101"},"stock_jgdy_tj_em",{"代码":"600519","接待机构数量":42}),
     ("stock-issuance","ipo_return",{"symbol":"688123","fields":["发行价"]},"stock_dxsyl_em",{"股票代码":"688123","发行价":42}),
     ("stock-other","technical_breakout",{"symbol":"600519","fields":["前期高点"]},"stock_rank_cxg_ths",{"股票代码":"600519","前期高点":42}),

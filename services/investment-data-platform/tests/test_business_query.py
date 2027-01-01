@@ -20,14 +20,14 @@ def query(data,endpoint,view,**args):
 
 def test_contract_inventory_retains_all_raw_apis():
     cat=Catalog(CAT)
-    assert len(cat.entries)==392 and len(FAMILIES)==26
-    assert len(ROUTES)==46
-    assert len({(r.skill,r.spec.name) for r in ROUTES})==46
+    assert len(cat.entries)==392 and len(FAMILIES)==37
+    assert len(ROUTES)==93
+    assert len({(r.skill,r.spec.name) for r in ROUTES})==93
     assert all(r.spec.interfaces<=cat.entries.keys() for r in ROUTES)
     for r in ROUTES:
         assert all(cat.entries[n]["status"]=="source_verified" for n in r.spec.interfaces)
     for endpoint in FAMILIES:request_type(endpoint)
-    assert len(client_manifest())==46
+    assert len(client_manifest())==93
 
 def test_report_range_projection_cache_refresh_wrong_subject(tmp_path):
     calls=[]

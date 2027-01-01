@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import time
 from typing import Annotated, Any, Literal
-from app.business.contracts import FAMILIES, request_type
+from app.business.contracts import FAMILIES, native_request_type, family_description
 from app.business.query import execute as execute_business
 from app.business.documents import search_documents as query_documents
 
@@ -79,8 +79,8 @@ def build_app(root: Path, *, catalog=None, provider=None, document_service=None,
                 raise ToolError("INVALID_ARGUMENTS: unknown business view")
             return await jobs.call(execute_business, data, endpoint, route.spec, values,
                                    offset=offset, limit=limit, refresh=refresh)
-        query.__annotations__["request"]=request_type(endpoint)
-        mcp.add_tool(query, name=endpoint, description="Typed financial business query: "+endpoint,
+        query.__annotations__["request"]=native_request_type(endpoint)
+        mcp.add_tool(query, name=endpoint, description=family_description(endpoint),
                      annotations=read_only)
 
     for endpoint in FAMILIES:
@@ -92,24 +92,24 @@ def build_app(root: Path, *, catalog=None, provider=None, document_service=None,
                                category: str | None = None, keyword: str | None = None,
                                institution: str | None = None, offset: Offset = 0, limit: Limit = 5,
                                refresh: bool = False) -> dict:
-        """Search trusted document references by subject and publication period before sorting/pagination."""
+        """Find trusted report or announcement references by issuer and publication date. Results are discovery only, not citation evidence; use the selected reference_id with download_document to inspect the original."""
         return await jobs.call(query_documents, data, docs, symbol, kind, published_from, published_to,
                                market=market, category=category, keyword=keyword, institution=institution,
                                offset=offset, limit=limit, refresh=refresh)
 
     @mcp.tool(annotations=read_only)
     async def download_document(reference_id: Query) -> dict:
-        """Download a registered trusted reference_id. Returns document_id and parse status; never accepts arbitrary URLs."""
+        """Download a trusted reference_id; returns document_id and parse status, not citation evidence. When parsed, locate relevant text with grep_document or read a known position with read_document. Never accepts arbitrary URLs."""
         return await jobs.call(docs.download, reference_id)
 
     @mcp.tool(annotations=read_only)
     async def grep_document(document_id: Query, query: Query, limit: Annotated[int, Field(ge=1, le=50)] = 20) -> dict:
-        """Search parsed text by keyword; use the matched locators with read_document."""
+        """Locate relevant parsed document positions by keyword. Matches/snippets are NOT citation evidence. Before using document content in an answer, call read_document with the relevant next_actions arguments to obtain original text and a registered Evidence ID. Choose relevant positions; no match is not proof of absence."""
         return await jobs.call(docs.grep, document_id, query, limit)
 
     @mcp.tool(annotations=read_only)
     async def read_document(document_id: Query, start: Pos = 1, end: Pos | None = None, char_offset: Offset = 0) -> dict:
-        """Read a bounded range of located document sections, preserving original page or sheet and row."""
+        """Read original document text to obtain citation evidence. Use grep_document next_actions or a known position; start/end are inclusive document positions (PDF pages, XLSX nonblank-row sequence, not sheet row numbers). Cite only Evidence IDs actually returned by the Agent evidence layer; never invent a document/page citation."""
         output = await jobs.call(docs.read, document_id, start, end, char_offset=char_offset)
         source = {key: output.get(key) for key in ("title", "source", "source_url", "url", "source_id", "file_sha256", "file_version")}
         if source["source_url"] is None:

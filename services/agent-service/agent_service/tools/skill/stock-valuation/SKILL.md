@@ -54,9 +54,10 @@ metadata:
 - fields：array 所需指标；不填则提供可用原始字段；可选值：静态市盈率-加权平均/静态市盈率-中位数/静态市盈率-算术平均/公司数量/总市值-静态/净利润-静态
 
 ### market_dividend_yield
-乐咕乐股A股市场历史股息率，不是个股股息率
+乐咕乐股A股市场历史股息率，不是个股股息率；market=SH上证A股、SZ深证A股、CHINEXT创业板、STAR科创板
 参数（必填标*）：
-- market*：string ；可选值：上证A股/深证A股/创业板/科创板
+- market*：string ；可选值：SH/SZ/CHINEXT/STAR
+- source：string ；可选值：legu；默认 'legu'
 - start_date*：string YYYYMMDD or YYYY-MM-DD
 - end_date：string YYYYMMDD or YYYY-MM-DD
 
@@ -67,6 +68,16 @@ metadata:
 - start_date*：string YYYYMMDD or YYYY-MM-DD
 - end_date：string YYYYMMDD or YYYY-MM-DD
 - measure：string ；可选值：PE/PB；默认 'PE'
+
+### valuation_aggregate_valuation
+指数及市场级PE/PB、股息率、股债利差、巴菲特和破净统计；不混同个股。适用组合（需填写其参数）：index_dividend_yield/legu/HK: 无其它参数；equity_bond_spread/legu/A: 无其它参数；buffett_indicator/legu/A: 无其它参数；equal_weight_pe/legu/A: 无其它参数；equal_weight_pb/legu/A: 无其它参数；index_pe/legu/A: index；index_pb/legu/A: index；below_book_value/legu/A: scope
+参数（必填标*）：
+- kind*：string 业务数据类别；可选值：index_dividend_yield/equity_bond_spread/buffett_indicator/equal_weight_pe/equal_weight_pb/index_pe/index_pb/below_book_value
+- source：string 数据来源，歧义时必须指定；可选值：legu；默认 'legu'
+- market：string 数据适用市场；可选值：HK/A
+- index：string 指数名称；可选值：上证50/沪深300/上证380/创业板50/中证500/上证180/深证红利/深证100/中证1000/上证红利/中证100/中证800
+- scope：string 目标市场或披露范围；可选值：全部A股/沪深300/上证50/中证500
+- fields：array 可选原始字段；不填返回该数据集默认字段
 
 ## 结果规则
 - records 中 values 是原始字段，labels 为定位标签，citation/evidence_id 为本轮真实证据。每项数值立即引用对应编号，先写数值和单位及对应引用，再写分号、括号解释或下一事实。Markdown 表格也在数值所在单元格内紧接真实引用，不另设引用列或将引用放到解释之后。
