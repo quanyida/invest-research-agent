@@ -93,3 +93,10 @@ def test_scope_wrong_subject_is_not_returned():
     spy=Wrong(v.interface,_request(v,q),"名称")
     result=execute(spy,"get_company_profile",FAMILIES["get_company_profile"]["company_reference"].spec,q)
     assert result["result"]["status"]=="no_match" and not result["parts"]
+
+def test_source_exchange_labels_cannot_be_mixed():
+    from app.business.consolidated import SecurityFilter
+    assert SecurityFilter("SH000001","A",True).match({"代码":"SH000001"})
+    assert not SecurityFilter("SH000001","A",True).match({"代码":"SZ000001"})
+    assert not SecurityFilter("SH600519","SZ",False).match({"代码":"SH600519"})
+    assert SecurityFilter("SH600519","global",True).match({"代码":"600519"})

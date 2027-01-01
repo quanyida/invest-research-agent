@@ -18,7 +18,7 @@
 |补充业务|get_market_attention、get_market_calendar、get_issuance、get_listing_status、get_peer_comparison|
 |文件|download_document、grep_document、read_document|
 
-结构化工具的实际 MCP JSON Schema 按各接口的 view 提供判别联合、枚举、必填业务参数和禁止额外字段。完整视图契约由 app/business/contracts.py 生成客户端清单。每项请求为 request + offset(默认0) + limit(默认24，最多100) + refresh(默认false)。不允许 name/params 原始接口透传。Agent 使用 run_financial_skill 批次，财务三表同一接口下按 statement 和业务口径分别查询，避免不同报表证据混合。
+结构化工具的 MCP JSON Schema 在家族层声明紧凑类型化参数和 view 枚举，禁止任意额外字段；服务端继而用精确的 view 及 kind/source/market 分支契约校验，禁止传入该业务分支不适用的字段。完整视图契约由 app/business/contracts.py 生成客户端清单。每项请求为 request + offset(默认0) + limit(默认24，最多100) + refresh(默认false)。不允许 name/params 原始接口透传。Agent 默认使用 run_financial_skill 批次；开启可选原生MCP模式时直接调用同一业务接口，财务三表同一接口下按 statement 和业务口径分别查询，避免不同报表证据混合。
 
 例如财务查询 request={"view":"company_history","symbol":"001270.SZ","statement":"income","start_date":"20250930","end_date":"20260930","fields":["total_operating_revenue","net_profit_parent"]}。支持已明确映射的英文业务字段及原始字段；未知字段不猜测。报告期/年报/单季/累计、A/H/US 路由按接口适用范围验证，未证明的母公司/合并口径明确拒绝。港美股长表可用 metric_name 指定原始项目。美股行情 ticker 在中台解析唯一供应商标识。
 

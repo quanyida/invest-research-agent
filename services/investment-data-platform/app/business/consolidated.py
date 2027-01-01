@@ -306,7 +306,7 @@ def _can_filter(v):
 
 def _identity(value,market):
     v=str(value).strip().upper()
-    if market=="US" or (market=="global" and re.fullmatch(r"[A-Z][A-Z0-9.-]{0,14}",v)):
+    if market=="US" or (market=="global" and not re.fullmatch(r"(?:SH|SZ|BJ)\d{6}",v) and re.fullmatch(r"[A-Z][A-Z0-9.-]{0,14}",v)):
         return v.split(".",1)[1] if re.match(r"^\d{2,3}\.",v) else v
     if market=="HK" or (market=="AH" and re.fullmatch(r"(?:HK)?\d{1,5}",v)):
         return ticker(v,"HK")
@@ -326,7 +326,13 @@ class SecurityFilter:
         if not values:return True if self.bound else False
         try:
             wanted=_identity(self.symbol,self.market)
-            return all(_identity(v,self.market)==wanted for v in values)
+            def exchange(value):
+                code=str(value).strip().upper()
+                m=re.fullmatch(r"(?:(SH|SZ|BJ)\.?)?\d{6}(?:\.(SH|SZ|BJ))?",code)
+                return (m[1] or m[2]) if m else None
+            target_exchange=exchange(self.symbol) or (self.market if self.market in {"SH","SZ","BJ"} else None)
+            if target_exchange and self.market in {"SH","SZ","BJ"} and target_exchange!=self.market:return False
+            return all(_identity(v,self.market)==wanted and (not target_exchange or not exchange(v) or exchange(v)==target_exchange) for v in values)
         except ValueError:return False
 
 def _filters(variant,query,params):
