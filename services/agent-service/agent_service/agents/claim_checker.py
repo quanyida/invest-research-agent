@@ -62,14 +62,21 @@ def _calculation_text(text: str) -> str:
                   "", _clean(text))
 
 
+def _annual_annotation(text):
+    match = re.fullmatch(r"(.*?)\s*\(按年报口径\s*,\s*单位\s*:\s*([^()]+)\)", text)
+    return (match[1].rstrip(), _clean(match[2])) if match else (text, None)
+
+
 def _extract(claim: Claim) -> NumericClaim | None:
-    match = _ASSERTION.fullmatch(_claim_text(claim))
+    text, annotation_unit = _annual_annotation(_claim_text(claim))
+    match = _ASSERTION.fullmatch(text)
     if not match:
         return None
     entity, period, metric, value, unit = (
         match[k] for k in ("entity", "period", "metric", "value", "unit")
     )
-    if not (normalized := _period(period)):
+    if not (normalized := _period(period)) or (annotation_unit is not None and
+            (annotation_unit != unit or not normalized.endswith("年"))):
         return None
     return NumericClaim(entity, _METRICS[metric], str(_value(value)), unit, normalized)
 
@@ -92,6 +99,7 @@ def _check(claim: Claim, evidence_by_id, inputs) -> ClaimCheck:
         check.issues.append({"code": code})
         return check
     expected = _normalized(target.value, target.unit)
+    _, annotation_unit = _annual_annotation(_claim_text(claim))
     usable = []
     for ref in claim.evidence_ids:
         if ref not in evidence_by_id:
@@ -111,6 +119,8 @@ def _check(claim: Claim, evidence_by_id, inputs) -> ClaimCheck:
             differences = [k for k, actual in (
                 ("entity", cell["entity"]), ("metric", _METRICS.get(cell["metric"], cell["metric"])),
                 ("period", cell["period"])) if actual != getattr(target, k)]
+            if annotation_unit is not None and (cell["scope"].get("basis") != "annual" or cell["scope"].get("report_scope") != "as_reported"):
+                differences.append("scope")
             if differences:
                 item.update(code="evidence_scope_mismatch", fields=differences)
                 scope_misses.append(item)
@@ -123,6 +133,17 @@ def _check(claim: Claim, evidence_by_id, inputs) -> ClaimCheck:
                 usable.append((actual, item))
         if scope_misses and not saw_scope:
             check.issues.append(min(scope_misses, key=lambda item: len(item["fields"])))
+    if usable:
+        known = {(item["entity_id"], _METRICS.get(item["metric"], item["metric"]), item["period"], tuple(sorted(item["scope"].items())))
+                 for _, item in usable}
+        for key in sorted(evidence_by_id.keys() - set(claim.evidence_ids)):
+            for cell in inputs.cells(key):
+                identity = (cell["entity_id"], _METRICS.get(cell["metric"], cell["metric"]), cell["period"], tuple(sorted(cell["scope"].items())))
+                actual = _normalized(cell["value"], cell["unit"])
+                if identity in known and actual and actual[0] == expected[0] and all(actual != v for v, _ in usable):
+                    item = {k: cell[k] for k in ("evidence_id","field_path","row_index","entity","entity_id","metric","period","value","unit")}
+                    item.update(scope=cell["scope"],source_title=cell["source"]["source_title"],source_url=cell["source"]["source_url"])
+                    usable.append((actual,item))
     if len({(item["entity_id"], tuple(sorted(item["scope"].items()))) for _, item in usable}) > 1:
         check.issues.append({"code": "ambiguous_evidence_scope", "cells": [item for _, item in usable]})
     elif len({value for value, _ in usable}) > 1:
@@ -155,6 +176,48 @@ def _receipt_checks(evidences, inputs, tool_audits):
     return refs, scopes
 
 
+def _conflicting_receipts(result, comparable):
+    if len({(item["output"], item["output_unit"]) for _, item in comparable}) <= 1:
+        return False
+    result.issues.append({"code": "conflicting_calculations", "receipts": [
+        {"evidence_id": key, "receipt_id": item["receipt_id"], "value": item["output"],
+         "unit": item["output_unit"], "weights": item.get("weights")}
+        for key, item in comparable]})
+    return True
+
+
+def _amount_for_receipt(text, prefix, unit, operation):
+    # Semantically identical closed marker: (等权)平均 vs 等权平均.
+    if operation == "mean":
+        text = text.replace("(等权)平均", "等权平均")
+    # For percentage change only, allow an exactly redundant direction/amount
+    # annotation. Reject a mismatching amount or a contradictory sign.
+    repeat = None
+    if operation == "percentage_change" and unit == "%":
+        suffix = re.fullmatch(rf"(.*%)\(即?(增长|上升|增加|下降|减少|下滑)\s*({_NUMBER})%\)", text)
+        if suffix:
+            text, direction, raw = suffix.groups()
+            parsed = _value(raw)
+            if parsed is None or parsed < 0:
+                return None
+            repeat = -parsed if direction in {"下降","减少","下滑"} else parsed
+    variants = (prefix, prefix.removesuffix("为") + ":") if prefix.endswith("为") else (prefix,)
+    matched = next((head for head in variants if text.startswith(head)), None)
+    if not matched or not text.endswith(unit):
+        return None
+    value = _value(text[len(matched):-len(unit)])
+    return value if repeat is None or value == repeat else None
+
+
+def _weighted_scope_matches(text, prefix, unit):
+    stem = prefix.removesuffix("加权平均为")
+    if stem == prefix or not text.startswith(stem):
+        return False
+    ratio = r"\d+(?:\.\d+)?(?::\d+(?:\.\d+)?)+"
+    return bool(re.fullmatch(rf"(?:按{ratio}|等权\({ratio}\))加权平均为{_NUMBER}{re.escape(unit)}",
+                             text[len(stem):]))
+
+
 def _recomputed(claim, refs, scopes):
     cited = [(ref, refs[ref]) for ref in claim.evidence_ids if ref in refs]
     if not cited:
@@ -171,21 +234,15 @@ def _recomputed(claim, refs, scopes):
     for ref, receipt in cited:
         scope = receipt["scope"]
         prefix, unit = _calculation_text(scope["claim_prefix"]), _clean(receipt["output_unit"])
-        variants = (prefix, prefix.removesuffix("为") + ":") if prefix.endswith("为") else (prefix,)
-        matched = next((head for head in variants if text.startswith(head)), None)
-        if not matched or not text.endswith(unit):
-            continue
-        value = _value(text[len(matched):-len(unit)])
-        # A wrong amount can still be extracted; only exact replay may pass.
+        comparable = scopes[scope["claim_prefix"]]
+        if receipt["operation"] == "weighted_mean" and _weighted_scope_matches(text, prefix, unit):
+            if _conflicting_receipts(result, comparable):
+                return result
+        value = _amount_for_receipt(text, prefix, unit, receipt["operation"])
         if value is None:
             continue
         result.extracted = NumericClaim(scope["entity"], scope["metric"], format(value, "f"), unit, scope["period"])
-        comparable = scopes[scope["claim_prefix"]]
-        if len({(item["output"], item["output_unit"]) for _, item in comparable}) > 1:
-            result.issues.append({"code": "conflicting_calculations", "receipts": [
-                {"evidence_id": key, "receipt_id": item["receipt_id"],
-                 "value": item["output"], "unit": item["output_unit"]} for key, item in comparable
-            ]})
+        if _conflicting_receipts(result, comparable):
             return result
         if value != Decimal(receipt["output"]):
             result.issues.append({"code": "calculation_value_mismatch", "expected": receipt["output"],

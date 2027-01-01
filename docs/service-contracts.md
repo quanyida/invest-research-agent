@@ -217,7 +217,7 @@ run_financial_skill(requests=[{skill,script,params}])，每项须先实际成功
 
 ### 金融中台业务查询边界（REQ-AGENT-040）
 
-中台 MCP 41 个端点，37 个结构化业务查询采用 business_query_v1 的 result/parts/reads；Agent 默认受控 Skill 执行入口按生成契约调用；可选原生MCP模式由同一生成契约构造白名单，source_ref/source_row_index 在 Run 内绑定真实 Evidence ID。旧底层透传及 Agent 业务转换文件移除。统一日周月线、分钟、板块、成交、公司财报及参考/结算汇率的业务参数，具体源选择与转换在中台；原始源缓存与分页、字段投影解耦；历史证据存实际原始片段及来源快照摘要。详见 [中台契约](../services/investment-data-platform/docs/api-reference.md)。
+中台 MCP 41 个端点，37 个结构化业务查询采用 business_query_v1 的 result/parts/reads；Agent 可按运行配置使用原生投资数据 MCP；本地当前使用 41 个原生 MCP 端点（旧 Skill Script 入口为未启用的兼容模式），由同一生成契约构造白名单，source_ref/source_row_index 在 Run 内绑定真实 Evidence ID。旧底层透传及 Agent 业务转换文件移除。统一日周月线、分钟、板块、成交、公司财报及参考/结算汇率的业务参数，具体源选择与转换在中台；原始源缓存与分页、字段投影解耦；历史证据存实际原始片段及来源快照摘要。详见 [中台契约](../services/investment-data-platform/docs/api-reference.md)。
 
 ### Evidence 原始字段与 Calculation Receipt v2
 

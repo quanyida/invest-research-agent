@@ -140,3 +140,16 @@ def test_same_display_name_different_security_is_ambiguous():
     result=check(ds,replace(CLAIM,evidence_ids=["E3-1","E3-2"]))
     assert result["status"]=="unverified"
     assert result["issues"][0]["code"]=="ambiguous_evidence_scope"
+
+def test_annual_and_unit_annotation_requires_consistency():
+    ds=[evidence(FACT)]
+    assert check(ds,replace(CLAIM,text=TEXT+"（按年报口径，单位：亿元）"))["status"]=="sourced"
+    assert check(ds,replace(CLAIM,text=TEXT+"（按年报口径，单位：万元）"))["status"]=="unverified"
+    assert check(ds,replace(CLAIM,text=TEXT+"（按季报口径，单位：亿元）"))["status"]=="unverified"
+    assert check(ds,replace(CLAIM,text=TEXT+"（另一家公司营收为20亿元）"))["status"]=="unverified"
+
+def test_uncited_contradictory_authorized_original_data_blocks_source_verdict():
+    ds=[evidence(FACT),evidence({**FACT,"value":"1742"},ref="E3-2")]
+    result=check(ds,CLAIM)
+    assert result["status"]=="unverified"
+    assert result["issues"][0]["code"]=="conflicting_values"

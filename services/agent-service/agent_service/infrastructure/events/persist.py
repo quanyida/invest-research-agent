@@ -229,8 +229,10 @@ def persist_turn(
             # the corresponding tool_calls rows must still exist in this request.
             key = evidence.get("citation_id") or evidence.get("id")
             row.payload["evidence_provenance"] = [
-                {k: audit.get(k) for k in ("run_id", "step", "tool", "status", "args_hash",
-                                             "evidence_ids", "evidence_sha256")}
+                {**{k: audit.get(k) for k in ("run_id", "step", "tool", "status", "args_hash")},
+                 "evidence_ids": [key],
+                 "evidence_sha256": {key: audit["evidence_sha256"][key]}
+                 if key in (audit.get("evidence_sha256") or {}) else {}}
                 for audit in tool_audits
                 if audit.get("run_id") == str(run_id) and audit.get("status") == "ok"
                 and key in (audit.get("evidence_ids") or [])

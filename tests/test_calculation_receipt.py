@@ -243,3 +243,33 @@ def test_calculation_receipt_needs_its_own_success_audit():
     derived=receipt_evidence(run,receipt)
     assert valid_receipt_evidences(run,rows+[derived],fixture_audits(rows))==[]
     assert valid_receipt_evidences(run,rows+[derived],fixture_audits(rows+[derived]))==[derived]
+
+def test_redundant_annotations_are_verified_only_if_identical():
+    run=uuid4()
+    rows=[fact(run,1,value="15"),fact(run,2,value="10",period="2023年")]
+    receipt=create_receipt(index_for(run,rows),"percentage_change",[ref(r) for r in rows])
+    ds=[*rows,receipt_evidence(run,receipt)]
+    def status(body):
+        g=guard_answer(body+"[E1-3]。",ds)
+        return check_claims(g.claims,ds,tool_audits=fixture_audits(ds),run_id=run)[0]["status"]
+    assert status("贵州茅台2024年营业收入同比变动为+50%（即增长50%）")=="recomputed"
+    assert status("贵州茅台2024年营业收入同比变动为+50%（即增长49%）")=="unverified"
+    assert status("贵州茅台2024年营业收入同比变动为+50%（即下降50%）")=="unverified"
+    assert status("贵州茅台2024年营业收入同比变动为+50%（新订单100亿）")=="unverified"
+
+
+def test_mean_annotation_and_weight_specific_conflict():
+    run=uuid4()
+    rows=[fact(run,1,entity="甲",value="10",weights={"w1":"1","w2":"1"}),
+          fact(run,2,entity="乙",value="30",weights={"w1":"1","w2":"3"})]
+    idx=index_for(run,rows)
+    mean=create_receipt(idx,"mean",[ref(r) for r in rows])
+    ds=rows+[receipt_evidence(run,mean)]
+    guard=guard_answer("甲、乙2024年营业收入（等权）平均为20亿元[E1-3]。",ds)
+    assert check_claims(guard.claims,ds,tool_audits=fixture_audits(ds),run_id=run)[0]["status"]=="recomputed"
+    a=create_receipt(idx,"weighted_mean",[ref(r) for r in rows],[ref(r,"w1") for r in rows])
+    b=create_receipt(idx,"weighted_mean",[ref(r) for r in rows],[ref(r,"w2") for r in rows])
+    ds=rows+[receipt_evidence(run,a),receipt_evidence(run,b,4)]
+    guard=guard_answer("甲、乙2024年营业收入按1:3加权平均为25亿元[E1-4]。",ds)
+    [check]=check_claims(guard.claims,ds,tool_audits=fixture_audits(ds),run_id=run)
+    assert check["status"]=="unverified" and check["issues"][0]["code"]=="conflicting_calculations"

@@ -292,6 +292,7 @@ def _split_structured_evidence(evidence: dict[str, Any]) -> list[dict[str, Any]]
             part = copy.deepcopy(envelope)
             part["data"].update(rows=[row], columns=list(row), source_row_indices=[idx],
                                 page={"total_rows": 1, "offset": 0, "returned_rows": 1, "truncated": False})
+            part["meta"]["source_projection_sha256"] = part["meta"].get("projection_sha256")
             part["meta"]["projection_sha256"] = hashlib.sha256(
                 json.dumps([[idx], [row]], ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf8")).hexdigest()
             part_raw = json.dumps(part, ensure_ascii=False, sort_keys=True, separators=(",", ":"))

@@ -60,3 +60,7 @@ Catalog 的 `source_url` / `target_address` 来自固定 AKShare 文档，可能
 ### 文档定位和取证契约（PR61 补充）
 
 MCP Tool Description 直接声明：search_documents、download_document、grep_document 仅用于发现、准备及定位，不产生引用 Evidence。grep_document 在保留原有 matches、total_matches、truncated 和文档元数据的基础上，增加 result_type=search_matches、citation_eligible=false 和 next_actions。next_actions 每个实际返回的不同 position 提供一次 read_document 的精确 arguments（document_id、start、end）；同页去重，不推荐截断后未返回的命中；零命中为空列表，不证明原文不存在。工具名为 MCP 服务原名，AgentScope 可添加命名空间。XLSX 的 position 是整个解析文档的非空行顺序，不是工作表 row。模型选择相关位置后调用 read_document，仍由现有 MCP Governance / EvidenceCollector 按原文片段登记本轮 Evidence ID。指引不自动调用工具，不强制额外模型回合，不改变下载、解析、页码、Evidence 或 Guard 逻辑。
+
+### 可核验字段契约（可选）
+
+业务 source part 的 meta.numeric_schema 仅在实际来源字段的单位、主体/代码、报告期与口径有明确依据时提供。fields 按原始列名声明 metric、unit、kind；data.rows 和 source_row_indices 保持原始值与原始行序号。Agent 以此读取计算输入，不对未知字段逆向猜测单位或口径。第一批仅覆盖已核实文档单位的 A 股定期财务截面金额（stock_lrb_em、stock_zcfz_em、stock_zcfz_bj_em、stock_xjll_em）。stock_lrb_em 锁定源码将 PARENT_NETPROFIT 重命名为“净利润”，契约标为归母净利润；保留原始字段名。其它公司财报、分钟行情、估值、预测、非结构化资料未取得明确单位/期间等契约时仍可查阅引用，但不可确定性复算。
