@@ -380,8 +380,14 @@ def _schema(variants):
     props["fields"]=FIELDS
     return props,required
 
+INTERNAL_GROUPS={("get_quotes","alternative_bars"),("get_trade_ticks","intraday_trades"),("get_quotes","minute_bars"),("get_board_quotes","board_series"),("get_financial_statements","statement_alternatives"),("get_exchange_rates","connect_rates")}
+
+# Internal names retained in the compatibility Skill manifest for historical Eval cases.
+SCRIPT_PREFIX={("get_block_trades","block_trade_statistics"):"trade_events",("get_market_valuation","aggregate_valuation"):"valuation"}
+
 def build_routes():
     for (skill,endpoint,view,description),variants in GROUPS.items():
+        if (endpoint,view) in INTERNAL_GROUPS:continue
         variants=tuple(variants)
         keys={(v.kind,v.source,v.market) for v in variants}
         if len(keys)!=len(variants):raise RuntimeError(f"ambiguous selectors in {endpoint}/{view}")
@@ -401,7 +407,7 @@ def build_routes():
             out.update(business_kind=v.kind,provider=v.source,market=v.market,
                        subject_scope=v.subject,query_scope={k:x for k,x in query.items() if k not in SELECTORS and k!="fields"})
             return out
-        spec=script(endpoint.removeprefix("get_")+"_"+view,description+"。适用组合（需填写其参数）："+details,props,required,[v.interface for v in variants],handle)
+        spec=script(SCRIPT_PREFIX.get((endpoint,view),endpoint.removeprefix("get_"))+"_"+view,description+"。适用组合（需填写其参数）："+details,props,required,[v.interface for v in variants],handle)
         exact=[]
         for v in variants:
             selector={k:{"const":getattr(v,k)} for k in SELECTORS}

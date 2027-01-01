@@ -1,107 +1,6 @@
 [
   {
     "skill": "stock-quote",
-    "name": "historical_quote",
-    "endpoint": "get_quotes",
-    "view": "history",
-    "description": "东方财富证券日/周/月历史行情；单日传同一天；收盘字段close或收盘，标识日期自动返回，明确复权",
-    "schema": {
-      "type": "object",
-      "properties": {
-        "symbol": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "description": "证券代码；美股 ticker 自动解析供应商标识，亦可传已知市场ID.代码"
-        },
-        "start_date": {
-          "type": "string",
-          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-          "description": "YYYYMMDD or YYYY-MM-DD"
-        },
-        "end_date": {
-          "type": "string",
-          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-          "description": "YYYYMMDD or YYYY-MM-DD"
-        },
-        "market": {
-          "type": "string",
-          "enum": [
-            "A",
-            "HK",
-            "US"
-          ],
-          "description": "A股/港股/美股",
-          "default": "A"
-        },
-        "source": {
-          "type": "string",
-          "enum": [
-            "eastmoney"
-          ],
-          "description": "",
-          "default": "eastmoney"
-        },
-        "period": {
-          "type": "string",
-          "enum": [
-            "daily",
-            "weekly",
-            "monthly"
-          ],
-          "description": "",
-          "default": "daily"
-        },
-        "adjust": {
-          "type": "string",
-          "enum": [
-            "",
-            "qfq",
-            "hfq"
-          ],
-          "description": "空=不复权、qfq前、hfq后",
-          "default": ""
-        },
-        "fields": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 12,
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "enum": [
-              "开盘",
-              "收盘",
-              "最高",
-              "最低",
-              "成交量",
-              "成交额",
-              "涨跌幅",
-              "涨跌额",
-              "振幅",
-              "换手率",
-              "open",
-              "close",
-              "high",
-              "low",
-              "volume",
-              "amount",
-              "change_pct",
-              "turnover"
-            ]
-          },
-          "description": "所需指标；不填则提供可用原始字段"
-        }
-      },
-      "required": [
-        "symbol",
-        "start_date"
-      ],
-      "additionalProperties": false
-    }
-  },
-  {
-    "skill": "stock-quote",
     "name": "order_book",
     "endpoint": "get_order_book",
     "view": "level",
@@ -437,7 +336,7 @@
   {
     "skill": "stock-valuation",
     "name": "industry_valuation",
-    "endpoint": "get_valuation",
+    "endpoint": "get_market_valuation",
     "view": "industry",
     "description": "巨潮行业静态市盈率，行业名称和日期，区分加权/中位/算术平均",
     "schema": {
@@ -492,7 +391,7 @@
   {
     "skill": "stock-valuation",
     "name": "market_dividend_yield",
-    "endpoint": "get_valuation",
+    "endpoint": "get_market_valuation",
     "view": "market_dividend_yield",
     "description": "乐咕乐股A股市场历史股息率，不是个股股息率",
     "schema": {
@@ -501,10 +400,10 @@
         "market": {
           "type": "string",
           "enum": [
-            "上证A股",
-            "深证A股",
-            "创业板",
-            "科创板"
+            "SH",
+            "SZ",
+            "CHINEXT",
+            "STAR"
           ],
           "description": ""
         },
@@ -537,7 +436,7 @@
   {
     "skill": "stock-valuation",
     "name": "market_valuation",
-    "endpoint": "get_valuation",
+    "endpoint": "get_market_valuation",
     "view": "market",
     "description": "乐咕乐股主板市场历史PE或PB，不同市场与个股区分",
     "schema": {
@@ -612,11 +511,19 @@
         "market": {
           "type": "string",
           "enum": [
-            "沪深A股",
-            "京市A股"
+            "A",
+            "BJ"
           ],
           "description": "",
-          "default": "沪深A股"
+          "default": "A"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "eastmoney"
+          ],
+          "description": "",
+          "default": "eastmoney"
         },
         "fields": {
           "type": "array",
@@ -685,96 +592,6 @@
   },
   {
     "skill": "stock-financial",
-    "name": "company_statement",
-    "endpoint": "get_financial_statements",
-    "view": "company_history",
-    "description": "单公司财务三表，明确市场、报告期与单季或累计口径；A股归母净利润用net_profit_parent，营业收入用operating_revenue，营业总收入用total_operating_revenue；不能混用",
-    "schema": {
-      "type": "object",
-      "properties": {
-        "symbol": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "description": "证券代码"
-        },
-        "statement": {
-          "type": "string",
-          "enum": [
-            "income",
-            "balance",
-            "cash_flow"
-          ],
-          "description": "利润表/资产负债表/现金流量表"
-        },
-        "start_date": {
-          "type": "string",
-          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-          "description": "YYYYMMDD or YYYY-MM-DD"
-        },
-        "end_date": {
-          "type": "string",
-          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-          "description": "YYYYMMDD or YYYY-MM-DD"
-        },
-        "market": {
-          "type": "string",
-          "enum": [
-            "A",
-            "HK",
-            "US"
-          ],
-          "description": "",
-          "default": "A"
-        },
-        "period_basis": {
-          "type": "string",
-          "enum": [
-            "reported",
-            "annual",
-            "single_quarter",
-            "cumulative"
-          ],
-          "description": "",
-          "default": "reported"
-        },
-        "report_scope": {
-          "type": "string",
-          "enum": [
-            "as_reported",
-            "consolidated",
-            "parent"
-          ],
-          "description": "来源未证明合并或母公司口径时拒绝",
-          "default": "as_reported"
-        },
-        "metric_name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "description": "港美股长表原始项目名称"
-        },
-        "fields": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 12,
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64,
-            "description": "A股标准字段如net_profit_parent、operating_revenue、total_operating_revenue、total_assets；或确切原始列名"
-          }
-        }
-      },
-      "required": [
-        "symbol",
-        "statement"
-      ],
-      "additionalProperties": false
-    }
-  },
-  {
-    "skill": "stock-financial",
     "name": "goodwill",
     "endpoint": "get_financial_indicators",
     "view": "goodwill",
@@ -822,7 +639,7 @@
   {
     "skill": "stock-financial",
     "name": "disclosure_schedule",
-    "endpoint": "get_earnings_updates",
+    "endpoint": "get_market_calendar",
     "view": "schedule",
     "description": "东方财富年报季报预约披露时间，首次预约/变更/实际披露日分别保留",
     "schema": {
@@ -842,16 +659,24 @@
         "market": {
           "type": "string",
           "enum": [
-            "沪深A股",
-            "沪市A股",
-            "科创板",
-            "深市A股",
-            "创业板",
-            "京市A股",
-            "ST板"
+            "A",
+            "SH",
+            "STAR",
+            "SZ",
+            "CHINEXT",
+            "BJ",
+            "ST"
           ],
           "description": "",
-          "default": "沪深A股"
+          "default": "A"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "eastmoney"
+          ],
+          "description": "",
+          "default": "eastmoney"
         }
       },
       "required": [
@@ -934,14 +759,30 @@
         "direction": {
           "type": "string",
           "enum": [
-            "北向资金",
-            "沪股通",
-            "深股通",
-            "南向资金",
-            "港股通沪",
-            "港股通深"
+            "north",
+            "sh",
+            "sz",
+            "south",
+            "hk_sh",
+            "hk_sz"
           ],
           "description": ""
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "eastmoney"
+          ],
+          "description": "",
+          "default": "eastmoney"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "AH"
+          ],
+          "description": "",
+          "default": "AH"
         },
         "start_date": {
           "type": "string",
@@ -984,11 +825,28 @@
     "skill": "stock-flow",
     "name": "exchange_rate",
     "endpoint": "get_exchange_rates",
-    "view": "connect_reference",
-    "description": "深交所深港通港股通参考汇率，指定适用日及买/卖方向",
+    "view": "rates",
+    "description": "港股通参考汇率/结算汇兑比率，明确沪市SH或深市SZ，参考与结算不混用。按日期过滤；side选择买入/卖出/双边，fields可投影原始字段。",
     "schema": {
       "type": "object",
       "properties": {
+        "exchange": {
+          "type": "string",
+          "enum": [
+            "SH",
+            "SZ"
+          ],
+          "description": ""
+        },
+        "rate_type": {
+          "type": "string",
+          "enum": [
+            "reference",
+            "settlement"
+          ],
+          "description": "",
+          "default": "reference"
+        },
         "date": {
           "type": "string",
           "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
@@ -998,14 +856,26 @@
           "type": "string",
           "enum": [
             "buy",
-            "sell"
+            "sell",
+            "both"
           ],
           "description": "",
           "default": "buy"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "原始字段"
+          }
         }
       },
       "required": [
-        "date"
+        "exchange"
       ],
       "additionalProperties": false
     }
@@ -1110,57 +980,6 @@
   },
   {
     "skill": "stock-board",
-    "name": "concept_index",
-    "endpoint": "get_quotes",
-    "view": "concept_history",
-    "description": "同花顺概念板块指数指定交易日/区间，点位不是个股价格",
-    "schema": {
-      "type": "object",
-      "properties": {
-        "concept": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "description": "官方概念板块名"
-        },
-        "start_date": {
-          "type": "string",
-          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-          "description": "YYYYMMDD or YYYY-MM-DD"
-        },
-        "end_date": {
-          "type": "string",
-          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-          "description": "YYYYMMDD or YYYY-MM-DD"
-        },
-        "fields": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 12,
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "enum": [
-              "开盘价",
-              "最高价",
-              "最低价",
-              "收盘价",
-              "成交量",
-              "成交额"
-            ]
-          },
-          "description": "所需指标；不填则提供可用原始字段"
-        }
-      },
-      "required": [
-        "concept",
-        "start_date"
-      ],
-      "additionalProperties": false
-    }
-  },
-  {
-    "skill": "stock-board",
     "name": "concept_snapshot",
     "endpoint": "get_boards",
     "view": "concept_profile",
@@ -1168,7 +987,7 @@
     "schema": {
       "type": "object",
       "properties": {
-        "concept": {
+        "board": {
           "type": "string",
           "minLength": 1,
           "maxLength": 64,
@@ -1182,7 +1001,7 @@
         }
       },
       "required": [
-        "concept"
+        "board"
       ],
       "additionalProperties": false
     }
@@ -1190,13 +1009,13 @@
   {
     "skill": "stock-board",
     "name": "industry_quote",
-    "endpoint": "get_quotes",
+    "endpoint": "get_board_quotes",
     "view": "industry_latest",
     "description": "新浪行业板块行情、公司家数等，按板块名定位",
     "schema": {
       "type": "object",
       "properties": {
-        "industry": {
+        "board": {
           "type": "string",
           "minLength": 1,
           "maxLength": 64,
@@ -1221,59 +1040,7 @@
         }
       },
       "required": [
-        "industry"
-      ],
-      "additionalProperties": false
-    }
-  },
-  {
-    "skill": "stock-board",
-    "name": "industry_history",
-    "endpoint": "get_quotes",
-    "view": "industry_history",
-    "description": "东方财富行业板块日线历史",
-    "schema": {
-      "type": "object",
-      "properties": {
-        "industry": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "description": ""
-        },
-        "start_date": {
-          "type": "string",
-          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-          "description": "YYYYMMDD or YYYY-MM-DD"
-        },
-        "end_date": {
-          "type": "string",
-          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-          "description": "YYYYMMDD or YYYY-MM-DD"
-        },
-        "fields": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 12,
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "enum": [
-              "开盘",
-              "收盘",
-              "最高",
-              "最低",
-              "涨跌幅",
-              "成交量",
-              "成交额"
-            ]
-          },
-          "description": "所需指标；不填则提供可用原始字段"
-        }
-      },
-      "required": [
-        "industry",
-        "start_date"
+        "board"
       ],
       "additionalProperties": false
     }
@@ -1341,6 +1108,22 @@
           "minimum": 1,
           "maximum": 500,
           "default": 1
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "eastmoney"
+          ],
+          "description": "",
+          "default": "eastmoney"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "A"
+          ],
+          "description": "",
+          "default": "A"
         }
       },
       "required": [
@@ -1352,7 +1135,7 @@
   {
     "skill": "stock-issuance",
     "name": "ipo_return",
-    "endpoint": "get_corporate_events",
+    "endpoint": "get_issuance",
     "view": "ipo_return",
     "description": "东方财富打新收益率表：发行价、发行规模、中签率和上市日期",
     "schema": {
@@ -1393,7 +1176,7 @@
   {
     "skill": "stock-issuance",
     "name": "ipo_subscription",
-    "endpoint": "get_corporate_events",
+    "endpoint": "get_issuance",
     "view": "ipo_subscription",
     "description": "同花顺新股申购与中签明细",
     "schema": {
@@ -1581,28 +1364,6 @@
   },
   {
     "skill": "stock-quote",
-    "name": "trade_ticks",
-    "endpoint": "get_trade_ticks",
-    "view": "latest_session",
-    "description": "A股最近可得交易日逐笔成交",
-    "schema": {
-      "type": "object",
-      "properties": {
-        "symbol": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "description": "证券代码"
-        }
-      },
-      "required": [
-        "symbol"
-      ],
-      "additionalProperties": false
-    }
-  },
-  {
-    "skill": "stock-quote",
     "name": "market_statistics",
     "endpoint": "get_market_statistics",
     "view": "exchange_summary",
@@ -1752,10 +1513,10 @@
   },
   {
     "skill": "stock-flow",
-    "name": "trade_events",
-    "endpoint": "get_trade_events",
+    "name": "dragon_tiger_events",
+    "endpoint": "get_dragon_tiger",
     "view": "security_events",
-    "description": "个股龙虎榜或大宗交易",
+    "description": "指定证券龙虎榜明细，按交易日期范围",
     "schema": {
       "type": "object",
       "properties": {
@@ -1774,21 +1535,46 @@
           "type": "string",
           "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
           "description": "YYYYMMDD or YYYY-MM-DD"
-        },
-        "kind": {
-          "type": "string",
-          "enum": [
-            "dragon_tiger",
-            "block_trade"
-          ],
-          "description": ""
         }
       },
       "required": [
         "symbol",
         "start_date",
-        "end_date",
-        "kind"
+        "end_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-flow",
+    "name": "block_trade_events",
+    "endpoint": "get_block_trades",
+    "view": "security_events",
+    "description": "指定证券大宗交易明细，按交易日期范围",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date",
+        "end_date"
       ],
       "additionalProperties": false
     }
@@ -1832,10 +1618,10 @@
   },
   {
     "skill": "stock-holder",
-    "name": "ownership_events",
-    "endpoint": "get_ownership_events",
+    "name": "security_pledges",
+    "endpoint": "get_share_pledges",
     "view": "ownership",
-    "description": "股权质押公告或限售解禁",
+    "description": "指定证券股权质押记录，按公告日期范围",
     "schema": {
       "type": "object",
       "properties": {
@@ -1854,21 +1640,46 @@
           "type": "string",
           "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
           "description": "YYYYMMDD or YYYY-MM-DD"
-        },
-        "kind": {
-          "type": "string",
-          "enum": [
-            "pledge",
-            "unlock"
-          ],
-          "description": ""
         }
       },
       "required": [
         "symbol",
         "start_date",
-        "end_date",
-        "kind"
+        "end_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-holder",
+    "name": "security_unlocks",
+    "endpoint": "get_restricted_share_unlocks",
+    "view": "ownership",
+    "description": "指定证券限售解禁批次，按解禁时间范围",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date",
+        "end_date"
       ],
       "additionalProperties": false
     }
@@ -2013,7 +1824,7 @@
   {
     "skill": "stock-research",
     "name": "investor_qa",
-    "endpoint": "get_research_activity",
+    "endpoint": "get_investor_relations",
     "view": "investor_qa",
     "description": "互动易提问和回答（按提问日期）",
     "schema": {
@@ -2118,6 +1929,510 @@
         "symbol",
         "start_date",
         "end_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-quote",
+    "name": "historical_quote",
+    "endpoint": "get_quotes",
+    "view": "history",
+    "description": "证券历史行情：同一套参数跨东方财富、新浪、腾讯。source缺省由市场和证券类型选择；指定来源不替换。频率day/week/month，adjustment=none/forward/backward；factor仅支持有因子序列的来源，不能当作OHLC。日期范围统一在中台校验和过滤。各来源原始数值及计量单位保留。",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "A",
+            "HK",
+            "US",
+            "STAR",
+            "B",
+            "AH"
+          ],
+          "description": "",
+          "default": "A"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "eastmoney",
+            "sina",
+            "tencent"
+          ],
+          "description": "",
+          "default": "auto"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "frequency": {
+          "type": "string",
+          "enum": [
+            "day",
+            "week",
+            "month"
+          ],
+          "description": "",
+          "default": "day"
+        },
+        "adjustment": {
+          "type": "string",
+          "enum": [
+            "none",
+            "forward",
+            "backward",
+            "forward_factor",
+            "backward_factor"
+          ],
+          "description": "",
+          "default": "none"
+        },
+        "instrument": {
+          "type": "string",
+          "enum": [
+            "stock",
+            "cdr"
+          ],
+          "description": "",
+          "default": "stock"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "业务指标或真实原始字段名"
+          },
+          "description": "优先 open/high/low/close/volume/amount/turnover；保留原始值和单位，不混合复权或成交量口径"
+        }
+      },
+      "required": [
+        "symbol",
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-quote",
+    "name": "minute_bars",
+    "endpoint": "get_quotes",
+    "view": "minute_bars",
+    "description": "证券分钟K线：统一起止交易所当地时间、frequency=1/5/15/30/60与adjustment；源支持不同，不支持时拒绝。东方财富1分钟不复权，美国东方财富仅1分钟。新浪为近期数据，不支持远期历史保证，返回后严格按时间过滤。逐笔成交另用get_trade_ticks。",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码（美股ticker自动解析）"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "A",
+            "B",
+            "HK",
+            "US"
+          ],
+          "description": "",
+          "default": "A"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "eastmoney",
+            "sina"
+          ],
+          "description": "",
+          "default": "auto"
+        },
+        "start_at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 19,
+          "description": "交易所当地时间 YYYY-MM-DD HH:MM:SS",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$"
+        },
+        "end_at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 19,
+          "description": "交易所当地时间 YYYY-MM-DD HH:MM:SS",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$"
+        },
+        "frequency": {
+          "type": "string",
+          "enum": [
+            "1",
+            "5",
+            "15",
+            "30",
+            "60"
+          ],
+          "description": "",
+          "default": "1"
+        },
+        "adjustment": {
+          "type": "string",
+          "enum": [
+            "none",
+            "forward",
+            "backward"
+          ],
+          "description": "",
+          "default": "none"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "业务指标或真实原始字段名"
+          },
+          "description": "优先 open/high/low/close/volume/amount/turnover；保留原始值和单位，不混合复权或成交量口径"
+        }
+      },
+      "required": [
+        "symbol",
+        "start_at",
+        "end_at"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-quote",
+    "name": "premarket_bars",
+    "endpoint": "get_quotes",
+    "view": "premarket",
+    "description": "A股最新可用交易日盘前分时，使用时刻范围，不能指定历史日期。",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A股代码"
+        },
+        "time_from": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8,
+          "description": "最新交易日时刻 HH:MM:SS",
+          "pattern": "^\\d{2}:\\d{2}:\\d{2}$"
+        },
+        "time_to": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8,
+          "description": "最新交易日时刻 HH:MM:SS",
+          "pattern": "^\\d{2}:\\d{2}:\\d{2}$"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "业务指标或真实原始字段名"
+          },
+          "description": "优先 open/high/low/close/volume/amount/turnover；保留原始值和单位，不混合复权或成交量口径"
+        }
+      },
+      "required": [
+        "symbol",
+        "time_from",
+        "time_to"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-quote",
+    "name": "trade_ticks",
+    "endpoint": "get_trade_ticks",
+    "view": "transactions",
+    "description": "A股逐笔/分时成交记录，非分钟K线。指定trade_date默认新浪；不指定日期默认腾讯最近交易日，也可明确东方财富最近交易日。保留各来源的成交时间、价格、手数/股数及方向原始口径。",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "A股代码"
+        },
+        "trade_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "sina",
+            "tencent",
+            "eastmoney"
+          ],
+          "description": "",
+          "default": "auto"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "原始数据字段名"
+          },
+          "description": "可选原始字段；不填返回该数据集默认字段"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-board",
+    "name": "board_history",
+    "endpoint": "get_board_quotes",
+    "view": "history",
+    "description": "概念/行业板块指数历史行情，统一board/kind/frequency/adjustment。日/周/月线必须指定日期范围；THS仅日线且无复权选择，东方财富支持日/周/月。1/5/15/30/60分钟仅东方财富近期未复权数据，可限定日期并过滤；不可当作个股价格。source=auto按已支持能力选择，指定供应商不替换。",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "concept",
+            "industry"
+          ],
+          "description": ""
+        },
+        "board": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "板块名称或供应商已确认的板块代码"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "eastmoney",
+            "ths"
+          ],
+          "description": "",
+          "default": "auto"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "frequency": {
+          "type": "string",
+          "enum": [
+            "day",
+            "week",
+            "month",
+            "1",
+            "5",
+            "15",
+            "30",
+            "60"
+          ],
+          "description": "",
+          "default": "day"
+        },
+        "adjustment": {
+          "type": "string",
+          "enum": [
+            "none",
+            "forward",
+            "backward"
+          ],
+          "description": "",
+          "default": "none"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "业务指标或真实原始字段名"
+          },
+          "description": "优先 open/high/low/close/volume/amount/turnover；保留原始值和单位，不混合复权或成交量口径"
+        }
+      },
+      "required": [
+        "kind",
+        "board"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "skill": "stock-financial",
+    "name": "company_statement",
+    "endpoint": "get_financial_statements",
+    "view": "company_history",
+    "description": "单公司三大财报：统一证券、statement、市场、报告期范围与period_basis。默认东财；A股可指定新浪、同花顺或东财退市公司数据。同比/单季/累计、母公司与合并口径不能猜测。THS quarter仅为原始报告期选择；替代来源fields须用原始字段，THS可按原始metric_name过滤；不伪造统一字段或单位。",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "证券代码"
+        },
+        "statement": {
+          "type": "string",
+          "enum": [
+            "income",
+            "balance",
+            "cash_flow"
+          ],
+          "description": "利润表/资产负债表/现金流量表"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
+          "description": "YYYYMMDD or YYYY-MM-DD"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "A",
+            "HK",
+            "US"
+          ],
+          "description": "",
+          "default": "A"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "eastmoney",
+            "sina",
+            "ths"
+          ],
+          "description": "",
+          "default": "auto"
+        },
+        "period_basis": {
+          "type": "string",
+          "enum": [
+            "reported",
+            "annual",
+            "single_quarter",
+            "cumulative"
+          ],
+          "description": "",
+          "default": "reported"
+        },
+        "report_scope": {
+          "type": "string",
+          "enum": [
+            "as_reported"
+          ],
+          "description": "仅原始报告口径，不能要求未证明的合并/母公司口径",
+          "default": "as_reported"
+        },
+        "listing_status": {
+          "type": "string",
+          "enum": [
+            "listed",
+            "delisted"
+          ],
+          "description": "",
+          "default": "listed"
+        },
+        "quarter": {
+          "type": "string",
+          "enum": [
+            "q1",
+            "q2",
+            "q3",
+            "q4"
+          ],
+          "description": ""
+        },
+        "metric_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "长表原始科目名称"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "东财A股 canonical 指标或来源原始字段"
+          }
+        }
+      },
+      "required": [
+        "symbol",
+        "statement"
       ],
       "additionalProperties": false
     }
@@ -4336,10 +4651,10 @@
   },
   {
     "skill": "stock-board",
-    "name": "boards_board_spot",
-    "endpoint": "get_boards",
+    "name": "board_quotes_board_spot",
+    "endpoint": "get_board_quotes",
     "view": "board_spot",
-    "description": "板块个别实时行情、同花顺行业一览及板块简介、板块异动。适用组合（需填写其参数）：concept_quote/eastmoney/A: board；industry_quote/eastmoney/A: board；industry_overview/ths/A: 无其它参数；industry_profile/ths/A: board；intraday_changes/eastmoney/A: 无其它参数",
+    "description": "板块个别实时行情、同花顺行业一览及板块简介、板块异动。适用组合（需填写其参数）：concept_quote/eastmoney/A: board；industry_quote/eastmoney/A: board；industry_overview/ths/A: 无其它参数；intraday_changes/eastmoney/A: 无其它参数",
     "schema": {
       "type": "object",
       "properties": {
@@ -4349,7 +4664,6 @@
             "concept_quote",
             "industry_quote",
             "industry_overview",
-            "industry_profile",
             "intraday_changes"
           ],
           "description": "业务数据类别"
@@ -4506,6 +4820,98 @@
           "type": "object",
           "properties": {
             "kind": {
+              "const": "intraday_changes"
+            },
+            "source": {
+              "const": "eastmoney"
+            },
+            "market": {
+              "const": "A"
+            },
+            "fields": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "description": "原始数据字段名"
+              },
+              "description": "可选原始字段；不填返回该数据集默认字段"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  {
+    "skill": "stock-board",
+    "name": "boards_board_profile",
+    "endpoint": "get_boards",
+    "view": "board_profile",
+    "description": "行业板块介绍及基本资料。适用组合（需填写其参数）：industry_profile/ths/A: board",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "industry_profile"
+          ],
+          "description": "业务数据类别",
+          "default": "industry_profile"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "ths"
+          ],
+          "description": "数据来源，歧义时必须指定",
+          "default": "ths"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "A"
+          ],
+          "description": "数据适用市场",
+          "default": "A"
+        },
+        "board": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "板块名称或官方板块代码"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "原始数据字段名"
+          },
+          "description": "可选原始字段；不填返回该数据集默认字段"
+        }
+      },
+      "required": [
+        "board"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
               "const": "industry_profile"
             },
             "source": {
@@ -4535,39 +4941,7 @@
             }
           },
           "required": [
-            "board",
-            "kind"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "intraday_changes"
-            },
-            "source": {
-              "const": "eastmoney"
-            },
-            "market": {
-              "const": "A"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "kind"
+            "board"
           ],
           "additionalProperties": false
         }
@@ -4762,323 +5136,6 @@
             }
           },
           "required": [
-            "kind"
-          ],
-          "additionalProperties": false
-        }
-      ]
-    }
-  },
-  {
-    "skill": "stock-board",
-    "name": "quotes_board_series",
-    "endpoint": "get_quotes",
-    "view": "board_series",
-    "description": "概念和行业板块日周月历史或分钟行情。适用组合（需填写其参数）：concept_bars/eastmoney/A: board,frequency,start_date,end_date,adjustment；industry_daily/ths/A: board,start_date,end_date；concept_minutes/eastmoney/A: board,frequency；industry_minutes/eastmoney/A: board,frequency",
-    "schema": {
-      "type": "object",
-      "properties": {
-        "kind": {
-          "type": "string",
-          "enum": [
-            "concept_bars",
-            "industry_daily",
-            "concept_minutes",
-            "industry_minutes"
-          ],
-          "description": "业务数据类别"
-        },
-        "source": {
-          "type": "string",
-          "enum": [
-            "eastmoney",
-            "ths"
-          ],
-          "description": "数据来源，歧义时必须指定"
-        },
-        "market": {
-          "type": "string",
-          "enum": [
-            "A"
-          ],
-          "description": "数据适用市场",
-          "default": "A"
-        },
-        "board": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 100,
-          "description": "板块名称或官方板块代码"
-        },
-        "frequency": {
-          "type": "string",
-          "enum": [
-            "day",
-            "week",
-            "month",
-            "1",
-            "5",
-            "15",
-            "30",
-            "60"
-          ],
-          "description": "行情采样频率"
-        },
-        "start_date": {
-          "type": "string",
-          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-          "description": "查询起始日期"
-        },
-        "end_date": {
-          "type": "string",
-          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-          "description": "查询结束日期"
-        },
-        "adjustment": {
-          "type": "string",
-          "enum": [
-            "none",
-            "forward",
-            "backward"
-          ],
-          "description": "复权口径"
-        },
-        "fields": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 12,
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120,
-            "description": "原始数据字段名"
-          },
-          "description": "可选原始字段；不填返回该数据集默认字段"
-        }
-      },
-      "required": [
-        "kind",
-        "board"
-      ],
-      "additionalProperties": false,
-      "oneOf": [
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "concept_bars"
-            },
-            "source": {
-              "const": "eastmoney"
-            },
-            "market": {
-              "const": "A"
-            },
-            "board": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100,
-              "description": "板块名称或官方板块代码"
-            },
-            "frequency": {
-              "type": "string",
-              "enum": [
-                "day",
-                "week",
-                "month"
-              ],
-              "description": "行情采样频率"
-            },
-            "start_date": {
-              "type": "string",
-              "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-              "description": "查询起始日期"
-            },
-            "end_date": {
-              "type": "string",
-              "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-              "description": "查询结束日期"
-            },
-            "adjustment": {
-              "type": "string",
-              "enum": [
-                "none",
-                "forward",
-                "backward"
-              ],
-              "description": "复权口径"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "board",
-            "frequency",
-            "start_date",
-            "end_date",
-            "adjustment",
-            "kind"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "industry_daily"
-            },
-            "source": {
-              "const": "ths"
-            },
-            "market": {
-              "const": "A"
-            },
-            "board": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100,
-              "description": "板块名称或官方板块代码"
-            },
-            "start_date": {
-              "type": "string",
-              "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-              "description": "查询起始日期"
-            },
-            "end_date": {
-              "type": "string",
-              "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-              "description": "查询结束日期"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "board",
-            "start_date",
-            "end_date",
-            "kind"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "concept_minutes"
-            },
-            "source": {
-              "const": "eastmoney"
-            },
-            "market": {
-              "const": "A"
-            },
-            "board": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100,
-              "description": "板块名称或官方板块代码"
-            },
-            "frequency": {
-              "type": "string",
-              "enum": [
-                "1",
-                "5",
-                "15",
-                "30",
-                "60"
-              ],
-              "description": "行情采样频率"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "board",
-            "frequency",
-            "kind"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "industry_minutes"
-            },
-            "source": {
-              "const": "eastmoney"
-            },
-            "market": {
-              "const": "A"
-            },
-            "board": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100,
-              "description": "板块名称或官方板块代码"
-            },
-            "frequency": {
-              "type": "string",
-              "enum": [
-                "1",
-                "5",
-                "15",
-                "30",
-                "60"
-              ],
-              "description": "行情采样频率"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "board",
-            "frequency",
             "kind"
           ],
           "additionalProperties": false
@@ -6454,158 +6511,6 @@
     }
   },
   {
-    "skill": "stock-flow",
-    "name": "exchange_rates_connect_rates",
-    "endpoint": "get_exchange_rates",
-    "view": "connect_rates",
-    "description": "沪港通、深港通参考汇率和结算汇率。适用组合（需填写其参数）：settlement/szse/AH: 无其它参数；settlement/sse/AH: 无其它参数；reference/sse/AH: 无其它参数",
-    "schema": {
-      "type": "object",
-      "properties": {
-        "kind": {
-          "type": "string",
-          "enum": [
-            "settlement",
-            "reference"
-          ],
-          "description": "业务数据类别"
-        },
-        "source": {
-          "type": "string",
-          "enum": [
-            "szse",
-            "sse"
-          ],
-          "description": "数据来源，歧义时必须指定"
-        },
-        "market": {
-          "type": "string",
-          "enum": [
-            "AH"
-          ],
-          "description": "数据适用市场",
-          "default": "AH"
-        },
-        "fields": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 12,
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120,
-            "description": "原始数据字段名"
-          },
-          "description": "可选原始字段；不填返回该数据集默认字段"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "additionalProperties": false,
-      "oneOf": [
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "settlement"
-            },
-            "source": {
-              "const": "szse"
-            },
-            "market": {
-              "const": "AH"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "kind",
-            "source",
-            "market"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "settlement"
-            },
-            "source": {
-              "const": "sse"
-            },
-            "market": {
-              "const": "AH"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "kind",
-            "source",
-            "market"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "reference"
-            },
-            "source": {
-              "const": "sse"
-            },
-            "market": {
-              "const": "AH"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "kind"
-          ],
-          "additionalProperties": false
-        }
-      ]
-    }
-  },
-  {
     "skill": "stock-financial",
     "name": "financial_indicators_goodwill_statistics",
     "endpoint": "get_financial_indicators",
@@ -7948,35 +7853,28 @@
   },
   {
     "skill": "stock-financial",
-    "name": "financial_statements_statement_alternatives",
-    "endpoint": "get_financial_statements",
-    "view": "statement_alternatives",
-    "description": "其他来源三大财报、已退市公司报表、全市场业绩报表；原列口径保留。适用组合（需填写其参数）：market_performance/eastmoney/A: report_date；company_statement/sina/A: symbol,category；balance/ths/A: symbol,period；income/ths/A: symbol,period；cash_flow/ths/A: symbol,period；delisted_balance/eastmoney/A: symbol；delisted_income/eastmoney/A: symbol；delisted_cash_flow/eastmoney/A: symbol",
+    "name": "financial_indicators_market_results",
+    "endpoint": "get_financial_indicators",
+    "view": "market_results",
+    "description": "市场财报业绩指标汇总，非三大报表。适用组合（需填写其参数）：market_performance/eastmoney/A: report_date",
     "schema": {
       "type": "object",
       "properties": {
         "kind": {
           "type": "string",
           "enum": [
-            "market_performance",
-            "company_statement",
-            "balance",
-            "income",
-            "cash_flow",
-            "delisted_balance",
-            "delisted_income",
-            "delisted_cash_flow"
+            "market_performance"
           ],
-          "description": "业务数据类别"
+          "description": "业务数据类别",
+          "default": "market_performance"
         },
         "source": {
           "type": "string",
           "enum": [
-            "eastmoney",
-            "sina",
-            "ths"
+            "eastmoney"
           ],
-          "description": "数据来源，歧义时必须指定"
+          "description": "数据来源，歧义时必须指定",
+          "default": "eastmoney"
         },
         "market": {
           "type": "string",
@@ -7990,33 +7888,6 @@
           "type": "string",
           "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
           "description": "报告期末日期"
-        },
-        "symbol": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 32,
-          "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-        },
-        "category": {
-          "type": "string",
-          "enum": [
-            "balance",
-            "income",
-            "cash_flow"
-          ],
-          "description": "业务类别"
-        },
-        "period": {
-          "type": "string",
-          "enum": [
-            "reported",
-            "q1",
-            "q2",
-            "q3",
-            "q4",
-            "annual"
-          ],
-          "description": "统计或报告周期"
         },
         "filter_symbol": {
           "type": "string",
@@ -8039,7 +7910,7 @@
         }
       },
       "required": [
-        "kind"
+        "report_date"
       ],
       "additionalProperties": false,
       "oneOf": [
@@ -8081,1516 +7952,7 @@
             }
           },
           "required": [
-            "report_date",
-            "kind"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "company_statement"
-            },
-            "source": {
-              "const": "sina"
-            },
-            "market": {
-              "const": "A"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "category": {
-              "type": "string",
-              "enum": [
-                "balance",
-                "income",
-                "cash_flow"
-              ],
-              "description": "业务类别"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "category",
-            "kind"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "balance"
-            },
-            "source": {
-              "const": "ths"
-            },
-            "market": {
-              "const": "A"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "period": {
-              "type": "string",
-              "enum": [
-                "reported",
-                "q1",
-                "q2",
-                "q3",
-                "q4",
-                "annual"
-              ],
-              "description": "统计或报告周期"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "period",
-            "kind"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "income"
-            },
-            "source": {
-              "const": "ths"
-            },
-            "market": {
-              "const": "A"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "period": {
-              "type": "string",
-              "enum": [
-                "reported",
-                "q1",
-                "q2",
-                "q3",
-                "q4",
-                "annual"
-              ],
-              "description": "统计或报告周期"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "period",
-            "kind"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "cash_flow"
-            },
-            "source": {
-              "const": "ths"
-            },
-            "market": {
-              "const": "A"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "period": {
-              "type": "string",
-              "enum": [
-                "reported",
-                "q1",
-                "q2",
-                "q3",
-                "q4",
-                "annual"
-              ],
-              "description": "统计或报告周期"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "period",
-            "kind"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "delisted_balance"
-            },
-            "source": {
-              "const": "eastmoney"
-            },
-            "market": {
-              "const": "A"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "kind"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "delisted_income"
-            },
-            "source": {
-              "const": "eastmoney"
-            },
-            "market": {
-              "const": "A"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "kind"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "delisted_cash_flow"
-            },
-            "source": {
-              "const": "eastmoney"
-            },
-            "market": {
-              "const": "A"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "kind"
-          ],
-          "additionalProperties": false
-        }
-      ]
-    }
-  },
-  {
-    "skill": "stock-quote",
-    "name": "quotes_alternative_bars",
-    "endpoint": "get_quotes",
-    "view": "alternative_bars",
-    "description": "股票日周月行情备选来源，按具体市场、时间和复权口径。适用组合（需填写其参数）：bars/sina/A: symbol,frequency,start_date,end_date,adjustment；daily_bars/tencent/A: symbol,start_date,end_date,adjustment；cdr_bars/sina/STAR: symbol,frequency,start_date,end_date；bars/sina/B: symbol,frequency,start_date,end_date,adjustment；bars/sina/STAR: symbol,frequency,adjustment；daily_bars/tencent/AH: symbol,year_from,year_to,adjustment；bars/sina/US: symbol,frequency,adjustment；bars/sina/HK: symbol,frequency,adjustment",
-    "schema": {
-      "type": "object",
-      "properties": {
-        "kind": {
-          "type": "string",
-          "enum": [
-            "bars",
-            "daily_bars",
-            "cdr_bars"
-          ],
-          "description": "业务数据类别"
-        },
-        "source": {
-          "type": "string",
-          "enum": [
-            "sina",
-            "tencent"
-          ],
-          "description": "数据来源，歧义时必须指定"
-        },
-        "market": {
-          "type": "string",
-          "enum": [
-            "A",
-            "STAR",
-            "B",
-            "AH",
-            "US",
-            "HK"
-          ],
-          "description": "数据适用市场"
-        },
-        "symbol": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 32,
-          "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-        },
-        "frequency": {
-          "type": "string",
-          "enum": [
-            "day",
-            "week",
-            "month"
-          ],
-          "description": "行情采样频率"
-        },
-        "start_date": {
-          "type": "string",
-          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-          "description": "查询起始日期"
-        },
-        "end_date": {
-          "type": "string",
-          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-          "description": "查询结束日期"
-        },
-        "adjustment": {
-          "type": "string",
-          "enum": [
-            "none",
-            "forward",
-            "backward",
-            "forward_factor",
-            "backward_factor"
-          ],
-          "description": "复权口径"
-        },
-        "year_from": {
-          "type": "string",
-          "pattern": "^(?:19|20)\\d{2}$",
-          "description": "起始年份"
-        },
-        "year_to": {
-          "type": "string",
-          "pattern": "^(?:19|20)\\d{2}$",
-          "description": "结束年份"
-        },
-        "fields": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 12,
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120,
-            "description": "原始数据字段名"
-          },
-          "description": "可选原始字段；不填返回该数据集默认字段"
-        }
-      },
-      "required": [
-        "kind",
-        "symbol"
-      ],
-      "additionalProperties": false,
-      "oneOf": [
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "bars"
-            },
-            "source": {
-              "const": "sina"
-            },
-            "market": {
-              "const": "A"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "frequency": {
-              "type": "string",
-              "enum": [
-                "day",
-                "week",
-                "month"
-              ],
-              "description": "行情采样频率"
-            },
-            "start_date": {
-              "type": "string",
-              "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-              "description": "查询起始日期"
-            },
-            "end_date": {
-              "type": "string",
-              "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-              "description": "查询结束日期"
-            },
-            "adjustment": {
-              "type": "string",
-              "enum": [
-                "none",
-                "forward",
-                "backward",
-                "forward_factor",
-                "backward_factor"
-              ],
-              "description": "复权口径"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "frequency",
-            "start_date",
-            "end_date",
-            "adjustment",
-            "kind",
-            "source",
-            "market"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "daily_bars"
-            },
-            "source": {
-              "const": "tencent"
-            },
-            "market": {
-              "const": "A"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "start_date": {
-              "type": "string",
-              "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-              "description": "查询起始日期"
-            },
-            "end_date": {
-              "type": "string",
-              "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-              "description": "查询结束日期"
-            },
-            "adjustment": {
-              "type": "string",
-              "enum": [
-                "none",
-                "forward",
-                "backward"
-              ],
-              "description": "复权口径"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "start_date",
-            "end_date",
-            "adjustment",
-            "kind",
-            "source",
-            "market"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "cdr_bars"
-            },
-            "source": {
-              "const": "sina"
-            },
-            "market": {
-              "const": "STAR"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "frequency": {
-              "type": "string",
-              "enum": [
-                "day",
-                "week",
-                "month"
-              ],
-              "description": "行情采样频率"
-            },
-            "start_date": {
-              "type": "string",
-              "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-              "description": "查询起始日期"
-            },
-            "end_date": {
-              "type": "string",
-              "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-              "description": "查询结束日期"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "frequency",
-            "start_date",
-            "end_date",
-            "kind"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "bars"
-            },
-            "source": {
-              "const": "sina"
-            },
-            "market": {
-              "const": "B"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "frequency": {
-              "type": "string",
-              "enum": [
-                "day",
-                "week",
-                "month"
-              ],
-              "description": "行情采样频率"
-            },
-            "start_date": {
-              "type": "string",
-              "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-              "description": "查询起始日期"
-            },
-            "end_date": {
-              "type": "string",
-              "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-              "description": "查询结束日期"
-            },
-            "adjustment": {
-              "type": "string",
-              "enum": [
-                "none",
-                "forward",
-                "backward",
-                "forward_factor",
-                "backward_factor"
-              ],
-              "description": "复权口径"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "frequency",
-            "start_date",
-            "end_date",
-            "adjustment",
-            "kind",
-            "source",
-            "market"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "bars"
-            },
-            "source": {
-              "const": "sina"
-            },
-            "market": {
-              "const": "STAR"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "frequency": {
-              "type": "string",
-              "enum": [
-                "day",
-                "week",
-                "month"
-              ],
-              "description": "行情采样频率"
-            },
-            "adjustment": {
-              "type": "string",
-              "enum": [
-                "none",
-                "forward",
-                "backward",
-                "forward_factor",
-                "backward_factor"
-              ],
-              "description": "复权口径"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "frequency",
-            "adjustment",
-            "kind",
-            "source",
-            "market"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "daily_bars"
-            },
-            "source": {
-              "const": "tencent"
-            },
-            "market": {
-              "const": "AH"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "year_from": {
-              "type": "string",
-              "pattern": "^(?:19|20)\\d{2}$",
-              "description": "起始年份"
-            },
-            "year_to": {
-              "type": "string",
-              "pattern": "^(?:19|20)\\d{2}$",
-              "description": "结束年份"
-            },
-            "adjustment": {
-              "type": "string",
-              "enum": [
-                "none",
-                "forward",
-                "backward"
-              ],
-              "description": "复权口径"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "year_from",
-            "year_to",
-            "adjustment",
-            "kind",
-            "source",
-            "market"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "bars"
-            },
-            "source": {
-              "const": "sina"
-            },
-            "market": {
-              "const": "US"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "frequency": {
-              "type": "string",
-              "enum": [
-                "day",
-                "week",
-                "month"
-              ],
-              "description": "行情采样频率"
-            },
-            "adjustment": {
-              "type": "string",
-              "enum": [
-                "none",
-                "forward",
-                "backward"
-              ],
-              "description": "复权口径"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "frequency",
-            "adjustment",
-            "kind",
-            "source",
-            "market"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "bars"
-            },
-            "source": {
-              "const": "sina"
-            },
-            "market": {
-              "const": "HK"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "frequency": {
-              "type": "string",
-              "enum": [
-                "day",
-                "week",
-                "month"
-              ],
-              "description": "行情采样频率"
-            },
-            "adjustment": {
-              "type": "string",
-              "enum": [
-                "none",
-                "forward",
-                "backward",
-                "forward_factor",
-                "backward_factor"
-              ],
-              "description": "复权口径"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "frequency",
-            "adjustment",
-            "kind",
-            "source",
-            "market"
-          ],
-          "additionalProperties": false
-        }
-      ]
-    }
-  },
-  {
-    "skill": "stock-quote",
-    "name": "quotes_minute_bars",
-    "endpoint": "get_quotes",
-    "view": "minute_bars",
-    "description": "个股分钟K线、盘前和日内分时；保留来源时间粒度及复权口径。适用组合（需填写其参数）：bars/sina/A: symbol,frequency,adjustment；bars/eastmoney/A: symbol,start_at,end_at,frequency,adjustment；intraday/eastmoney/A: symbol；intraday/sina/A: symbol,trade_date；pre_market/eastmoney/A: symbol,time_from,time_to；bars/sina/B: symbol,frequency,adjustment；bars/eastmoney/US: symbol,start_at,end_at；bars/eastmoney/HK: symbol,frequency,adjustment,start_at,end_at",
-    "schema": {
-      "type": "object",
-      "properties": {
-        "kind": {
-          "type": "string",
-          "enum": [
-            "bars",
-            "intraday",
-            "pre_market"
-          ],
-          "description": "业务数据类别"
-        },
-        "source": {
-          "type": "string",
-          "enum": [
-            "sina",
-            "eastmoney"
-          ],
-          "description": "数据来源，歧义时必须指定"
-        },
-        "market": {
-          "type": "string",
-          "enum": [
-            "A",
-            "B",
-            "US",
-            "HK"
-          ],
-          "description": "数据适用市场"
-        },
-        "symbol": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 32,
-          "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-        },
-        "frequency": {
-          "type": "string",
-          "enum": [
-            "1",
-            "5",
-            "15",
-            "30",
-            "60"
-          ],
-          "description": "行情采样频率"
-        },
-        "adjustment": {
-          "type": "string",
-          "enum": [
-            "none",
-            "forward",
-            "backward"
-          ],
-          "description": "复权口径"
-        },
-        "start_at": {
-          "type": "string",
-          "pattern": "^20\\d{2}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$",
-          "description": "起始日期时间"
-        },
-        "end_at": {
-          "type": "string",
-          "pattern": "^20\\d{2}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$",
-          "description": "结束日期时间"
-        },
-        "trade_date": {
-          "type": "string",
-          "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-          "description": "交易日期"
-        },
-        "time_from": {
-          "type": "string",
-          "pattern": "^\\d{2}:\\d{2}:\\d{2}$",
-          "description": "起始时间"
-        },
-        "time_to": {
-          "type": "string",
-          "pattern": "^\\d{2}:\\d{2}:\\d{2}$",
-          "description": "结束时间"
-        },
-        "fields": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 12,
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120,
-            "description": "原始数据字段名"
-          },
-          "description": "可选原始字段；不填返回该数据集默认字段"
-        }
-      },
-      "required": [
-        "kind",
-        "symbol"
-      ],
-      "additionalProperties": false,
-      "oneOf": [
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "bars"
-            },
-            "source": {
-              "const": "sina"
-            },
-            "market": {
-              "const": "A"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "frequency": {
-              "type": "string",
-              "enum": [
-                "1",
-                "5",
-                "15",
-                "30",
-                "60"
-              ],
-              "description": "行情采样频率"
-            },
-            "adjustment": {
-              "type": "string",
-              "enum": [
-                "none",
-                "forward",
-                "backward"
-              ],
-              "description": "复权口径"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "frequency",
-            "adjustment",
-            "kind",
-            "source",
-            "market"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "bars"
-            },
-            "source": {
-              "const": "eastmoney"
-            },
-            "market": {
-              "const": "A"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "start_at": {
-              "type": "string",
-              "pattern": "^20\\d{2}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$",
-              "description": "起始日期时间"
-            },
-            "end_at": {
-              "type": "string",
-              "pattern": "^20\\d{2}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$",
-              "description": "结束日期时间"
-            },
-            "frequency": {
-              "type": "string",
-              "enum": [
-                "1",
-                "5",
-                "15",
-                "30",
-                "60"
-              ],
-              "description": "行情采样频率"
-            },
-            "adjustment": {
-              "type": "string",
-              "enum": [
-                "none",
-                "forward",
-                "backward"
-              ],
-              "description": "复权口径"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "start_at",
-            "end_at",
-            "frequency",
-            "adjustment",
-            "kind",
-            "source",
-            "market"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "intraday"
-            },
-            "source": {
-              "const": "eastmoney"
-            },
-            "market": {
-              "const": "A"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "kind",
-            "source",
-            "market"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "intraday"
-            },
-            "source": {
-              "const": "sina"
-            },
-            "market": {
-              "const": "A"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "trade_date": {
-              "type": "string",
-              "pattern": "^(?:20\\d{6}|20\\d{2}-\\d{2}-\\d{2})$",
-              "description": "交易日期"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "trade_date",
-            "kind",
-            "source",
-            "market"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "pre_market"
-            },
-            "source": {
-              "const": "eastmoney"
-            },
-            "market": {
-              "const": "A"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "time_from": {
-              "type": "string",
-              "pattern": "^\\d{2}:\\d{2}:\\d{2}$",
-              "description": "起始时间"
-            },
-            "time_to": {
-              "type": "string",
-              "pattern": "^\\d{2}:\\d{2}:\\d{2}$",
-              "description": "结束时间"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "time_from",
-            "time_to",
-            "kind"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "bars"
-            },
-            "source": {
-              "const": "sina"
-            },
-            "market": {
-              "const": "B"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "frequency": {
-              "type": "string",
-              "enum": [
-                "1",
-                "5",
-                "15",
-                "30",
-                "60"
-              ],
-              "description": "行情采样频率"
-            },
-            "adjustment": {
-              "type": "string",
-              "enum": [
-                "none",
-                "forward",
-                "backward"
-              ],
-              "description": "复权口径"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "frequency",
-            "adjustment",
-            "kind",
-            "source",
-            "market"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "bars"
-            },
-            "source": {
-              "const": "eastmoney"
-            },
-            "market": {
-              "const": "US"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "start_at": {
-              "type": "string",
-              "pattern": "^20\\d{2}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$",
-              "description": "起始日期时间"
-            },
-            "end_at": {
-              "type": "string",
-              "pattern": "^20\\d{2}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$",
-              "description": "结束日期时间"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "start_at",
-            "end_at",
-            "kind",
-            "source",
-            "market"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "const": "bars"
-            },
-            "source": {
-              "const": "eastmoney"
-            },
-            "market": {
-              "const": "HK"
-            },
-            "symbol": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 32,
-              "description": "真实证券代码（A/B股六位、港股五位、美股ticker）"
-            },
-            "frequency": {
-              "type": "string",
-              "enum": [
-                "1",
-                "5",
-                "15",
-                "30",
-                "60"
-              ],
-              "description": "行情采样频率"
-            },
-            "adjustment": {
-              "type": "string",
-              "enum": [
-                "none",
-                "forward",
-                "backward"
-              ],
-              "description": "复权口径"
-            },
-            "start_at": {
-              "type": "string",
-              "pattern": "^20\\d{2}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$",
-              "description": "起始日期时间"
-            },
-            "end_at": {
-              "type": "string",
-              "pattern": "^20\\d{2}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$",
-              "description": "结束日期时间"
-            },
-            "fields": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 12,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": "原始数据字段名"
-              },
-              "description": "可选原始字段；不填返回该数据集默认字段"
-            }
-          },
-          "required": [
-            "symbol",
-            "frequency",
-            "adjustment",
-            "start_at",
-            "end_at",
-            "kind",
-            "source",
-            "market"
+            "report_date"
           ],
           "additionalProperties": false
         }
@@ -9599,8 +7961,8 @@
   },
   {
     "skill": "stock-research",
-    "name": "research_activity_investor_interactions",
-    "endpoint": "get_research_activity",
+    "name": "investor_relations_investor_interactions",
+    "endpoint": "get_investor_relations",
     "view": "investor_interactions",
     "description": "互动易问题回答、上证e互动；按平台、提问标识或公司获取。适用组合（需填写其参数）：answer/cninfo/A: question_id；qa/sse/A: symbol",
     "schema": {
@@ -11735,8 +10097,8 @@
   },
   {
     "skill": "stock-flow",
-    "name": "trade_events_dragon_tiger_company",
-    "endpoint": "get_trade_events",
+    "name": "dragon_tiger_dragon_tiger_company",
+    "endpoint": "get_dragon_tiger",
     "view": "dragon_tiger_company",
     "description": "龙虎榜个股上榜日、指定日买卖详情；按公司及日期。适用组合（需填写其参数）：appearance_dates/eastmoney/A: symbol；daily_security_detail/eastmoney/A: symbol,trade_date,side；daily_market_detail/sina/A: trade_date",
     "schema": {
@@ -11950,8 +10312,8 @@
   },
   {
     "skill": "stock-flow",
-    "name": "trade_events_dragon_tiger_statistics",
-    "endpoint": "get_trade_events",
+    "name": "dragon_tiger_dragon_tiger_statistics",
+    "endpoint": "get_dragon_tiger",
     "view": "dragon_tiger_statistics",
     "description": "龙虎榜机构、个股、营业部统计与排名，明确统计区间和来源。适用组合（需填写其参数）：security_statistics/eastmoney/A: window；institution_daily/eastmoney/A: start_date,end_date；institution_tracking/eastmoney/A: window；active_branches_daily/eastmoney/A: start_date,end_date；branch_history/eastmoney/A: branch_id；branch_ranking/eastmoney/A: window；branch_statistics/eastmoney/A: window；most_appearances/ths/A: 无其它参数；capital_strength/ths/A: 无其它参数；joint_trading_strength/ths/A: 无其它参数；security_statistics/sina/A: window；branch_statistics/sina/A: window；institution_tracking/sina/A: window；institution_details/sina/A: 无其它参数",
     "schema": {
@@ -12642,7 +11004,7 @@
   {
     "skill": "stock-flow",
     "name": "trade_events_block_trade_statistics",
-    "endpoint": "get_trade_events",
+    "endpoint": "get_block_trades",
     "view": "block_trade_statistics",
     "description": "大宗交易市场统计、每日明细、每日汇总、活跃个股和营业部。适用组合（需填写其参数）：market_statistics/eastmoney/A: 无其它参数；daily_details/eastmoney/A: category,start_date,end_date；daily_statistics/eastmoney/A: start_date,end_date；active_securities/eastmoney/A: window；active_branches/eastmoney/A: window；branch_ranking/eastmoney/A: window",
     "schema": {
@@ -16824,8 +15186,8 @@
   },
   {
     "skill": "stock-holder",
-    "name": "ownership_events_pledge_statistics",
-    "endpoint": "get_ownership_events",
+    "name": "share_pledges_pledge_statistics",
+    "endpoint": "get_share_pledges",
     "view": "pledge_statistics",
     "description": "股权质押市场、比例、明细、机构及行业分布，区分统计口径。适用组合（需填写其参数）：market_overview/eastmoney/A: 无其它参数；pledge_ratio/eastmoney/A: date；pledge_ratio/chinaclear/A: date；shareholder_detail/eastmoney/A: 无其它参数；broker_distribution/eastmoney/A: 无其它参数；bank_distribution/eastmoney/A: 无其它参数；industry_ratio/eastmoney/A: 无其它参数；mortgage_disclosures/cninfo/A: date",
     "schema": {
@@ -18692,8 +17054,8 @@
   },
   {
     "skill": "stock-holder",
-    "name": "ownership_events_restricted_release",
-    "endpoint": "get_ownership_events",
+    "name": "restricted_share_unlocks_restricted_release",
+    "endpoint": "get_restricted_share_unlocks",
     "view": "restricted_release",
     "description": "限售股解禁历史、批次、市场明细和解禁股东。适用组合（需填写其参数）：security_history/sina/A: symbol；market_summary/eastmoney/A: scope,start_date,end_date；market_details/eastmoney/A: start_date,end_date；security_shareholders/eastmoney/A: symbol,date",
     "schema": {
@@ -18976,7 +17338,7 @@
   {
     "skill": "stock-valuation",
     "name": "valuation_aggregate_valuation",
-    "endpoint": "get_valuation",
+    "endpoint": "get_market_valuation",
     "view": "aggregate_valuation",
     "description": "指数及市场级PE/PB、股息率、股债利差、巴菲特和破净统计；不混同个股。适用组合（需填写其参数）：index_dividend_yield/legu/HK: 无其它参数；equity_bond_spread/legu/A: 无其它参数；buffett_indicator/legu/A: 无其它参数；equal_weight_pe/legu/A: 无其它参数；equal_weight_pb/legu/A: 无其它参数；index_pe/legu/A: index；index_pb/legu/A: index；below_book_value/legu/A: scope",
     "schema": {

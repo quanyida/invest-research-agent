@@ -23,21 +23,9 @@ metadata:
 - symbol*：string A股六位代码
 - date*：string 报告期末日期
 - statement*：string 利润表/资产负债表/现金流量表；可选值：income/balance/cash_flow
-- market：string ；可选值：沪深A股/京市A股；默认 '沪深A股'
+- market：string ；可选值：A/BJ；默认 'A'
+- source：string ；可选值：eastmoney；默认 'eastmoney'
 - fields：array 所需指标；不填则提供可用原始字段；可选值：货币资金/总资产/经营活动现金流量净额/总负债/序号/股票代码/股票简称/净利润/净利润同比/营业总收入/营业总收入同比/营业总支出-营业支出/营业总支出-销售费用/营业总支出-管理费用/营业总支出-财务费用/营业总支出-营业总支出/营业利润/利润总额/公告日期/资产-货币资金/资产-应收账款/资产-存货/资产-总资产/资产-总资产同比/负债-应付账款/负债-总负债/负债-预收账款/负债-总负债同比/资产负债率/股东权益合计/净现金流-净现金流/净现金流-同比增长/经营性现金流-现金流量净额/经营性现金流-净现金流占比/投资性现金流-现金流量净额/投资性现金流-净现金流占比/融资性现金流-现金流量净额/融资性现金流-净现金流占比/total_operating_revenue/net_profit/total_assets/total_liabilities/cash/operating_cash_flow
-
-### company_statement
-单公司财务三表，明确市场、报告期与单季或累计口径；A股归母净利润用net_profit_parent，营业收入用operating_revenue，营业总收入用total_operating_revenue；不能混用
-参数（必填标*）：
-- symbol*：string 证券代码
-- statement*：string 利润表/资产负债表/现金流量表；可选值：income/balance/cash_flow
-- start_date：string YYYYMMDD or YYYY-MM-DD
-- end_date：string YYYYMMDD or YYYY-MM-DD
-- market：string ；可选值：A/HK/US；默认 'A'
-- period_basis：string ；可选值：reported/annual/single_quarter/cumulative；默认 'reported'
-- report_scope：string 来源未证明合并或母公司口径时拒绝；可选值：as_reported/consolidated/parent；默认 'as_reported'
-- metric_name：string 港美股长表原始项目名称
-- fields：array
 
 ### goodwill
 个股商誉减值明细（商誉金额不是商誉减值）
@@ -51,7 +39,8 @@ metadata:
 参数（必填标*）：
 - symbol*：string A股六位代码
 - date*：string 报告期末
-- market：string ；可选值：沪深A股/沪市A股/科创板/深市A股/创业板/京市A股/ST板；默认 '沪深A股'
+- market：string ；可选值：A/SH/STAR/SZ/CHINEXT/BJ/ST；默认 'A'
+- source：string ；可选值：eastmoney；默认 'eastmoney'
 
 ### company_profile
 A股或港股公司概况
@@ -83,6 +72,22 @@ A股或港股公司概况
 - symbol*：string 证券代码
 - date*：string YYYYMMDD or YYYY-MM-DD
 - kind*：string ；可选值：forecast/flash
+
+### company_statement
+单公司三大财报：统一证券、statement、市场、报告期范围与period_basis。默认东财；A股可指定新浪、同花顺或东财退市公司数据。同比/单季/累计、母公司与合并口径不能猜测。THS quarter仅为原始报告期选择；替代来源fields须用原始字段，THS可按原始metric_name过滤；不伪造统一字段或单位。
+参数（必填标*）：
+- symbol*：string 证券代码
+- statement*：string 利润表/资产负债表/现金流量表；可选值：income/balance/cash_flow
+- start_date：string YYYYMMDD or YYYY-MM-DD
+- end_date：string YYYYMMDD or YYYY-MM-DD
+- market：string ；可选值：A/HK/US；默认 'A'
+- source：string ；可选值：auto/eastmoney/sina/ths；默认 'auto'
+- period_basis：string ；可选值：reported/annual/single_quarter/cumulative；默认 'reported'
+- report_scope：string 仅原始报告口径，不能要求未证明的合并/母公司口径；可选值：as_reported；默认 'as_reported'
+- listing_status：string ；可选值：listed/delisted；默认 'listed'
+- quarter：string ；可选值：q1/q2/q3/q4
+- metric_name：string 长表原始科目名称
+- fields：array
 
 ### company_profile_company_reference
 公司主营介绍、个股概况、证券资料，按市场和来源区分。适用组合（需填写其参数）：business_description/ths/A: symbol；security_profile/eastmoney/A: symbol；company_profile/xueqiu/A: symbol；company_profile/xueqiu/US: symbol；company_profile/xueqiu/HK: symbol；security_profile/eastmoney/HK: symbol
@@ -138,16 +143,13 @@ A股或港股公司概况
 - symbol*：string 真实证券代码（A/B股六位、港股五位、美股ticker）
 - fields：array 可选原始字段；不填返回该数据集默认字段
 
-### financial_statements_statement_alternatives
-其他来源三大财报、已退市公司报表、全市场业绩报表；原列口径保留。适用组合（需填写其参数）：market_performance/eastmoney/A: report_date；company_statement/sina/A: symbol,category；balance/ths/A: symbol,period；income/ths/A: symbol,period；cash_flow/ths/A: symbol,period；delisted_balance/eastmoney/A: symbol；delisted_income/eastmoney/A: symbol；delisted_cash_flow/eastmoney/A: symbol
+### financial_indicators_market_results
+市场财报业绩指标汇总，非三大报表。适用组合（需填写其参数）：market_performance/eastmoney/A: report_date
 参数（必填标*）：
-- kind*：string 业务数据类别；可选值：market_performance/company_statement/balance/income/cash_flow/delisted_balance/delisted_income/delisted_cash_flow
-- source：string 数据来源，歧义时必须指定；可选值：eastmoney/sina/ths
+- kind：string 业务数据类别；可选值：market_performance；默认 'market_performance'
+- source：string 数据来源，歧义时必须指定；可选值：eastmoney；默认 'eastmoney'
 - market：string 数据适用市场；可选值：A；默认 'A'
-- report_date：string 报告期末日期
-- symbol：string 真实证券代码（A/B股六位、港股五位、美股ticker）
-- category：string 业务类别；可选值：balance/income/cash_flow
-- period：string 统计或报告周期；可选值：reported/q1/q2/q3/q4/annual
+- report_date*：string 报告期末日期
 - filter_symbol：string 仅该市场清单包含明确证券代码时过滤目标证券，非上游参数
 - fields：array 可选原始字段；不填返回该数据集默认字段
 

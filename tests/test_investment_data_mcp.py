@@ -260,7 +260,7 @@ async def test_direct_native_all_tools_no_financial_skill_and_exact_run_cache(pl
     payloads["get_financial_statements"]=business_payload("get_financial_statements",params,part)
     ctx=ctx_for();agent=await agent_for(ctx);wire=await agent._prepare_model_input()
     names={r["function"]["name"] for r in wire["tools"]}
-    assert names.intersection(NAMES)==NAMES and len(NAMES)==35
+    assert names.intersection(NAMES)==NAMES and len(NAMES)==41
     assert "run_financial_skill" not in names
     assert not any(s in ctx.allowed_skills for s in ("stock-financial","stock-valuation"))
     assert isinstance(await agent.toolkit.get_tool(PREFIX+"get_financial_statements"),MCPTool)

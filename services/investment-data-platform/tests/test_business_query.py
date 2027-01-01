@@ -20,7 +20,7 @@ def query(data,endpoint,view,**args):
 
 def test_contract_inventory_retains_all_raw_apis():
     cat=Catalog(CAT)
-    assert len(cat.entries)==392 and len(FAMILIES)==31
+    assert len(cat.entries)==392 and len(FAMILIES)==37
     assert len(ROUTES)==93
     assert len({(r.skill,r.spec.name) for r in ROUTES})==93
     assert all(r.spec.interfaces<=cat.entries.keys() for r in ROUTES)

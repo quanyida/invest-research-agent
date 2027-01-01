@@ -29,16 +29,21 @@ metadata:
 ### connect_flow
 沪深港通历史成交净买额和资金流向（方向严格区分）
 参数（必填标*）：
-- direction*：string ；可选值：北向资金/沪股通/深股通/南向资金/港股通沪/港股通深
+- direction*：string ；可选值：north/sh/sz/south/hk_sh/hk_sz
+- source：string ；可选值：eastmoney；默认 'eastmoney'
+- market：string ；可选值：AH；默认 'AH'
 - start_date*：string YYYYMMDD or YYYY-MM-DD
 - end_date：string YYYYMMDD or YYYY-MM-DD
 - fields：array 所需指标；不填则提供可用原始字段；可选值：当日成交净买额/买入成交额/卖出成交额/当日资金流入/当日余额/历史累计净买额/持股市值
 
 ### exchange_rate
-深交所深港通港股通参考汇率，指定适用日及买/卖方向
+港股通参考汇率/结算汇兑比率，明确沪市SH或深市SZ，参考与结算不混用。按日期过滤；side选择买入/卖出/双边，fields可投影原始字段。
 参数（必填标*）：
-- date*：string YYYYMMDD or YYYY-MM-DD
-- side：string ；可选值：buy/sell；默认 'buy'
+- exchange*：string ；可选值：SH/SZ
+- rate_type：string ；可选值：reference/settlement；默认 'reference'
+- date：string YYYYMMDD or YYYY-MM-DD
+- side：string ；可选值：buy/sell/both；默认 'buy'
+- fields：array
 
 ### individual_flow
 A股个股历史资金流，按日期筛选
@@ -54,13 +59,19 @@ A股个股历史资金流，按日期筛选
 - symbol*：string 证券代码
 - date*：string YYYYMMDD or YYYY-MM-DD
 
-### trade_events
-个股龙虎榜或大宗交易
+### dragon_tiger_events
+指定证券龙虎榜明细，按交易日期范围
 参数（必填标*）：
 - symbol*：string 证券代码
 - start_date*：string YYYYMMDD or YYYY-MM-DD
 - end_date*：string YYYYMMDD or YYYY-MM-DD
-- kind*：string ；可选值：dragon_tiger/block_trade
+
+### block_trade_events
+指定证券大宗交易明细，按交易日期范围
+参数（必填标*）：
+- symbol*：string 证券代码
+- start_date*：string YYYYMMDD or YYYY-MM-DD
+- end_date*：string YYYYMMDD or YYYY-MM-DD
 
 ### capital_flow_flow_ranking
 资金流排名，按个股、行业、概念和统计区间区分来源。适用组合（需填写其参数）：individual/ths/A: window；concept/ths/A: window；industry/ths/A: window；individual/eastmoney/A: window；sector/eastmoney/A: window,category；main_force/eastmoney/A: scope；industry_members/eastmoney/A: industry,window
@@ -108,15 +119,7 @@ A股个股历史资金流，按日期筛选
 - filter_symbol：string 仅该市场清单包含明确证券代码时过滤目标证券，非上游参数
 - fields：array 可选原始字段；不填返回该数据集默认字段
 
-### exchange_rates_connect_rates
-沪港通、深港通参考汇率和结算汇率。适用组合（需填写其参数）：settlement/szse/AH: 无其它参数；settlement/sse/AH: 无其它参数；reference/sse/AH: 无其它参数
-参数（必填标*）：
-- kind*：string 业务数据类别；可选值：settlement/reference
-- source：string 数据来源，歧义时必须指定；可选值：szse/sse
-- market：string 数据适用市场；可选值：AH；默认 'AH'
-- fields：array 可选原始字段；不填返回该数据集默认字段
-
-### trade_events_dragon_tiger_company
+### dragon_tiger_dragon_tiger_company
 龙虎榜个股上榜日、指定日买卖详情；按公司及日期。适用组合（需填写其参数）：appearance_dates/eastmoney/A: symbol；daily_security_detail/eastmoney/A: symbol,trade_date,side；daily_market_detail/sina/A: trade_date
 参数（必填标*）：
 - kind*：string 业务数据类别；可选值：appearance_dates/daily_security_detail/daily_market_detail
@@ -128,7 +131,7 @@ A股个股历史资金流，按日期筛选
 - filter_symbol：string 仅该市场清单包含明确证券代码时过滤目标证券，非上游参数
 - fields：array 可选原始字段；不填返回该数据集默认字段
 
-### trade_events_dragon_tiger_statistics
+### dragon_tiger_dragon_tiger_statistics
 龙虎榜机构、个股、营业部统计与排名，明确统计区间和来源。适用组合（需填写其参数）：security_statistics/eastmoney/A: window；institution_daily/eastmoney/A: start_date,end_date；institution_tracking/eastmoney/A: window；active_branches_daily/eastmoney/A: start_date,end_date；branch_history/eastmoney/A: branch_id；branch_ranking/eastmoney/A: window；branch_statistics/eastmoney/A: window；most_appearances/ths/A: 无其它参数；capital_strength/ths/A: 无其它参数；joint_trading_strength/ths/A: 无其它参数；security_statistics/sina/A: window；branch_statistics/sina/A: window；institution_tracking/sina/A: window；institution_details/sina/A: 无其它参数
 参数（必填标*）：
 - kind*：string 业务数据类别；可选值：security_statistics/institution_daily/institution_tracking/active_branches_daily/branch_history/branch_ranking/branch_statistics/most_appearances/capital_strength/joint_trading_strength/institution_details

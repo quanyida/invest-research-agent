@@ -17,18 +17,6 @@ metadata:
 
 ## 可执行业务与参数
 
-### historical_quote
-东方财富证券日/周/月历史行情；单日传同一天；收盘字段close或收盘，标识日期自动返回，明确复权
-参数（必填标*）：
-- symbol*：string 证券代码；美股 ticker 自动解析供应商标识，亦可传已知市场ID.代码
-- start_date*：string YYYYMMDD or YYYY-MM-DD
-- end_date：string YYYYMMDD or YYYY-MM-DD
-- market：string A股/港股/美股；可选值：A/HK/US；默认 'A'
-- source：string ；可选值：eastmoney；默认 'eastmoney'
-- period：string ；可选值：daily/weekly/monthly；默认 'daily'
-- adjust：string 空=不复权、qfq前、hfq后；可选值：/qfq/hfq；默认 ''
-- fields：array 所需指标；不填则提供可用原始字段；可选值：开盘/收盘/最高/最低/成交量/成交额/涨跌幅/涨跌额/振幅/换手率/open/close/high/low/volume/amount/change_pct/turnover
-
 ### order_book
 A股五档盘口的买卖价格或数量，例如卖一价格 side=sell,level=1
 参数（必填标*）：
@@ -50,16 +38,52 @@ A股证券代码、名称搜索
 参数（必填标*）：
 - keyword*：string
 
-### trade_ticks
-A股最近可得交易日逐笔成交
-参数（必填标*）：
-- symbol*：string 证券代码
-
 ### market_statistics
 交易所市场统计；上交所最新、深交所指定日期
 参数（必填标*）：
 - exchange*：string ；可选值：SH/SZ
 - date：string YYYYMMDD or YYYY-MM-DD
+
+### historical_quote
+证券历史行情：同一套参数跨东方财富、新浪、腾讯。source缺省由市场和证券类型选择；指定来源不替换。频率day/week/month，adjustment=none/forward/backward；factor仅支持有因子序列的来源，不能当作OHLC。日期范围统一在中台校验和过滤。各来源原始数值及计量单位保留。
+参数（必填标*）：
+- symbol*：string 证券代码
+- market：string ；可选值：A/HK/US/STAR/B/AH；默认 'A'
+- source：string ；可选值：auto/eastmoney/sina/tencent；默认 'auto'
+- start_date*：string YYYYMMDD or YYYY-MM-DD
+- end_date：string YYYYMMDD or YYYY-MM-DD
+- frequency：string ；可选值：day/week/month；默认 'day'
+- adjustment：string ；可选值：none/forward/backward/forward_factor/backward_factor；默认 'none'
+- instrument：string ；可选值：stock/cdr；默认 'stock'
+- fields：array 优先 open/high/low/close/volume/amount/turnover；保留原始值和单位，不混合复权或成交量口径
+
+### minute_bars
+证券分钟K线：统一起止交易所当地时间、frequency=1/5/15/30/60与adjustment；源支持不同，不支持时拒绝。东方财富1分钟不复权，美国东方财富仅1分钟。新浪为近期数据，不支持远期历史保证，返回后严格按时间过滤。逐笔成交另用get_trade_ticks。
+参数（必填标*）：
+- symbol*：string 证券代码（美股ticker自动解析）
+- market：string ；可选值：A/B/HK/US；默认 'A'
+- source：string ；可选值：auto/eastmoney/sina；默认 'auto'
+- start_at*：string 交易所当地时间 YYYY-MM-DD HH:MM:SS
+- end_at*：string 交易所当地时间 YYYY-MM-DD HH:MM:SS
+- frequency：string ；可选值：1/5/15/30/60；默认 '1'
+- adjustment：string ；可选值：none/forward/backward；默认 'none'
+- fields：array 优先 open/high/low/close/volume/amount/turnover；保留原始值和单位，不混合复权或成交量口径
+
+### premarket_bars
+A股最新可用交易日盘前分时，使用时刻范围，不能指定历史日期。
+参数（必填标*）：
+- symbol*：string A股代码
+- time_from*：string 最新交易日时刻 HH:MM:SS
+- time_to*：string 最新交易日时刻 HH:MM:SS
+- fields：array 优先 open/high/low/close/volume/amount/turnover；保留原始值和单位，不混合复权或成交量口径
+
+### trade_ticks
+A股逐笔/分时成交记录，非分钟K线。指定trade_date默认新浪；不指定日期默认腾讯最近交易日，也可明确东方财富最近交易日。保留各来源的成交时间、价格、手数/股数及方向原始口径。
+参数（必填标*）：
+- symbol*：string A股代码
+- trade_date：string YYYYMMDD or YYYY-MM-DD
+- source：string ；可选值：auto/sina/tencent/eastmoney；默认 'auto'
+- fields：array 可选原始字段；不填返回该数据集默认字段
 
 ### search_securities_security_universe
 交易所证券目录、A+H股和美股代码目录。适用组合（需填写其参数）：exchange_list/sse/SH: category；exchange_list/szse/SZ: category；exchange_list/bse/BJ: 无其它参数；cross_listed/tencent/AH: 无其它参数；exchange_list/sina/US: 无其它参数
@@ -69,37 +93,6 @@ A股最近可得交易日逐笔成交
 - market：string 数据适用市场；可选值：SH/SZ/BJ/AH/US
 - category：string 业务类别；可选值：主板A股/主板B股/科创板/A股列表/B股列表/CDR列表/AB股列表
 - filter_symbol：string 仅该市场清单包含明确证券代码时过滤目标证券，非上游参数
-- fields：array 可选原始字段；不填返回该数据集默认字段
-
-### quotes_alternative_bars
-股票日周月行情备选来源，按具体市场、时间和复权口径。适用组合（需填写其参数）：bars/sina/A: symbol,frequency,start_date,end_date,adjustment；daily_bars/tencent/A: symbol,start_date,end_date,adjustment；cdr_bars/sina/STAR: symbol,frequency,start_date,end_date；bars/sina/B: symbol,frequency,start_date,end_date,adjustment；bars/sina/STAR: symbol,frequency,adjustment；daily_bars/tencent/AH: symbol,year_from,year_to,adjustment；bars/sina/US: symbol,frequency,adjustment；bars/sina/HK: symbol,frequency,adjustment
-参数（必填标*）：
-- kind*：string 业务数据类别；可选值：bars/daily_bars/cdr_bars
-- source：string 数据来源，歧义时必须指定；可选值：sina/tencent
-- market：string 数据适用市场；可选值：A/STAR/B/AH/US/HK
-- symbol*：string 真实证券代码（A/B股六位、港股五位、美股ticker）
-- frequency：string 行情采样频率；可选值：day/week/month
-- start_date：string 查询起始日期
-- end_date：string 查询结束日期
-- adjustment：string 复权口径；可选值：none/forward/backward/forward_factor/backward_factor
-- year_from：string 起始年份
-- year_to：string 结束年份
-- fields：array 可选原始字段；不填返回该数据集默认字段
-
-### quotes_minute_bars
-个股分钟K线、盘前和日内分时；保留来源时间粒度及复权口径。适用组合（需填写其参数）：bars/sina/A: symbol,frequency,adjustment；bars/eastmoney/A: symbol,start_at,end_at,frequency,adjustment；intraday/eastmoney/A: symbol；intraday/sina/A: symbol,trade_date；pre_market/eastmoney/A: symbol,time_from,time_to；bars/sina/B: symbol,frequency,adjustment；bars/eastmoney/US: symbol,start_at,end_at；bars/eastmoney/HK: symbol,frequency,adjustment,start_at,end_at
-参数（必填标*）：
-- kind*：string 业务数据类别；可选值：bars/intraday/pre_market
-- source：string 数据来源，歧义时必须指定；可选值：sina/eastmoney
-- market：string 数据适用市场；可选值：A/B/US/HK
-- symbol*：string 真实证券代码（A/B股六位、港股五位、美股ticker）
-- frequency：string 行情采样频率；可选值：1/5/15/30/60
-- adjustment：string 复权口径；可选值：none/forward/backward
-- start_at：string 起始日期时间
-- end_at：string 结束日期时间
-- trade_date：string 交易日期
-- time_from：string 起始时间
-- time_to：string 结束时间
 - fields：array 可选原始字段；不填返回该数据集默认字段
 
 ### market_statistics_market_activity

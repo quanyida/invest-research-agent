@@ -1,19 +1,19 @@
 # MCP 业务查询接口（business_query_v1）
 
-35 个 MCP 工具：31 个结构化查询、统一文档检索、3 个文档操作。目录中的 392 个官方接口仍是内部数据源适配器，均拥有明确的业务路由（93 个业务视图）。其中新增312条按 kind/source/market 归并的业务绑定；绑定通过不代表所有上游接口可稳定联网。旧通用 search_interfaces、describe_interface、get_data 及两个重复文档检索入口已移除。没有允许调用任意底层函数的公共参数。
+当前为 **41 个 MCP 工具：37 个结构化查询 + 4 个文档操作**。392 个固定 AKShare 接口全部拥有明确业务路由，93 个业务 View。第一轮35接口的记录保留在原交付报告；本轮按业务对象而非数量指标重分职责，并将相同业务的不同来源归入统一参数。底层适配器绑定不代表全部上游实时可用。无公开的任意函数名/params 执行入口。
 
 ## 业务分组
 
 |领域|业务查询|
 |---|---|
 |公司与证券|search_securities、get_company_profile、get_business_segments|
-|行情|get_quotes、get_order_book、get_trade_ticks、get_market_statistics|
+|行情|get_quotes、get_board_quotes、get_order_book、get_trade_ticks、get_market_statistics|
 |财务|get_financial_statements、get_financial_indicators、get_earnings_updates|
-|估值|get_valuation|
-|资金与交易|get_capital_flow、get_connect_holdings、get_margin_financing、get_exchange_rates、get_trade_events|
-|股东与股权|get_shareholders、get_ownership_events|
+|估值|get_valuation、get_market_valuation|
+|资金与交易|get_capital_flow、get_connect_holdings、get_margin_financing、get_exchange_rates、get_dragon_tiger、get_block_trades|
+|股东与股权|get_shareholders、get_ownership_events、get_share_pledges、get_restricted_share_unlocks|
 |行业板块|get_boards、get_board_members|
-|研究|search_documents、search_news、get_research_forecasts、get_research_activity|
+|研究|search_documents、search_news、get_research_forecasts、get_research_activity、get_investor_relations|
 |事件及其他|get_corporate_events、get_market_signals、get_esg_ratings|
 |补充业务|get_market_attention、get_market_calendar、get_issuance、get_listing_status、get_peer_comparison|
 |文件|download_document、grep_document、read_document|
@@ -21,6 +21,15 @@
 结构化工具的 MCP JSON Schema 在家族层声明紧凑类型化参数和 view 枚举，禁止任意额外字段；服务端继而用精确的 view 及 kind/source/market 分支契约校验，禁止传入该业务分支不适用的字段。完整视图契约由 app/business/contracts.py 生成客户端清单。每项请求为 request + offset(默认0) + limit(默认24，最多100) + refresh(默认false)。不允许 name/params 原始接口透传。Agent 默认使用 run_financial_skill 批次；开启可选原生MCP模式时直接调用同一业务接口，财务三表同一接口下按 statement 和业务口径分别查询，避免不同报表证据混合。
 
 例如财务查询 request={"view":"company_history","symbol":"001270.SZ","statement":"income","start_date":"20250930","end_date":"20260930","fields":["total_operating_revenue","net_profit_parent"]}。支持已明确映射的英文业务字段及原始字段；未知字段不猜测。报告期/年报/单季/累计、A/H/US 路由按接口适用范围验证，未证明的母公司/合并口径明确拒绝。港美股长表可用 metric_name 指定原始项目。美股行情 ticker 在中台解析唯一供应商标识。
+
+## 统一业务查询契约
+
+- 个股日周月线：get_quotes request={"view":"history","symbol":"600519","market":"A","source":"auto","start_date":"20240930","frequency":"day","adjustment":"none","fields":["close"]}。只改 source 即可选择支持该市场、周期和复权的供应商，不能把调整因子当价格或悄悄替换指定来源；auto 按明确能力表选择。没有日期参数的源按原始日期过滤。
+- 个股分钟K线：get_quotes/minute_bars 用 symbol, market, start_at, end_at, frequency, adjustment, source；真实交易所当地时间过滤后分页。premarket 专指最新可用盘前时段。成交记录改为 get_trade_ticks/transactions（symbol, trade_date?, source），日期查询默认新浪、无日期默认腾讯，分钟K线与成交记录不混用。
+- 板块历史：get_board_quotes/history 用 kind=concept|industry, board, start_date, end_date, frequency, adjustment, source；日周月与近期分钟数据均明确频率，源只支持日线时拒绝更高周期。板块指数不是个股价格。
+- 三大财报：get_financial_statements/company_history 一套 symbol,statement,market,start_date,end_date,period_basis,source；默认东财，可明确新浪/同花顺/东财退市口径，report_scope 仅 as_reported。同花顺 quarter 是原始报告期选择，不代表单季值。替代源必须使用真实字段或原始科目名；市场截面用 period_snapshot，市场 A/BJ 映射实际查询接口。
+- 汇率：get_exchange_rates/rates 用 exchange=SH|SZ, rate_type=reference|settlement, date?, side=buy|sell|both，严格区分参考汇率与结算汇兑比率。沪深交易所、资金方向统一使用 SH/SZ 和 north/sh/sz/south/hk_sh/hk_sz 等明确业务枚举，原参数由中台转换。
+- 新股申购/打新收益归 get_issuance，预约披露归 get_market_calendar；龙虎榜、大宗交易、质押、限售解禁、市场估值及互动问答各自独立。原始公司/日期/字段及单位仍随源证据保存，不人为等价化不同供应商财务及行情口径。
 
 ## 数据结果
 
@@ -45,4 +54,4 @@ Catalog 的 `source_url` / `target_address` 来自固定 AKShare 文档，可能
 - `view` 是业务操作，新增数据集使用 `kind/source/market` 选择经过评审的唯一分支；歧义时必须指定来源和市场。各数据集的证券、日期、报告期、分类或窗口参数由中台翻译为明确的内部绑定，不允许调用者传递上游接口名或任意参数对象。
 - 市场清单有明确证券代码时可使用 `filter_symbol`；已经是个股接口的 `symbol` 不应再重复提供过滤参数。原始行的主体与日期标签、来源及数值保持对应。
 - 新增字段与参数兼容性由所选分支严格检查。原始查询来源、缓存、字段和行索引保持，不把不同供应商的指标混成一致事实。
-- 原生直接模式仍通过 AgentScope 原生 MCPClient/Toolkit 和 MCPGovernance；同 Run 相同请求复用已登记 Evidence，审计每次逻辑调用，跨源快照分页显式拒绝。不开实验开关时兼容现有金融 Skill 路径。实际默认切换取决于真实模型质量及成本评估，并非仅因工具数量为35。
+- 原生直接模式仍通过 AgentScope 原生 MCPClient/Toolkit 和 MCPGovernance；同 Run 相同请求复用已登记 Evidence，审计每次逻辑调用，跨源快照分页显式拒绝。不开实验开关时兼容现有金融 Skill 路径。实际默认切换取决于真实模型质量及成本评估，并非仅因工具数量减少。

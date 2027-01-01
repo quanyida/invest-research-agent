@@ -154,7 +154,7 @@ class DataSet:
     raw_count:int=0
     errors:list=field(default_factory=list)
 
-async def collect(client,interface,params,filters=(),fields=(),*,latest_by=None,order_by=(),descending=False,identity_fields=()):
+async def collect(client,interface,params,filters=(),fields=(),*,latest_by=None,order_by=(),descending=False,identity_fields=(),order_key=None):
     """Scan the complete cached provider snapshot, then project matching rows.
     """
     out=DataSet(interface,offset=client.offset,limit=client.limit)
@@ -173,7 +173,9 @@ async def collect(client,interface,params,filters=(),fields=(),*,latest_by=None,
     if latest_by:
         latest=max((date_key(row.get(latest_by)) for row,_,_ in matched if date_key(row.get(latest_by))),default=None)
         matched=[(row,ref,matches) for row,ref,matches in matched if latest and date_key(row.get(latest_by))==latest]
-    if order_by:
+    if order_key is not None:
+        matched.sort(key=lambda item:order_key(item[0]),reverse=descending)
+    elif order_by:
         def date_order(item):
             return next((date_key(item[0].get(k)) for k in order_by if date_key(item[0].get(k))),"")
         matched.sort(key=date_order,reverse=descending)

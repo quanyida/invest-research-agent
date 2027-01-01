@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parents[2]
 CASE_PATH = HERE / "agent_eval/cases/dynamic_akshare/skill_workflow_v1.jsonl"
 SOURCE_PATH = HERE / "agent_eval/cases/dynamic_akshare/cases_v1.jsonl"
 CATALOG = HERE / "services/investment-data-platform/app/providers/catalog.json"
-EXPECTED_SCRIPTS = {'stock_bid_ask_em': 'order_book', 'stock_lrb_em': 'period_statement', 'stock_zcfz_em': 'period_statement', 'stock_a_gxl_lg': 'market_dividend_yield', 'stock_jgdy_tj_em': 'institution_research', 'stock_dxsyl_em': 'ipo_return', 'stock_zh_a_hist_em': 'historical_quote', 'stock_yysj_em': 'disclosure_schedule', 'stock_sy_jz_em': 'goodwill', 'stock_hsgt_stock_statistics_em': 'connect_holdings', 'stock_hk_indicator_eniu': 'historical_valuation', 'stock_board_concept_index_ths': 'concept_index', 'stock_board_concept_info_ths': 'concept_snapshot', 'stock_sector_spot': 'industry_quote', 'stock_hsgt_hist_em': 'connect_flow', 'stock_analyst_rank_em': 'analyst_rank', 'stock_sgt_reference_exchange_rate_szse': 'exchange_rate', 'stock_rank_cxg_ths': 'technical_breakout'}
+EXPECTED_SCRIPTS = {'stock_bid_ask_em': 'order_book', 'stock_lrb_em': 'period_statement', 'stock_zcfz_em': 'period_statement', 'stock_a_gxl_lg': 'market_dividend_yield', 'stock_jgdy_tj_em': 'institution_research', 'stock_dxsyl_em': 'ipo_return', 'stock_zh_a_hist_em': 'historical_quote', 'stock_yysj_em': 'disclosure_schedule', 'stock_sy_jz_em': 'goodwill', 'stock_hsgt_stock_statistics_em': 'connect_holdings', 'stock_hk_indicator_eniu': 'historical_valuation', 'stock_board_concept_index_ths': 'board_history', 'stock_board_concept_info_ths': 'concept_snapshot', 'stock_sector_spot': 'industry_quote', 'stock_hsgt_hist_em': 'connect_flow', 'stock_analyst_rank_em': 'analyst_rank', 'stock_sgt_reference_exchange_rate_szse': 'exchange_rate', 'stock_rank_cxg_ths': 'technical_breakout'}
 SKILLS = dict(zip(("stock_quote","stock_finance","stock_holder","stock_issue","stock_valuation",
                    "stock_flow","stock_board","stock_research","stock_other"),
                   ("quote","financial","holder","issuance","valuation","flow","board","research","other")))
@@ -308,6 +308,7 @@ async def run(args):
                 main=sum(u["input"]+u["output"] for u in usage) if usage and all(u["status"]=="available" for u in usage) else None
             facts=evaluate_business_facts(case,result,rounds,native=native)
             expected_scripts=case.get("expected_scripts",sorted(set(EXPECTED_SCRIPTS.get(w["name"],"unknown") for w in case["want"])))
+            expected_scripts=[{"exchange_rates_connect_rates":"exchange_rate"}.get(name,name) for name in expected_scripts]
             actual_scripts={ev["script"] for ev in meta.get("executions",[]) if ev.get("script")}
             if native:
                 from agent_service.tools.financial_scripts.contracts import scripts

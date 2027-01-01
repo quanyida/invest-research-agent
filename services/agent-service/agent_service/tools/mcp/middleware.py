@@ -193,7 +193,9 @@ class MCPGovernance(ToolMiddlewareBase):
         view=request.pop("view",None)
         spec=next((s for group in scripts().values() for s in group.values()
                    if s.endpoint==policy["tool"] and s.view==view),None)
-        if spec is None:return "Unknown business view"
+        if spec is None:
+            views=sorted(s.view for group in scripts().values() for s in group.values() if s.endpoint==policy["tool"])
+            return "Missing or unknown business view; allowed views="+",".join(views)
         errors=list(Draft202012Validator(spec.schema).iter_errors(request))
         if not errors:return None
         unexpected=set(request)-set(spec.schema["properties"])

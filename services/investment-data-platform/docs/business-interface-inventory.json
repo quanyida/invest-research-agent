@@ -48,7 +48,7 @@
     "interface": "stock_sector_spot",
     "category": "realtime_board",
     "routes": [
-      "get_quotes/industry_latest"
+      "get_board_quotes/industry_latest"
     ],
     "status": "mapped",
     "reason": null
@@ -75,7 +75,7 @@
     "interface": "stock_board_concept_index_ths",
     "category": "historical_board",
     "routes": [
-      "get_quotes/concept_history"
+      "get_board_quotes/history"
     ],
     "status": "mapped",
     "reason": null
@@ -120,7 +120,7 @@
     "interface": "stock_board_concept_spot_em",
     "category": "realtime_board",
     "routes": [
-      "get_boards/board_spot"
+      "get_board_quotes/board_spot"
     ],
     "status": "mapped",
     "reason": null
@@ -138,7 +138,7 @@
     "interface": "stock_board_concept_hist_em",
     "category": "historical_board",
     "routes": [
-      "get_quotes/board_series"
+      "get_board_quotes/history"
     ],
     "status": "mapped",
     "reason": null
@@ -147,7 +147,7 @@
     "interface": "stock_board_concept_hist_min_em",
     "category": "intraday_board",
     "routes": [
-      "get_quotes/board_series"
+      "get_board_quotes/history"
     ],
     "status": "mapped",
     "reason": null
@@ -156,7 +156,7 @@
     "interface": "stock_board_industry_summary_ths",
     "category": "realtime_board",
     "routes": [
-      "get_boards/board_spot"
+      "get_board_quotes/board_spot"
     ],
     "status": "mapped",
     "reason": null
@@ -165,7 +165,7 @@
     "interface": "stock_board_industry_info_ths",
     "category": "realtime_board",
     "routes": [
-      "get_boards/board_spot"
+      "get_boards/board_profile"
     ],
     "status": "mapped",
     "reason": null
@@ -183,7 +183,7 @@
     "interface": "stock_board_industry_index_ths",
     "category": "historical_board",
     "routes": [
-      "get_quotes/board_series"
+      "get_board_quotes/history"
     ],
     "status": "mapped",
     "reason": null
@@ -201,7 +201,7 @@
     "interface": "stock_board_industry_spot_em",
     "category": "realtime_board",
     "routes": [
-      "get_boards/board_spot"
+      "get_board_quotes/board_spot"
     ],
     "status": "mapped",
     "reason": null
@@ -219,7 +219,7 @@
     "interface": "stock_board_industry_hist_em",
     "category": "historical_board",
     "routes": [
-      "get_quotes/industry_history"
+      "get_board_quotes/history"
     ],
     "status": "mapped",
     "reason": null
@@ -228,7 +228,7 @@
     "interface": "stock_board_industry_hist_min_em",
     "category": "intraday_board",
     "routes": [
-      "get_quotes/board_series"
+      "get_board_quotes/history"
     ],
     "status": "mapped",
     "reason": null
@@ -309,7 +309,7 @@
     "interface": "stock_irm_cninfo",
     "category": "investor_relations",
     "routes": [
-      "get_research_activity/investor_qa"
+      "get_investor_relations/investor_qa"
     ],
     "status": "mapped",
     "reason": null
@@ -318,7 +318,7 @@
     "interface": "stock_irm_ans_cninfo",
     "category": "investor_relations",
     "routes": [
-      "get_research_activity/investor_interactions"
+      "get_investor_relations/investor_interactions"
     ],
     "status": "mapped",
     "reason": null
@@ -327,7 +327,7 @@
     "interface": "stock_sns_sseinfo",
     "category": "investor_relations",
     "routes": [
-      "get_research_activity/investor_interactions"
+      "get_investor_relations/investor_interactions"
     ],
     "status": "mapped",
     "reason": null
@@ -408,7 +408,7 @@
     "interface": "stock_board_change_em",
     "category": "market_events",
     "routes": [
-      "get_boards/board_spot"
+      "get_board_quotes/board_spot"
     ],
     "status": "mapped",
     "reason": null
@@ -489,7 +489,7 @@
     "interface": "stock_yjbb_em",
     "category": "financial_statement",
     "routes": [
-      "get_financial_statements/statement_alternatives"
+      "get_financial_indicators/market_results"
     ],
     "status": "mapped",
     "reason": null
@@ -516,7 +516,7 @@
     "interface": "stock_yysj_em",
     "category": "disclosure_reference",
     "routes": [
-      "get_earnings_updates/schedule"
+      "get_market_calendar/schedule"
     ],
     "status": "mapped",
     "reason": null
@@ -642,7 +642,7 @@
     "interface": "stock_financial_report_sina",
     "category": "financial_statement",
     "routes": [
-      "get_financial_statements/statement_alternatives"
+      "get_financial_statements/company_history"
     ],
     "status": "mapped",
     "reason": null
@@ -723,7 +723,7 @@
     "interface": "stock_balance_sheet_ths",
     "category": "financial_statement",
     "routes": [
-      "get_financial_statements/statement_alternatives"
+      "get_financial_statements/company_history"
     ],
     "status": "mapped",
     "reason": null
@@ -732,7 +732,7 @@
     "interface": "stock_profit_sheet_ths",
     "category": "financial_statement",
     "routes": [
-      "get_financial_statements/statement_alternatives"
+      "get_financial_statements/company_history"
     ],
     "status": "mapped",
     "reason": null
@@ -741,7 +741,7 @@
     "interface": "stock_cash_flow_sheet_ths",
     "category": "financial_statement",
     "routes": [
-      "get_financial_statements/statement_alternatives"
+      "get_financial_statements/company_history"
     ],
     "status": "mapped",
     "reason": null
@@ -750,7 +750,7 @@
     "interface": "stock_balance_sheet_by_report_delisted_em",
     "category": "financial_statement",
     "routes": [
-      "get_financial_statements/statement_alternatives"
+      "get_financial_statements/company_history"
     ],
     "status": "mapped",
     "reason": null
@@ -759,7 +759,7 @@
     "interface": "stock_profit_sheet_by_report_delisted_em",
     "category": "financial_statement",
     "routes": [
-      "get_financial_statements/statement_alternatives"
+      "get_financial_statements/company_history"
     ],
     "status": "mapped",
     "reason": null
@@ -768,7 +768,7 @@
     "interface": "stock_cash_flow_sheet_by_report_delisted_em",
     "category": "financial_statement",
     "routes": [
-      "get_financial_statements/statement_alternatives"
+      "get_financial_statements/company_history"
     ],
     "status": "mapped",
     "reason": null
@@ -876,7 +876,7 @@
     "interface": "stock_sgt_settlement_exchange_rate_szse",
     "category": "exchange_rate_reference",
     "routes": [
-      "get_exchange_rates/connect_rates"
+      "get_exchange_rates/rates"
     ],
     "status": "mapped",
     "reason": null
@@ -885,7 +885,7 @@
     "interface": "stock_sgt_settlement_exchange_rate_sse",
     "category": "exchange_rate_reference",
     "routes": [
-      "get_exchange_rates/connect_rates"
+      "get_exchange_rates/rates"
     ],
     "status": "mapped",
     "reason": null
@@ -894,7 +894,7 @@
     "interface": "stock_sgt_reference_exchange_rate_szse",
     "category": "exchange_rate_reference",
     "routes": [
-      "get_exchange_rates/connect_reference"
+      "get_exchange_rates/rates"
     ],
     "status": "mapped",
     "reason": null
@@ -903,7 +903,7 @@
     "interface": "stock_sgt_reference_exchange_rate_sse",
     "category": "exchange_rate_reference",
     "routes": [
-      "get_exchange_rates/connect_rates"
+      "get_exchange_rates/rates"
     ],
     "status": "mapped",
     "reason": null
@@ -1101,7 +1101,7 @@
     "interface": "stock_lhb_detail_em",
     "category": "market_events",
     "routes": [
-      "get_trade_events/security_events"
+      "get_dragon_tiger/security_events"
     ],
     "status": "mapped",
     "reason": null
@@ -1110,7 +1110,7 @@
     "interface": "stock_lhb_stock_detail_date_em",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_company"
+      "get_dragon_tiger/dragon_tiger_company"
     ],
     "status": "mapped",
     "reason": null
@@ -1119,7 +1119,7 @@
     "interface": "stock_lhb_stock_statistic_em",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_statistics"
+      "get_dragon_tiger/dragon_tiger_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1128,7 +1128,7 @@
     "interface": "stock_lhb_jgmmtj_em",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_statistics"
+      "get_dragon_tiger/dragon_tiger_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1137,7 +1137,7 @@
     "interface": "stock_lhb_jgstatistic_em",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_statistics"
+      "get_dragon_tiger/dragon_tiger_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1146,7 +1146,7 @@
     "interface": "stock_lhb_hyyyb_em",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_statistics"
+      "get_dragon_tiger/dragon_tiger_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1155,7 +1155,7 @@
     "interface": "stock_lhb_yyb_detail_em",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_statistics"
+      "get_dragon_tiger/dragon_tiger_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1164,7 +1164,7 @@
     "interface": "stock_lhb_yybph_em",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_statistics"
+      "get_dragon_tiger/dragon_tiger_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1173,7 +1173,7 @@
     "interface": "stock_lhb_traderstatistic_em",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_statistics"
+      "get_dragon_tiger/dragon_tiger_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1182,7 +1182,7 @@
     "interface": "stock_lhb_stock_detail_em",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_company"
+      "get_dragon_tiger/dragon_tiger_company"
     ],
     "status": "mapped",
     "reason": null
@@ -1191,7 +1191,7 @@
     "interface": "stock_lh_yyb_most",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_statistics"
+      "get_dragon_tiger/dragon_tiger_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1200,7 +1200,7 @@
     "interface": "stock_lh_yyb_capital",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_statistics"
+      "get_dragon_tiger/dragon_tiger_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1209,7 +1209,7 @@
     "interface": "stock_lh_yyb_control",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_statistics"
+      "get_dragon_tiger/dragon_tiger_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1218,7 +1218,7 @@
     "interface": "stock_lhb_detail_daily_sina",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_company"
+      "get_dragon_tiger/dragon_tiger_company"
     ],
     "status": "mapped",
     "reason": null
@@ -1227,7 +1227,7 @@
     "interface": "stock_lhb_ggtj_sina",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_statistics"
+      "get_dragon_tiger/dragon_tiger_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1236,7 +1236,7 @@
     "interface": "stock_lhb_yytj_sina",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_statistics"
+      "get_dragon_tiger/dragon_tiger_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1245,7 +1245,7 @@
     "interface": "stock_lhb_jgzz_sina",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_statistics"
+      "get_dragon_tiger/dragon_tiger_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1254,7 +1254,7 @@
     "interface": "stock_lhb_jgmx_sina",
     "category": "market_events",
     "routes": [
-      "get_trade_events/dragon_tiger_statistics"
+      "get_dragon_tiger/dragon_tiger_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1263,7 +1263,7 @@
     "interface": "stock_dzjy_sctj",
     "category": "market_events",
     "routes": [
-      "get_trade_events/block_trade_statistics"
+      "get_block_trades/block_trade_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1272,7 +1272,7 @@
     "interface": "stock_dzjy_mrmx",
     "category": "market_events",
     "routes": [
-      "get_trade_events/block_trade_statistics"
+      "get_block_trades/block_trade_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1281,7 +1281,7 @@
     "interface": "stock_dzjy_detail_em",
     "category": "market_events",
     "routes": [
-      "get_trade_events/security_events"
+      "get_block_trades/security_events"
     ],
     "status": "mapped",
     "reason": null
@@ -1290,7 +1290,7 @@
     "interface": "stock_dzjy_mrtj",
     "category": "market_events",
     "routes": [
-      "get_trade_events/block_trade_statistics"
+      "get_block_trades/block_trade_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1299,7 +1299,7 @@
     "interface": "stock_dzjy_hygtj",
     "category": "market_events",
     "routes": [
-      "get_trade_events/block_trade_statistics"
+      "get_block_trades/block_trade_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1308,7 +1308,7 @@
     "interface": "stock_dzjy_hyyybtj",
     "category": "market_events",
     "routes": [
-      "get_trade_events/block_trade_statistics"
+      "get_block_trades/block_trade_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1317,7 +1317,7 @@
     "interface": "stock_dzjy_yybph",
     "category": "market_events",
     "routes": [
-      "get_trade_events/block_trade_statistics"
+      "get_block_trades/block_trade_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1452,7 +1452,7 @@
     "interface": "stock_gpzy_profile_em",
     "category": "shareholder",
     "routes": [
-      "get_ownership_events/pledge_statistics"
+      "get_share_pledges/pledge_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1461,7 +1461,7 @@
     "interface": "stock_gpzy_pledge_ratio_em",
     "category": "shareholder",
     "routes": [
-      "get_ownership_events/pledge_statistics"
+      "get_share_pledges/pledge_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1470,7 +1470,7 @@
     "interface": "stock_gpzy_pledge_ratio_chinaclear",
     "category": "shareholder",
     "routes": [
-      "get_ownership_events/pledge_statistics"
+      "get_share_pledges/pledge_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1479,7 +1479,7 @@
     "interface": "stock_gpzy_pledge_ratio_detail_em",
     "category": "shareholder",
     "routes": [
-      "get_ownership_events/pledge_statistics"
+      "get_share_pledges/pledge_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1488,7 +1488,7 @@
     "interface": "stock_gpzy_individual_pledge_ratio_detail_em",
     "category": "shareholder",
     "routes": [
-      "get_ownership_events/ownership"
+      "get_share_pledges/ownership"
     ],
     "status": "mapped",
     "reason": null
@@ -1497,7 +1497,7 @@
     "interface": "stock_gpzy_distribute_statistics_company_em",
     "category": "shareholder",
     "routes": [
-      "get_ownership_events/pledge_statistics"
+      "get_share_pledges/pledge_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1506,7 +1506,7 @@
     "interface": "stock_gpzy_distribute_statistics_bank_em",
     "category": "shareholder",
     "routes": [
-      "get_ownership_events/pledge_statistics"
+      "get_share_pledges/pledge_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1515,7 +1515,7 @@
     "interface": "stock_gpzy_industry_data_em",
     "category": "shareholder",
     "routes": [
-      "get_ownership_events/pledge_statistics"
+      "get_share_pledges/pledge_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -1794,7 +1794,7 @@
     "interface": "stock_dxsyl_em",
     "category": "issuance",
     "routes": [
-      "get_corporate_events/ipo_return"
+      "get_issuance/ipo_return"
     ],
     "status": "mapped",
     "reason": null
@@ -1812,7 +1812,7 @@
     "interface": "stock_ipo_ths",
     "category": "issuance",
     "routes": [
-      "get_corporate_events/ipo_subscription"
+      "get_issuance/ipo_subscription"
     ],
     "status": "mapped",
     "reason": null
@@ -1929,7 +1929,7 @@
     "interface": "stock_restricted_release_queue_sina",
     "category": "shareholder",
     "routes": [
-      "get_ownership_events/restricted_release"
+      "get_restricted_share_unlocks/restricted_release"
     ],
     "status": "mapped",
     "reason": null
@@ -1938,7 +1938,7 @@
     "interface": "stock_restricted_release_summary_em",
     "category": "shareholder",
     "routes": [
-      "get_ownership_events/restricted_release"
+      "get_restricted_share_unlocks/restricted_release"
     ],
     "status": "mapped",
     "reason": null
@@ -1947,7 +1947,7 @@
     "interface": "stock_restricted_release_detail_em",
     "category": "shareholder",
     "routes": [
-      "get_ownership_events/restricted_release"
+      "get_restricted_share_unlocks/restricted_release"
     ],
     "status": "mapped",
     "reason": null
@@ -1956,7 +1956,7 @@
     "interface": "stock_restricted_release_queue_em",
     "category": "shareholder",
     "routes": [
-      "get_ownership_events/ownership"
+      "get_restricted_share_unlocks/ownership"
     ],
     "status": "mapped",
     "reason": null
@@ -1965,7 +1965,7 @@
     "interface": "stock_restricted_release_stockholder_em",
     "category": "shareholder",
     "routes": [
-      "get_ownership_events/restricted_release"
+      "get_restricted_share_unlocks/restricted_release"
     ],
     "status": "mapped",
     "reason": null
@@ -2460,7 +2460,7 @@
     "interface": "stock_zh_a_hist_sina",
     "category": "historical_quote",
     "routes": [
-      "get_quotes/alternative_bars"
+      "get_quotes/history"
     ],
     "status": "mapped",
     "reason": null
@@ -2469,7 +2469,7 @@
     "interface": "stock_zh_a_hist_tx",
     "category": "historical_quote",
     "routes": [
-      "get_quotes/alternative_bars"
+      "get_quotes/history"
     ],
     "status": "mapped",
     "reason": null
@@ -2496,7 +2496,7 @@
     "interface": "stock_intraday_em",
     "category": "intraday_quote",
     "routes": [
-      "get_quotes/minute_bars"
+      "get_trade_ticks/transactions"
     ],
     "status": "mapped",
     "reason": null
@@ -2505,7 +2505,7 @@
     "interface": "stock_intraday_sina",
     "category": "intraday_quote",
     "routes": [
-      "get_quotes/minute_bars"
+      "get_trade_ticks/transactions"
     ],
     "status": "mapped",
     "reason": null
@@ -2514,7 +2514,7 @@
     "interface": "stock_zh_a_tick_tx",
     "category": "intraday_quote",
     "routes": [
-      "get_trade_ticks/latest_session"
+      "get_trade_ticks/transactions"
     ],
     "status": "mapped",
     "reason": null
@@ -2523,7 +2523,7 @@
     "interface": "stock_zh_a_hist_pre_min_em",
     "category": "intraday_quote",
     "routes": [
-      "get_quotes/minute_bars"
+      "get_quotes/premarket"
     ],
     "status": "mapped",
     "reason": null
@@ -2568,7 +2568,7 @@
     "interface": "stock_zh_a_cdr_hist_sina",
     "category": "historical_quote",
     "routes": [
-      "get_quotes/alternative_bars"
+      "get_quotes/history"
     ],
     "status": "mapped",
     "reason": null
@@ -2595,7 +2595,7 @@
     "interface": "stock_zh_b_hist_sina",
     "category": "historical_quote",
     "routes": [
-      "get_quotes/alternative_bars"
+      "get_quotes/history"
     ],
     "status": "mapped",
     "reason": null
@@ -2676,7 +2676,7 @@
     "interface": "stock_zh_kcb_hist_sina",
     "category": "historical_quote",
     "routes": [
-      "get_quotes/alternative_bars"
+      "get_quotes/history"
     ],
     "status": "mapped",
     "reason": null
@@ -2712,7 +2712,7 @@
     "interface": "stock_zh_ah_daily_tx",
     "category": "historical_quote",
     "routes": [
-      "get_quotes/alternative_bars"
+      "get_quotes/history"
     ],
     "status": "mapped",
     "reason": null
@@ -2731,7 +2731,8 @@
     "category": "realtime_quote",
     "routes": [
       "get_quotes/history",
-      "get_quotes/latest"
+      "get_quotes/latest",
+      "get_quotes/minute_bars"
     ],
     "status": "mapped",
     "reason": null
@@ -2785,7 +2786,7 @@
     "interface": "stock_us_hist_sina",
     "category": "historical_quote",
     "routes": [
-      "get_quotes/alternative_bars"
+      "get_quotes/history"
     ],
     "status": "mapped",
     "reason": null
@@ -2866,7 +2867,7 @@
     "interface": "stock_hk_hist_sina",
     "category": "historical_quote",
     "routes": [
-      "get_quotes/alternative_bars"
+      "get_quotes/history"
     ],
     "status": "mapped",
     "reason": null
@@ -3118,7 +3119,7 @@
     "interface": "stock_industry_pe_ratio_cninfo",
     "category": "valuation",
     "routes": [
-      "get_valuation/industry"
+      "get_market_valuation/industry"
     ],
     "status": "mapped",
     "reason": null
@@ -3244,7 +3245,7 @@
     "interface": "stock_cg_equity_mortgage_cninfo",
     "category": "shareholder",
     "routes": [
-      "get_ownership_events/pledge_statistics"
+      "get_share_pledges/pledge_statistics"
     ],
     "status": "mapped",
     "reason": null
@@ -3352,7 +3353,7 @@
     "interface": "stock_a_gxl_lg",
     "category": "valuation",
     "routes": [
-      "get_valuation/market_dividend_yield"
+      "get_market_valuation/market_dividend_yield"
     ],
     "status": "mapped",
     "reason": null
@@ -3361,7 +3362,7 @@
     "interface": "stock_hk_gxl_lg",
     "category": "valuation",
     "routes": [
-      "get_valuation/aggregate_valuation"
+      "get_market_valuation/aggregate_valuation"
     ],
     "status": "mapped",
     "reason": null
@@ -3379,7 +3380,7 @@
     "interface": "stock_ebs_lg",
     "category": "valuation",
     "routes": [
-      "get_valuation/aggregate_valuation"
+      "get_market_valuation/aggregate_valuation"
     ],
     "status": "mapped",
     "reason": null
@@ -3388,7 +3389,7 @@
     "interface": "stock_buffett_index_lg",
     "category": "valuation",
     "routes": [
-      "get_valuation/aggregate_valuation"
+      "get_market_valuation/aggregate_valuation"
     ],
     "status": "mapped",
     "reason": null
@@ -3397,7 +3398,7 @@
     "interface": "stock_a_ttm_lyr",
     "category": "valuation",
     "routes": [
-      "get_valuation/aggregate_valuation"
+      "get_market_valuation/aggregate_valuation"
     ],
     "status": "mapped",
     "reason": null
@@ -3406,7 +3407,7 @@
     "interface": "stock_a_all_pb",
     "category": "valuation",
     "routes": [
-      "get_valuation/aggregate_valuation"
+      "get_market_valuation/aggregate_valuation"
     ],
     "status": "mapped",
     "reason": null
@@ -3415,7 +3416,7 @@
     "interface": "stock_market_pe_lg",
     "category": "valuation",
     "routes": [
-      "get_valuation/market"
+      "get_market_valuation/market"
     ],
     "status": "mapped",
     "reason": null
@@ -3424,7 +3425,7 @@
     "interface": "stock_index_pe_lg",
     "category": "valuation",
     "routes": [
-      "get_valuation/aggregate_valuation"
+      "get_market_valuation/aggregate_valuation"
     ],
     "status": "mapped",
     "reason": null
@@ -3433,7 +3434,7 @@
     "interface": "stock_market_pb_lg",
     "category": "valuation",
     "routes": [
-      "get_valuation/market"
+      "get_market_valuation/market"
     ],
     "status": "mapped",
     "reason": null
@@ -3442,7 +3443,7 @@
     "interface": "stock_index_pb_lg",
     "category": "valuation",
     "routes": [
-      "get_valuation/aggregate_valuation"
+      "get_market_valuation/aggregate_valuation"
     ],
     "status": "mapped",
     "reason": null
@@ -3524,7 +3525,7 @@
     "interface": "stock_a_below_net_asset_statistics",
     "category": "valuation",
     "routes": [
-      "get_valuation/aggregate_valuation"
+      "get_market_valuation/aggregate_valuation"
     ],
     "status": "mapped",
     "reason": null

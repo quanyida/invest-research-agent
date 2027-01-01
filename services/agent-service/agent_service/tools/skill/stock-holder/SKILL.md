@@ -36,13 +36,19 @@ metadata:
 - date*：string YYYYMMDD or YYYY-MM-DD
 - kind：string ；可选值：all/free_float；默认 'all'
 
-### ownership_events
-股权质押公告或限售解禁
+### security_pledges
+指定证券股权质押记录，按公告日期范围
 参数（必填标*）：
 - symbol*：string 证券代码
 - start_date*：string YYYYMMDD or YYYY-MM-DD
 - end_date*：string YYYYMMDD or YYYY-MM-DD
-- kind*：string ；可选值：pledge/unlock
+
+### security_unlocks
+指定证券限售解禁批次，按解禁时间范围
+参数（必填标*）：
+- symbol*：string 证券代码
+- start_date*：string YYYYMMDD or YYYY-MM-DD
+- end_date*：string YYYYMMDD or YYYY-MM-DD
 
 ### connect_holdings_connect_hold_detail
 北向/南向机构排名、个股持股和历史持股记录。适用组合（需填写其参数）：institution_ranking/eastmoney/AH: direction,start_date,end_date；security_holding/eastmoney/AH: symbol；security_holding_history/eastmoney/A: symbol,start_date,end_date
@@ -71,7 +77,7 @@ metadata:
 - filter_symbol：string 仅该市场清单包含明确证券代码时过滤目标证券，非上游参数
 - fields：array 可选原始字段；不填返回该数据集默认字段
 
-### ownership_events_pledge_statistics
+### share_pledges_pledge_statistics
 股权质押市场、比例、明细、机构及行业分布，区分统计口径。适用组合（需填写其参数）：market_overview/eastmoney/A: 无其它参数；pledge_ratio/eastmoney/A: date；pledge_ratio/chinaclear/A: date；shareholder_detail/eastmoney/A: 无其它参数；broker_distribution/eastmoney/A: 无其它参数；bank_distribution/eastmoney/A: 无其它参数；industry_ratio/eastmoney/A: 无其它参数；mortgage_disclosures/cninfo/A: date
 参数（必填标*）：
 - kind*：string 业务数据类别；可选值：market_overview/pledge_ratio/shareholder_detail/broker_distribution/bank_distribution/industry_ratio/mortgage_disclosures
@@ -120,7 +126,7 @@ metadata:
 - filter_symbol：string 仅该市场清单包含明确证券代码时过滤目标证券，非上游参数
 - fields：array 可选原始字段；不填返回该数据集默认字段
 
-### ownership_events_restricted_release
+### restricted_share_unlocks_restricted_release
 限售股解禁历史、批次、市场明细和解禁股东。适用组合（需填写其参数）：security_history/sina/A: symbol；market_summary/eastmoney/A: scope,start_date,end_date；market_details/eastmoney/A: start_date,end_date；security_shareholders/eastmoney/A: symbol,date
 参数（必填标*）：
 - kind*：string 业务数据类别；可选值：security_history/market_summary/market_details/security_shareholders

@@ -25,9 +25,6 @@ async def segments(c,symbol,start_date,end_date=None,classification=None,fields=
     if classification:fl.append(Filter(("分类类型",),classification))
     return display(await collect(c,"stock_zygc_em",{"symbol":code},fl,
                                  fields or ["报告日期","分类类型","主营构成","主营收入","收入比例","主营成本","主营利润","毛利率"]))
-async def ticks(c,symbol):
-    code=a_prefixed(symbol)
-    return display(await collect(c,"stock_zh_a_tick_tx",{"symbol":code.lower()}))
 async def market_statistics(c,exchange,date=None):
     if exchange=="SH":
         if date:raise ValueError("sse_summary_is_latest_only")
@@ -100,19 +97,20 @@ EXTRA=(
  ("stock-quote","search_securities", "match", script("search_securities","A股证券代码、名称搜索",{"keyword":text()},["keyword"],["stock_info_a_code_name"],securities)),
  ("stock-financial","get_company_profile","profile",script("company_profile","A股或港股公司概况",{"symbol":SYM,"market":choice("A","HK",default="A")},["symbol"],["stock_profile_cninfo","stock_hk_company_profile_em"],profile)),
  ("stock-financial","get_business_segments","composition",script("business_segments","主营构成及报告期数据",{"symbol":SYM,**RANGE,"classification":text(),"fields":FIELD},["symbol","start_date"],["stock_zygc_em"],segments)),
- ("stock-quote","get_trade_ticks","latest_session",script("trade_ticks","A股最近可得交易日逐笔成交",{"symbol":SYM},["symbol"],["stock_zh_a_tick_tx"],ticks)),
  ("stock-quote","get_market_statistics","exchange_summary",script("market_statistics","交易所市场统计；上交所最新、深交所指定日期",{"exchange":choice("SH","SZ"),"date":day()},["exchange"],["stock_summary_sse","stock_summary_szse"],market_statistics)),
  ("stock-financial","get_financial_indicators","indicators",script("financial_indicators","指定报告期主要财务指标",{"symbol":SYM,**RANGE,"fields":FIELD,"period_basis":choice("reported","annual","single_quarter",default="reported")},["symbol","start_date"],["stock_financial_analysis_indicator_em"],indicators)),
  ("stock-financial","get_earnings_updates","announcement",script("earnings_updates","公司业绩预告或快报，不能当作正式财报",{"symbol":SYM,"date":day(),"kind":choice("forecast","flash")},["symbol","date","kind"],["stock_yjyg_em","stock_yjkb_em"],earnings)),
  ("stock-flow","get_margin_financing","security",script("margin_financing","指定日期个股两融明细",{"symbol":SYM,"date":day()},["symbol","date"],["stock_margin_detail_sse","stock_margin_detail_szse","stock_margin_detail_bse"],margin)),
- ("stock-flow","get_trade_events","security_events",script("trade_events","个股龙虎榜或大宗交易",{"symbol":SYM,**RANGE,"kind":choice("dragon_tiger","block_trade")},["symbol","start_date","end_date","kind"],["stock_lhb_detail_em","stock_dzjy_detail_em"],trade_events)),
+ ("stock-flow","get_dragon_tiger","security_events",script("dragon_tiger_events","指定证券龙虎榜明细，按交易日期范围",{"symbol":SYM,**RANGE},["symbol","start_date","end_date"],["stock_lhb_detail_em"],lambda c,**q:trade_events(c,**q,kind="dragon_tiger"))),
+ ("stock-flow","get_block_trades","security_events",script("block_trade_events","指定证券大宗交易明细，按交易日期范围",{"symbol":SYM,**RANGE},["symbol","start_date","end_date"],["stock_dzjy_detail_em"],lambda c,**q:trade_events(c,**q,kind="block_trade"))),
  ("stock-holder","get_shareholders","top_holders",script("top_holders","指定期十大股东或十大流通股东",{"symbol":SYM,"date":day(),"kind":choice("all","free_float",default="all")},["symbol","date"],["stock_gdfx_top_10_em","stock_gdfx_free_top_10_em"],top_holders)),
- ("stock-holder","get_ownership_events","ownership",script("ownership_events","股权质押公告或限售解禁",{"symbol":SYM,**RANGE,"kind":choice("pledge","unlock")},["symbol","start_date","end_date","kind"],["stock_gpzy_individual_pledge_ratio_detail_em","stock_restricted_release_queue_em"],ownership)),
+ ("stock-holder","get_share_pledges","ownership",script("security_pledges","指定证券股权质押记录，按公告日期范围",{"symbol":SYM,**RANGE},["symbol","start_date","end_date"],["stock_gpzy_individual_pledge_ratio_detail_em"],lambda c,**q:ownership(c,**q,kind="pledge"))),
+ ("stock-holder","get_restricted_share_unlocks","ownership",script("security_unlocks","指定证券限售解禁批次，按解禁时间范围",{"symbol":SYM,**RANGE},["symbol","start_date","end_date"],["stock_restricted_release_queue_em"],lambda c,**q:ownership(c,**q,kind="unlock"))),
  ("stock-board","get_boards","list",script("board_list","行业或概念板块列表",{"kind":choice("concept","industry"),"keyword":text()},["kind"],["stock_board_concept_name_em","stock_board_industry_name_em"],board_list)),
  ("stock-board","get_board_members","members",script("board_members","行业或概念成分股",{"kind":choice("concept","industry"),"board":text(),"symbol":SYM},["kind","board"],["stock_board_concept_cons_em","stock_board_industry_cons_em"],board_members)),
  ("stock-research","search_news","company",script("company_news","个股新闻标题、真实链接、发布日期",{"symbol":SYM,**RANGE,"keyword":text()},["symbol","start_date"],["stock_news_em"],news)),
  ("stock-research","get_research_forecasts","consensus",script("research_forecasts","机构盈利预测汇总（非实际财务数据）",{"symbol":SYM,"kind":choice("eps","profit",default="eps")},["symbol"],["stock_profit_forecast_ths"],research_forecast)),
- ("stock-research","get_research_activity","investor_qa",script("investor_qa","互动易提问和回答（按提问日期）",{"symbol":SYM,**RANGE},["symbol","start_date","end_date"],["stock_irm_cninfo"],investor_qa)),
+ ("stock-research","get_investor_relations","investor_qa",script("investor_qa","互动易提问和回答（按提问日期）",{"symbol":SYM,**RANGE},["symbol","start_date","end_date"],["stock_irm_cninfo"],investor_qa)),
  ("stock-issuance","get_corporate_events","corporate",script("corporate_events","重大合同、分红及回购事件，分红按报告期，其余按公告日期",{"symbol":SYM,**RANGE,"kind":choice("contract","dividend","buyback")},["symbol","start_date","end_date","kind"],["stock_zdhtmx_em","stock_fhps_detail_em","stock_repurchase_em"],corporate_events)),
  ("stock-other","get_esg_ratings","sina_hz",script("esg_ratings","秩鼎ESG评级",{"symbol":SYM,**RANGE},["symbol","start_date","end_date"],["stock_esg_hz_sina"],esg)),
 )

@@ -56,7 +56,7 @@ metadata:
 ### market_dividend_yield
 乐咕乐股A股市场历史股息率，不是个股股息率
 参数（必填标*）：
-- market*：string ；可选值：上证A股/深证A股/创业板/科创板
+- market*：string ；可选值：SH/SZ/CHINEXT/STAR
 - source：string ；可选值：legu；默认 'legu'
 - start_date*：string YYYYMMDD or YYYY-MM-DD
 - end_date：string YYYYMMDD or YYYY-MM-DD

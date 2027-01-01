@@ -22,13 +22,13 @@ def test_native_mcp_http_business_contract(tmp_path):
         async with app.router.lifespan_context(app):
             async with httpx.AsyncClient(transport=transport,base_url="http://127.0.0.1:8093") as http:
                 health=(await http.get("/health")).json()
-                assert health["interfaces"]==392 and health["business_tools"]==35
+                assert health["interfaces"]==392 and health["business_tools"]==41
                 async with streamable_http_client("http://127.0.0.1:8093/mcp",http_client=http) as streams:
                     async with ClientSession(streams[0],streams[1]) as session:
                         await session.initialize()
                         tools={t.name:t for t in (await session.list_tools()).tools}
                         assert set(tools)==set(FAMILIES)|{"search_documents","download_document","grep_document","read_document"}
-                        assert len(tools)==35
+                        assert len(tools)==41
                         tool=tools["get_financial_statements"]
                         assert "request" in tool.input_schema["properties"]
                         query={"view":"company_history","symbol":"001270","statement":"income",

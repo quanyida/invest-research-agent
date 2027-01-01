@@ -29,6 +29,8 @@ metadata:
 参数（必填标*）：
 - year*：string
 - rank：integer ；默认 1
+- source：string ；可选值：eastmoney；默认 'eastmoney'
+- market：string ；可选值：A；默认 'A'
 
 ### company_news
 个股新闻标题、真实链接、发布日期
@@ -81,7 +83,7 @@ metadata:
 - filter_symbol：string 仅该市场清单包含明确证券代码时过滤目标证券，非上游参数
 - fields：array 可选原始字段；不填返回该数据集默认字段
 
-### research_activity_investor_interactions
+### investor_relations_investor_interactions
 互动易问题回答、上证e互动；按平台、提问标识或公司获取。适用组合（需填写其参数）：answer/cninfo/A: question_id；qa/sse/A: symbol
 参数（必填标*）：
 - kind*：string 业务数据类别；可选值：answer/qa
