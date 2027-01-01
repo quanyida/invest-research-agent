@@ -1,5 +1,7 @@
 # File Workspace（REQ-AGENT-019）
 
+> **历史功能，已停止向 Agent 注册四个本地工具。** 金融文档经 investment_data MCP 的 search_documents/download_document/grep_document/read_document 处理。以下保留旧缓存、解析格式及离线维护说明，不再是当前 Agent 工作流。现有文件、Evidence、来源链接和历史记录不做删除或迁移。旧版直接 URL、DOCX/PPTX/TXT/Markdown 和 OCR 能力不由当前 PDF/XLSX 中台承接。不要为下线运行 TTL 清理脚本。
+
 ## 启用与部署
 
 默认关闭。设置 FILE_WORKSPACE_ROOT 为服务专用的私有目录，Windows 如 C:/invest-private/file-workspace。多机 Worker 需要挂载同一个支持文件锁和原子重命名的共享卷，不能各用本地盘。单机 Compose 提供命名卷 /var/lib/ira/file-workspace。工作区不作为静态目录，不写入 PostgreSQL。

@@ -324,3 +324,26 @@ async def test_document_search_hints_to_evidence_through_native_mcp(platform, mo
     assert ev["file_location"] == {"page": 2}
     assert ev["id"] in report.content[0].text
     assert ev["source_url"] == "https://example.com/report.pdf#page=2"
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["chat", "research"])
+async def test_current_native_mcp_toolkit_excludes_legacy_file_workspace(platform, monkeypatch, tmp_path, mode):
+    monkeypatch.setenv("INVESTMENT_DATA_MCP_ENABLED", "true")
+    monkeypatch.setenv("INVESTMENT_DATA_NATIVE_MCP_ENABLED", "true")
+    monkeypatch.setenv("WEB_SEARCH_ENABLED", "false")
+    monkeypatch.setenv("SKILL_CONTEXT_ENABLED", "true")
+    ctx = build_run_context(
+        SimpleNamespace(run_type=mode, tenant_id="tenant", user_id="user", conversation_id="test"),
+        SimpleNamespace(memory_service_url="http://memory", api_service_url="http://api",
+                        file_workspace_root=str(tmp_path), tool_allowed_permissions=("read",)),
+    )
+    agent = await agent_for(ctx)
+    wire = await agent._prepare_model_input()
+    names = {row["function"]["name"] for row in wire["tools"]}
+    local = {"Skill", "search_conversation_messages", "calculate_evidence",
+             "memory_search", "knowledge_search", "memory_page", "session_overview",
+             "conversation_search", "conversation_read"}
+    # Old FILE_WORKSPACE_ROOT config cannot restore deleted model tools.
+    assert names == NAMES | local and len(names) == 50
+    assert {"download_file", "grep", "read_file", "list_files"}.isdisjoint(ctx.allowed_tools)
+    assert ctx.allowed_skills == ["research-document-workflow"]

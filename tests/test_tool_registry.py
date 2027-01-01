@@ -13,7 +13,7 @@ from agentscope.model import OpenAIChatModel
 
 from agent_service.agents.run_context import build_run_context
 from agent_service.tools.loader import ToolLoader
-from agent_service.tools.tool.file_workspace import adapter
+from agent_service.tools.tool.context import history as sample_module
 from packages import tool_manifest as manifest
 
 FIXTURE = Path(__file__).parent / "fixtures/tool_schemas_cd2e066.json"
@@ -55,7 +55,11 @@ async def test_real_agent_wire_matches_pre_migration_schemas(tmp_path, monkeypat
     calculation = schemas.pop("calculate_evidence")
     assert calculation["required"] == ["operation", "inputs"]
     assert calculation["additionalProperties"] is False
-    assert schemas == json.loads(FIXTURE.read_text("utf8"))
+    historical = json.loads(FIXTURE.read_text("utf8"))
+    retired = {"download_file", "grep", "read_file", "list_files"}
+    assert retired <= historical.keys()
+    assert retired.isdisjoint(schemas)
+    assert schemas == {k: v for k, v in historical.items() if k not in retired}
     assert wire["messages"][0].get_text_content() == "BASE"
     assert set(ctx.allowed_tools) == schemas.keys() | {"calculate_evidence"}
 
@@ -91,17 +95,19 @@ def test_invalid_or_unsafe_yaml_is_rejected(tmp_path, text):
 @pytest.mark.asyncio
 async def test_disable_and_internal_do_not_leak_into_toolkit(edit_registry, tmp_path):
     cfg, save = edit_registry
-    grep = next(spec for spec in cfg["tools"] if spec["name"] == "grep")
-    grep["enabled"] = False
-    spec = deepcopy(grep)
+    calculation = next(spec for spec in cfg["tools"] if spec["name"] == "calculate_evidence")
+    calculation["enabled"] = False
+    spec = deepcopy(calculation)
     spec.update(name="internal_only", enabled=True, exposure={"llm": False, "internal": True})
     cfg["tools"].append(spec)
     loader = save()
     ctx = run_ctx(tmp_path)
     toolkit = await loader.toolkit(ctx)
     names = {row["function"]["name"] for row in await toolkit.get_tool_schemas()}
-    assert "download_file" in names
-    assert {"grep", "internal_only"}.isdisjoint(names | set(ctx.allowed_tools))
+    assert "search_conversation_messages" in names
+    assert {"calculate_evidence", "internal_only", "download_file", "grep", "read_file", "list_files"}.isdisjoint(
+        names | set(ctx.allowed_tools)
+    )
     assert [row[0]["name"] for row in loader.load().get_internal_tools()] == ["internal_only"]
 
 
@@ -114,13 +120,13 @@ async def test_new_configured_python_tool_binds_each_run_without_runtime_import(
         return ToolChunk(content=[TextBlock(text=f"{ctx.run.user_id}:{kwargs['ticker']}")],
                          state=ToolResultState.SUCCESS)
 
-    monkeypatch.setattr(adapter, "sample", sample, raising=False)
+    monkeypatch.setattr(sample_module, "sample", sample, raising=False)
     cfg, save = edit_registry
     example = dict(name="sample_financial_data", type="tool", enabled=True, category="akshare",
                    description="Example",
                    input_schema={"type": "object", "properties": {"ticker": {"type": "string"}},
                                  "required": ["ticker"], "additionalProperties": False},
-                   implementation={"module": adapter.__name__, "function": "sample"},
+                   implementation={"module": sample_module.__name__, "function": "sample"},
                    execution={"timeout_seconds": 2, "retry": 0},
                    exposure={"llm": True, "internal": False})
     cfg["tools"].append(example)

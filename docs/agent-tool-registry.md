@@ -1,5 +1,7 @@
 # Agent 工具注册表（REQ-AGENT-022）
 
+> 2027-01-01：当前全量原生金融 MCP 模式为 41 个金融 MCP + 9 个本地/框架 Tool（含 Skill 阅读器）= 50 个。四个本地 File Workspace 工具已删除，历史说明及缓存维护代码保留。
+
 [registry.yaml](../services/agent-service/agent_service/tools/registry.yaml) 是部署配置。Worker 启动时安全加载并校验；不监听文件热更新，修改后重启 Worker。API 的原有工具目录接口只读同一份声明，不导入 AgentScope 或业务实现。不会把工具描述追加到 System。
 
 ## 清单和迁移
@@ -9,17 +11,17 @@
 | 会话历史 | `search_conversation_messages` | conversation-history/http.json → `tools/tool/context/history.py` | 现有 Run 权限，当前会话 |
 | 私人召回 | `memory_search`、`knowledge_search`、`memory_page`、`session_overview`、`conversation_search`、`conversation_read` | memory-recall/http.json → `tools/tool/http.py` | 原有 Memory/API 地址、身份与权限 |
 | 网页搜索 | `web_search` | web-search/http.json → `tools/tool/http.py` | `WEB_SEARCH_ENABLED=1`；默认关闭 |
-| File Workspace | `download_file`、`grep`、`read_file`、`list_files` | skills/file_workspace.py → `tools/tool/file_workspace/adapter.py` | 原有工作区配置、读取权限及会话范围 |
+| File Workspace（已下线） | ~~`download_file`、`grep`、`read_file`、`list_files`~~ | 删除专用注册与 Tool adapter；保留历史文件兼容及离线维护 | 金融文档统一经中台 MCP，不清理数据 |
 | AKShare（仅中台关闭时的旧配置） | `mcp__aktools__search_interfaces`、`mcp__aktools__describe_interface`、`mcp__aktools__get_data` | 原生 `MCPClient → Toolkit(mcps=…)` | 只读 MCP 服务可用，且通过 YAML 白名单 |
-| 金融中台 | 原生文件搜索/读取工具 + run_financial_skill | 26 个业务查询通过固定部署契约私有调用；不把业务查询或底层适配器注册到模型 | INVESTMENT_DATA_MCP_ENABLED=true，禁用 AKTools |
+| 金融中台 | 41 个原生 MCP（37 结构化 + 4 文档） | AgentScope MCPClient/Toolkit；业务查询有明确 view，底层 392 接口不直接暴露 | INVESTMENT_DATA_MCP_ENABLED=true、INVESTMENT_DATA_NATIVE_MCP_ENABLED=true |
 | 工作流 Skill | 无默认内置 Skill；启用时仅有框架的 `Skill` 阅读器 | 根目录扫描 → `tools/skill/` + 显式声明 | `SKILL_CONTEXT_ENABLED` 未关闭 |
 | 已退役 | `read_filing_pdf`、`get_financial_facts`、`search_conversation_history` | 不注册 | PDF 解析与旧证据仍兼容 |
 
-除下线的分段检索外，现有工具的模型参数 Schema、输出、审计和证据结构保持不变。AKTools 的参数 Schema 直接使用 Server discovery；未新增或修改远端参数。描述为本次主动调整项：File Workspace 说明跨 Run 复用以及先搜再读；历史工具提示只补缺失上下文；AKTools 先找接口、查市场与参数，再取数，公告链接不等于正文。市场、日期范围和返回字段以具体接口说明为准，不在本地静态复制整个 AKShare 目录。
+除退役的本地文件工具外，其余工具的模型参数 Schema、输出、审计和证据结构保持不变。原生 MCP 参数 Schema 使用 Server discovery；历史工具只补缺失上下文。金融文档通过中台发现、下载、定位和读取，公告链接不等于正文。市场、日期范围和返回字段以接口说明为准。
 
 ## 新增原生 Python Tool
 
-在 `tools/tool/` 下放可导入的实现。默认 `binding: handler` 调用 `async def lookup(ctx, /, **args)`，返回 AgentScope `ToolChunk`；Loader 注入当前 Run 校验 Schema、权限、预算及超时。已有 File Workspace 使用 `binding: native`，由适配器执行既有审计及边界逻辑；已有 HTTP 操作用 `operation` 与原适配器。不要让业务工具自己定义另一份输入 Schema。给任何写操作增加新的授权流程之前，不要把它暴露给模型。
+在 `tools/tool/` 下放可导入的实现。默认 `binding: handler` 调用 `async def lookup(ctx, /, **args)`，返回 AgentScope `ToolChunk`；Loader 注入当前 Run 校验 Schema、权限、预算及超时。现有 HTTP 操作用 `operation` 与原适配器。不要让业务工具自己定义另一份输入 Schema。给任何写操作增加新的授权流程之前，不要把它暴露给模型。
 
 ```yaml
 name: example_market_data
@@ -60,4 +62,4 @@ execution: {timeout_seconds: 5, retry: 0}
 
 ## 金融业务查询（REQ-AGENT-040）
 
-统一 registry 声明中台30个MCP工具，仅4个文档工具模型可见；26个结构化业务工具通过 run_financial_skill 私有调用。旧中台 search_interfaces / describe_interface / get_data / 两种文档搜索不再存在。生成的业务契约、字段投影、原始来源包详见 [中台API](../services/investment-data-platform/docs/api-reference.md)。PR59及更早评测记录保留为原版本基线，不作为当前运行契约。
+PR61 将统一 registry 收敛为 41 个 MCP（37 结构化查询 + 4 文档），全量原生模式直接注册、无需 Jev 或动态发现。兼容的 Skill + Scripts 开关仍可用，但实际本地运行的是原生模式。原始来源包与业务契约详见 [中台API](../services/investment-data-platform/docs/api-reference.md)。PR59/60 等历史记录仅作原版本基线。

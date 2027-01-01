@@ -1,10 +1,11 @@
 import io
-import json
 import socket
 import time
 from types import SimpleNamespace
 
 import pytest
+import yaml
+from packages import tool_manifest as manifest
 from docx import Document
 from openpyxl import Workbook
 from pptx import Presentation
@@ -15,7 +16,6 @@ from agent_service.agents.run_context import build_run_context
 from agent_service.file_workspace import downloader as net
 from agent_service.file_workspace.parsers import extract, identify
 from agent_service.file_workspace.workspace import Workspace
-from agent_service.tools.tool.file_workspace import adapter as tools
 from agent_service.skills import filing_pdf
 from tests.test_filing_pdf import URL as OFFICIAL, make_pdf
 
@@ -162,46 +162,35 @@ def context(root, user="user"):
 
 
 @pytest.mark.asyncio
-async def test_toolkit_pdf_workflow_cross_run_citations_and_legacy_reuse(tmp_path, monkeypatch):
+async def test_retired_workspace_cache_remains_readable_without_agent_tools(tmp_path, monkeypatch):
     calls = []
-    monkeypatch.setattr(tools, "download", provider(make_pdf("Cover", "Lease liability 18,216,907.71"),
-                                                     "application/pdf", calls))
     async def unexpected_fetch(*args):
         pytest.fail("legacy reader should use the scoped PDF")
     monkeypatch.setattr(filing_pdf, "_fetch", unexpected_fetch)
-    first = context(tmp_path)
-    first.operations.clear()
-    registered = list(ToolLoader().python_tools(first))
-    first.allowed_tools = [tool.name for tool in registered]
-    toolkit = await ToolLoader().toolkit(first)
-    schema_names = {s["function"]["name"] for s in await toolkit.get_tool_schemas()}
-    assert schema_names == {"download_file", "grep", "read_file", "list_files", "calculate_evidence"}
     detail = ("http://www.cninfo.com.cn/new/disclosure/detail?stockCode=900948"
               "&announcementId=1212731480&orgId=gssh0900948&announcementTime=2022-03-30")
-    def named(ctx, name):
-        return next(tool for tool in ToolLoader().python_tools(ctx) if tool.name == name)
-    doc = json.loads((await named(first, "download_file").call(url=detail)).content[0].text)
-    second = context(tmp_path)
-    docs = json.loads((await named(second, "list_files").call()).content[0].text)
-    assert docs["files"][0]["file_id"] == doc["file_id"]
-    hits = json.loads((await named(second, "grep").call(query="Lease liability", file_id=doc["file_id"])).content[0].text)
-    result = await named(second, "read_file").call(file_id=doc["file_id"], location=hits["hits"][0]["location"])
-    answer = json.loads(result.content[0].text)
+    official = filing_pdf._official_url(detail)
+    assert official == OFFICIAL
+    ws = workspace(tmp_path)
+    doc = ws.ingest(official, None, deadline(), official=True,
+                    fetch=provider(make_pdf("Cover", "Lease liability 18,216,907.71"),
+                                   "application/pdf", calls))
+    worker = workspace(tmp_path)
+    assert worker.list(0, 8)["files"][0]["file_id"] == doc["file_id"]
+    hits = worker.grep("Lease liability", doc["file_id"], False, 140, 0, 4, deadline())["hits"]
+    answer = worker.read(doc["file_id"], hits[0]["location"], 0, 2400)
     assert "18,216,907.71" in answer["excerpt"] and answer["location"]["page"] == 2
-    citations = second.collector.public_evidences()
-    assert any(c["source_url"] == OFFICIAL + "#page=2" and c["file_sha256"] == doc["sha256"] for c in citations)
-    assert len({c["source_id"] for c in citations}) == 1
-    assert citations[0]["source_document_url"] == OFFICIAL
-    assert citations[0]["source_document_title"] == doc["filename"]
-    assert all(c["file_location"]["page"] == 2 for c in citations)
-    again = json.loads((await named(second, "grep").call(query="Lease liability", file_id=doc["file_id"])).content[0].text)
-    assert again["hits"][0]["evidence_id"] == hits["hits"][0]["evidence_id"]
-    assert len(second.collector.public_evidences()) == len(citations)
+    second = context(tmp_path)
     legacy = await filing_pdf.functions(second)[0].call(url=OFFICIAL, page=2)
     assert "18,216,907.71" in legacy.content[0].text
     assert calls == [OFFICIAL]
-    denial = await named(context(tmp_path, "other"), "read_file").call(file_id=doc["file_id"])
-    assert "FILE_NOT_FOUND" in denial.content[0].text
+    with pytest.raises(net.WorkspaceError, match="FILE_NOT_FOUND"):
+        workspace(tmp_path, user="other").read(doc["file_id"], {}, 0, 100)
+    # The old file remains on disk; none of its handling functions are model tools.
+    second.operations.clear()
+    toolkit = await ToolLoader().toolkit(second)
+    assert {s["function"]["name"] for s in await toolkit.get_tool_schemas()} == {"calculate_evidence"}
+
 
 def test_other_worker_process_reads_same_workspace(tmp_path):
     import os
@@ -237,9 +226,8 @@ def test_download_timeout_is_typed(monkeypatch):
         net.download(URL, deadline())
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("fmt,location", [("md", {"heading": "Financials"}), ("pptx", {"slide": 1})])
-async def test_tool_sequence_for_other_file_sources(tmp_path, monkeypatch, fmt, location):
+def test_legacy_file_formats_remain_readable_offline(tmp_path, fmt, location):
     if fmt == "md":
         blob, mime = b"# Financials\nLease liability 42", "text/markdown"
     else:
@@ -247,27 +235,22 @@ async def test_tool_sequence_for_other_file_sources(tmp_path, monkeypatch, fmt, 
         slide = deck.slides.add_slide(deck.slide_layouts[6])
         slide.shapes.add_textbox(Inches(1), Inches(1), Inches(3), Inches(1)).text = "Lease liability 42"
         blob, mime = file_bytes(deck), "application/octet-stream"
-    monkeypatch.setattr(tools, "download", provider(blob, mime))
-    ctx = context(tmp_path)
-    registered = {tool.name: tool for tool in ToolLoader().python_tools(ctx)}
-    async def call(name, **kwargs):
-        out = await registered[name].call(**kwargs)
-        return json.loads(out.content[0].text)
-    doc = await call("download_file", url=URL)
-    hits = (await call("grep", query="Lease liability", file_id=doc["file_id"]))["hits"]
-    found = await call("read_file", file_id=doc["file_id"], location=hits[0]["location"])
+    ws = workspace(tmp_path)
+    doc = ws.ingest(URL, None, deadline(), fetch=provider(blob, mime))
+    hits = ws.grep("Lease liability", doc["file_id"], False, 140, 0, 4, deadline())["hits"]
+    found = ws.read(doc["file_id"], hits[0]["location"], 0, 2400)
     assert "42" in found["excerpt"] and location.items() <= found["location"].items()
-    assert found["evidence_id"].startswith("E1-")
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("enabled", [True, False])
-async def test_runtime_does_not_advertise_retired_filing_tool(tmp_path, monkeypatch, enabled):
+async def test_runtime_does_not_advertise_retired_file_tools(tmp_path, monkeypatch, enabled):
     monkeypatch.delenv("AKTOOLS_MCP_URL", raising=False)
     ctx = context(tmp_path if enabled else "")
     ctx.operations.clear()
     toolkit = await ToolLoader().toolkit(ctx)
     names = {t["function"]["name"] for t in await toolkit.get_tool_schemas()}
-    expected = {"calculate_evidence"} | ({"download_file", "grep", "read_file", "list_files"} if enabled else set())
-    assert names == expected
-    assert "read_filing_pdf" not in names
+    assert names == {"calculate_evidence"}
+    retired = {"download_file", "grep", "read_file", "list_files", "read_filing_pdf"}
+    assert retired.isdisjoint(names | set(ctx.allowed_tools))
+    assert retired.isdisjoint(spec["name"] for spec in yaml.safe_load(manifest.REGISTRY.read_text("utf8"))["tools"])
