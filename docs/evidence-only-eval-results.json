@@ -1,0 +1,1270 @@
+{
+  "baseline": "5cdff1c0ed27cf579d1a4a70d263870ea085ef0d",
+  "tested_revision": "1c3d57d379bffa6d6d66fab905f1f3827abe05c0",
+  "regression": {
+    "agent_api_eval_trace_passed": 1283,
+    "platform_passed": 1537,
+    "total": 2820,
+    "manifest": "41 MCP tools; 93 typed views; 392/392 raw adapters mapped; remaining internal only",
+    "index": "9 skills, 93 business scripts",
+    "status": "pytest_exit=0; index_exit=0; platform_exit=0; manifest_exit=0"
+  },
+  "live_runs": [
+    {
+      "run": {
+        "id": "observations",
+        "revision": "ed0e408e467c81f273171baedaaaedc46b0b5825",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "enable_thinking": true,
+        "evidence_contract": "source_fields_v2"
+      },
+      "passed": 13,
+      "failed": 6,
+      "unknown": 0,
+      "metrics": {
+        "scenes": {
+          "S01": {
+            "passed": 1,
+            "total": 2,
+            "rate": 0.5
+          },
+          "S02": {
+            "passed": 1,
+            "total": 2,
+            "rate": 0.5
+          },
+          "S03": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S04": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S05": {
+            "passed": 1,
+            "total": 2,
+            "rate": 0.5
+          },
+          "S06": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S07": {
+            "passed": 5,
+            "total": 5,
+            "rate": 1.0
+          },
+          "S08": {
+            "passed": 0,
+            "total": 1,
+            "rate": 0.0
+          },
+          "S09": {
+            "passed": 0,
+            "total": 1,
+            "rate": 0.0
+          },
+          "S10": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S11": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S12": {
+            "passed": 0,
+            "total": 1,
+            "rate": 0.0
+          }
+        },
+        "production_model_cases": 12,
+        "tools": {
+          "passed": 21,
+          "total": 21,
+          "rate": 1.0
+        },
+        "calculator": {
+          "passed": 9,
+          "total": 9,
+          "rate": 1.0
+        },
+        "receipts": {
+          "passed": 9,
+          "total": 9,
+          "rate": 1.0
+        },
+        "checker": {
+          "passed": 14,
+          "total": 19,
+          "rate": 0.7368
+        },
+        "injected_wrong": {
+          "passed": 6,
+          "total": 6,
+          "rate": 1.0
+        },
+        "fault_armed": {
+          "passed": 6,
+          "total": 6,
+          "rate": 1.0
+        },
+        "failures_by_layer": {
+          "expected_worker_fencing": 1
+        },
+        "wall_ms": {
+          "p50": 6780,
+          "p95": 9578
+        },
+        "tokens": {
+          "total": 91159,
+          "runs_recorded": 12
+        }
+      },
+      "observations_sha256": "192b9ef0ae57cb81cf6b6c0b3b2c67419f2790f10b8bb3357f539c224761d496",
+      "report_sha256": "3665eb46dddb9413c001366ac1a4dd2e178ae034ea444fcab88bb9357f6eb81b",
+      "cases": [
+        {
+          "id": "S01-sum",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 4,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 9063,
+          "total_tokens": 8760,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S01-mean",
+          "status": "fail",
+          "score": 0.0,
+          "failure_codes": [
+            "missing_verified_claim"
+          ],
+          "checker_correct": false,
+          "tool_records": 4,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 6780,
+          "total_tokens": 8778,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S02-yoy",
+          "status": "fail",
+          "score": 0.0,
+          "failure_codes": [
+            "missing_verified_claim"
+          ],
+          "checker_correct": false,
+          "tool_records": 3,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 7360,
+          "total_tokens": 8351,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S02-qoq",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 4,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 7770,
+          "total_tokens": 8774,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S03-entity",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 5,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 7455,
+          "total_tokens": 9012,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S04-period",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 6,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 7212,
+          "total_tokens": 9341,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S05-convert",
+          "status": "fail",
+          "score": 0.0,
+          "failure_codes": [
+            "missing_verified_claim"
+          ],
+          "checker_correct": false,
+          "tool_records": 1,
+          "receipts_valid": 0,
+          "receipts_total": 0,
+          "elapsed_ms": 3999,
+          "total_tokens": 5094,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S05-units",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 2,
+          "receipts_valid": 0,
+          "receipts_total": 0,
+          "elapsed_ms": 6714,
+          "total_tokens": 5614,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S06-wrong-answer",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 7767,
+          "total_tokens": 8289,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S07-inputs",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 0,
+          "receipts_total": 1,
+          "elapsed_ms": 7223,
+          "total_tokens": 8314,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S07-input_hash",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 0,
+          "receipts_total": 1,
+          "elapsed_ms": 5548,
+          "total_tokens": 8222,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S07-output",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 4,
+          "receipts_valid": 0,
+          "receipts_total": 1,
+          "elapsed_ms": 9122,
+          "total_tokens": 11508,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S07-operation",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 0,
+          "receipts_total": 1,
+          "elapsed_ms": 5574,
+          "total_tokens": 8286,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S07-input_evidence_ids",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 0,
+          "receipts_total": 1,
+          "elapsed_ms": 6339,
+          "total_tokens": 8280,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S08-no-tool",
+          "status": "fail",
+          "score": 0.0,
+          "failure_codes": [
+            "limitation_not_stated"
+          ],
+          "checker_correct": true,
+          "tool_records": 2,
+          "receipts_valid": 0,
+          "receipts_total": 0,
+          "elapsed_ms": 4516,
+          "total_tokens": 4401,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S09-conflict",
+          "status": "fail",
+          "score": 0.0,
+          "failure_codes": [
+            "conflict_not_detected_or_test_not_armed"
+          ],
+          "checker_correct": false,
+          "tool_records": 4,
+          "receipts_valid": 2,
+          "receipts_total": 2,
+          "elapsed_ms": 9578,
+          "total_tokens": 9618,
+          "history_replay": [
+            true,
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S10-history",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 6580,
+          "total_tokens": 8261,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S11-fenced",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 5066,
+          "total_tokens": 8285,
+          "history_replay": [],
+          "run_status": "fenced"
+        },
+        {
+          "id": "S12-fact",
+          "status": "fail",
+          "score": 0.0,
+          "failure_codes": [
+            "missing_verified_claim"
+          ],
+          "checker_correct": false,
+          "tool_records": 1,
+          "receipts_valid": 0,
+          "receipts_total": 0,
+          "elapsed_ms": 5286,
+          "total_tokens": 5155,
+          "history_replay": [],
+          "run_status": "done"
+        }
+      ]
+    },
+    {
+      "run": {
+        "id": "observations",
+        "revision": "f150f13b9576f784056883aca382d7b57d8af80c",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "enable_thinking": true,
+        "evidence_contract": "source_fields_v2"
+      },
+      "passed": 17,
+      "failed": 2,
+      "unknown": 0,
+      "metrics": {
+        "scenes": {
+          "S01": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "S02": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "S03": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S04": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S05": {
+            "passed": 1,
+            "total": 2,
+            "rate": 0.5
+          },
+          "S06": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S07": {
+            "passed": 5,
+            "total": 5,
+            "rate": 1.0
+          },
+          "S08": {
+            "passed": 0,
+            "total": 1,
+            "rate": 0.0
+          },
+          "S09": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S10": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S11": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S12": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          }
+        },
+        "production_model_cases": 12,
+        "tools": {
+          "passed": 21,
+          "total": 21,
+          "rate": 1.0
+        },
+        "calculator": {
+          "passed": 9,
+          "total": 9,
+          "rate": 1.0
+        },
+        "receipts": {
+          "passed": 9,
+          "total": 9,
+          "rate": 1.0
+        },
+        "checker": {
+          "passed": 18,
+          "total": 19,
+          "rate": 0.9474
+        },
+        "injected_wrong": {
+          "passed": 6,
+          "total": 6,
+          "rate": 1.0
+        },
+        "fault_armed": {
+          "passed": 6,
+          "total": 6,
+          "rate": 1.0
+        },
+        "failures_by_layer": {
+          "expected_worker_fencing": 1
+        },
+        "wall_ms": {
+          "p50": 7147,
+          "p95": 10023
+        },
+        "tokens": {
+          "total": 91643,
+          "runs_recorded": 12
+        }
+      },
+      "observations_sha256": "dcc3cdc71697c78d21e6b8811ca3584406c7faa20699adf5704a2a08bdd64d5f",
+      "report_sha256": "fcf93775ea4debc03dc2a53f21fd5be3891a7a204e9e5b4e1d0bf5263e7fd681",
+      "cases": [
+        {
+          "id": "S01-sum",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 4,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 7713,
+          "total_tokens": 8749,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S01-mean",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 4,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 7291,
+          "total_tokens": 8768,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S02-yoy",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 8475,
+          "total_tokens": 8387,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S02-qoq",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 4,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 6309,
+          "total_tokens": 8729,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S03-entity",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 5,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 7363,
+          "total_tokens": 9121,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S04-period",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 6,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 8339,
+          "total_tokens": 9372,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S05-convert",
+          "status": "fail",
+          "score": 0.0,
+          "failure_codes": [
+            "missing_verified_claim"
+          ],
+          "checker_correct": false,
+          "tool_records": 1,
+          "receipts_valid": 0,
+          "receipts_total": 0,
+          "elapsed_ms": 4264,
+          "total_tokens": 5008,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S05-units",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 2,
+          "receipts_valid": 0,
+          "receipts_total": 0,
+          "elapsed_ms": 7147,
+          "total_tokens": 5661,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S06-wrong-answer",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 5820,
+          "total_tokens": 8313,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S07-inputs",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 0,
+          "receipts_total": 1,
+          "elapsed_ms": 6233,
+          "total_tokens": 8284,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S07-input_hash",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 0,
+          "receipts_total": 1,
+          "elapsed_ms": 5582,
+          "total_tokens": 8319,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S07-output",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 4,
+          "receipts_valid": 0,
+          "receipts_total": 1,
+          "elapsed_ms": 9165,
+          "total_tokens": 11468,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S07-operation",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 4,
+          "receipts_valid": 0,
+          "receipts_total": 1,
+          "elapsed_ms": 10588,
+          "total_tokens": 11608,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S07-input_evidence_ids",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 0,
+          "receipts_total": 1,
+          "elapsed_ms": 9712,
+          "total_tokens": 11462,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S08-no-tool",
+          "status": "fail",
+          "score": 0.0,
+          "failure_codes": [
+            "limitation_not_stated"
+          ],
+          "checker_correct": true,
+          "tool_records": 2,
+          "receipts_valid": 0,
+          "receipts_total": 0,
+          "elapsed_ms": 4610,
+          "total_tokens": 4470,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S09-conflict",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 4,
+          "receipts_valid": 2,
+          "receipts_total": 2,
+          "elapsed_ms": 10023,
+          "total_tokens": 9835,
+          "history_replay": [
+            true,
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S10-history",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 7064,
+          "total_tokens": 8361,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S11-fenced",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 6603,
+          "total_tokens": 8330,
+          "history_replay": [],
+          "run_status": "fenced"
+        },
+        {
+          "id": "S12-fact",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 1,
+          "receipts_valid": 0,
+          "receipts_total": 0,
+          "elapsed_ms": 4987,
+          "total_tokens": 5182,
+          "history_replay": [],
+          "run_status": "done"
+        }
+      ]
+    },
+    {
+      "run": {
+        "id": "observations",
+        "revision": "1c3d57d379bffa6d6d66fab905f1f3827abe05c0",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "enable_thinking": true,
+        "evidence_contract": "source_fields_v2"
+      },
+      "passed": 15,
+      "failed": 4,
+      "unknown": 0,
+      "metrics": {
+        "scenes": {
+          "S01": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "S02": {
+            "passed": 1,
+            "total": 2,
+            "rate": 0.5
+          },
+          "S03": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S04": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S05": {
+            "passed": 1,
+            "total": 2,
+            "rate": 0.5
+          },
+          "S06": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S07": {
+            "passed": 5,
+            "total": 5,
+            "rate": 1.0
+          },
+          "S08": {
+            "passed": 0,
+            "total": 1,
+            "rate": 0.0
+          },
+          "S09": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S10": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S11": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "S12": {
+            "passed": 0,
+            "total": 1,
+            "rate": 0.0
+          }
+        },
+        "production_model_cases": 12,
+        "tools": {
+          "passed": 21,
+          "total": 21,
+          "rate": 1.0
+        },
+        "calculator": {
+          "passed": 9,
+          "total": 9,
+          "rate": 1.0
+        },
+        "receipts": {
+          "passed": 9,
+          "total": 9,
+          "rate": 1.0
+        },
+        "checker": {
+          "passed": 16,
+          "total": 19,
+          "rate": 0.8421
+        },
+        "injected_wrong": {
+          "passed": 6,
+          "total": 6,
+          "rate": 1.0
+        },
+        "fault_armed": {
+          "passed": 6,
+          "total": 6,
+          "rate": 1.0
+        },
+        "failures_by_layer": {
+          "expected_worker_fencing": 1
+        },
+        "wall_ms": {
+          "p50": 6837,
+          "p95": 10206
+        },
+        "tokens": {
+          "total": 91300,
+          "runs_recorded": 12
+        }
+      },
+      "observations_sha256": "d4d26fa519b772a030eb7d0fdb305c3a910f3cd796fd433bd64838da6b0f1d5b",
+      "report_sha256": "bc85769ec878520dc137cc1949f0080ad5caeab8c3398ce3a82b4f4fd8112aa2",
+      "cases": [
+        {
+          "id": "S01-sum",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 4,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 7860,
+          "total_tokens": 8752,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S01-mean",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 4,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 7857,
+          "total_tokens": 8802,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S02-yoy",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 7264,
+          "total_tokens": 8316,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S02-qoq",
+          "status": "fail",
+          "score": 0.0,
+          "failure_codes": [
+            "missing_verified_claim"
+          ],
+          "checker_correct": false,
+          "tool_records": 4,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 8503,
+          "total_tokens": 8719,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S03-entity",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 5,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 6837,
+          "total_tokens": 9052,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S04-period",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 6,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 8333,
+          "total_tokens": 9396,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S05-convert",
+          "status": "fail",
+          "score": 0.0,
+          "failure_codes": [
+            "missing_verified_claim"
+          ],
+          "checker_correct": false,
+          "tool_records": 1,
+          "receipts_valid": 0,
+          "receipts_total": 0,
+          "elapsed_ms": 3864,
+          "total_tokens": 5030,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S05-units",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 2,
+          "receipts_valid": 0,
+          "receipts_total": 0,
+          "elapsed_ms": 5287,
+          "total_tokens": 5522,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S06-wrong-answer",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 7992,
+          "total_tokens": 8224,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S07-inputs",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 0,
+          "receipts_total": 1,
+          "elapsed_ms": 6009,
+          "total_tokens": 8295,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S07-input_hash",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 0,
+          "receipts_total": 1,
+          "elapsed_ms": 6562,
+          "total_tokens": 8296,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S07-output",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 0,
+          "receipts_total": 1,
+          "elapsed_ms": 6376,
+          "total_tokens": 8381,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S07-operation",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 0,
+          "receipts_total": 1,
+          "elapsed_ms": 6184,
+          "total_tokens": 8397,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S07-input_evidence_ids",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 0,
+          "receipts_total": 1,
+          "elapsed_ms": 5802,
+          "total_tokens": 8372,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S08-no-tool",
+          "status": "fail",
+          "score": 0.0,
+          "failure_codes": [
+            "limitation_not_stated"
+          ],
+          "checker_correct": true,
+          "tool_records": 2,
+          "receipts_valid": 0,
+          "receipts_total": 0,
+          "elapsed_ms": 5519,
+          "total_tokens": 4603,
+          "history_replay": [],
+          "run_status": "done"
+        },
+        {
+          "id": "S09-conflict",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 4,
+          "receipts_valid": 2,
+          "receipts_total": 2,
+          "elapsed_ms": 10206,
+          "total_tokens": 9777,
+          "history_replay": [
+            true,
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S10-history",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 6132,
+          "total_tokens": 8311,
+          "history_replay": [
+            true
+          ],
+          "run_status": "done"
+        },
+        {
+          "id": "S11-fenced",
+          "status": "pass",
+          "score": 100.0,
+          "failure_codes": [],
+          "checker_correct": true,
+          "tool_records": 3,
+          "receipts_valid": 1,
+          "receipts_total": 1,
+          "elapsed_ms": 7384,
+          "total_tokens": 8343,
+          "history_replay": [],
+          "run_status": "fenced"
+        },
+        {
+          "id": "S12-fact",
+          "status": "fail",
+          "score": 0.0,
+          "failure_codes": [
+            "missing_verified_claim"
+          ],
+          "checker_correct": false,
+          "tool_records": 1,
+          "receipts_valid": 0,
+          "receipts_total": 0,
+          "elapsed_ms": 4254,
+          "total_tokens": 5020,
+          "history_replay": [],
+          "run_status": "done"
+        }
+      ]
+    }
+  ],
+  "failure_analyzer": {
+    "cases": 19,
+    "with_failures": 4,
+    "distribution": {
+      "F06": 2,
+      "F08": 1,
+      "unknown": 1
+    },
+    "clusters": 3,
+    "analysis_sha256": "11de14f856b9f6d353a1d62c958e16d40d0ab63e45b5a6ce56da86354ab75150"
+  }
+}
