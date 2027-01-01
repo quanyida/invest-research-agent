@@ -1,5 +1,6 @@
 """Compare documented public return contracts without inventing dynamic fields."""
 from collections.abc import Mapping
+import re
 
 import pandas as pd
 
@@ -45,6 +46,36 @@ def _put_field_counts(report, required, overlap, prefix=""):
         })
 
 
+
+def _check_year_window(report, contract, required, fields):
+    """Pinned stock_research_report_em uses upstream currentYear + 0/1/2.
+    Its six column labels are dynamic, not optional and not an ambiguous
+    selector. Check the entire consecutive year/pair structure and every
+    stable documented field. No other contract uses this exception.
+    """
+    spec=contract["year_window"]
+    suffixes=set(spec["suffixes"]);width=spec["length"]
+    pattern=re.compile(r"([0-9]{4})-("+"|".join(re.escape(x) for x in sorted(suffixes))+r")")
+    stable={name for name in required if not pattern.fullmatch(name)}
+    slots={f"forecast_year_{i}:{suffix}" for i in range(width) for suffix in suffixes}
+    semantic=stable|slots
+    if fields is None:
+        report["field_status"]="not_applicable";return
+    if not fields:
+        report["field_status"]="empty_without_schema";_put_field_counts(report,semantic,0);return
+    groups={}
+    for field in fields:
+        match=pattern.fullmatch(field)
+        if match:groups.setdefault(int(match[1]),set()).add(match[2])
+    years=sorted(groups)
+    valid=(len(years)==width and years==list(range(years[0],years[0]+width))
+           and all(groups[year]==suffixes for year in years))
+    report["forecast_years"]=years
+    report["year_window_status"]="match" if valid else "mismatch"
+    overlap=len(stable&fields)+(len(slots) if valid else 0)
+    report["field_status"]="match" if valid and stable<=fields else "mismatch"
+    _put_field_counts(report,semantic,overlap)
+
 def assess(entry, raw, arguments=None):
     actual = observed_type(raw)
     expected = entry.get("response_type", "unknown")
@@ -58,6 +89,9 @@ def assess(entry, raw, arguments=None):
     }
 
     required = set(contract.get("fields", []))
+    if mode == "explicit" and contract.get("year_window"):
+        _check_year_window(report,contract,required,fields)
+        return report
     if mode == "variant":
         arguments = arguments or {}
         matching = [

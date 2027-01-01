@@ -1,5 +1,7 @@
 # 金融业务 Skill + Scripts（REQ-AGENT-039）
 
+> 本文记录 PR59 原实现和原验收基线，不覆盖历史结论。REQ-AGENT-040 已将供应商转换逻辑迁入 [中台业务 API](../services/investment-data-platform/docs/api-reference.md)，当前运行契约见新文档。
+
 ## 基线和实际源码审查
 2026-12-31 获取 origin/main：a4ebb8dacc9b9a75d852ed2da76fcc50129f8d32（PR #56）；PR #58 远端 e4f63c8，未合并、未修改。独立本地候选505a8c9全量评估作为额外严格基线，不合并旧分支。
 

@@ -1,4 +1,5 @@
-from agent_service.tools.financial_scripts.common import *
+from .common import *
+from .quote import USCode
 from datetime import date
 from decimal import Decimal
 
@@ -23,14 +24,15 @@ def baidu_period(market,start):
         if days<n*365-15 and (market=="A" or n<=3):return p
     return "全部"
 
-async def series(c,symbol,market,source,measures,start=None,end=None):
+async def series(c,symbol,market,source,measures,start=None,end=None,latest=False):
     code=ticker(symbol,market);src=source_for(market,source);want=measures or ["PE_TTM" if src!="eniu" else "PE"]
     filters=[by_date(start,end)] if start else []
+    filters.append(USCode(code,required=False) if market=="US" else bound_code(code))
     results=[]
     if src=="eastmoney":
         if any(m not in EM for m in want):raise ValueError("unsupported_valuation_metric")
         fields=list(dict.fromkeys(["数据日期",*(EM[m] for m in want)]))
-        raw=await collect(c,"stock_value_em",{"symbol":code},filters,fields,stop_exact=bool(start and start==end))
+        raw=await collect(c,"stock_value_em",{"symbol":code},filters,fields,latest_by="数据日期" if latest else None)
         results.append((raw,{m:EM[m] for m in want},"数据日期",src))
     else:
         for m in want:
@@ -40,7 +42,7 @@ async def series(c,symbol,market,source,measures,start=None,end=None):
             else:
                 if m not in BAIDU:raise ValueError("unsupported_valuation_metric")
                 name=BAIDU_NAMES[market];field="value";params={"symbol":code,"indicator":BAIDU[m],"period":baidu_period(market,start)}
-            raw=await collect(c,name,params,filters,["date",field],stop_exact=bool(start and start==end))
+            raw=await collect(c,name,params,filters,["date",field],latest_by="date" if latest else None)
             results.append((raw,{m:field},"date",src))
     return results
 
@@ -65,10 +67,10 @@ def valuation_output(series,symbol,market,*,current=False):
     records=[{**row,"interface":part["interface"],"metric_fields":part["metric_fields"],
         "normalized":{m:row["values"][f] for m,f in part["metric_fields"].items() if present(row["values"].get(f))}}
         for part in parts for row in part["records"]]
-    return {"status":status,"symbol":ticker(symbol,market),"market":market,"records":records[:24],
-            "displayed_rows":min(24,len(records)),"display_truncated":len(records)>24 or any(p["display_truncated"] for p in parts),
+    return {"status":status,"symbol":ticker(symbol,market),"market":market,"records":records,
+            "displayed_rows":len(records),"display_truncated":any(p["display_truncated"] for p in parts),
             "evidence_ids":ids,"issues":list(dict.fromkeys(issues)),
-            "sources":[{k:p[k] for k in ("interface","provider","units","metric_fields","complete","matched_rows","pages")} for p in parts],
+            "sources":[{k:p[k] for k in ("interface","provider","units","metric_fields","complete","matched_rows","pages","page")} for p in parts],
             "metric_units":{m:"倍" for _,mapping,_,_ in series for m in mapping if m in {"PE","PE_TTM","PE_STATIC","PB"}},
             "basis":"PE default Eastmoney/Baidu=TTM; Eniu PE basis unspecified; latest observed source date is not realtime"}
 
@@ -77,10 +79,11 @@ async def historical_valuation(c,symbol,start_date,end_date=None,market="A",sour
     return valuation_output(await series(c,symbol,market,source,measures,start,end),symbol,market)
 
 async def current_valuation(c,symbol,market="A",source="auto",measures=None):
-    return valuation_output(await series(c,symbol,market,source,measures),symbol,market,current=True)
+    return valuation_output(await series(c,symbol,market,source,measures,latest=True),symbol,market,current=True)
 
 async def valuation_percentile(c,symbol,start_date,end_date,market="A",source="auto",measures=None):
     start,end=interval(start_date,end_date)
+    if c.offset:raise ValueError("percentile_not_paginated")
     want=measures or ["PE_TTM"]
     if any(m not in {"PE","PE_TTM","PE_STATIC","PB"} for m in want):raise ValueError("percentile_requires_pe_or_pb")
     result=[];ids=[];issues=[]
@@ -102,6 +105,7 @@ async def valuation_percentile(c,symbol,start_date,end_date,market="A",source="a
             delta=lambda left,right:(datetime.strptime(right,"%Y%m%d")-datetime.strptime(left,"%Y%m%d")).days
             if delta(start,first)>10 or delta(latest,end)>10:
                 issues.append(metric+":historical_coverage_boundary_unproven");continue
+            c.include_all(ds.records)
             value=dated[latest][0];n=len(dated)
             rank=Decimal(sum(v<=value for v,_ in dated.values()))*100/Decimal(n)
             result.append({"metric":metric,"as_of":latest,"latest":str(value),"percentile":str(rank.quantize(Decimal("0.01"))),
@@ -116,14 +120,14 @@ async def valuation_percentile(c,symbol,start_date,end_date,market="A",source="a
 async def industry_valuation(c,industry,date,classification="证监会行业分类",fields=None):
     d=require_day(date)
     data=await collect(c,"stock_industry_pe_ratio_cninfo",{"symbol":classification,"date":d},
-        [Filter(("行业名称",),industry),by_date(d,d,("变动日期",))],fields or (),stop_exact=True)
+        [Filter(("行业名称",),industry),by_date(d,d,("变动日期",))],fields or ())
     return display(data,fields=fields)
 async def market_dividend_yield(c,market,start_date,end_date=None):
     start,end=interval(start_date,end_date)
-    return display(await collect(c,"stock_a_gxl_lg",{"symbol":market},[by_date(start,end)],["日期","股息率"],stop_exact=start==end))
+    return display(await collect(c,"stock_a_gxl_lg",{"symbol":market},[by_date(start,end)],["日期","股息率"]))
 async def market_valuation(c,market,start_date,end_date=None,measure="PE"):
     start,end=interval(start_date,end_date);name="stock_market_pe_lg" if measure=="PE" else "stock_market_pb_lg"
-    return display(await collect(c,name,{"symbol":market},[by_date(start,end)],stop_exact=start==end))
+    return display(await collect(c,name,{"symbol":market},[by_date(start,end)]))
 SCRIPTS=(
  script("historical_valuation","个股指定日期或区间估值，PE/PB可在一个请求组合；亿牛网港股PE用 source=eniu、measures=[PE]",{**PROP,"start_date":day(),"end_date":day()},["symbol","start_date"],ENDPOINTS,historical_valuation),
  script("current_valuation","个股最新可得估值PE/PB，标注源数据日期，非实时保证",PROP,["symbol"],ENDPOINTS,current_valuation),

@@ -16,6 +16,7 @@ from jsonschema import Draft202012Validator, ValidationError
 from agent_service.agents.budget import BudgetExceeded
 from agent_service.agents.evidence_collector import ToolOutcome
 from agent_service.tools.validators import timeout_seconds
+from agent_service.tools.financial_scripts.contracts import BUSINESS_ENDPOINTS
 from packages.source_meta.presentation import structured_presentation
 from packages.source_meta.source_identity import canonical_url
 
@@ -41,7 +42,7 @@ def _audit_args(value):
 
 def _fields(name, policy):
     result_policy = policy.get("result_policy")
-    if result_policy == "investment_data" and policy["tool"] in {"get_data", "read_document"}:
+    if result_policy == "investment_data" and policy["tool"] in BUSINESS_ENDPOINTS | {"read_document"}:
         return dict(channel="mcp", source_type="mcp", tool_id=name, source_kind="structured",
                     source_kind_label="金融数据中台", source_name="金融数据中台")
     channel = "web" if result_policy == "aktools" and policy["tool"] == "get_data" else "catalog"
@@ -66,7 +67,7 @@ def _investment_payload(raw, args, action):
         raise ValueError("Invalid data platform quality status")
     provider = str(source.get("provider") or source.get("source") or "investment_data")[:100]
     interface = str(source.get("interface") or meta.get("interface") or action)[:150]
-    if action == "get_data" and (interface != args.get("name") or meta.get("interface") != interface):
+    if action == "source_part" and (interface != args.get("name") or meta.get("interface") != interface):
         raise ValueError("Data platform interface mismatch")
     if action == "read_document" and (
         data.get("document_id") != args.get("document_id") or data.get("type") != "document_excerpt"
@@ -76,7 +77,7 @@ def _investment_payload(raw, args, action):
     # The old get_data contract returned the catalog's example URL. Only a
     # declared query-subject link is safe; read_document keeps its real URL.
     link_kind = None
-    if action == "get_data":
+    if action == "source_part":
         url = canonical_url(source.get("source_url")) if source.get("source_link_kind") == "query_subject" else None
         link_kind = "query_subject" if url else None
     title = str(source.get("title") or f"金融数据中台 / {interface}")[:240]
@@ -91,7 +92,7 @@ def _investment_payload(raw, args, action):
         "source_currency": source.get("currency"),
         "source_unit": source.get("unit"),
     }
-    if action == "get_data":
+    if action == "source_part":
         base["source_link_kind"] = link_kind
     return envelope, base
 
@@ -198,13 +199,16 @@ class MCPGovernance(ToolMiddlewareBase):
         except Exception as exc:
             logger.warning("MCP %s call failed (%s)", policy["server"], type(exc).__name__)
             chunk = self._error(name, policy, args, _error_code(policy, "MCP_ERROR"), started)
-        yield chunk.model_copy(update={"metadata": {"mcp_governed": True}})
+        yield chunk.model_copy(update={"metadata": {**(chunk.metadata or {}), "mcp_governed": True}})
 
     def _result(self, name, policy, args, raw, limit, started):
         if not raw.strip():
             raise ValueError("Empty native MCP payload")
-        if policy.get("result_policy") == "investment_data" and policy["tool"] in {"get_data", "read_document"}:
-            return self._investment_result(name, policy, args, raw, limit, started)
+        if policy.get("result_policy") == "investment_data":
+            if policy["tool"] in BUSINESS_ENDPOINTS:
+                return self._business_result(name, policy, args, raw, limit, started)
+            if policy["tool"] == "read_document":
+                return self._document_result(name, policy, args, raw, limit, started)
         fields = _fields(name, policy)
         evidence = None
         if fields["channel"] == "web":
@@ -238,78 +242,156 @@ class MCPGovernance(ToolMiddlewareBase):
         state = ToolResultState.SUCCESS if record.status == "ok" else ToolResultState.ERROR
         return ToolChunk(content=[TextBlock(text=text[:limit])], state=state)
 
-    def _investment_result(self, name, policy, args, raw, limit, started):
-        action = policy["tool"]
-        # Independent FunctionTools omit the generic MCP "name" argument from
-        # their public schemas. Validate the response against the bound endpoint.
-        expected = {"name": policy["interface"]} if "interface" in policy else args
-        envelope, base = _investment_payload(raw, expected, action)
-        data, meta, quality = envelope["data"], envelope["meta"], envelope["quality"]
-        elapsed = int((time.monotonic() - started) * 1000)
-        cache = meta.get("cache")
-        cached = isinstance(cache, dict) and cache.get("hit") is True
-        if action == "get_data" and data.get("type") == "document_reference":
-            # A result that only identifies documents is not the document itself.
-            record = self.ctx.collector.add_outcome(
-                name, _audit_args(args), ToolOutcome("ok", None, None, elapsed, cached, "", [policy["server"]], None),
-                channel="catalog", source_type="mcp", tool_id=name, source_kind="catalog",
-            )
-            state = ToolResultState.SUCCESS if record.status == "ok" else ToolResultState.ERROR
-            return ToolChunk(content=[TextBlock(text=raw[:limit])], state=state)
-        if quality["status"] == "empty" or (data.get("type") in {"table", "time_series"} and not data.get("rows")):
-            payloads = [{**base, "empty_result": True}]
-            excerpt = raw[:limit]
-        elif action == "read_document":
-            payloads = list(_investment_document_evidences(envelope, base))
-            excerpt = None
-            if not payloads:
-                payloads = [{**base, "empty_result": True}]
-                excerpt = raw[:limit]
-        else:
-            payloads = [{**base, "source_raw_json": raw,
-                         "source_snapshot_sha256": hashlib.sha256(raw.encode("utf-8")).hexdigest()}]
-            excerpt = raw[:limit]
-            if data.get("type") in {"table", "time_series"} and isinstance(data.get("rows"), list):
-                try:
-                    table = json.dumps({
-                        "columns": data.get("columns") or [], "rows": data["rows"],
-                        "total_rows": (data.get("page") or {}).get("total_rows", len(data["rows"])),
-                        "returned_rows": len(data["rows"]),
-                        "truncated": bool((data.get("page") or {}).get("truncated")),
-                    }, ensure_ascii=False)
-                    payloads[0]["presentation"] = structured_presentation(
-                        table, title=base["source_title"], provider=base["source_provider"],
-                        interface=base["source_interface"], fetched_at=meta.get("retrieved_at"),
-                    )
-                except Exception:
-                    logger.warning("Investment data evidence presentation unavailable")
+    def _business_result(self, name, policy, args, raw, limit, started):
+        """Bind platform source parts to this Run's real Evidence IDs.
 
-        observations = []
-        state = ToolResultState.SUCCESS
-        if action == "read_document":
-            document_meta = {k: v for k, v in data.items() if k != "sections"}
-            observations.append(json.dumps({"data": document_meta, "source": envelope["source"],
-                                            "quality": quality}, ensure_ascii=False))
-        for evidence in payloads:
-            record = self.ctx.collector.add_outcome(
-                name, _audit_args(args),
-                ToolOutcome("ok", evidence, None, elapsed, cached, "", [policy["server"]], excerpt),
-                **_fields(name, policy),
-            )
-            if action == "read_document" and evidence.get("file_location"):
-                prefix = json.dumps({"locator": evidence["file_location"]}, ensure_ascii=False)
-                observations.append(prefix + "\n" + record.observation)
+        The platform returns exact projected source cells separately from the
+        business view. It has no authority to assign an Agent citation ID.
+        """
+        response=json.loads(raw)
+        request=dict(args.get("request") or {})
+        view=request.pop("view",None)
+        if (not isinstance(response,dict) or response.get("contract")!="business_query_v1"
+                or response.get("endpoint")!=policy["tool"] or response.get("view")!=view or response.get("request")!=request
+                or not isinstance(response.get("result"),dict) or not isinstance(response.get("parts"),list)
+                or not isinstance(response.get("reads"),list)):
+            raise ValueError("Invalid business response")
+        parts={}
+        # Validate every source part before adding any Evidence.
+        for part in response["parts"]:
+            ref=part.get("ref");envelope=part.get("envelope")
+            if not isinstance(ref,str) or not re.fullmatch(r"source_[1-9][0-9]*",ref) or ref in parts or not isinstance(envelope,dict):
+                raise ValueError("Invalid source reference")
+            meta=envelope.get("meta") or {};interface=meta.get("interface")
+            part_raw=json.dumps(envelope,ensure_ascii=False,allow_nan=False,separators=(",",":"),sort_keys=True)
+            _,base=_investment_payload(part_raw,{"name":interface},"source_part")
+            data=envelope["data"];rows=data.get("rows");indices=data.get("source_row_indices");total=data.get("source_total_rows")
+            if (not isinstance(interface,str) or not interface or not isinstance(meta.get("parameters"),dict)
+                    or not isinstance(rows,list) or not rows or any(not isinstance(r,dict) for r in rows)
+                    or not isinstance(indices,list) or len(indices)!=len(rows) or type(total) is not int
+                    or any(type(idx) is not int or not 0<=idx<total for idx in indices)
+                    or indices!=sorted(set(indices))):
+                raise ValueError("Invalid source projection")
+            projection=hashlib.sha256(json.dumps([indices,rows],ensure_ascii=False,allow_nan=False,separators=(",",":"),sort_keys=True).encode("utf8")).hexdigest()
+            if meta.get("projection_sha256")!=projection or not re.fullmatch(r"[0-9a-f]{64}",str(meta.get("snapshot_id",""))):
+                raise ValueError("Source projection integrity failure")
+            if envelope["quality"]["status"]!="valid":
+                raise ValueError("Empty source cannot be cited")
+            parts[ref]=(envelope,base,part_raw)
+        def refs(value):
+            if isinstance(value,list):
+                for v in value:yield from refs(v)
+            elif isinstance(value,dict):
+                if "source_row_index" in value:
+                    ref=value.get("source_ref")
+                    if ref not in parts:raise ValueError("Unknown business record source")
+                    original=parts[ref][0]["data"];index=value["source_row_index"]
+                    if index not in original["source_row_indices"]:raise ValueError("Unknown source row index")
+                    row=original["rows"][original["source_row_indices"].index(index)]
+                    for field in ("values","labels"):
+                        cells=value.get(field,{})
+                        if not isinstance(cells,dict) or any(k not in row or row[k]!=v for k,v in cells.items()):
+                            raise ValueError("Business record disagrees with source cells")
+                for k,v in value.items():
+                    if k in {"values","labels","normalized","metric_fields"}:continue
+                    if k=="source_ref":yield v
+                    elif k=="source_refs":
+                        if not isinstance(v,list):raise ValueError("Invalid source references")
+                        yield from v
+                    elif k in {"evidence_id","evidence_ids","citation","citations"}:
+                        raise ValueError("Platform must not allocate citations")
+                    else:yield from refs(v)
+        if any(not isinstance(ref,str) or ref not in parts for ref in refs(response["result"])):
+            raise ValueError("Unbound business source")
+        for item in response["reads"]:
+            if (not isinstance(item,dict) or not isinstance(item.get("interface"),str)
+                    or item.get("status") not in {"ok","failed"}):
+                raise ValueError("Invalid source audit")
+        audited={(r.get("interface"),r.get("snapshot_id")) for r in response["reads"] if r["status"]=="ok"}
+        if any((p[0]["meta"]["interface"],p[0]["meta"]["snapshot_id"]) not in audited for p in parts.values()):
+            raise ValueError("Source part has no successful read")
+        elapsed=int((time.monotonic()-started)*1000)
+        bindings={};source_steps={}
+        for ref,(envelope,base,part_raw) in parts.items():
+            data,meta=envelope["data"],envelope["meta"]
+            cached=(meta.get("cache") or {}).get("hit") is True
+            # Same raw provider snapshot has a stable, Run-scoped source identity.
+            identity=[self.ctx.collector.run_id,base["source_provider"],base["source_interface"],meta["parameters"],meta["snapshot_id"]]
+            source_id="src_"+hashlib.sha256(json.dumps(identity,sort_keys=True,ensure_ascii=False).encode("utf8")).hexdigest()
+            evidence={**base,"source_id":source_id,"source_identity_version":1,
+                      "source_query_sha256":hashlib.sha256(json.dumps(meta["parameters"],sort_keys=True,ensure_ascii=False).encode("utf8")).hexdigest(),
+                      "source_raw_json":part_raw,"source_snapshot_sha256":hashlib.sha256(part_raw.encode("utf8")).hexdigest()}
+            try:
+                table=json.dumps({"columns":data["columns"],"rows":data["rows"],"total_rows":len(data["rows"]),
+                                  "returned_rows":len(data["rows"]),"truncated":False},ensure_ascii=False)
+                evidence["presentation"]=structured_presentation(table,title=base["source_title"],provider=base["source_provider"],
+                                   interface=base["source_interface"],fetched_at=meta.get("retrieved_at"))
+            except Exception:
+                logger.warning("Business evidence presentation unavailable")
+            record=self.ctx.collector.add_outcome(name,_audit_args(args),
+                    ToolOutcome("ok",evidence,None,elapsed,cached,"",[policy["server"]],part_raw[:limit]),**_fields(name,policy))
+            eid=(record.evidence or {}).get("id")
+            if record.status!="ok" or not eid:
+                raise ValueError("Business source could not be collected")
+            bindings[ref]=eid
+            source_steps.setdefault(meta["snapshot_id"],[]).append((record.seq,eid))
+        result=response["result"]
+        if not parts:
+            if result.get("status")=="failed":
+                record=self.ctx.collector.add_error(name,_audit_args(args),"INVESTMENT_DATA_QUERY_FAILED","Business query failed",
+                                                    latency_ms=elapsed,**_fields(name,policy))
             else:
-                eid = (record.evidence or {}).get("citation_id")
-                structured = action == "get_data" and data.get("type") in {"table", "time_series"}
-                if structured and record.status == "ok" and eid and not evidence.get("empty_result"):
-                    # Keep the existing ID and facts untouched. A note next to
-                    # the observation works in both the native and legacy paths.
-                    observations.append(
-                        f"引用提示：此表能支持的事实，在该事实后标注 [{eid}]；"
-                        "不要用本编号引用未取到或表中不支持的数据。"
-                    )
-                observations.append(record.observation)
-            if record.status != "ok":
-                state = ToolResultState.ERROR
-        return ToolChunk(content=[TextBlock(text="\n".join(observations)[:limit])], state=state)
+                record=self.ctx.collector.add_outcome(name,_audit_args(args),
+                    ToolOutcome("ok",None,None,elapsed,False,"",[policy["server"]],None),
+                    channel="catalog",source_type="mcp",tool_id=name,source_kind="catalog")
+        def bind(value):
+            if isinstance(value,list):return [bind(v) for v in value]
+            if not isinstance(value,dict):return value
+            out={}
+            for k,v in value.items():
+                if k in {"values","labels","normalized","metric_fields"}:
+                    out[k]=v
+                elif k=="source_ref":
+                    eid=bindings[v];out["evidence_id"]=eid;out["citation"]=f"[{eid}]"
+                elif k=="source_refs":
+                    ids=list(dict.fromkeys(bindings[r] for r in v));out["evidence_ids"]=ids
+                    if ids:out["citations"]=[f"[{eid}]" for eid in ids]
+                else:out[k]=bind(v)
+            return out
+        bound=bind(result)
+        bound["evidence_ids"]=list(dict.fromkeys(bindings.values()))
+        reads=[]
+        for item in response["reads"]:
+            if not isinstance(item,dict) or not isinstance(item.get("interface"),str):raise ValueError("Invalid source audit")
+            pairs=source_steps.get(item.get("snapshot_id"),[])
+            reads.append({**item,"steps":[seq for seq,_ in pairs],"evidence_ids":[eid for _,eid in pairs],
+                          "reused":False,"upstream_executed":True})
+        # Structured metadata is consumed only by the private Script dispatcher.
+        # The body stays compact and never contains the raw source parts.
+        body=json.dumps(bound,ensure_ascii=False,allow_nan=False)
+        if len(body)>limit:
+            body=json.dumps({"status":bound.get("status"),"evidence_ids":bound["evidence_ids"],
+                             "issues":["business_result_limit_reduce_fields_or_range"]},ensure_ascii=False)
+        state=ToolResultState.ERROR if result.get("status")=="failed" else ToolResultState.SUCCESS
+        return ToolChunk(content=[TextBlock(text=body)],state=state,
+                         metadata={"business_result":bound,"business_reads":reads})
+
+    def _document_result(self,name,policy,args,raw,limit,started):
+        envelope,base=_investment_payload(raw,args,"read_document")
+        data,meta,quality=envelope["data"],envelope["meta"],envelope["quality"]
+        elapsed=int((time.monotonic()-started)*1000)
+        payloads=list(_investment_document_evidences(envelope,base)) if quality["status"]!="empty" else []
+        excerpt=None
+        if not payloads:
+            payloads=[{**base,"empty_result":True}];excerpt=raw[:limit]
+        meta_without_sections={k:v for k,v in data.items() if k!="sections"}
+        observations=[json.dumps({"data":meta_without_sections,"source":envelope["source"],"quality":quality},ensure_ascii=False)]
+        state=ToolResultState.SUCCESS
+        for evidence in payloads:
+            record=self.ctx.collector.add_outcome(name,_audit_args(args),
+                ToolOutcome("ok",evidence,None,elapsed,False,"",[policy["server"]],excerpt),**_fields(name,policy))
+            if evidence.get("file_location"):
+                observations.append(json.dumps({"locator":evidence["file_location"]},ensure_ascii=False)+"\\n"+record.observation)
+            else:observations.append(record.observation)
+            if record.status!="ok":state=ToolResultState.ERROR
+        return ToolChunk(content=[TextBlock(text="\\n".join(observations)[:limit])],state=state)

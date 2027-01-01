@@ -5,15 +5,12 @@ from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 import json, re
 from typing import Callable
-from agent_service.tools.akshare.catalog import CATALOG_PATH, load_definitions
+from pathlib import Path
+CATALOG_PATH = Path(__file__).resolve().parents[1] / "providers" / "catalog.json"
 
 @lru_cache(maxsize=1)
 def catalog():
     return {r["name"]:r for r in json.loads(CATALOG_PATH.read_text("utf8"))["interfaces"]}
-
-@lru_cache(maxsize=1)
-def definitions():
-    return {r.name:r for r in load_definitions()}
 
 def text(desc="", max_length=64):
     return {"type":"string","minLength":1,"maxLength":max_length,"description":desc}
@@ -112,17 +109,35 @@ class Filter:
             return str(v).strip().casefold()==str(self.wanted).casefold()
         return all(test(v) for v in vals)
 
+@dataclass(frozen=True)
+class BoundDate(Filter):
+    """A date-specific official query binds the date when the table has no
+    period column; any contradictory original period label is still rejected."""
+    def match(self,row):
+        if not any(k in row and present(row[k]) for k in self.keys):return True
+        return super().match(row)
+
+@dataclass(frozen=True)
+class BoundTicker(Filter):
+    """Single-symbol upstream query proves the target when no code column
+    is returned; a contradictory source code always fails."""
+    def match(self,row):
+        if not any(k in row and present(row[k]) for k in self.keys):return True
+        return super().match(row)
+
+def bound_report_date(d):
+    return BoundDate(("REPORT_DATE","报告期","报告日期","报告期末"),(d,d),"date")
+
 CODE=("股票代码","证券代码","代码","symbol","SECURITY_CODE","SECUCODE")
 DATE=("日期","date","数据日期","交易日期","交易日","时间","持股日期","适用日期","报告期","REPORT_DATE","报告日期","报告期末","变动日期")
 def by_code(code,bind=False):return Filter(CODE,code,"ticker",bind)
+def bound_code(code):return BoundTicker(CODE,code,"ticker")
 def by_date(start,end=None,keys=DATE,bind=False):return Filter(tuple(keys),(start,end or start),"date",bind)
 
 @dataclass
-class Page:
+class SourceRead:
     rows:list
-    evidence_ids:list
     complete:bool
-    next_offset:int|None
     raw_count:int
     error:str|None=None
     metadata_verified:bool=False
@@ -130,6 +145,8 @@ class Page:
 @dataclass
 class DataSet:
     interface:str
+    offset:int=0
+    limit:int=24
     records:list=field(default_factory=list)
     evidence_ids:list=field(default_factory=list)
     complete:bool=False
@@ -137,45 +154,77 @@ class DataSet:
     raw_count:int=0
     errors:list=field(default_factory=list)
 
-async def collect(client,interface,params,filters=(),fields=(),*,stop_exact=False,max_pages=12):
-    out=DataSet(interface);offset=0
-    for _ in range(max_pages):
-        page=await client.page(interface,params,offset=offset);out.pages+=1;out.raw_count+=page.raw_count
-        out.evidence_ids=list(dict.fromkeys([*out.evidence_ids,*page.evidence_ids]))
-        if page.error:out.errors.append(page.error);break
-        for row,eid in page.rows:
-            matches=[f.match(row) for f in filters]
-            if False in matches:continue
-            # Missing date can only be returned as uncertain for a bound
-            # single-row/single-day request, never assigned into a time range.
-            if any(m is None and f.kind=="date" and (f.wanted[0]!=f.wanted[1] or page.raw_count!=1)
-                   for f,m in zip(filters,matches)):continue
-            values={f:row[f] for f in fields if f in row} if fields else dict(row)
-            if fields and not any(present(values.get(f)) for f in fields):continue
-            labels={k:row[k] for f in filters for k in f.keys if k in row and present(row[k])}
-            out.records.append({"values":values,"labels":labels,"evidence_id":eid,"citation":f"[{eid}]" if eid else None,
-                                "scope":"matched" if None not in matches and page.metadata_verified else "unverified"})
-        if page.complete:out.complete=True;break
-        if stop_exact and any(x["scope"]=="matched" for x in out.records):break
-        if page.next_offset is None or page.next_offset<=offset:out.errors.append("pagination_unproven");break
-        offset=page.next_offset
-    else:out.errors.append("page_budget_exhausted")
+async def collect(client,interface,params,filters=(),fields=(),*,latest_by=None,order_by=(),descending=False):
+    """Scan the complete cached provider snapshot, then project matching rows.
+    """
+    out=DataSet(interface,offset=client.offset,limit=client.limit)
+    page=await client.read(interface,params)
+    out.pages=1;out.raw_count=page.raw_count;out.complete=page.complete
+    if page.error:
+        out.errors.append(page.error)
+        return out
+    matched=[]
+    for row,ref in page.rows:
+        matches=[f.match(row) for f in filters]
+        if False in matches:continue
+        if any(m is None and f.kind=="date" and (f.wanted[0]!=f.wanted[1] or page.raw_count!=1)
+               for f,m in zip(filters,matches)):continue
+        matched.append((row,ref,matches))
+    if latest_by:
+        latest=max((date_key(row.get(latest_by)) for row,_,_ in matched if date_key(row.get(latest_by))),default=None)
+        matched=[(row,ref,matches) for row,ref,matches in matched if latest and date_key(row.get(latest_by))==latest]
+    if order_by:
+        def date_order(item):
+            return next((date_key(item[0].get(k)) for k in order_by if date_key(item[0].get(k))),"")
+        matched.sort(key=date_order,reverse=descending)
+    for row,ref,matches in matched:
+        values={f:row[f] for f in fields if f in row} if fields else default_values(interface,row)
+        if fields and not any(present(values.get(f)) for f in fields):
+            if "requested_fields_missing" not in out.errors:out.errors.append("requested_fields_missing")
+            continue
+        if fields and any(f not in row for f in fields):
+            if "requested_fields_partial" not in out.errors:out.errors.append("requested_fields_partial")
+        labels={k:row[k] for k in (*CODE,*DATE,*(key for f in filters for key in f.keys)) if k in row and present(row[k])}
+        key=client.capture(ref,row,{**labels,**values})
+        out.records.append({"values":values,"labels":labels,"evidence_id":ref,
+                            "scope":"matched" if None not in matches and page.metadata_verified else "unverified",
+                            "_row_key":key})
+        if ref not in out.evidence_ids:out.evidence_ids.append(ref)
     return out
 
-def display(data,limit=24,*,fields=None):
-    rows=data.records;visible=[]
-    for row in rows[:limit]:
+DEFAULT_FIELDS={
+    "stock_profit_sheet_by_report_em":("REPORT_DATE","TOTAL_OPERATE_INCOME","OPERATE_INCOME","OPERATE_PROFIT","TOTAL_PROFIT","NETPROFIT","NET_PROFIT","PARENT_NETPROFIT","DEDUCT_PARENT_NETPROFIT","BASIC_EPS"),
+    "stock_balance_sheet_by_report_em":("REPORT_DATE","TOTAL_ASSETS","TOTAL_LIABILITIES","TOTAL_EQUITY","MONETARYFUNDS","ACCOUNTS_RECE","INVENTORY","SHORT_LOAN","LONG_LOAN"),
+    "stock_cash_flow_sheet_by_report_em":("REPORT_DATE","NETCASH_OPERATE","NETCASH_INVEST","NETCASH_FINANCE","CCE_ADD","END_CCE"),
+}
+def default_values(interface,row):
+    defaults=DEFAULT_FIELDS.get(interface) or DEFAULT_FIELDS.get(interface.replace("_by_yearly_","_by_report_").replace("_by_quarterly_","_by_report_"))
+    if defaults is None:
+        declared=tuple(f["name"] for f in catalog()[interface].get("response_fields",[]))
+        defaults=tuple(dict.fromkeys((*CODE,*DATE,*declared))) if declared else tuple(row)
+    selected=[k for k in defaults if k in row and present(row[k])]
+    if not selected:
+        selected=[k for k,v in row.items() if present(v)]
+    return {k:row[k] for k in selected[:16]}
+
+def display(data,limit=None,*,fields=None):
+    rows=data.records;visible=[];limit=min(data.limit,limit or data.limit)
+    for row in rows[data.offset:data.offset+limit]:
         vals=row["values"]
         if fields is not None:vals={k:v for k,v in vals.items() if k in fields}
         vals={k:v for k,v in vals.items() if fields is not None or present(v)}
         visible.append({**row,"values":vals})
     columns=list(dict.fromkeys(k for row in visible for k in row["values"]))
-    status=("partial" if data.errors or any(r["scope"]!="matched" for r in rows) else "ok") if rows else ("failed" if data.errors else "no_match" if data.complete else "insufficient")
+    status=("partial" if data.errors or any(r["scope"]!="matched" for r in rows) else "ok") if rows else ("failed" if any(e not in {"requested_fields_missing","requested_fields_partial"} for e in data.errors) else "insufficient" if data.errors else "no_match" if data.complete else "insufficient")
+    if rows and not visible:
+        status="insufficient";data.errors.append("offset_out_of_range")
     return {"interface":data.interface,"status":status,"records":visible,
             "units":{k:u for k in columns if (u:=unit_for(data.interface,k))},
             "evidence_ids":data.evidence_ids,"matched_rows":len(rows),"displayed_rows":len(visible),
             "source_rows_examined":data.raw_count,"pages":data.pages,"complete":data.complete,
-            "display_truncated":len(rows)>len(visible),"issues":data.errors+(["scope_unverified"] if any(r["scope"]!="matched" for r in rows) else [])}
+            "display_truncated":data.offset>0 or data.offset+len(visible)<len(rows),
+            "page":{"offset":data.offset,"total_rows":len(rows),"returned_rows":len(visible),
+                    "next_offset":data.offset+len(visible) if visible and data.offset+len(visible)<len(rows) else None},"issues":data.errors+(["scope_unverified"] if any(r["scope"]!="matched" for r in rows) else [])}
 
 def finite_decimal(v):
     if not present(v):return None

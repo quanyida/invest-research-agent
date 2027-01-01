@@ -70,7 +70,7 @@ def execute_case(service, name, case):
     start = time.monotonic()
     out = result_base(name, case)
     try:
-        envelope = service.get_data(name, case["example_params"], max_rows=1, cache_mode="bypass")
+        envelope = service.read_adapter_page(name, case["example_params"], max_rows=1, cache_mode="bypass")
         if not isinstance(envelope, dict) or not all(k in envelope for k in ("meta", "data", "quality", "source")):
             raise ValueError("Invalid normalized envelope")
         if envelope["meta"]["cache"]["hit"] is not False or envelope["meta"]["interface"] != name:

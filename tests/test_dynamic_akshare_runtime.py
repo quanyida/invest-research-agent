@@ -15,7 +15,7 @@ from mcp.types import TextContent, Tool, ToolAnnotations
 
 from agent_service.tools.loader import ToolLoader
 from agent_service.tools.akshare.toolkit import FALLBACK_GROUP
-from tests.test_investment_data_mcp import TOOL_PARAMETERS, ctx_for, envelope
+from tests.test_investment_data_mcp import TOOL_PARAMETERS, ctx_for, envelope, business_payload
 from tests.test_otel_tracing import execute, new_run
 
 
@@ -80,8 +80,11 @@ def bridge(monkeypatch):
                             "file_sha256": "c" * 64, "file_version": 1},
                 )
             else:
-                payload = envelope({"type": "table", "columns": ["value"], "rows": [{"value": 42}]},
-                                   interface=arguments["name"])
+                params=dict(arguments["request"]);params.pop("view")
+                part=envelope({"type":"table","columns":["value"],"rows":[{"value":42}]},
+                              interface="stock_profit_sheet_by_report_em")
+                part["meta"]["parameters"]={"symbol":params["symbol"]}
+                payload=business_payload(name,params,part)
             return SimpleNamespace(content=[TextContent(type="text", text=json.dumps(payload))],
                                    structured_content=None, is_error=False)
 

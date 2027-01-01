@@ -491,6 +491,13 @@ def output_contract(name, responses, calls):
         variants.append({"label": "未完整列出的复权因子", "fields": [], "selector": {"adjust": unknown_factors},
                          "partial": True, "evidence": "pinned_adjust_factor_branch_schema_varies"})
     if len(variants) == 1 and variants[0]["selector"] is None:
+        if name == "stock_research_report_em":
+            # Pinned source derives exactly three consecutive EPS/PE year
+            # pairs from response.currentYear, rather than the example years
+            # printed in the static docs. All stable columns remain required.
+            return {"mode":"explicit","fields":variants[0]["fields"],"variants":[],"partial":False,
+                    "evidence":"pinned_currentYear_forecast_columns_and_doc_stable_fields",
+                    "year_window":{"length":3,"suffixes":["盈利预测-收益","盈利预测-市盈率"],"basis":"upstream_currentYear"}}
         if name == "stock_financial_report_sina" and has_omitted:
             # The lone documented sample is the balance sheet. Other reports have
             # dynamic item names, while the source constructs the report-date axis.
@@ -704,6 +711,7 @@ def render(catalog):
         "- 字段契约为 explicit、variant 或 dynamic。变体必须由有效调用参数唯一选定，且选中变体须有明确的字段契约。"
         "多个候选、无匹配、缺少选定所需参数或选中变体未声明字段契约，均标记为 `unresolved_variant`，不计入字段契约通过率。"
         "已声明的公共字段可独立校验；公共字段通过不代表变体契约通过。不得根据实际响应字段反推请求变体。",
+        "- 个股研报的六个盈利预测列由源码按上游 currentYear 生成连续三年收益/市盈率配对；静态文档年份仅作示例。公共字段、完整连续年份配对均严格校验。",
         "- 源码包含 read_excel/read_csv 等格式处理，只表示上游输入信号；并不意味着接口返回可下载的文档。",
         "- AKShare 官方文档及样例的 MIT 声明见 [AKShare 许可证](inventory-AKSHARE-LICENSE.txt)。", "",
         "## 文件清单", "",
@@ -723,7 +731,7 @@ def render(catalog):
         upstream = f"[源码]({ORIGIN}/blob/{PIN}/{r['source_file']}#L{r['source_line']})" if r["source_line"] else "未确认"
         params = "、".join(p["name"].replace("|", " / ") for p in r["parameters"]) or "—"
         doc_fields = "、".join(p.replace("|", " / ") for p in r["document_fields"]) or "—"
-        mapping = r["platform_tool"] or r["implementation_status"]
+        mapping = "内部原始适配器" if r["platform_tool"]=="get_data" else (r["platform_tool"] or r["implementation_status"])
         fields_count = len({field["name"] for field in r["response_fields"]})
         lines.append(f"| [{r['name']}]({doc_url}) | {upstream} | {params} | "
                      f"{r['data_category']} | {r['response_type']} / {r['normalized_type'] or r['response_type']} | "

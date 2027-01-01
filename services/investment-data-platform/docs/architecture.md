@@ -1,9 +1,11 @@
 # 单机中台架构
 
 ```text
-Agent Toolkit / Skill -> loopback MCP
-  -> Catalog (pinned Doc + source schema)
-  -> AKShare callable -> normalize -> SQLite TTL cache -> bounded response
+Agent Skill -> fixed Script dispatch -> typed loopback MCP business query
+  -> validated business view -> private Catalog/AKShare adapter
+  -> whole normalized snapshot + SQLite TTL cache
+  -> subject/date/field filter, source projection, business pagination
+  -> Agent MCP governance -> immutable source parts -> RunResult Evidence
   -> approved document link -> reference_id -> validated download
        -> raw file (SHA-256 dedup) + SQLite metadata -> PDF / XLSX parser
        -> locator grep -> attributed read -> Agent's existing Evidence middleware
@@ -11,7 +13,7 @@ Agent Toolkit / Skill -> loopback MCP
 
 ## 结构化缓存
 
-键包括 provider、官方函数、固定目录提交、接口分类/契约和排序后的有效参数（包括可确定默认值）；分页参数不纳入，先存完整标准化结果再切片。SQLite 使用 WAL，过期项不读，写入时清理；同进程同键加锁。接口级 cache_policy 决定时长：实时行情 30 秒，分钟行情 60 秒，当期资金流 120 秒，历史行情和历史资金流 1800 秒，财报与股东资料 3600 秒，公司资料 1800 秒，无法确认时默认 600 秒。字段或类型契约有异常的结果不写缓存。读取异常可以回源；没有 Redis 或跨进程缓存协调，不多 Worker 部署。
+键包括 provider、官方函数、固定目录提交、接口分类/契约和排序后的有效参数（包括可确定默认值）；分页参数不纳入，先存完整标准化结果，再进行业务级筛选、排序和分页；同源不同字段视图共享原始缓存。SQLite 使用 WAL，过期项不读，写入时清理；同进程同键加锁。接口级 cache_policy 决定时长：实时行情 30 秒，分钟行情 60 秒，当期资金流 120 秒，历史行情和历史资金流 1800 秒，财报与股东资料 3600 秒，公司资料 1800 秒，无法确认时默认 600 秒。字段或类型契约有异常的结果不写缓存。读取异常可以回源；没有 Redis 或跨进程缓存协调，不多 Worker 部署。
 
 ## 文件存储
 

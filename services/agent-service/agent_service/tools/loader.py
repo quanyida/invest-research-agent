@@ -180,25 +180,25 @@ class ToolLoader:
         local = list(self.python_tools(ctx))
         clients = await self.mcp_clients(ctx)
         from agent_service.tools.financial_scripts.runtime import (
-            FinancialSkillRuntime, DATA_TOOL, HIDDEN, SKILL_NAMES, SKILL_TEMPLATE,
+            FinancialSkillRuntime, HIDDEN, SKILL_NAMES, SKILL_TEMPLATE,
         )
         runtime = None
         platform = next((c for c in clients if c.name=="investment_data"),None)
         if platform is not None:
-            # Native MCPTool objects still use the registry; the generic
-            # get_data capability is private to ScriptClient, never in Toolkit.
+            # Native typed business tools are private to the script executor.
+            # Only document search/read operations are model-facing.
             native = await platform.list_tools()
             local.extend(t for t in native if t.name not in HIDDEN)
             clients = [c for c in clients if c is not platform]
-            query = next((t for t in native if t.name==DATA_TOOL),None)
-            if query is not None and set(getattr(ctx,"allowed_skills",[]))&SKILL_NAMES:
-                runtime = FinancialSkillRuntime(ctx,query)
+            queries = {t.name:t for t in native if t.name in HIDDEN}
+            if queries and set(getattr(ctx,"allowed_skills",[]))&SKILL_NAMES:
+                runtime = FinancialSkillRuntime(ctx,queries)
                 if runtime.available:local.append(runtime.tool())
                 else:runtime=None
         if runtime is None:
             ctx.allowed_skills = [n for n in getattr(ctx,"allowed_skills",[]) if n not in SKILL_NAMES]
             ctx.skill_paths = [p for p in ctx.skill_paths if Path(p).name not in SKILL_NAMES]
-        # Internal get_data has a dedicated ScriptClient governance permission,
+        # Internal business tools have dedicated ScriptClient governance permission,
         # not a model-facing allowed tool. No dynamic registration or selector.
         exposed = {t.name for t in local} | {n for n in ctx.mcp_policies if n not in HIDDEN}
         ctx.allowed_tools.extend(n for n in sorted(exposed) if n not in ctx.allowed_tools)

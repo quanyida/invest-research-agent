@@ -20,8 +20,8 @@ from uuid import uuid4
 import pandas as pd
 from requests.exceptions import ConnectionError as ProviderConnectionError, Timeout as ProviderTimeout
 
-from app.data_contract import assess, warnings_for
-from app.source_links import LINK_KIND, query_source_url
+from .data_contract import assess, warnings_for
+from .source_links import LINK_KIND, query_source_url
 
 LOG = logging.getLogger(__name__)
 IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]+$")
@@ -269,7 +269,39 @@ class DataService:
         safe_identity = {k: v for k, v in identity.items() if not SECRET_PARAM.search(k)}
         return entry, payload, hit, ttl, warnings, safe_identity
 
-    def get_data(self, name, params, offset=0, max_rows=40, cache_mode="normal"):
+    def snapshot(self, name, params, cache_mode="normal"):
+        """Internal verified full provider snapshot, never an MCP endpoint."""
+        if cache_mode not in {"normal", "refresh", "bypass"}:
+            raise DataError("INVALID_ARGUMENTS", "Invalid cache mode")
+        start = time.monotonic()
+        entry, result, hit, ttl, warnings, identity = self._result(name, params, cache_mode)
+        raw = result["data"]
+        source_url = query_source_url(name, identity, raw)
+        snapshot_bytes = dumps([name, identity, result["retrieved_at"], raw]).encode("utf8")
+        if len(snapshot_bytes) > MAX_PAYLOAD_BYTES:
+            raise DataError("RESULT_TOO_LARGE", "Provider snapshot exceeds the storage limit")
+        snapshot_id = sha256(snapshot_bytes).hexdigest()
+        empty = raw.get("rows", raw.get("value")) in ([], {}, None, "")
+        return {
+            "meta": {"provider": "akshare", "interface": name, "parameters": identity,
+                     "snapshot_id": snapshot_id, "retrieved_at": result["retrieved_at"],
+                     "request_id": uuid4().hex,
+                     "duration_ms": round((time.monotonic() - start) * 1000, 2),
+                     "documentation_commit": self.catalog.commit,
+                     "data_category": entry.get("data_category", "unknown"),
+                     "cache": {"hit": hit, "ttl_seconds": ttl, "mode": cache_mode,
+                               "policy": entry.get("cache_policy", "default")}},
+            "data": raw,
+            "quality": {"status": "empty" if empty else "valid",
+                        "warnings": warnings + warnings_for(result["contract"]),
+                        "contract": result["contract"]},
+            "source": {"provider": "akshare", "interface": name, "source_url": source_url,
+                       "source_link_kind": LINK_KIND if source_url else None,
+                       "reporting_scope": "unknown", "currency": "unknown", "unit": "unknown"},
+        }
+
+    def read_adapter_page(self, name, params, offset=0, max_rows=40, cache_mode="normal"):
+        """Internal inventory/contract diagnostic; not an MCP API."""
         if cache_mode not in {"normal", "refresh", "bypass"} or not 0 <= offset <= 10_000_000 or not 1 <= max_rows <= 500:
             raise DataError("INVALID_ARGUMENTS", "Invalid offset, max_rows or cache mode")
         start = time.monotonic()

@@ -184,6 +184,42 @@ def load_model_env(path):
     return env
 
 
+
+def evaluate_business_facts(case,result,rounds):
+    """Same Gold values, labels, params and inline-citation assertions;
+    source parts now carry the actual provider identity independently of the
+    business tool name. Only matching persisted raw rows can satisfy Gold.
+    """
+    from packages.citations import CITATION_RE,mask_code
+    from agent_eval.dynamic_tools import benchmark as common
+    from agent_eval.dynamic_tools.tool_discovery_eval import returned_fact
+    from agent_service.tools.akshare.catalog import load_definitions
+    definitions={d.name:d for d in load_definitions()}
+    text=mask_code(result.answer or "")
+    executions=result.meta.get("financial_script_runtime",{}).get("executions",[])
+    audited={eid for x in executions for r in x.get("reads",[]) if r.get("status")=="ok"
+             for eid in r.get("evidence_ids",[])}
+    facts=[]
+    for w in case["want"]:
+        defaults={k:v["default"] for k,v in definitions[w["name"]].parameters_schema()["properties"].items() if "default" in v}
+        matches=[]
+        for e in result.evidences:
+            eid=e.get("id")
+            if eid not in audited or e.get("source_interface")!=w["name"]:continue
+            try:meta=json.loads(e["source_raw_json"])["meta"];params=meta["parameters"]
+            except (KeyError,TypeError,ValueError):continue
+            if meta["interface"]!=w["name"] or any((defaults|params).get(k)!=v for k,v in w["params"].items()):continue
+            value=returned_fact(e,w)
+            if value is not None:matches.append({"evidence_id":eid,"data":value})
+        ids={r["evidence_id"] for r in matches}
+        cited=any(common.has_value(clause,w["value"]) and bool(set(CITATION_RE.findall(clause))&ids)
+                  for clause in common.SEP.split(text))
+        facts.append({"name":w["name"],"params":w["params"],"field":w["field"],
+                      "data_satisfied":bool(matches),"matched_rows":matches,"initial":False,"offered":False,
+                      "successful":bool(matches),"evidence_ids":sorted(ids),"value_correct":common.has_value(text,w["value"]),
+                      "cited_with_value":cited})
+    return facts
+
 async def run(args):
     root=select_checkout(args.checkout)
     sha=subprocess.check_output(["git","-C",str(root),"rev-parse","HEAD"],text=True).strip()
@@ -254,7 +290,7 @@ async def run(args):
             usage=meta.get("provider_token_usage",[])
             main=sum(u["input"]+u["output"] for u in usage) if usage and all(u["status"]=="available" for u in usage) else None
             sel=0
-            facts=evaluate_facts(case,result,rounds)
+            facts=evaluate_business_facts(case,result,rounds)
             expected_scripts=case.get("expected_scripts",sorted(set(EXPECTED_SCRIPTS.get(w["name"],"unknown") for w in case["want"])))
             actual_scripts={ev["script"] for ev in meta.get("executions",[]) if ev.get("script")}
             selected=expected_scripts and set(expected_scripts)<=actual_scripts
