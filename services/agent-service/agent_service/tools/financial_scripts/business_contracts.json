@@ -393,7 +393,7 @@
     "name": "market_dividend_yield",
     "endpoint": "get_market_valuation",
     "view": "market_dividend_yield",
-    "description": "乐咕乐股A股市场历史股息率，不是个股股息率",
+    "description": "乐咕乐股A股市场历史股息率，不是个股股息率；market=SH上证A股、SZ深证A股、CHINEXT创业板、STAR科创板",
     "schema": {
       "type": "object",
       "properties": {
@@ -704,12 +704,30 @@
         "direction": {
           "type": "string",
           "enum": [
-            "南向持股",
-            "北向持股",
-            "沪股通持股",
-            "深股通持股"
+            "north",
+            "sh",
+            "sz",
+            "south"
           ],
-          "description": ""
+          "description": "north北向、sh沪股通、sz深股通、south南向"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "eastmoney"
+          ],
+          "description": "",
+          "default": "eastmoney"
+        },
+        "market": {
+          "type": "string",
+          "enum": [
+            "AH",
+            "A",
+            "HK"
+          ],
+          "description": "",
+          "default": "AH"
         },
         "start_date": {
           "type": "string",
@@ -766,7 +784,7 @@
             "hk_sh",
             "hk_sz"
           ],
-          "description": ""
+          "description": "north北向、sh沪股通、sz深股通、south南向、hk_sh港股通沪、hk_sz港股通深"
         },
         "source": {
           "type": "string",

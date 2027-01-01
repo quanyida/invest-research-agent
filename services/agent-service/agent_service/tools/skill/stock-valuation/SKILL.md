@@ -54,7 +54,7 @@ metadata:
 - fields：array 所需指标；不填则提供可用原始字段；可选值：静态市盈率-加权平均/静态市盈率-中位数/静态市盈率-算术平均/公司数量/总市值-静态/净利润-静态
 
 ### market_dividend_yield
-乐咕乐股A股市场历史股息率，不是个股股息率
+乐咕乐股A股市场历史股息率，不是个股股息率；market=SH上证A股、SZ深证A股、CHINEXT创业板、STAR科创板
 参数（必填标*）：
 - market*：string ；可选值：SH/SZ/CHINEXT/STAR
 - source：string ；可选值：legu；默认 'legu'

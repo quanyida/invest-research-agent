@@ -21,7 +21,9 @@ metadata:
 沪深港通每日个股持股统计（南向港股、北向A股），含当日收盘价
 参数（必填标*）：
 - symbol*：string 证券代码
-- direction*：string ；可选值：南向持股/北向持股/沪股通持股/深股通持股
+- direction*：string north北向、sh沪股通、sz深股通、south南向；可选值：north/sh/sz/south
+- source：string ；可选值：eastmoney；默认 'eastmoney'
+- market：string ；可选值：AH/A/HK；默认 'AH'
 - start_date*：string YYYYMMDD or YYYY-MM-DD
 - end_date：string YYYYMMDD or YYYY-MM-DD
 - fields：array 所需指标；不填则提供可用原始字段；可选值：当日收盘价/当日涨跌幅/持股数量/持股市值/持股数量占发行股百分比
@@ -29,7 +31,7 @@ metadata:
 ### connect_flow
 沪深港通历史成交净买额和资金流向（方向严格区分）
 参数（必填标*）：
-- direction*：string ；可选值：north/sh/sz/south/hk_sh/hk_sz
+- direction*：string north北向、sh沪股通、sz深股通、south南向、hk_sh港股通沪、hk_sz港股通深；可选值：north/sh/sz/south/hk_sh/hk_sz
 - source：string ；可选值：eastmoney；默认 'eastmoney'
 - market：string ；可选值：AH；默认 'AH'
 - start_date*：string YYYYMMDD or YYYY-MM-DD

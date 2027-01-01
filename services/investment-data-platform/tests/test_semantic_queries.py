@@ -151,3 +151,16 @@ def test_canonical_direction_and_market_translate_without_provider_parameter_exp
     result=invoke(data,"get_market_valuation","market_dividend_yield",{"market":"SH","start_date":"20240603"})
     assert data.calls[1]==("stock_a_gxl_lg",{"symbol":"上证A股"},"normal")
     assert result["result"]["records"][0]["values"]["股息率"]==43
+
+
+@pytest.mark.parametrize("direction,symbol,raw,market",[("south","00700","南向持股","HK"),("north","600519","北向持股","A")])
+def test_connect_holdings_canonical_schema_and_provider_direction_agree(direction,symbol,raw,market):
+    data=Data({"stock_hsgt_stock_statistics_em":[{"股票代码":symbol,"持股日期":"2026-11-12","当日收盘价":128.44}]})
+    q={"symbol":symbol,"direction":direction,"market":market,"source":"eastmoney",
+       "start_date":"20261112","fields":["当日收盘价"]}
+    result=invoke(data,"get_connect_holdings","holdings",q)
+    assert data.calls==[("stock_hsgt_stock_statistics_em",{"symbol":raw,"start_date":"20261112","end_date":"20261112"},"normal")]
+    assert result["result"]["records"][0]["values"]=={"当日收盘价":128.44}
+    assert result["parts"][0]["envelope"]["data"]["rows"][0]["股票代码"]==symbol
+    inconsistent={**q,"market":"A" if market=="HK" else "HK"}
+    with pytest.raises(DataError):invoke(data,"get_connect_holdings","holdings",inconsistent)
