@@ -31,10 +31,7 @@ def _matches(want, check, observation):
     for item in observation["receipts"]:
         row = item["record"]
         if item.get("evidence_id") not in refs:
-            # Structured citation IDs belong to a separate namespace.
-            evidence = next((e for e in observation["evidence"] if e.get("id") == item["evidence_id"]), {})
-            if not refs.intersection(f.get("fact_id") for f in evidence.get("facts", [])):
-                continue
+            continue
         if not item["valid"] or row["operation"] != want["operation"]:
             continue
         if "entities" in want and set(want["entities"]) != {i["entity"] for i in row["inputs"]}:

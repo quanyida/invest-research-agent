@@ -1,7 +1,6 @@
 """Run-bound Decimal calculation and replay. Inputs are references, never model numbers."""
 from __future__ import annotations
 
-from collections import defaultdict
 from datetime import datetime, timezone
 from decimal import Decimal, DecimalException, ROUND_HALF_EVEN, localcontext
 import hashlib
@@ -9,19 +8,18 @@ import json
 import re
 from uuid import UUID, uuid4
 
-from agent_service.agents.atomic_facts import (
-    _clean, _DERIVED, _fact_period, _period, _raw_index_facts, _UNITS, _value,
+from agent_service.agents.evidence_values import (
+    _UNITS, _value, read_envelope, read_cell, iter_cells,
 )
 
 TOOL = "calculate_evidence"
 KIND = "calculation_receipt"
-VERSION = "1"
+VERSION = "2"
 PRECISION = 72
 SCALE = 8
 QUANTUM = Decimal("0.00000001")
 _MAX_INPUTS = 32
 _ID = re.compile(r"E\d+-\d+")
-_AGGREGATE = re.compile(r"总计|汇总|样本数|家数|聚合|累计|\b(?:agg|aggregate|average|avg|mean|sum|total|subtotal|count|weighted|rolling)\b", re.I)
 _OPERATIONS = {
     "sum": ("合计", "sum(x)"), "mean": ("等权平均", "sum(x)/n"),
     "add": ("相加", "x1+x2"), "subtract": ("差额", "x1-x2"),
@@ -44,93 +42,57 @@ def decimal_text(value: Decimal) -> str:
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
-def _atom(fact, evidence, evidence_id):
-    if (not isinstance(fact, dict) or fact.get("derived_from") or fact.get("is_aggregate")
-            or fact.get("aggregate") or fact.get("aggregation") or fact.get("is_atomic") is False
-            or fact.get("kind") in ("derived", "aggregate", KIND)):
-        return None
-    entity, metric, unit = (_clean(fact.get(k)) for k in ("entity", "metric", "unit"))
-    period = _fact_period(fact)
-    value = _value(fact.get("value"))
-    if (not entity or not metric or not period or unit not in _CALC_UNITS or value is None
-            or _DERIVED.search(metric) or _AGGREGATE.search(re.sub(r"[_\-]", " ", metric))):
-        return None
-    # Keep canonical scope text single-line and free of citation/claim delimiters.
-    if len(entity) > 48 or len(metric) > 48 or re.search(r"[\r\n\[\]。；，:]", entity + metric):
-        return None
-    source = {k: _clean(evidence.get(k)) for k in ("source_id", "source_url", "source_title", "source_tool")}
-    if not any(source[k] for k in ("source_id", "source_url", "source_title")):
-        return None
-    return {
-        "evidence_id": evidence_id, "fact_id": fact.get("fact_id"),
-        "entity": entity, "metric": metric, "period": period, "unit": unit,
-        "value": decimal_text(value), "source": source,
-        "scope": {k: _clean(fact.get(k)) for k in ("scope", "basis", "currency") if fact.get(k)},
-    }
+def _identity(cell):
+    kind, _ = _CALC_UNITS[cell["unit"]]
+    return (cell["entity_id"], cell["metric"], cell["period"], kind, tuple(sorted(cell["scope"].items())))
 
 
-def _identity(atom):
-    kind, _ = _CALC_UNITS[atom["unit"]]
-    return (atom["entity"], atom["metric"], atom["period"], kind, tuple(atom["scope"].items()))
-
-
-class AtomicInputs:
-    """Build from authorized current-Run records, never from receipt snapshots."""
+class EvidenceInputs:
+    """Resolve original Evidence cells; no persisted or separately numbered fact index."""
 
     def __init__(self, run_id, evidences, tool_audits=()):
         self.run_id = str(run_id or "")
-        self.by_ref = defaultdict(list)
-        self.values = defaultdict(set)
-        audited = {row.get("step"): row for row in tool_audits}
+        self.evidences = {}
+        self.envelopes = {}
         for evidence in evidences:
-            if (not self.run_id or evidence.get("run_id") != self.run_id
-                    or evidence.get("evidence_type") == KIND or evidence.get("calculation_receipt")):
-                continue
             key = evidence.get("citation_id") or evidence.get("id")
-            if not isinstance(key, str) or not _ID.fullmatch(key):
-                continue
-            facts = evidence.get("facts")
-            if not facts:
-                facts = _raw_index_facts(evidence, audited.get(evidence.get("seq"), {}))
-            for fact in facts:
-                if not (atom := _atom(fact, evidence, key)):
+            env = read_envelope(evidence, self.run_id, tool_audits)
+            if env is not None:
+                if key in self.evidences:
+                    # A reference cannot denote two independent records.
+                    self.envelopes.pop(key, None)
                     continue
-                selector = atom["fact_id"]
-                if selector is not None and (not isinstance(selector, str) or not _ID.fullmatch(selector)):
-                    continue
-                self.by_ref[key].append(atom)
-                _, multiplier = _CALC_UNITS[atom["unit"]]
-                with localcontext() as ctx:
-                    ctx.prec = PRECISION
-                    self.values[_identity(atom)].add(Decimal(atom["value"]) * multiplier)
+                self.evidences[key] = evidence
+                self.envelopes[key] = env
 
-    def resolve(self, refs):
+    def cells(self, key):
+        return iter_cells(self.evidences.get(key, {}), self.envelopes.get(key))
+
+    def _resolve(self, ref, *, weight=False):
+        if (not isinstance(ref, dict) or set(ref) != {"evidence_id", "field_path", "row_index"}
+                or not isinstance(key := ref.get("evidence_id"), str) or not _ID.fullmatch(key)):
+            raise CalculationError("invalid_reference")
+        cell = read_cell(self.evidences.get(key, {}), self.envelopes.get(key),
+                         ref["field_path"], ref["row_index"], weight=weight)
+        if cell is None:
+            raise CalculationError("missing_or_ambiguous_evidence_input")
+        identity = _identity(cell)
+        with localcontext() as ctx:
+            ctx.prec = PRECISION
+            values = {Decimal(other["value"]) * _CALC_UNITS[other["unit"]][1]
+                      for eid, envelope in self.envelopes.items()
+                      for other in iter_cells(self.evidences[eid], envelope, weight=weight)
+                      if _identity(other) == identity}
+        if len(values) != 1:
+            raise CalculationError("conflicting_evidence_input")
+        return cell
+
+    def resolve(self, refs, *, weight=False):
         if not isinstance(refs, list) or not 2 <= len(refs) <= _MAX_INPUTS:
             raise CalculationError("invalid_input_count")
-        inputs = []
-        seen = set()
-        for ref in refs:
-            if (not isinstance(ref, dict) or set(ref) - {"evidence_id", "fact_id", "period"}
-                    or not isinstance(key := ref.get("evidence_id"), str) or not _ID.fullmatch(key)):
-                raise CalculationError("invalid_reference")
-            fact_id = ref.get("fact_id")
-            period = _period(ref.get("period")) if "period" in ref else None
-            if ("period" in ref and not period
-                    or "fact_id" in ref and (not isinstance(fact_id, str) or not _ID.fullmatch(fact_id))):
-                raise CalculationError("invalid_selector")
-            matches = [atom for atom in self.by_ref.get(key, ())
-                       if (fact_id is None or atom["fact_id"] == fact_id)
-                       and (period is None or atom["period"] == period)]
-            if len(matches) != 1:
-                raise CalculationError("missing_or_ambiguous_atomic_input")
-            atom = matches[0]
-            identity = _identity(atom)
-            if len(self.values[identity]) != 1:
-                raise CalculationError("conflicting_atomic_input")
-            if identity in seen:
-                raise CalculationError("duplicate_atomic_input")
-            seen.add(identity)
-            inputs.append(atom)
+        inputs = [self._resolve(ref, weight=weight) for ref in refs]
+        if len({_identity(cell) for cell in inputs}) != len(inputs):
+            raise CalculationError("duplicate_evidence_input")
         return inputs
 
 
@@ -149,24 +111,26 @@ def _target(operation, inputs, comparison):
     if operation in _GROUP:
         if any(item["metric"] != metric or item["period"] != period for item in inputs):
             raise CalculationError("mixed_metric_or_period")
-        if len({item["entity"] for item in inputs}) != len(inputs):
+        if len({item["entity_id"] for item in inputs}) != len(inputs):
             raise CalculationError("duplicate_entity")
         entity = "、".join(item["entity"] for item in inputs)
         if operation == "sum" and unit in {"%", "bp", "个百分点", "点", "倍"}:
             raise CalculationError("unsupported_sum_unit")
         prefix = f"{entity}{period}{metric}{label}为"
     else:
-        if len(inputs) != 2 or right["entity"] != entity:
+        if len(inputs) != 2 or right["entity_id"] != left["entity_id"] or right["entity"] != entity:
             raise CalculationError("invalid_pair_or_mixed_entity")
         if operation == "percentage_change":
             previous = right["period"]
             if comparison == "quarter_over_quarter":
-                if (_grain(period) != "quarter" or _grain(previous) != "quarter"
+                if (left["scope"].get("basis") != "single_quarter" or _grain(period) != "quarter" or _grain(previous) != "quarter"
                         or right["metric"] != metric
                         or (int(period[:4]) - int(previous[:4])) * 4 + int(period[-1]) - int(previous[-1]) != 1):
                     raise CalculationError("not_comparable_quarter_over_quarter")
                 label = "环比变动"
-            elif (right["metric"] != metric or _grain(period) not in ("year", "quarter")
+            elif (right["metric"] != metric
+                  or (_grain(period) not in ("year", "quarter")
+                      and not (_grain(period) == "day" and left["scope"].get("basis") == "reported_to_date"))
                   or period[4:] != previous[4:] or int(period[:4]) - int(previous[:4]) != 1):
                 raise CalculationError("not_comparable_year_over_year")
             if unit in {"%", "bp", "个百分点", "倍"}:
@@ -230,11 +194,22 @@ def compute(index, operation, refs, weights=None, comparison=None):
         raise CalculationError("invalid_comparison")
     inputs = index.resolve(refs)
     scope = _target(operation, inputs, comparison)
+    weight_inputs = None
+    if operation == "weighted_mean":
+        weight_inputs = index.resolve(weights, weight=True)
+        if (len(weight_inputs) != len(inputs)
+                or any(w["entity_id"] != x["entity_id"] or w["period"] != x["period"]
+                       or w["scope"] != x["scope"] for w, x in zip(weight_inputs, inputs))
+                or len({(w["metric"], w["unit"]) for w in weight_inputs}) != 1):
+            raise CalculationError("incompatible_weight_scope")
+        weights = [w["value"] for w in weight_inputs]
+    elif weights is not None:
+        raise CalculationError("unexpected_weights")
     try:
-        output, weights = _calculate(operation, [Decimal(i["value"]) for i in inputs], weights)
+        output, _ = _calculate(operation, [Decimal(i["value"]) for i in inputs], weights)
     except DecimalException as exc:
         raise CalculationError("decimal_limit") from exc
-    spec = {"run_id": index.run_id, "operation": operation, "tool_version": VERSION, "inputs": inputs, "weights": weights,
+    spec = {"run_id": index.run_id, "operation": operation, "tool_version": VERSION, "inputs": inputs, "weights": weight_inputs,
             "precision": PRECISION, "rounding": ROUND_HALF_EVEN, "scale": SCALE}
     if comparison is not None:
         spec["comparison"] = comparison
@@ -242,8 +217,7 @@ def compute(index, operation, refs, weights=None, comparison=None):
     return {
         **spec, "expression": _OPERATIONS[operation][1], "scope": scope,
         "input_hash": hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
-        "input_evidence_ids": list(dict.fromkeys(i["evidence_id"] for i in inputs)),
-        "input_fact_ids": [i["fact_id"] for i in inputs if i["fact_id"]],
+        "input_evidence_ids": list(dict.fromkeys(i["evidence_id"] for i in inputs + (weight_inputs or []))),
         "output": output, "output_unit": scope["unit"],
     }
 
@@ -261,10 +235,13 @@ def verify_receipt(receipt, index):
         items = receipt["inputs"]
         if not isinstance(items, list) or not 2 <= len(items) <= _MAX_INPUTS:
             return False
-        refs = [{"evidence_id": item["evidence_id"],
-                 **({"fact_id": item["fact_id"]} if item["fact_id"] else {"period": item["period"]})}
-                for item in items]
-        result = compute(index, receipt["operation"], refs, receipt["weights"], receipt.get("comparison"))
+        def ref(item):
+            return {k: item[k] for k in ("evidence_id", "field_path", "row_index")}
+        refs = [ref(item) for item in items]
+        weights = receipt["weights"]
+        if weights is not None:
+            weights = [ref(item) for item in weights]
+        result = compute(index, receipt["operation"], refs, weights, receipt.get("comparison"))
         receipt_id = UUID(receipt["receipt_id"])
         time = datetime.fromisoformat(receipt["computed_at"])
         if receipt_id.version != 4 or time.utcoffset() != timezone.utc.utcoffset(time):
@@ -274,11 +251,18 @@ def verify_receipt(receipt, index):
         return False
 
 
+def authorized_receipt(evidence, index, tool_audits):
+    key = evidence.get("citation_id") or evidence.get("id")
+    return (evidence.get("run_id") == index.run_id and evidence.get("source_tool") == TOOL
+            and any(a.get("run_id") == index.run_id and a.get("tool") == TOOL and a.get("status") == "ok"
+                    and key in (a.get("evidence_ids") or []) for a in tool_audits)
+            and verify_receipt(evidence.get("calculation_receipt"), index))
+
+
 def valid_receipt_evidences(run_id, evidences, tool_audits=()):
-    """The last delivery boundary must not treat a corrupt receipt as evidence."""
+    """Do not deliver unverified receipts, even if their internal math looks right."""
     rows = [e for e in evidences if e.get("evidence_type") == KIND]
     if not rows:
         return []
-    index = AtomicInputs(run_id, evidences, tool_audits)
-    return [e for e in rows if e.get("run_id") == index.run_id and e.get("source_tool") == TOOL
-            and verify_receipt(e.get("calculation_receipt"), index)]
+    index = EvidenceInputs(run_id, evidences, tool_audits)
+    return [e for e in rows if authorized_receipt(e, index, tool_audits)]

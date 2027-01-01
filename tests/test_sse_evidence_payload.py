@@ -20,8 +20,7 @@ def test_public_payload_drops_full_raw_text_and_has_channel():
     assert payload["channel"] == "web"
     assert payload["channel_label"] == "网页"
     assert payload["channel_kind"] == "search"
-    assert payload["facts"] == [{"fact_id": "E1-1"}]
-    assert payload["facts_total"] == 1
+    assert "facts" not in payload and "facts_total" not in payload
 
 
 def test_public_payload_degrades_unknown_channel():

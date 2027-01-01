@@ -40,7 +40,7 @@ def test_raw_verification_accepts_only_current_evidence_ids():
     assert result.passed
     assert result.mode == "raw"
     assert result.removed_citations == 0
-    assert result.cited_fact_ids == ["E2-1", "E2-2"]
+    assert result.cited_evidence_ids == ["E2-1", "E2-2"]
 
 
 def test_raw_verification_removes_unknown_id_and_keeps_sentence():
@@ -87,7 +87,6 @@ def test_guard_raw_marks_unverified_when_citations_are_removed():
     result = guard_answer(
         answer,
         [{"id": "E2-1", "facts": []}],
-        verify_numbers=False,
     )
 
     assert "[E2-9]" not in result.answer
@@ -100,7 +99,6 @@ def test_guard_raw_keeps_clean_answer_passed():
     result = guard_answer(
         RAW_ANSWER,
         [{"id": "E2-1", "facts": []}, {"id": "E2-2", "facts": []}],
-        verify_numbers=False,
     )
 
     assert result.answer == RAW_ANSWER
@@ -300,7 +298,7 @@ def test_raw_numbers_are_not_verified_by_citation_existence():
 def test_partial_tool_failure_keeps_valid_source():
     result = guard_answer("公告已发布[E1-1]。", [{"id": "E1-1"}], errors=["HTTP_429"])
     assert result.answer_quality == "partial"
-    assert result.verify.cited_fact_ids == ["E1-1"]
+    assert result.verify.cited_evidence_ids == ["E1-1"]
     assert result.quality_issues == [{"code": "tool_failure", "reasons": ["HTTP_429"]}]
 
 
@@ -308,5 +306,5 @@ def test_bad_citation_payload_not_logged_or_bound_to_valid_prefix():
     result = guard_answer("已发布[E1-1secret]。", [{"id": "E1-1"}])
     assert result.answer == "已发布。"
     assert result.verify.removed_citations == 1
-    assert not result.verify.cited_fact_ids
+    assert not result.verify.cited_evidence_ids
     assert "secret" not in str(verify_payload(result.verify))

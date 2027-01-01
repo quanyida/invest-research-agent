@@ -422,7 +422,7 @@ class AgentScopeRunner:
             guard = guard_answer(
                 final_answer,
                 evidences,
-                verify_numbers=not self.settings.raw_passthrough,
+                run_id=run.run_id,
                 errors=errors,
                 public_search_failed=any(r.channel == "web" and r.error_code for r in ctx.collector.records),
                 empty_results=sum(bool((r.evidence or {}).get("empty_result")) for r in ctx.collector.records),
@@ -435,7 +435,7 @@ class AgentScopeRunner:
         if financial_scripts is not None:
             meta["financial_script_runtime"] = {
                 **financial_scripts.summary(),
-                **selection_diagnostics.summary(ctx.collector.records, final_verify.cited_fact_ids),
+                **selection_diagnostics.summary(ctx.collector.records, final_verify.cited_evidence_ids),
             }
         usage = {**ctx.budget.snapshot(), **bridge.usage()}
         if financial_scripts is not None:
@@ -446,8 +446,16 @@ class AgentScopeRunner:
                          total_tokens_including_selector=main_total,selector_duration_ms=0)
         verdict = verify_payload(final_verify, final_answer, evidences, claims=claims)
         verdict["claim_checks"] = check_claims(
-            claims, evidences, mode=final_verify.mode, tool_audits=tool_audits, run_id=run.run_id,
+            claims, evidences, tool_audits=tool_audits, run_id=run.run_id,
         )
+        conflict_codes = {"value_mismatch", "conflicting_values", "calculation_value_mismatch",
+                          "conflicting_calculations"}
+        numeric_conflicts = sum(any(issue.get("code") in conflict_codes for issue in check["issues"])
+                                for check in verdict["claim_checks"])
+        verdict["numeric_conflicts"] = numeric_conflicts
+        if numeric_conflicts:
+            quality = "unverified"
+            issues.append({"code": "claim_verification_conflict", "count": numeric_conflicts})
         verdict.update(answer_quality=quality, quality_issues=issues, repaired=repaired)
         final_progress = progress.finish(final_answer, verdict)
         if final_progress:

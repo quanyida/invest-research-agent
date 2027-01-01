@@ -583,7 +583,7 @@ def read_evidence_for_messages(
             text(
                 "select id, message_id, seq, tool, server, upstream_tool, args,"
                 "       args_hash, query_text, period_end, data_as_of, as_of_label,"
-                "       fetched_at, payload - 'source_raw_json' as payload, facts, raw_excerpt, truncated,"
+                "       fetched_at, payload - 'source_raw_json' - 'evidence_provenance' as payload, raw_excerpt, truncated,"
                 "       parse_quality, channel, source_title, source_url,"
                 "       source_publisher, source_published_at"
                 "  from evidence"
@@ -593,6 +593,40 @@ def read_evidence_for_messages(
             {"ids": ids},
         ).mappings().all()
     return [dict(row) for row in rows]
+
+def read_run_evidence_for_replay(tenant_id: uuid.UUID, user_id: uuid.UUID, run_id: uuid.UUID):
+    """Private, tenant-scoped replay read. Never attach full snapshots to SSE/history UI."""
+    with tenant_scope(tenant_id, user_id) as db:
+        run = db.execute(text(
+            "select message_id, request_id, turn from chat_runs where id=:run and status='done'"
+            " and tenant_id=:tenant and user_id=:user"
+        ), {"run": str(run_id), "tenant":str(tenant_id), "user":str(user_id)}).mappings().first()
+        if not run:
+            return [], []
+        rows = db.execute(text(
+            "select seq, tool, payload, source_title, source_url from evidence"
+            " where message_id=:message and payload->>'run_id'=:run and payload->>'request_id'=:request"
+            " and tenant_id=:tenant and user_id=:user order by seq"
+        ), {"message": str(run["message_id"]), "run": str(run_id),
+            "request": str(run["request_id"]), "tenant":str(tenant_id), "user":str(user_id)}).mappings().all()
+        actual = {(row["step"], row["tool"], row["status"], row["args_hash"]) for row in db.execute(text(
+            "select step, tool, status, args_hash from tool_calls where request_id=:request and parent_id is null"
+            " and tenant_id=:tenant and user_id=:user"
+        ), {"request": str(run["request_id"]), "tenant":str(tenant_id), "user":str(user_id)}).mappings()}
+    evidence, audits = [], []
+    for row in rows:
+        payload = dict(row["payload"])
+        provenance = payload.pop("evidence_provenance", [])
+        key = f"E{run['turn']}-{row['seq']}"
+        evidence.append({**payload, "id": key, "citation_id": key, "seq": row["seq"],
+                         "source_title": row["source_title"], "source_url": row["source_url"]})
+        for audit in provenance:
+            if ((audit.get("step"), audit.get("tool"), audit.get("status"), audit.get("args_hash")) in actual
+                    and audit.get("run_id") == str(run_id) and key in (audit.get("evidence_ids") or [])):
+                if audit not in audits:
+                    audits.append(audit)
+    return evidence, audits
+
 
 def read_events_by_run(
     tenant_id: uuid.UUID,

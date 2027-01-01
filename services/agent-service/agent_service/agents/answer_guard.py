@@ -7,7 +7,7 @@ from typing import Any
 
 from agent_service.agents.answer_format import answer_is_complete
 from agent_service.agents.claim_evidence import Claim, bind_claims
-from agent_service.agents.verify import VerifyResult, strip_citations, verify_answer, verify_raw_answer
+from agent_service.agents.verify import VerifyResult, strip_citations, verify_raw_answer
 from packages.citations import build_citation_support, mask_code
 
 
@@ -59,16 +59,16 @@ def guard_answer(
     raw_answer: str,
     evidences: list[dict[str, Any]],
     *,
-    verify_numbers: bool = True,
+    run_id: Any = None,
     errors: list[str] | None = None,
     empty_results: int = 0,
     public_search_failed: bool | None = None,
 ) -> GuardResult:
     """Validate citations and flag gaps without guessing supporting facts."""
     text = (raw_answer or "").strip()
-    facts = [fact for item in evidences for fact in item.get("facts") or []]
-    structured = verify_numbers and bool(facts)
-    ids = [{"id": fact.get("fact_id")} for fact in facts] if structured else evidences
+    if run_id is not None:
+        evidences = [e for e in evidences if e.get("run_id") == str(run_id)]
+    ids = evidences
     answer, result = verify_raw_answer(text, ids)
     claim_text = text  # Preserve attempted IDs before the existing Guard removes them.
     issues = []
@@ -108,20 +108,9 @@ def guard_answer(
     gap = bool(issues)
     if result.removed_citations:
         issues.append({"code": "invalid_citation", "count": result.removed_citations})
-    if ids and not result.cited_fact_ids:
+    if ids and not result.cited_evidence_ids:
         issues.append({"code": "missing_citation"})
-    if structured:
-        numeric = verify_answer(answer, evidences)
-        result.mode = "fact"
-        result.number_count = numeric.number_count
-        result.conflicts = numeric.conflicts
-        if numeric.unverified:
-            issues.append({"code": "unverified_number", "count": len(numeric.unverified)})
-            result.passed = False
-            result.issues.append("部分数值未能与结构化引用核对")
-            if numeric.conflicts:
-                answer += "\n\n提示：部分数值与所引数据不一致，请核对原始口径后再使用。"
-    elif evidences:
+    if evidences:
         # Web snippets cannot establish the unit, reporting period or derivation.
         result.number_count = len(re.findall(
             r"[€£$¥￥][+-]?\d+(?:,\d{3})*(?:\.\d+)?(?!\d|[,.]\d|\s*[-+/=\\$])"
@@ -138,7 +127,7 @@ def guard_answer(
     quality = "normal"
     if gap and not evidences:
         quality = "insufficient_evidence"
-    elif not result.passed or (not structured and result.number_count):
+    elif not result.passed or result.number_count:
         quality = "unverified"
     elif gap:
         quality = "partial"
@@ -163,7 +152,7 @@ def verify_payload(
         "mode": result.mode,
         "issues": result.issues[:20],
         "unverified": result.unverified[:20],
-        "cited_fact_ids": result.cited_fact_ids[:100],
+        "cited_evidence_ids": result.cited_evidence_ids[:100],
         "number_count": result.number_count,
         "numeric_conflicts": result.conflicts,
         "removed_citations": result.removed_citations,

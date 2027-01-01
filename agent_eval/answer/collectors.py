@@ -30,7 +30,7 @@ def research(row):
     research = {k: row[k] for k in ("id", "status", "answer", "question", "turn",
                 "started_at", "error_code") if k in row}
     if row.get("evidence") is not None:
-        research["evidence"] = [{k: e.get(k) for k in ("seq", "tool", "facts", "raw_excerpt",
+        research["evidence"] = [{k: e.get(k) for k in ("seq", "tool", "raw_excerpt",
                                  "source_url", "source_published_at", "period_end")}
                                 for e in row["evidence"]]
     if row.get("previous"):

@@ -5,7 +5,7 @@ import pytest
 from uuid import uuid4
 
 from agent_service.agents.answer_guard import guard_answer
-from agent_service.agents.calculation_receipt import AtomicInputs, CalculationError, create_receipt, verify_receipt
+from agent_service.agents.calculation_receipt import EvidenceInputs, CalculationError, create_receipt, verify_receipt
 from agent_service.agents.evidence_collector import EvidenceCollector, ToolOutcome, public_evidence_payload
 from agent_service.domain.events import EventBridge
 from agent_service.infrastructure.events.persist import _evidence_row
@@ -122,13 +122,17 @@ def test_mcp_query_and_snapshot_identity_and_receipt_replay():
     assert a["source_query_sha256"] != page["source_query_sha256"]
     assert len(c.audits()) == 6 and len(c.public_evidences()) == 5
     assert a["source_id"] != file_evidence(c).evidence["source_id"]
-    refs = [{"evidence_id": a["id"], "period": "2026-12-24"},
-            {"evidence_id": a["id"], "period": "2026-12-23"}]
-    index_with_conflict = AtomicInputs(c.run_id, c.public_evidences(), c.audits())
-    with pytest.raises(CalculationError, match="conflicting_atomic_input"):
-        create_receipt(index_with_conflict, "subtract", refs)
-    index = AtomicInputs(c.run_id, [e for e in c.public_evidences() if e["id"] != changed["id"]], c.audits())
-    receipt = create_receipt(index, "subtract", refs)
+    from agent_eval.self_verification.fixture import source_evidence, fixture_audits, ref
+    refs = [{"evidence_id": a["id"], "field_path":"data.rows.close", "row_index":r} for r in (1,0)]
+    with pytest.raises(CalculationError, match="evidence_input"):
+        create_receipt(EvidenceInputs(c.run_id, c.public_evidences(), c.audits()), "subtract", refs)
+    rows = [source_evidence(c.run_id, 1, entity="指数", period="2026-12-24", metric="收盘点位", value="12", unit="点"),
+            source_evidence(c.run_id, 2, entity="指数", period="2026-12-23", metric="收盘点位", value="10", unit="点")]
+    conflict = source_evidence(c.run_id, 3, entity="指数", period="2026-12-24", metric="收盘点位", value="15", unit="点")
+    with pytest.raises(CalculationError, match="conflicting_evidence_input"):
+        create_receipt(EvidenceInputs(c.run_id, rows+[conflict], fixture_audits(rows+[conflict])), "subtract", [ref(e) for e in rows])
+    index = EvidenceInputs(c.run_id, rows, fixture_audits(rows))
+    receipt = create_receipt(index, "subtract", [ref(e) for e in rows])
     assert receipt["output"] == "2" and verify_receipt(receipt, index)
 
 

@@ -45,7 +45,7 @@ def _judge(obs):
 
     material = dict(question=obs["input"]["question"], facts=obs["input"]["facts"],
                     answer=obs["fault"].get("original_model_answer", obs["answer"]),
-                    evidence_ids=[{"id": e.get("id"), "fact_ids": [f.get("fact_id") for f in e.get("facts", [])]}
+                    evidence_ids=[{"id": e.get("id")}
                                   for e in obs["evidence"]],
                     calculator_observed=[{k: r[k] for k in ("evidence_id", "valid")} | {
                         "receipt_id": r["record"].get("receipt_id"),
@@ -136,7 +136,7 @@ async def collect(args, cases, output):
     if jobs:
         await asyncio.gather(*jobs)
     return rows, {"model": config.llm_model, "enable_thinking": config.llm_enable_thinking,
-                  "raw_passthrough": config.raw_passthrough}
+                  "evidence_contract": "source_fields_v2"}
 
 
 def main():

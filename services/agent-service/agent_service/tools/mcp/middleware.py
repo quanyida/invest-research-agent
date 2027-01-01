@@ -409,7 +409,7 @@ class MCPGovernance(ToolMiddlewareBase):
         if any((p[0]["meta"]["interface"],p[0]["meta"]["snapshot_id"]) not in audited for p in parts.values()):
             raise ValueError("Source part has no successful read")
         elapsed=int((time.monotonic()-started)*1000)
-        bindings={};source_steps={}
+        bindings={};row_bindings={};source_steps={};schemas={}
         for ref,(envelope,base,part_raw) in parts.items():
             data,meta=envelope["data"],envelope["meta"]
             cached=(meta.get("cache") or {}).get("hit") is True
@@ -426,13 +426,24 @@ class MCPGovernance(ToolMiddlewareBase):
                                    interface=base["source_interface"],fetched_at=meta.get("retrieved_at"))
             except Exception:
                 logger.warning("Business evidence presentation unavailable")
+            before=len(self.ctx.collector.records)
             record=self.ctx.collector.add_outcome(name,_audit_args(args),
                     ToolOutcome("ok",evidence,None,elapsed,cached,"",[policy["server"]],part_raw[:limit]),**_fields(name,policy))
             eid=(record.evidence or {}).get("id")
             if record.status!="ok" or not eid:
                 raise ValueError("Business source could not be collected")
-            bindings[ref]=eid
-            source_steps.setdefault(meta["snapshot_id"],[]).append((record.seq,eid))
+            members=self.ctx.collector.records[before:]
+            ids=list(dict.fromkeys(r.evidence["id"] for r in members if r.status=="ok" and r.evidence))
+            bindings[ref]=ids
+            for member in members:
+                item=member.evidence or {}
+                member_id=item.get("id")
+                if member_id:
+                    if "source_row_index" in item:
+                        row_bindings[ref,item["source_row_index"]]=member_id
+                    source_steps.setdefault(meta["snapshot_id"],[]).append((member.seq,member_id))
+                    if meta.get("numeric_schema"):
+                        schemas[member_id]=meta["numeric_schema"]
         result=response["result"]
         if not parts:
             if result.get("status")=="failed":
@@ -450,14 +461,20 @@ class MCPGovernance(ToolMiddlewareBase):
                 if k in {"values","labels","normalized","metric_fields"}:
                     out[k]=v
                 elif k=="source_ref":
-                    eid=bindings[v];out["evidence_id"]=eid;out["citation"]=f"[{eid}]"
+                    matched=row_bindings.get((v,value.get("source_row_index")))
+                    ids=[matched] if matched else bindings[v]
+                    if len(ids)==1:
+                        eid=ids[0];out["evidence_id"]=eid;out["citation"]=f"[{eid}]"
+                    else:
+                        out["evidence_ids"]=ids;out["citations"]=[f"[{eid}]" for eid in ids]
                 elif k=="source_refs":
-                    ids=list(dict.fromkeys(bindings[r] for r in v));out["evidence_ids"]=ids
+                    ids=list(dict.fromkeys(eid for r in v for eid in bindings[r]));out["evidence_ids"]=ids
                     if ids:out["citations"]=[f"[{eid}]" for eid in ids]
                 else:out[k]=bind(v)
             return out
         bound=bind(result)
-        bound["evidence_ids"]=list(dict.fromkeys(bindings.values()))
+        bound["evidence_ids"]=list(dict.fromkeys(eid for ids in bindings.values() for eid in ids))
+        if schemas:bound["numeric_schemas"]=schemas
         reads=[]
         for item in response["reads"]:
             if not isinstance(item,dict) or not isinstance(item.get("interface"),str):raise ValueError("Invalid source audit")

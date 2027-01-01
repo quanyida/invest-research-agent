@@ -14,7 +14,7 @@ CITATION_BLOCK_RE = re.compile(
 CITATION_RE = re.compile(rf"{CITATION_OPEN}(E\d+-\d+){CITATION_CLOSE}")
 
 CITATION_LIKE_RE = re.compile(
-    r"[\[〔【]\s*(?:(?:fact_id|citation_id)\s*[:：]\s*)?E(?=[\d?-])[^\]\n〕】]{0,240}[\]〕】]"
+    r"[\[〔【]\s*(?:[a-zA-Z_][a-zA-Z_0-9]*\s*[:：]\s*)?E(?=[\d?-])[^\]\n〕】]{0,240}[\]〕】]"
     r"|[（(]\s*E\d+-\d+(?:\s*[，,、;；]?\s*E\d+-\d+)*\s*[）)]"
 )
 CITATION_ID_RE = re.compile(r"(?:^|[\s，,、;；])E(\d+)-(\d+)(?=$|[\s，,、;；])")
@@ -27,7 +27,11 @@ CODE_SPAN = re.compile(
 
 def citation_reference_ids(token: str) -> list[str]:
     """Parse a token matched by CITATION_LIKE_RE using the Guard's syntax."""
-    inner = re.sub(r"^(?:fact_id|citation_id)\s*[:：]\s*", "", token[1:-1].strip())
+    inner = token[1:-1].strip()
+    if label := re.match(r"^([a-zA-Z_][a-zA-Z_0-9]*)\s*[:：]\s*", inner):
+        if label[1] not in {"evidence_id", "citation_id"}:
+            return []
+        inner = inner[label.end():]
     return [f"E{number}-{index}" for number, index in CITATION_ID_RE.findall(inner)]
 
 

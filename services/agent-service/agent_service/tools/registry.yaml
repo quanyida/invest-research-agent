@@ -57,7 +57,7 @@ tools:
   type: tool
   category: calculation
   enabled: true
-  description: 对本轮原子证据执行确定性计算。输入 Evidence ID 和可选 fact_id 或期间，不输入数值；成功后返回可引用的计算凭证与陈述。百分比变动输入顺序是本期在前：默认同比；单季度环比请设 comparison=quarter_over_quarter。
+  description: 对本轮已授权的原始 Evidence 字段执行确定性计算。输入 evidence_id、field_path（data.rows.原始列名）和 row_index（DSH source_row_index）；仅使用工具标明可核验的字段，不能自行输入数字。加权权重也必须引用 Evidence 字段；成功后返回可引用的计算凭证与陈述。百分比变动输入顺序是本期在前：默认同比；单季度环比请设 comparison=quarter_over_quarter。
   input_schema:
     type: object
     properties:
@@ -79,23 +79,34 @@ tools:
               type: string
               maxLength: 30
               pattern: '^E[0-9]+-[0-9]+$'
-            fact_id:
+            field_path:
               type: string
-              maxLength: 30
-              pattern: '^E[0-9]+-[0-9]+$'
-            period:
-              type: string
-              maxLength: 20
-          required: [evidence_id]
+              maxLength: 160
+              description: data.rows.原始列名（不是规范化别名）
+            row_index:
+              type: integer
+              minimum: 0
+              description: DSH 返回的 source_row_index，不是分页后的数组序号
+          required: [evidence_id, field_path, row_index]
           additionalProperties: false
       weights:
         type: array
         minItems: 2
         maxItems: 32
         items:
-          type: string
-          maxLength: 40
-          pattern: '^[0-9]+(\.[0-9]+)?$'
+          type: object
+          properties:
+            evidence_id:
+              type: string
+              pattern: '^E[0-9]+-[0-9]+$'
+            field_path:
+              type: string
+              maxLength: 160
+            row_index:
+              type: integer
+              minimum: 0
+          required: [evidence_id, field_path, row_index]
+          additionalProperties: false
     required: [operation, inputs]
     additionalProperties: false
   implementation:

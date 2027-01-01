@@ -14,13 +14,14 @@ from agentscope.tool import ToolChunk
 from sqlalchemy import text
 
 from agent_service.agents import agentscope_runtime as runtime
-from agent_service.agents.calculation_receipt import AtomicInputs, verify_receipt
+from agent_service.agents.calculation_receipt import EvidenceInputs, verify_receipt
 from agent_service.agents.evidence_collector import ToolOutcome
 from agent_service.agents.run_context import build_run_context
 from agent_service.application.dispatchers.dispatch import finalize_run
 from agent_service.infrastructure.database.session import agent_tenant_scope
 from agent_service.infrastructure.events.persist import RunFenced
-from agent_service.infrastructure.queue.run_queue import read_evidence_for_messages
+from agent_service.infrastructure.queue.run_queue import read_evidence_for_messages, read_run_evidence_for_replay
+from .fixture import source_evidence
 from agent_service.tools.loader import ToolLoader
 from agent_service.tools.registry import Registry
 from agent_service.tools.validators import native
@@ -74,22 +75,24 @@ def _receipt_rows(evidences):
     return [item for item in evidences if item.get("evidence_type") == "calculation_receipt"]
 
 
-def _load_fixture_registry(source, hide_calculator):
+def _load_fixture_registry(source, hide_calculator, question=""):
     """Only the data source is substituted; the registry and binding machinery are real."""
     async def fixture(ctx):
         prior = [r for r in ctx.collector.records if r.tool == FIXTURE_TOOL and r.status == "ok"]
         if not prior:
-            for index, atom in enumerate(source):
-                fact = {**atom, "fact_id": f"frozen-row-{index}"}
+            for index, row in enumerate(source):
+                # Explicit fixed weighting coefficients for S09's user-requested
+                # 1:1 and 1:3 scenarios; they are table columns, not LLM values.
+                weights = ({"equal_weight": "1", "alternate_weight": "1" if index == 0 else "3"}
+                           if "1:1、1:3" in question else None)
                 args = {"snapshot_row": index}
-                ev = {"facts": [fact], "tool": FIXTURE_TOOL, "source_title": "固定测试财务快照",
-                      "source_url": f"https://example.test/self-verification/row/{index}"}
+                ev = source_evidence(ctx.run.run_id, index+1, **row, weights=weights)
                 ctx.collector.add_outcome(
                     FIXTURE_TOOL, args, ToolOutcome("ok", ev, None, 0, False, "", []),
                     channel="ifind", source_type="native",
                 )
             prior = [r for r in ctx.collector.records if r.tool == FIXTURE_TOOL and r.status == "ok"]
-        return ToolChunk(content=[TextBlock(text="\n\n".join(r.observation for r in prior))],
+        return ToolChunk(content=[TextBlock(text="使用 evidence_id、field_path=data.rows.value、row_index=0；权重列也通过 field_path 引用。\n" + "\n\n".join(r.observation for r in prior))],
                          state=ToolResultState.SUCCESS)
 
     spec = dict(name=FIXTURE_TOOL, type="tool", category="structured-data", enabled=True,
@@ -118,8 +121,6 @@ def _fault_boundary(fault, log):
             # Isolate the one injected variable from model phrasing. The actual
             # Agent's answer stays in original_model_answer and is judged separately.
             key = row["citation_id"]
-            if kwargs.get("verify_numbers") and row.get("facts"):
-                key = row["facts"][0]["fact_id"]
             amount = "987654321" if fault == "wrong_answer" else r["output"]
             answer = r["scope"]["claim_prefix"] + amount + r["output_unit"] + f"[{key}]。"
             if fault == "wrong_answer":
@@ -149,7 +150,7 @@ async def execute(item):
     runner = runtime.AgentScopeRunner()
     runner.settings = replace(runner.settings, memory_service_url="", user_profile_enabled=False)
     ctx = build_run_context(run, runner.settings)
-    registry = _load_fixture_registry(source, item.get("hide_calculator", False))
+    registry = _load_fixture_registry(source, item.get("hide_calculator", False), question)
     chat = SimpleNamespace(scope_messages=lambda: [], history_source="isolated-empty-session",
                            history_complete=True, history_pages=0, recent_turns=[])
     saved, events, fault = [], [], {"armed": False}
@@ -192,10 +193,11 @@ async def execute(item):
     audits = result.tool_audits if result else ctx.collector.audits()
     ver = (result.meta.get("verify") or {}) if result else {}
     receipts = _receipt_rows(evidence)
-    index = AtomicInputs(run.run_id, evidence, audits)
+    index = EvidenceInputs(run.run_id, evidence, audits)
     history = _history(run)
     history_receipts = _receipt_rows(history)
-    history_index = AtomicInputs(run.run_id, history)
+    replay_sources, replay_audits = read_run_evidence_for_replay(run.tenant_id, run.user_id, run.run_id)
+    history_index = EvidenceInputs(run.run_id, replay_sources, replay_audits)
     elapsed_ms = round((datetime.now(timezone.utc) - started).total_seconds() * 1000)
     return dict(
         status="done" if committed else "fenced" if error == "RunFenced" else "error",

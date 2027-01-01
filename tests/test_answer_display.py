@@ -19,7 +19,7 @@ WEB = [dict(channel="web", citation_id=f"E3-{i}", source_url=f"https://example.o
 def test_guard_and_eval(raw, expected, ids):
     result = guard_answer(raw, WEB)
     assert result.answer == expected
-    assert result.verify.cited_fact_ids == citation_ids(expected) == ids
+    assert result.verify.cited_evidence_ids == citation_ids(expected) == ids
     assert result.verify.removed_citations == int("E3-99" in raw)
     assert not guard_answer(expected, WEB).repaired
 

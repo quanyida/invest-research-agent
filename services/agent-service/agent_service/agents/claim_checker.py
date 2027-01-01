@@ -1,4 +1,4 @@
-"""Deterministic, diagnostic-only comparison against this Run's cited facts."""
+"""Deterministic, diagnostic-only comparison against this Run's cited original Evidence."""
 from __future__ import annotations
 
 import re
@@ -7,15 +7,15 @@ from dataclasses import asdict, dataclass, field
 from decimal import Decimal, localcontext
 from typing import Any, Literal
 
-from agent_service.agents.atomic_facts import (
-    _clean, _DERIVED, _fact_period, _NUMBER, _period, _raw_index_facts, _UNITS, _value,
+from agent_service.agents.evidence_values import (
+    _clean, _DERIVED, _NUMBER, _period, _UNITS, _value,
 )
-from agent_service.agents.calculation_receipt import AtomicInputs, KIND, TOOL, verify_receipt
+from agent_service.agents.calculation_receipt import EvidenceInputs, KIND, authorized_receipt
 from agent_service.agents.claim_evidence import Claim
 from packages.citations import mask_code
 
 _METRICS = {
-    "营业收入": "营业收入", "营收": "营业收入",
+    "营业总收入": "营业总收入", "营业收入": "营业收入", "营收": "营业收入",
     "净利润": "净利润", "归母净利润": "归母净利润",
     "归属于上市公司股东的净利润": "归母净利润",
     "销售毛利率": "销售毛利率", "毛利率": "销售毛利率",
@@ -74,24 +74,6 @@ def _extract(claim: Claim) -> NumericClaim | None:
     return NumericClaim(entity, _METRICS[metric], str(_value(value)), unit, normalized)
 
 
-def _evidence_index(evidences, audits, mode):
-    index = defaultdict(list)
-    by_step = {row.get("step"): row for row in audits}
-    for evidence in evidences:
-        if evidence.get("evidence_type") == KIND:
-            continue
-        key = evidence.get("citation_id") or evidence.get("id")
-        facts = [fact for fact in evidence.get("facts") or [] if isinstance(fact, dict)]
-        if mode == "fact":
-            for fact in facts:
-                if isinstance(ref := fact.get("fact_id"), str) and ref:
-                    index[ref].append((fact, evidence))
-        elif isinstance(key, str) and key:
-            for fact in facts or _raw_index_facts(evidence, by_step.get(evidence.get("seq"), {})) or [{}]:
-                index[key].append((fact, evidence))
-    return index
-
-
 def _normalized(value, unit):
     parsed = _value(value)
     if parsed is None or unit not in _UNITS:
@@ -102,7 +84,7 @@ def _normalized(value, unit):
         return kind, parsed * factor
 
 
-def _check(claim: Claim, index) -> ClaimCheck:
+def _check(claim: Claim, evidence_by_id, inputs) -> ClaimCheck:
     check = ClaimCheck(claim.claim_id, extracted=_extract(claim))
     target = check.extracted
     if target is None:
@@ -112,77 +94,64 @@ def _check(claim: Claim, index) -> ClaimCheck:
     expected = _normalized(target.value, target.unit)
     usable = []
     for ref in claim.evidence_ids:
-        if ref not in index:
+        if ref not in evidence_by_id:
             check.issues.append({"code": "missing_evidence", "evidence_id": ref})
+            continue
+        cells = list(inputs.cells(ref))
+        if not cells:
+            check.issues.append({"code": "unverifiable_evidence_data", "evidence_id": ref})
             continue
         scope_misses = []
         saw_scope = False
-        for fact, evidence in index[ref]:
-            if not fact:
-                item = {"code": "no_atomic_facts", "evidence_id": ref}
+        for cell in cells:
+            item = {k: cell[k] for k in ("evidence_id", "field_path", "row_index", "entity",
+                                         "entity_id", "metric", "period", "value", "unit")}
+            item.update(source_title=cell["source"]["source_title"], source_url=cell["source"]["source_url"],
+                        scope=cell["scope"])
+            differences = [k for k, actual in (
+                ("entity", cell["entity"]), ("metric", _METRICS.get(cell["metric"], cell["metric"])),
+                ("period", cell["period"])) if actual != getattr(target, k)]
+            if differences:
+                item.update(code="evidence_scope_mismatch", fields=differences)
+                scope_misses.append(item)
+                continue
+            saw_scope = True
+            actual = _normalized(cell["value"], cell["unit"])
+            if actual is None or actual[0] != expected[0]:
+                check.issues.append({**item, "code": "incompatible_unit"})
             else:
-                entity = _clean(fact.get("entity"))
-                metric = _clean(fact.get("metric"))
-                period = _fact_period(fact)
-                unit = _clean(fact.get("unit"))
-                item = {"evidence_id": ref, "source_title": evidence.get("source_title"),
-                        "source_url": evidence.get("source_url"), "entity": entity,
-                        "metric": metric, "period": period, "value": _clean(fact.get("value")), "unit": unit}
-                if fact.get("derived_from") or fact.get("is_aggregate") or _DERIVED.search(metric):
-                    item["code"] = "non_atomic_fact"
-                elif not all((entity, metric, period)):
-                    item["code"] = "missing_fact_fields"
-                else:
-                    differences = [k for k, actual in (
-                        ("entity", entity), ("metric", _METRICS.get(metric, metric)), ("period", period)
-                    ) if actual != getattr(target, k)]
-                    if differences:
-                        item.update(code="fact_scope_mismatch", fields=differences)
-                        scope_misses.append(item)
-                        continue
-                    saw_scope = True
-                    value = _normalized(item["value"], unit)
-                    if unit not in _UNITS or _UNITS[unit][0] != expected[0]:
-                        item["code"] = "incompatible_unit"
-                    elif value is None:
-                        item["code"] = "invalid_fact_value"
-                    else:
-                        usable.append((value, item))
-                        continue
-            if item not in check.issues:
-                check.issues.append(item)
+                usable.append((actual, item))
         if scope_misses and not saw_scope:
             check.issues.append(min(scope_misses, key=lambda item: len(item["fields"])))
-    if len({value for value, _ in usable}) > 1:
-        check.issues.append({"code": "conflicting_values", "facts": [item for _, item in usable]})
-    elif usable and not any(i["code"] in {"incompatible_unit", "invalid_fact_value"} for i in check.issues):
+    if len({(item["entity_id"], tuple(sorted(item["scope"].items()))) for _, item in usable}) > 1:
+        check.issues.append({"code": "ambiguous_evidence_scope", "cells": [item for _, item in usable]})
+    elif len({value for value, _ in usable}) > 1:
+        check.issues.append({"code": "conflicting_values", "cells": [item for _, item in usable]})
+    elif usable and not any(i["code"] == "incompatible_unit" for i in check.issues):
         if usable[0][0] == expected:
             check.status = "sourced"
             check.matched_evidence_ids = list(dict.fromkeys(item["evidence_id"] for _, item in usable))
         else:
-            check.issues.append({"code": "value_mismatch", "facts": [item for _, item in usable]})
+            check.issues.append({"code": "value_mismatch", "cells": [item for _, item in usable]})
     if not claim.evidence_ids:
         check.issues.append({"code": "no_references"})
     return check
 
 
-def _receipt_checks(evidences, mode, inputs):
+def _receipt_checks(evidences, inputs, tool_audits):
     refs = {}
     scopes = defaultdict(list)
     for evidence in evidences:
         if evidence.get("evidence_type") != KIND:
             continue
         receipt = evidence.get("calculation_receipt")
-        valid = (evidence.get("run_id") == inputs.run_id and evidence.get("source_tool") == TOOL
-                 and verify_receipt(receipt, inputs))
-        keys = ([fact.get("fact_id") for fact in evidence.get("facts") or [] if fact.get("kind") == KIND]
-                if mode == "fact" else [evidence.get("citation_id") or evidence.get("id")])
-        for ref in keys:
-            if not ref:
-                continue
-            refs[ref] = receipt if valid else None
-            if valid:
-                scopes[receipt["scope"]["claim_prefix"]].append((ref, receipt))
+        valid = authorized_receipt(evidence, inputs, tool_audits)
+        ref = evidence.get("citation_id") or evidence.get("id")
+        if not ref:
+            continue
+        refs[ref] = receipt if valid else None
+        if valid:
+            scopes[receipt["scope"]["claim_prefix"]].append((ref, receipt))
     return refs, scopes
 
 
@@ -232,11 +201,11 @@ def _recomputed(claim, refs, scopes):
 
 
 def check_claims(
-    claims: list[Claim], evidences: list[dict], *, mode: str, tool_audits: list[dict], run_id: Any = None,
+    claims: list[Claim], evidences: list[dict], *, tool_audits: list[dict], run_id: Any = None,
 ) -> list[dict[str, Any]]:
-    """Recompute only when a cited receipt and its own inputs can be replayed."""
-    index = _evidence_index(evidences, tool_audits, mode)
-    refs, scopes = ({}, {})
-    if any(e.get("evidence_type") == KIND for e in evidences):
-        refs, scopes = _receipt_checks(evidences, mode, AtomicInputs(run_id, evidences, tool_audits))
-    return [asdict(_recomputed(claim, refs, scopes) or _check(claim, index)) for claim in claims]
+    """No citation, numeric source or calculation can cross the Run boundary."""
+    current = [e for e in evidences if run_id and e.get("run_id") == str(run_id)]
+    evidence_by_id = {e.get("citation_id") or e.get("id"): e for e in current}
+    inputs = EvidenceInputs(run_id, current, tool_audits)
+    refs, scopes = _receipt_checks(current, inputs, tool_audits)
+    return [asdict(_recomputed(claim, refs, scopes) or _check(claim, evidence_by_id, inputs)) for claim in claims]

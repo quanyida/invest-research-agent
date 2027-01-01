@@ -41,7 +41,7 @@ async def period_statement(c,symbol,date,statement,market="A",fields=None,source
     allowed={f["name"] for f in catalog()[endpoint].get("response_fields",[])}
     if any(f not in allowed for f in names):raise ValueError("metric_not_in_statement")
     data=await collect(c,endpoint,{"date":d},[by_code(code),bound_report_date(d)],names)
-    out=display(data,fields=names or None);out["report_period"]=d;out["reporting_scope"]="指定报告期全市场表；不等同归母或单季指标";return mark_metrics(out,endpoint,fields)
+    out=display(data,fields=names or None);out["report_period"]=d;out["reporting_scope"]="指定报告期全市场表；stock_lrb_em 的原始净利润列来自 PARENT_NETPROFIT，不能和合并净利润或单季混用";return mark_metrics(out,endpoint,fields)
 async def company_statement(c,symbol,statement,start_date=None,end_date=None,fields=None,
                             market="A",period_basis="reported",report_scope="as_reported",metric_name=None):
     if report_scope!="as_reported":
@@ -91,6 +91,6 @@ async def disclosure_schedule(c,symbol,date,market="A",source="eastmoney"):
     code=ticker(symbol);d=period_end(date)
     return display(await collect(c,"stock_yysj_em",{"symbol":SCHEDULE_MARKET[market],"date":d},[by_code(code),bound_report_date(d)]))
 SCRIPTS=(
- script("period_statement","东方财富指定报告期全市场截面，净利润不等于归母净利润；单公司归母/营业收入或历史财报优先company_history",{"symbol":SYM,"date":day("报告期末日期"),"statement":ST,"market":choice("A","BJ",default="A"),"source":choice("eastmoney",default="eastmoney"),"fields":metrics(*tuple(dict.fromkeys([*TABLE_FIELDS,*(k for n in TABLES.values() for k in CANONICAL.get(n,{}))])))},["symbol","date","statement"],[*TABLES.values(),"stock_zcfz_bj_em"],period_statement),
+ script("period_statement","东方财富指定报告期全市场截面；锁定 AKShare stock_lrb_em 原始净利润列来自 PARENT_NETPROFIT（归母），勿与合并净利润或单季度混用；单公司历史财报优先company_history",{"symbol":SYM,"date":day("报告期末日期"),"statement":ST,"market":choice("A","BJ",default="A"),"source":choice("eastmoney",default="eastmoney"),"fields":metrics(*tuple(dict.fromkeys([*TABLE_FIELDS,*(k for n in TABLES.values() for k in CANONICAL.get(n,{}))])))},["symbol","date","statement"],[*TABLES.values(),"stock_zcfz_bj_em"],period_statement),
  script("goodwill","个股商誉减值明细（商誉金额不是商誉减值）",{"symbol":SYM,"date":day("报告期末"),"fields":metrics("商誉","商誉减值","商誉占净资产比例","商誉减值占净资产比例","净利润","商誉减值占净利润比例")},["symbol","date"],["stock_sy_jz_em"],goodwill),
  script("disclosure_schedule","东方财富年报季报预约披露时间，首次预约/变更/实际披露日分别保留",{"symbol":SYM,"date":day("报告期末"),"market":choice(*SCHEDULE_MARKET,default="A"),"source":choice("eastmoney",default="eastmoney")},["symbol","date"],["stock_yysj_em"],disclosure_schedule))

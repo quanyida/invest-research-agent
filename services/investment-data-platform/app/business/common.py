@@ -186,7 +186,7 @@ async def collect(client,interface,params,filters=(),fields=(),*,latest_by=None,
             continue
         if fields and any(f not in row for f in fields):
             if "requested_fields_partial" not in out.errors:out.errors.append("requested_fields_partial")
-        labels={k:row[k] for k in (*CODE,*DATE,*identity_fields,*(key for f in filters for key in f.keys)) if k in row and present(row[k])}
+        labels={k:row[k] for k in (*CODE,*DATE,"股票简称","证券简称","SECURITY_NAME_ABBR","CURRENCY","REPORT_TYPE","REPORT_DATE_NAME",*identity_fields,*(key for f in filters for key in f.keys)) if k in row and present(row[k])}
         key=client.capture(ref,row,{**labels,**values})
         out.records.append({"values":values,"labels":labels,"evidence_id":ref,
                             "scope":"matched" if None not in matches and page.metadata_verified else "unverified",

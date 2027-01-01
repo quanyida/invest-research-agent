@@ -1,3 +1,4 @@
+from tests.test_investment_data_mcp import platform as investment_platform
 import asyncio
 import json
 from dataclasses import replace
@@ -442,32 +443,33 @@ async def test_claim_checker_replays_actual_aktools_row_shape(set_server, monkey
     events = [event async for event in runner.stream(run, ctx=ctx, chat=chat, deliver_result=persist)]
     [result] = delivered
     assert result.answer == events[-1][1]["answer"] == answer
-    assert result.evidences[0]["id"] == "E1-1" and not result.evidences[0]["facts"]
+    assert result.evidences[0]["id"] == "E1-1" and "facts" not in result.evidences[0]
     verify = result.meta["verify"]
     assert [c["verification_status"] for c in verify["claims"]] == ["linked", "linked"]
     yes, no = verify["claim_checks"]
-    assert yes["status"] == "sourced" and yes["matched_evidence_ids"] == ["E1-1"]
-    assert yes["issues"] == []
-    assert no["status"] == "unverified" and no["issues"][0]["fields"] == ["period"]
+    assert yes["status"] == no["status"] == "unverified"
+    assert yes["issues"][0]["code"] == no["issues"][0]["code"] == "unverifiable_evidence_data"
     sse = next(data for name, data in events if name == "verify")
     assert sse["claim_checks"] == verify["claim_checks"]
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("committed", [False, True])
-async def test_run_can_calculate_from_mcp_evidence_then_replay(set_server, monkeypatch, committed):
-    data = {"name": "index_zh_daily_sina", "rows": [
-        {"date": "2026-12-24T00:00:00.000", "close": 3583.724},
-        {"date": "2026-12-25T00:00:00.000", "close": 3557.737},
-    ]}
-
-    async def rows(**_):
-        return SimpleNamespace(content=[TextContent(type="text", text=json.dumps(data))],
-                               structured_content=None, is_error=False)
-
-    monkeypatch.setattr(set_server[2], "call", rows)
+async def test_run_can_calculate_from_mcp_evidence_then_replay(investment_platform, monkeypatch, committed):
+    from tests.test_investment_data_mcp import business_payload, envelope
+    _, payloads = investment_platform
+    monkeypatch.setenv("INVESTMENT_DATA_MCP_ENABLED", "true")
+    monkeypatch.setenv("INVESTMENT_DATA_NATIVE_MCP_ENABLED", "true")
     monkeypatch.setenv("WEB_SEARCH_ENABLED", "false")
-    final = "上证指数2026-12-25较2026-12-24收盘点位差额为-25.987点[E1-2]。"
+    params={"symbol":"600519","statement":"income"}
+    data=[{"code":"600519","name":"贵州茅台","period":"2023年","profit":20},
+          {"code":"600519","name":"贵州茅台","period":"2024年","profit":30}]
+    part=envelope({"type":"table","columns":list(data[0]),"rows":data},interface="stock_fixture")
+    part["meta"]["numeric_schema"]={"version":1,"entity_field":"name","entity_id_field":"code",
+        "period_field":"period","scope":{"market":"A","basis":"annual","report_scope":"as_reported"},
+        "fields":{"profit":{"metric":"归母净利润","unit":"元","kind":"source_value"}}}
+    payloads["get_financial_statements"]=business_payload("get_financial_statements",params,part)
+    final = "贵州茅台2024年归母净利润同比变动为50%[E1-2]。"
 
     class Scripted:
         model = "test"
@@ -482,11 +484,11 @@ async def test_run_can_calculate_from_mcp_evidence_then_replay(set_server, monke
         async def __call__(self, messages, **kwargs):
             self.calls += 1
             if self.calls == 1:
-                name, args = "mcp__aktools__get_data", {"name": data["name"], "params": {"symbol": "sh000001"}}
+                name, args = "mcp__investment_data__get_financial_statements", {"request":{"view":"company_history",**params}}
             elif self.calls == 2:
-                name, args = "calculate_evidence", {"operation": "subtract", "inputs": [
-                    {"evidence_id": "E1-1", "period": "2026-12-25"},
-                    {"evidence_id": "E1-1", "period": "2026-12-24"},
+                name, args = "calculate_evidence", {"operation": "percentage_change", "inputs": [
+                    {"evidence_id": "E1-1", "field_path":"data.rows.profit","row_index":1},
+                    {"evidence_id": "E1-1", "field_path":"data.rows.profit","row_index":0},
                 ]}
             else:
                 return ChatResponse(content=[TextBlock(text=final)], is_last=True)
@@ -495,7 +497,7 @@ async def test_run_can_calculate_from_mcp_evidence_then_replay(set_server, monke
             )], is_last=True)
 
     runner = AgentScopeRunner()
-    runner.settings = replace(runner.settings, memory_service_url="", user_profile_enabled=False, raw_passthrough=True)
+    runner.settings = replace(runner.settings, memory_service_url="", user_profile_enabled=False)
     monkeypatch.setattr(runner, "_model", Scripted)
     delivered = []
 
@@ -518,4 +520,4 @@ async def test_run_can_calculate_from_mcp_evidence_then_replay(set_server, monke
     assert claim["status"] == "recomputed" and claim["matched_evidence_ids"] == ["E1-2"]
     assert result.answer == final and len(receipt_events) == int(committed)
     receipt = result.evidences[1]["calculation_receipt"]
-    assert receipt["input_evidence_ids"] == ["E1-1"] and receipt["output"] == "-25.987"
+    assert receipt["input_evidence_ids"] == ["E1-1"] and receipt["output"] == "50"

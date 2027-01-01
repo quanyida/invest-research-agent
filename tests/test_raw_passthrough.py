@@ -41,7 +41,6 @@ def test_raw_mode_skips_fact_verification():
     result = guard_answer(
         "结论：松发股份的原始数据已返回 [E1-1]。\n关键数字：见原始数据。\n正文：未做二次解析。\n边界：口径与缺失：原始返回。分歧：未取到多机构观点。",
         [{"id": "E1-1", "raw_text": RAW, "facts": []}],
-        verify_numbers=False,
     )
 
     assert result.verify.passed
@@ -50,7 +49,7 @@ def test_raw_mode_skips_fact_verification():
 
 def test_raw_prompt_tells_agent_to_read_original_payload():
     ctx = SimpleNamespace(
-        settings=SimpleNamespace(max_tool_calls=4, raw_passthrough=True),
+        settings=SimpleNamespace(max_tool_calls=4),
         turn=1,
         allowed_tools=["ifind.stock_financials"],
     )
@@ -100,7 +99,7 @@ def test_followup_keeps_scope_and_only_current_evidence():
     result = guard_answer("公司上财年毛利，单位百万美元[E1-1][E2-3]。",
                           [{"id": "E2-3", "raw_text": "中报毛利"}])
     assert result.answer == "公司上财年毛利，单位百万美元[E2-3]。"
-    assert result.verify.cited_fact_ids == ["E2-3"]
+    assert result.verify.cited_evidence_ids == ["E2-3"]
 
 
 def test_invalid_citation_is_not_a_timeout():

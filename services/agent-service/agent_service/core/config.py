@@ -70,7 +70,6 @@ class Settings:
     agent_engine: str
     answer_stream_mode: str
     history_turns: int
-    raw_passthrough: bool
     tool_result_limit: int
     tool_timeout_seconds: float
     tool_max_calls_per_turn: int
@@ -190,7 +189,6 @@ def get_settings() -> Settings:
         answer_stream_mode=os.getenv("ANSWER_STREAM_MODE", "verified").strip().lower(),
         history_turns=max(1, env_int("HISTORY_TURNS", 3)),
         context_handoff_enabled=env_bool("CONTEXT_HANDOFF_ENABLED", True),
-        raw_passthrough=env_bool("RAW_PASSTHROUGH", True),
         tool_result_limit=env_int("TOOL_RESULT_LIMIT", 32000),
         tool_timeout_seconds=max(1.0, env_float("TOOL_TIMEOUT_SECONDS", 30.0)),
         tool_max_calls_per_turn=max(0, env_int("TOOL_MAX_CALLS_PER_TURN", 0)),

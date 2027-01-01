@@ -1,5 +1,5 @@
 from agent_service.agents.answer_guard import guard_answer
-from agent_service.agents.verify import strip_citations, verify_answer, verify_raw_answer
+from agent_service.agents.verify import strip_citations, verify_raw_answer
 
 
 def _sections(body_conclusion: str, body_evidence: str) -> str:
@@ -21,7 +21,7 @@ def test_raw_accepts_fullwidth_paren_and_normalizes():
     assert result.passed
     assert result.removed_citations == 0
     assert result.normalized_citations == 2
-    assert result.cited_fact_ids == ["E2-1"]
+    assert result.cited_evidence_ids == ["E2-1"]
 
 
 def test_raw_accepts_halfwidth_paren_and_normalizes():
@@ -50,7 +50,7 @@ def test_raw_removes_unknown_fullwidth_citation():
 def test_guard_marks_unverified_for_unknown_fullwidth_citation():
     answer = _sections("公司毛利率为 30%（E2-1）。", "这条判断来自不存在的证据（E2-9）。")
 
-    guarded = guard_answer(answer, [{"id": "E2-1", "facts": []}], verify_numbers=False)
+    guarded = guard_answer(answer, [{"id": "E2-1", "facts": []}])
 
     assert "E2-9" not in guarded.answer
     assert "[E2-1]" in guarded.answer
@@ -66,7 +66,7 @@ def test_mixed_forms_in_one_group_share_the_same_rules():
     assert "[E2-1]" in text
     assert "E2-9" not in text
     assert result.removed_citations == 1
-    assert result.cited_fact_ids == ["E2-1"]
+    assert result.cited_evidence_ids == ["E2-1"]
 
 
 def test_plain_prose_parentheses_are_not_treated_as_citations():
@@ -104,7 +104,7 @@ def test_fact_mode_recognises_fullwidth_citation():
         {"id": "E1-1", "facts": [{"fact_id": "E1-1", "value": 30, "unit": "%"}]}
     ]
 
-    result = verify_answer(answer, evidences)
+    result = verify_raw_answer(answer, evidences)[1]
 
-    assert result.cited_fact_ids == ["E1-1"]
+    assert result.cited_evidence_ids == ["E1-1"]
     assert result.passed

@@ -76,11 +76,11 @@ price = 10 [E3-99]
     assert claims[-1].issues == ["ambiguous_citation_scope"]
 
 
-def test_structured_mode_uses_the_guards_existing_fact_namespace():
+def test_only_evidence_namespace_is_valid_even_with_legacy_data():
     evidence = [{"id": "E3-1", "facts": [{"fact_id": "E3-2", "value": 10, "unit": "亿元"}]}]
     guard = guard_answer("利润10亿元[E3-2]。", evidence)
-    assert guard.verify.mode == "fact"
-    assert guard.claims[0].verification_status == "linked"
+    assert guard.verify.mode == "raw"
+    assert guard.claims[0].verification_status == "invalid_reference"
     assert guard.claims[0].evidence_ids == ["E3-2"]
 
 
@@ -96,3 +96,8 @@ def test_corrected_execution_statement_is_not_preserved_as_claim():
     result = guard_answer("经检索，未找到公告。利润数据仍待确认。", [], errors=["HTTP_500"])
     assert "经检索" not in repr(result.claims)
     assert any("待确认" in claim.text for claim in result.claims)
+
+def test_retired_fact_label_cannot_bind_an_evidence_id():
+    result=guard_answer("公告[obsolete_id: E3-1]。",[{"id":"E3-1"}])
+    assert result.verify.removed_citation_ids==["invalid_format"]
+    assert result.answer=="公告。"

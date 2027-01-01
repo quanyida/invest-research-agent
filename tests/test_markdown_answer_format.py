@@ -4,27 +4,9 @@ import pytest
 
 from agent_service.agents.answer_format import answer_is_complete, has_all_sections, section_body
 from agent_service.agents.answer_guard import guard_answer
-from agent_service.agents.verify import verify_answer, verify_raw_answer
+from agent_service.agents.verify import verify_raw_answer
 
-FACTS = [
-    {
-        'fact_id': 'E1-1',
-        'entity': '宁德时代',
-        'period': '2025-09-30',
-        'metric': '销售毛利率',
-        'value': '25.3098',
-        'unit': '%',
-    },
-    {
-        'fact_id': 'E1-6',
-        'entity': '宁德时代',
-        'period': '2025-09-30',
-        'metric': '销售毛利率同比变化',
-        'value': '-2.8752',
-        'unit': '个百分点',
-    },
-]
-EVIDENCES = [{'facts': FACTS}]
+EVIDENCES = [{"id": "E1-1"}, {"id": "E1-6"}]
 
 CONSISTENT_FORMS = [
     ('## 结论', '## 依据', '## 关键数据', '## 待确认'),
@@ -53,7 +35,7 @@ def build_answer(heads: tuple[str, str, str, str]) -> str:
 def test_four_markdown_forms_agree_between_completeness_and_verify(heads):
     answer = build_answer(heads)
     assert has_all_sections(answer)
-    result = verify_answer(answer, EVIDENCES)
+    result = verify_raw_answer(answer, EVIDENCES)[1]
     assert result.passed, result.issues
     assert not any(issue.startswith('缺少四段格式') for issue in result.issues)
 
@@ -81,7 +63,7 @@ def test_plain_legacy_answer_still_passes():
         '正文：毛利率同比下降 [E1-6]。\n'
         '边界：口径与缺失：累计口径，单季数据未取到。'
     )
-    assert verify_answer(answer, EVIDENCES).passed
+    assert verify_raw_answer(answer, EVIDENCES)[1].passed
 
 def test_answer_without_sections_passes_with_content_and_citation():
     answer = (
@@ -92,7 +74,7 @@ def test_answer_without_sections_passes_with_content_and_citation():
         "综合看，盈利能力边际承压，具体原因需结合后续披露确认。"
     )
     assert answer_is_complete(answer)
-    result = verify_answer(answer, EVIDENCES)
+    result = verify_raw_answer(answer, EVIDENCES)[1]
     assert result.passed, result.issues
     assert not any("四段" in issue for issue in result.issues)
 
@@ -102,16 +84,16 @@ def test_answer_without_sections_still_requires_a_citation():
         "## 毛利率承压\n"
         "宁德时代 2025 年三季度毛利率同比走弱，盈利能力边际承压，具体原因需要结合后续披露继续确认。"
     )
-    result = verify_answer(answer, EVIDENCES)
+    result = verify_raw_answer(answer, EVIDENCES)[1]
     assert not result.passed
     assert any(issue.startswith("answer_has_no_citation") for issue in result.issues)
 
 
 def test_answer_without_sections_still_rejects_unknown_citation():
     answer = "毛利率同比走弱 [E1-99]，需要结合后续披露继续确认，短期难以判断拐点是否出现。"
-    result = verify_answer(answer, EVIDENCES)
+    result = verify_raw_answer(answer, EVIDENCES)[1]
     assert not result.passed
-    assert any("E1-99" in issue for issue in result.issues)
+    assert "E1-99" in result.removed_citation_ids
 
 
 def test_short_answer_without_sections_is_complete():
