@@ -55,3 +55,8 @@ Catalog 的 `source_url` / `target_address` 来自固定 AKShare 文档，可能
 - 市场清单有明确证券代码时可使用 `filter_symbol`；已经是个股接口的 `symbol` 不应再重复提供过滤参数。原始行的主体与日期标签、来源及数值保持对应。
 - 新增字段与参数兼容性由所选分支严格检查。原始查询来源、缓存、字段和行索引保持，不把不同供应商的指标混成一致事实。
 - 原生直接模式仍通过 AgentScope 原生 MCPClient/Toolkit 和 MCPGovernance；同 Run 相同请求复用已登记 Evidence，审计每次逻辑调用，跨源快照分页显式拒绝。不开实验开关时兼容现有金融 Skill 路径。实际默认切换取决于真实模型质量及成本评估，并非仅因工具数量减少。
+
+
+### 文档定位和取证契约（PR61 补充）
+
+MCP Tool Description 直接声明：search_documents、download_document、grep_document 仅用于发现、准备及定位，不产生引用 Evidence。grep_document 在保留原有 matches、total_matches、truncated 和文档元数据的基础上，增加 result_type=search_matches、citation_eligible=false 和 next_actions。next_actions 每个实际返回的不同 position 提供一次 read_document 的精确 arguments（document_id、start、end）；同页去重，不推荐截断后未返回的命中；零命中为空列表，不证明原文不存在。工具名为 MCP 服务原名，AgentScope 可添加命名空间。XLSX 的 position 是整个解析文档的非空行顺序，不是工作表 row。模型选择相关位置后调用 read_document，仍由现有 MCP Governance / EvidenceCollector 按原文片段登记本轮 Evidence ID。指引不自动调用工具，不强制额外模型回合，不改变下载、解析、页码、Evidence 或 Guard 逻辑。

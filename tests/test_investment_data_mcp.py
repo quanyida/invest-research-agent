@@ -285,3 +285,42 @@ async def test_direct_native_all_tools_no_financial_skill_and_exact_run_cache(pl
     result=[r async for r in agent2.toolkit.call_tool(req,agent2.state)][-1]
     assert result.state==ToolResultState.SUCCESS
     assert calls.count("get_financial_statements")==3
+
+
+@pytest.mark.asyncio
+async def test_document_search_hints_to_evidence_through_native_mcp(platform, monkeypatch):
+    from agentscope.message import ToolCallBlock, ToolResultState
+    monkeypatch.setenv("INVESTMENT_DATA_MCP_ENABLED", "true")
+    monkeypatch.setenv("INVESTMENT_DATA_NATIVE_MCP_ENABLED", "true")
+    _, payloads = platform
+    payloads["grep_document"] = {
+        "document_id": "doc_01", "result_type": "search_matches", "citation_eligible": False,
+        "next_actions": [{"tool": "read_document",
+                          "arguments": {"document_id": "doc_01", "start": 2, "end": 2}}],
+        "matches": [{"page": 2, "position": 2, "snippet": "original excerpt"}],
+    }
+    payloads["read_document"] = envelope(
+        {"type": "document_excerpt", "document_id": "doc_01", "sections": [
+            {"text": "original excerpt and context", "page": 2, "position": 2},
+        ]},
+        interface="read_document", source={"title": "Annual report", "url": "https://example.com/report.pdf",
+                                          "file_sha256": "c" * 64, "file_version": 1},
+    )
+    ctx = ctx_for()
+    agent = await agent_for(ctx)
+
+    async def call(action, args):
+        block = ToolCallBlock(id="call_" + action, name=PREFIX + action, input=json.dumps(args))
+        return [part async for part in agent.toolkit.call_tool(block, agent.state)][-1]
+
+    hit = await call("grep_document", {"document_id": "doc_01", "query": "original"})
+    assert hit.state == ToolResultState.SUCCESS
+    result = json.loads(hit.content[0].text)
+    assert result["citation_eligible"] is False and ctx.collector.records[-1].evidence is None
+    hint = result["next_actions"][0]
+    report = await call(hint["tool"], hint["arguments"])
+    assert report.state == ToolResultState.SUCCESS
+    ev = ctx.collector.records[-1].evidence
+    assert ev["file_location"] == {"page": 2}
+    assert ev["id"] in report.content[0].text
+    assert ev["source_url"] == "https://example.com/report.pdf#page=2"

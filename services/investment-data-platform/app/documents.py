@@ -427,7 +427,22 @@ class DocumentService:
                 if len(matches) < limit:
                     matches.append({k: v for k, v in row.items() if k not in {"body", "cells"}} |
                                    {"line": row.get("line", line_no), "snippet": line[max(0, index-150):index+len(query)+150]})
-        return meta | {"matches": matches, "total_matches": found, "truncated": found > len(matches)}
+        # Search hits are locators, not original text evidence. Supply read
+        # arguments for the distinct returned positions, not sheet row numbers.
+        # Hints are advisory; the caller chooses which positions to read.
+        next_actions = [
+            {"tool": "read_document",
+             "arguments": {"document_id": document_id, "start": position, "end": position}}
+            for position in dict.fromkeys(match["position"] for match in matches)
+        ]
+        return {
+            "result_type": "search_matches", "citation_eligible": False,
+            "next_actions": next_actions,
+            **{key: value for key, value in meta.items()
+               if key not in {"result_type", "citation_eligible", "next_actions"}},
+            "matches": matches, "total_matches": found,
+            "truncated": found > len(matches),
+        }
 
     def read(self, document_id: str, start: int = 1, end: int | None = None,
              *, char_offset: int = 0) -> dict:
