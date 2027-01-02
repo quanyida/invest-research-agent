@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import re
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
 from agent_service.agents.answer_format import answer_is_complete
-from agent_service.agents.claim_evidence import Claim, bind_claims
-from agent_service.agents.verify import VerifyResult, strip_citations, verify_answer, verify_raw_answer
+from agent_service.agents.calculation_guard import check_calculations
+from agent_service.agents.verify import VerifyResult, strip_citations, verify_raw_answer
 from packages.citations import build_citation_support, mask_code
 
 
@@ -18,7 +18,7 @@ class GuardResult:
     answer_quality: str
     quality_issues: list[dict[str, Any]]
     repaired: bool
-    claims: list[Claim] = field(default_factory=list)
+    calculation_checks: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _arithmetic_warnings(answer: str) -> list[str]:
@@ -59,25 +59,33 @@ def guard_answer(
     raw_answer: str,
     evidences: list[dict[str, Any]],
     *,
-    verify_numbers: bool = True,
+    run_id: Any = None,
     errors: list[str] | None = None,
+    tool_audits: list[dict[str, Any]] | None = None,
     empty_results: int = 0,
     public_search_failed: bool | None = None,
 ) -> GuardResult:
     """Validate citations and flag gaps without guessing supporting facts."""
     text = (raw_answer or "").strip()
-    facts = [fact for item in evidences for fact in item.get("facts") or []]
-    structured = verify_numbers and bool(facts)
-    ids = [{"id": fact.get("fact_id")} for fact in facts] if structured else evidences
+    if run_id is not None:
+        evidences = [e for e in evidences if e.get("run_id") == str(run_id)]
+    ids = evidences
     answer, result = verify_raw_answer(text, ids)
-    claim_text = text  # Preserve attempted IDs before the existing Guard removes them.
+    checks = check_calculations(answer, ids, tool_audits=tool_audits or [], run_id=run_id)
+    # A receipt that fails validation will not be persisted or exposed: remove
+    # its citation too, but retain the diagnostic for the attempted reference.
+    invalid_receipts = {check["evidence_id"] for check in checks
+                        if check["status"] == "invalid_receipt"}
+    if invalid_receipts:
+        ids = [e for e in ids if (e.get("citation_id") or e.get("id")) not in invalid_receipts]
+        answer, result = verify_raw_answer(text, ids)
     issues = []
     if not evidences and not empty_results:
         failed = bool(errors) if public_search_failed is None else public_search_failed
         notice = "检索服务调用失败，本次无法核实" if failed else "本轮未执行公开检索，相关信息未经核实"
         # Only correct assertions of execution, not instructions, negations or examples.
         negative = r"(?:未发现|没有发现|未找到|没有找到|未查到|无相关|没有相关)"
-        claims = list(re.finditer(
+        assertions = list(re.finditer(
             r"(?m)(?:^|(?<=[。！？；，：]))[ \t]*(?:[-*] )?"
             r"(?P<claim>(?:(?:我(?:们)?)?(?:经过|经|已完成|已经|已)(?:联网|公开)?(?:检索|搜索|查阅)"
             rf"|(?:通过)?(?:检索|搜索|查询)[^。！？；\n|]{{0,40}}?{negative}"
@@ -86,12 +94,10 @@ def guard_answer(
             rf"(?:[，,][ \t]*{negative}[^，,。！？；\n|]*)?)",
             mask_code(answer),
         ))
-        for claim in reversed(claims):
+        for claim in reversed(assertions):
             answer = answer[:claim.start("claim")] + notice + answer[claim.end("claim"):]
-        if claims:
-            # Do not deliver superseded execution assertions as final Claims.
-            claim_text = answer
-            issues.append({"code": "unsupported_search_claim", "count": len(claims)})
+        if assertions:
+            issues.append({"code": "unsupported_search_claim", "count": len(assertions)})
             result.issues.append("检索声明与本轮执行记录不符")
             result.passed = False
     body = strip_citations(answer).strip()
@@ -108,47 +114,37 @@ def guard_answer(
     gap = bool(issues)
     if result.removed_citations:
         issues.append({"code": "invalid_citation", "count": result.removed_citations})
-    if ids and not result.cited_fact_ids:
+    if ids and not result.cited_evidence_ids:
         issues.append({"code": "missing_citation"})
-    if structured:
-        numeric = verify_answer(answer, evidences)
-        result.mode = "fact"
-        result.number_count = numeric.number_count
-        result.conflicts = numeric.conflicts
-        if numeric.unverified:
-            issues.append({"code": "unverified_number", "count": len(numeric.unverified)})
-            result.passed = False
-            result.issues.append("部分数值未能与结构化引用核对")
-            if numeric.conflicts:
-                answer += "\n\n提示：部分数值与所引数据不一致，请核对原始口径后再使用。"
-    elif evidences:
-        # Web snippets cannot establish the unit, reporting period or derivation.
-        result.number_count = len(re.findall(
-            r"[€£$¥￥][+-]?\d+(?:,\d{3})*(?:\.\d+)?(?!\d|[,.]\d|\s*[-+/=\\$])"
-            r"|\d+(?:\.\d+)?\s*(?:[%％]|[亿万美港]?元|倍|股|个百分点|bp)", mask_code(answer)))
-        if result.number_count:
-            issues.append({"code": "unverified_number", "count": result.number_count})
-
+    # Ordinary factual/qualitative assertions are not automatically checked.
+    # Only cited receipts plus explicit arithmetic equalities can affect
+    # numerical quality. A valid citation is not a factual endorsement.
+    conflicts = sum(c["status"] in {"mismatch", "conflict"} for c in checks)
+    unresolved = sum(c["status"] in {"unverified", "invalid_receipt"} for c in checks)
+    if conflicts:
+        issues.append({"code": "calculation_conflict", "count": conflicts})
+        result.issues.append("计算凭证与回答数值不一致或存在冲突")
+        result.passed = False
+    if unresolved:
+        issues.append({"code": "calculation_unverified", "count": unresolved})
+        result.issues.append("部分已引用的计算结果无法核验")
+        result.passed = False
+    result.conflicts = conflicts
     warnings = _arithmetic_warnings(answer)
     if warnings:
         answer += "\n\n复算提示：" + "".join(warnings)
         issues.append({"code": "arithmetic_conflict", "count": len(warnings)})
         result.issues.append("算式与结果不一致")
+        result.conflicts += len(warnings)
         result.passed = False
     quality = "normal"
     if gap and not evidences:
         quality = "insufficient_evidence"
-    elif not result.passed or (not structured and result.number_count):
+    elif not result.passed:
         quality = "unverified"
     elif gap:
         quality = "partial"
-    known_ids = {
-        str(item.get("citation_id") or item.get("id"))
-        for item in ids
-        if item.get("citation_id") or item.get("id")
-    }
-    claims = bind_claims(claim_text, known_ids)
-    return GuardResult(answer, result, quality, issues, answer != text, claims)
+    return GuardResult(answer, result, quality, issues, answer != text, checks)
 
 
 def verify_payload(
@@ -156,14 +152,14 @@ def verify_payload(
     answer: str | None = None,
     evidences: list[dict[str, Any]] | None = None,
     *,
-    claims: list[Claim] | None = None,
+    calculation_checks: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     payload = {
         "passed": result.passed,
         "mode": result.mode,
         "issues": result.issues[:20],
         "unverified": result.unverified[:20],
-        "cited_fact_ids": result.cited_fact_ids[:100],
+        "cited_evidence_ids": result.cited_evidence_ids[:100],
         "number_count": result.number_count,
         "numeric_conflicts": result.conflicts,
         "removed_citations": result.removed_citations,
@@ -172,6 +168,6 @@ def verify_payload(
     }
     if answer is not None and evidences is not None:
         payload["citation_support"] = build_citation_support(answer, evidences)
-    if claims is not None:
-        payload["claims"] = [asdict(claim) for claim in claims]
+    if calculation_checks is not None:
+        payload["calculation_checks"] = calculation_checks
     return payload

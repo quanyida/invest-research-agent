@@ -424,7 +424,7 @@
       const phaseStatus = finished && phase.stage_status === "running" && (failed || cancelled)
         ? "未完成"
         : phase.stage_id === "verify" && phase.stage_status === "partial"
-          ? "部分引用待核实" : RESEARCH_STAGE_STATUS[phase.stage_status];
+          ? "部分内容待核实" : RESEARCH_STAGE_STATUS[phase.stage_status];
       if (phaseStatus) head.append(progressElement("small", "", phaseStatus));
       const content = progressElement("div", "run-progress-stage-content");
       renderProgressEntries(content, "研究活动", phase.activity, message.evidence);

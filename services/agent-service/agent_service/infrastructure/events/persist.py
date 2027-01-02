@@ -103,7 +103,6 @@ def _evidence_row(
                 "results_count": evidence.get("results_count"),
             }
         ),
-        facts=json_safe([] if raw_text else (evidence.get("facts") or [])),
         raw_excerpt=raw_text or evidence.get("raw_excerpt"),
         truncated=False if raw_text else bool(evidence.get("truncated")),
         parse_quality=Decimal("1.0" if raw_text else str(evidence.get("parse_quality") or 0.9)),
@@ -223,21 +222,22 @@ def persist_turn(
                 ),
                 {"tenant_id": str(tenant_id), "message_id": str(message_id)},
             )
-        audited = {item.get("step"): item for item in tool_audits}
         for evidence in evidences:
             row = _evidence_row(tenant_id, user_id, message_id, evidence)
             row.payload["request_id"] = str(request_id)
-            audit = audited.get(evidence.get("seq"), {})
-            args = audit.get("args") or {}
-            params = args.get("params")
-            if (row.payload.get("run_id") and evidence.get("raw_text")
-                    and evidence.get("source_tool") == audit.get("tool") == "mcp__aktools__get_data"
-                    and audit.get("status") == "ok" and args.get("name") == "index_zh_daily_sina"
-                    and isinstance(params, dict) and isinstance(params.get("symbol"), str)):
-                # Keep only the public symbol and interface needed to replay this atom.
-                row.payload["calculation_atomic_lineage"] = {
-                    "name": args["name"], "params": {"symbol": params["symbol"]},
-                }
+            # Persist a minimal link to the successful ToolRecord(s). In replay
+            # the corresponding tool_calls rows must still exist in this request.
+            key = evidence.get("citation_id") or evidence.get("id")
+            row.payload["evidence_provenance"] = [
+                {**{k: audit.get(k) for k in ("run_id", "step", "tool", "status", "args_hash")},
+                 "evidence_ids": [key],
+                 "evidence_sha256": {key: audit["evidence_sha256"][key]}
+                 if key in (audit.get("evidence_sha256") or {}) else {}}
+                for audit in tool_audits
+                if audit.get("run_id") == str(run_id) and audit.get("status") == "ok"
+                and key in (audit.get("evidence_ids") or [])
+                and audit.get("tool") == evidence.get("source_tool")
+            ]
             db.add(row)
 
         for audit in tool_audits:

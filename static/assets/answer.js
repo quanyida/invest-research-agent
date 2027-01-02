@@ -165,7 +165,7 @@
           });
         }
         const segment = source.segments.get(segmentKey);
-        for (const ref of [id, ...(Array.isArray(e.facts) ? e.facts.map(f => f?.fact_id) : [])]) {
+        for (const ref of [id]) {
           if (!validRef(ref)) continue;
           if (!ids.has(ref)) ids.set(ref, new Map());
           ids.get(ref).set(segment, {excerpt, presentation, legacyApi});
@@ -332,7 +332,7 @@
     for (const node of nodes) {
       const parts = [];
       let last = 0;
-      for (const match of node.data.matchAll(/\[\s*(?:(?:fact_id|citation_id)\s*[:：]\s*)?(E\d+-\d+)\s*\]/g)) {
+      for (const match of node.data.matchAll(/\[\s*(?:(?:evidence_id|citation_id)\s*[:：]\s*)?(E\d+-\d+)\s*\]/g)) {
         parts.push(node.data.slice(last, match.index));
         const entries = index.ids.get(match[1]);
         if (entries) {

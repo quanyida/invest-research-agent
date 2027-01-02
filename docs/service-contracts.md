@@ -72,7 +72,7 @@ API 会话列表用它判断 pending 消息是否还有对应任务。
 ```json
 {"items":[{"id":"uuid","message_id":"uuid","seq":1,"tool":"web_search",
            "server":"tavily","args":{},"fetched_at":"2026-01-01T12:00:00Z",
-           "payload":{},"facts":[],"channel":"web","source_title":"...","source_url":"..."}]}
+           "payload":{},"channel":"web","source_title":"...","source_url":"..."}]}
 ```
 
 ### 查询最终结果
@@ -98,9 +98,9 @@ API 会话列表用它判断 pending 消息是否还有对应任务。
   `meta.quality_issues` 保留各项原因。normal 仅表示未发现明确问题。
 - 用户取消调用 `POST /api/v1/messages/{message_id}/cancel?request_id=...`，由 API 转发至同作用域的 `POST /internal/v1/runs/by-message/{message_id}/cancel`。仅 queued/running 且请求号匹配可取消，过期请求返回 409。
 - SSE 的 verify 携带同一诊断，局部修正时先发 delta_reset 和定稿 delta，以 done.answer 为准。
-- `meta.verify.claim_checks` 是独立的确定性诊断：含 `claim_id`、`status`、`extracted`、`matched_evidence_ids`、`issues`。`sourced` 仅代表数值与本轮引用中同主体、指标及期间的事实一致；`unverified` 不表示事实错误。`recomputed` 只在本轮引用的计算凭证可独立复算、断言主体/期间/单位及结果匹配且不冲突时返回。旧 Run 可以没有本字段。
+- 新 Run 的 `meta.verify.calculation_checks` 仅诊断正文实际引用的计算凭证，按引用出现顺序记录 `evidence_id`、`receipt_verified`、`status`、`issues`；有效凭证携带 `receipt_id`、`operation`、`expected`、`expected_unit`，明确识别金额时另有 `actual`、`actual_unit`。状态：`recomputed`（凭证授权、复算及局部数值一致；不是语义支持判定）、`mismatch`、`conflict`、`invalid_receipt`、`unverified`（范围/单位/数值不明确）。无凭证引用时为空数组；普通事实不触发自动核验。显式算式仍走原有本地复算。
 - 计算证据的 `evidence_type=calculation_receipt`，`calculation_receipt` 包含 Run、版本、操作、公式、输入快照和来源、哈希、结果、舍入规则。历史消息接口返回相同证据引用和凭证；SSE 在成功事务提交后才发布凭证。该类型不计入独立原始来源数。
-- 新 Run 的 `meta.verify.claims` 按答复顺序提供 `claim_id`、`text`、`evidence_ids`、`verification_status` 和 `issues`。ID 仅在本 Run 内有效；结构化校验使用同一证据集合内的 `facts[].fact_id`。linked 只表示编号存在，不代表证据支持陈述。invalid_reference 中的未知编号仅供诊断，不恢复到正文。旧 Run 可以没有该字段。
+- 新 Run 不再生成 `meta.verify.claims` 或 `claim_checks`，也不再以普通数字未核验降低答案质量。引用 ID 存在性、无效引用清理、资料缺失及执行边界仍照常检查；`number_count` 为旧契约兼容字段（新 Run 为 0）。旧 Run 的原始历史元数据原样保留，离线 Self-Verification Eval 仍独立执行原强规则。
 
 ### 订阅事件（SSE）
 
@@ -217,4 +217,15 @@ run_financial_skill(requests=[{skill,script,params}])，每项须先实际成功
 
 ### 金融中台业务查询边界（REQ-AGENT-040）
 
-中台 MCP 41 个端点，37 个结构化业务查询采用 business_query_v1 的 result/parts/reads；Agent 默认受控 Skill 执行入口按生成契约调用；可选原生MCP模式由同一生成契约构造白名单，source_ref/source_row_index 在 Run 内绑定真实 Evidence ID。旧底层透传及 Agent 业务转换文件移除。统一日周月线、分钟、板块、成交、公司财报及参考/结算汇率的业务参数，具体源选择与转换在中台；原始源缓存与分页、字段投影解耦；历史证据存实际原始片段及来源快照摘要。详见 [中台契约](../services/investment-data-platform/docs/api-reference.md)。
+中台 MCP 41 个端点，37 个结构化业务查询采用 business_query_v1 的 result/parts/reads；Agent 可按运行配置使用原生投资数据 MCP；本地当前使用 41 个原生 MCP 端点（旧 Skill Script 入口为未启用的兼容模式），由同一生成契约构造白名单，source_ref/source_row_index 在 Run 内绑定真实 Evidence ID。旧底层透传及 Agent 业务转换文件移除。统一日周月线、分钟、板块、成交、公司财报及参考/结算汇率的业务参数，具体源选择与转换在中台；原始源缓存与分页、字段投影解耦；历史证据存实际原始片段及来源快照摘要。详见 [中台契约](../services/investment-data-platform/docs/api-reference.md)。
+
+### Evidence 原始字段与 Calculation Receipt v2
+
+- DSH business_query_v1 返回完整的被选原始行/列投影与 source_row_indices、source metadata；Agent 保存 source_raw_json 和 SHA256。可验证源在 meta.numeric_schema 声明原始列名、指标、单位、主体/代码列、报告期及 scope。只有 DSH 治理层标记 source_verification_contract=dsh_numeric_v1 的 Evidence 才用于确定性校验；没有明确契约时仍可引用 Evidence，但不得判 sourced 或作为计算输入。
+- calculate_evidence 的 inputs 和 weights（加权时）均为 {evidence_id, field_path: "data.rows.原始列名", row_index: 原始 source_row_index}，不得传数值、跨 Run 编号或派生凭证。Receipt v2 绑定 Run、成功 ToolRecord、原始数据 SHA256、范围、表达式和 Decimal 结果。
+- 交付事务会重新读取原 Evidence 独立复算，失败/失去 Worker 所有权不交付有效凭证。历史 UI 继续收到 presentation、Evidence ID、来源链接及 Receipt；内部 read_run_evidence_for_replay 在租户/用户/Run 范围读取原始投影和真实 tool_calls 授权供复核，不把完整快照放入 SSE。
+- 历史数据库 facts 列及旧版凭证作为存量归档保留；v2 运行时不读、不写、不重新分配它们，也不把 v1 凭证误标为经 v2 验证。旧记录如仅含已退役 Fact ID，不承诺 v2 独立复算。
+
+### Evidence 计算可用性与不可恢复错误
+
+原始来源无可信 numeric_schema 时仍可引用和展示；模型响应中的 calculation_eligible_evidence_ids 标明哪些 Evidence 声明了可核验字段。calculate_evidence 返回 CALCULATION_INVALID 的结构化 reason / retryable；无足够可信原始输入时立即阻断，存在可核验输入时允许一次修正。连续两次校验失败且证据集未变时，基于 AgentScope 2.0.12 on_model_call 暂时省略该计算工具 schema，而非删除注册或修改 Agent Loop。后续新的已授权数值证据恢复可用，成功计算重置连续失败次数；没有 schema 的新证据、失败重试或计算凭证本身不恢复。旧工具调用审计保留，任何旧调用也不能绕过阻断。其他工具不受影响。

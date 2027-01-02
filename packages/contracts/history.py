@@ -42,7 +42,6 @@ class EvidenceRecord(BaseModel):
     as_of_label: str | None = None
     fetched_at: datetime
     payload: dict[str, Any] = Field(default_factory=dict)
-    facts: list[Any] = Field(default_factory=list)
     raw_excerpt: str | None = None
     truncated: bool = False
     parse_quality: float = 0.0

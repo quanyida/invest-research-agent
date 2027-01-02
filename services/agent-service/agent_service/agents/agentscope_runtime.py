@@ -28,7 +28,6 @@ from agent_service.agents.profile_context import UserProfileMiddleware
 from agent_service.agents.chat_context import ChatContextBuilder
 from agent_service.clients.history_client import load_history_turns
 from agent_service.agents.calculation_receipt import valid_receipt_evidences
-from agent_service.agents.claim_checker import check_claims
 from agent_service.agents.evidence_collector import public_evidence_payload
 from agent_service.agents.answer_guard import guard_answer, verify_payload
 from agent_service.agents.context import build_agent_system_prompt, unsupported_answer
@@ -41,6 +40,7 @@ from agent_service.agents.verify import VerifyResult, strip_citations
 from agent_service.core.config import DEFAULT_CONTEXT_COMPRESSION_THRESHOLD, get_settings
 from agent_service.tools.loader import ToolLoader
 from agent_service.tools.mcp.middleware import MCPGovernance
+from agent_service.tools.tool.calculation import CalculationAvailabilityMiddleware
 
 logger = logging.getLogger(__name__)
 
@@ -346,7 +346,7 @@ class AgentScopeRunner:
                 history_info.get("handoff_row"), history_info.get("handoff_covered", 0),
                 history_gap_turns=history_info.get("history_gap_turns", 0),
             )
-            chain.extend([persistence, time_budget, delivery, probe])
+            chain.extend([persistence, time_budget, delivery, CalculationAvailabilityMiddleware(ctx), probe])
             from agent_service.agents.otel_tracing import selector_run_trace
             with selector_run_trace(ctx, chain):
                 ctx.selector_history = tuple(recent_questions[-3:])
@@ -414,7 +414,8 @@ class AgentScopeRunner:
 
         evidences = ctx.collector.public_evidences()
         errors = ctx.collector.error_messages()
-        claims = []
+        calculation_checks = []
+        tool_audits = ctx.collector.audits()
         if not ctx.plan.unsupported:
             progress.checking()
             if update := progress.changed():
@@ -422,20 +423,20 @@ class AgentScopeRunner:
             guard = guard_answer(
                 final_answer,
                 evidences,
-                verify_numbers=not self.settings.raw_passthrough,
+                run_id=run.run_id,
                 errors=errors,
+                tool_audits=tool_audits,
                 public_search_failed=any(r.channel == "web" and r.error_code for r in ctx.collector.records),
                 empty_results=sum(bool((r.evidence or {}).get("empty_result")) for r in ctx.collector.records),
             )
             final_answer, final_verify = guard.answer, guard.verify
-            claims = guard.claims
+            calculation_checks = guard.calculation_checks
             quality, issues, repaired = guard.answer_quality, guard.quality_issues, guard.repaired
-        tool_audits = ctx.collector.audits()
         llm_audits = list(bridge.llm_audits)
         if financial_scripts is not None:
             meta["financial_script_runtime"] = {
                 **financial_scripts.summary(),
-                **selection_diagnostics.summary(ctx.collector.records, final_verify.cited_fact_ids),
+                **selection_diagnostics.summary(ctx.collector.records, final_verify.cited_evidence_ids),
             }
         usage = {**ctx.budget.snapshot(), **bridge.usage()}
         if financial_scripts is not None:
@@ -444,10 +445,8 @@ class AgentScopeRunner:
                         if real_main and all(u["status"]=="available" for u in real_main) else None)
             usage.update(selector_calls=0,selector_total_tokens=0,
                          total_tokens_including_selector=main_total,selector_duration_ms=0)
-        verdict = verify_payload(final_verify, final_answer, evidences, claims=claims)
-        verdict["claim_checks"] = check_claims(
-            claims, evidences, mode=final_verify.mode, tool_audits=tool_audits, run_id=run.run_id,
-        )
+        verdict = verify_payload(final_verify, final_answer, evidences,
+                                 calculation_checks=calculation_checks)
         verdict.update(answer_quality=quality, quality_issues=issues, repaired=repaired)
         final_progress = progress.finish(final_answer, verdict)
         if final_progress:

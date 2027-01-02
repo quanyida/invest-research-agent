@@ -143,7 +143,7 @@ def score(case, result, tool_starts, rounds):
     totals = Counter(tool_starts)
     return {
         "status": result.status, "answer": result.answer, "facts": diag, "citation_ids": exact_citations,
-        "claim_checks": result.meta.get("verify",{}).get("claim_checks", []),
+        "calculation_checks": result.meta.get("verify",{}).get("calculation_checks", []),
         "tool_functions": tool_starts, "tool_count": len(tool_starts), "reset_calls": totals["reset_tools"],
         "search_calls": len(searched), "describe_calls": len(described),
         "post_direct_discovery_calls": redundant_discoveries,

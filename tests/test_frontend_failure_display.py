@@ -264,6 +264,11 @@ const restored = JSON.parse(JSON.stringify({id:current.id, status:"done", meta:c
 renderRunProgress(historical, restored);
 const prior = historical.body.querySelector(".run-progress");
 if (prior?.open || !textOf(prior).includes("阶段 · 部分资料缺失")) throw Error("historical restoration failed");
+const calculation_checks = [{evidence_id:"E1-3",status:"mismatch",receipt_verified:true,actual:"25",expected:"20",actual_unit:"%",expected_unit:"%",issues:[{code:"calculation_value_mismatch"}]}];
+event("verify", {passed:false,removed_citations:0,issues:["计算凭证与回答数值不一致"],calculation_checks});
+if (current.meta.verify.calculation_checks[0].evidence_id !== "E1-3" || current.meta.verify.claims || current.meta.verify.claim_checks) {
+  throw Error("new math-only metadata should replace the prior verify payload");
+}
 event("meta", {message_id:"m1",request_id:"request-b",run_id:"r2",attempt:2});
 if (view.body.querySelector(".run-progress")) throw Error("retry leaked its previous running snapshot");
 event("research_progress", snapshot("r1","completed","partial","上一轮内容"));

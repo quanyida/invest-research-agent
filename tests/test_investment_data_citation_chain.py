@@ -65,7 +65,7 @@ async def test_investment_evidence_reaches_answer_with_same_reference(direct, tr
 
     model = Model()
     runner = AgentScopeRunner()
-    runner.settings = replace(runner.settings, memory_service_url="", user_profile_enabled=False, raw_passthrough=True)
+    runner.settings = replace(runner.settings, memory_service_url="", user_profile_enabled=False)
     monkeypatch.setattr(runner, "_model", lambda: model)
     run = new_run()
     run.question = "查询贵州茅台2025年利润表的营业收入"
@@ -90,7 +90,6 @@ async def test_investment_evidence_reaches_answer_with_same_reference(direct, tr
     assert e["source_currency"] == "CNY" and e["source_unit"] == "元"
     assert json.loads(e["source_raw_json"])["data"]["rows"][0]["报告期"] == "2025-12-31"
     v = answer.meta["verify"]
-    assert v["cited_fact_ids"] == ["E1-1"] and "E9-9" in v["removed_citation_ids"]
-    assert v["claim_checks"]
-    # The current checker cannot verify this unstructured arbitrary table.
-    assert all(check["status"] == "unverified" for check in v["claim_checks"])
+    assert v["cited_evidence_ids"] == ["E1-1"] and "E9-9" in v["removed_citation_ids"]
+    assert "claims" not in v and "claim_checks" not in v
+    assert v["calculation_checks"] == []

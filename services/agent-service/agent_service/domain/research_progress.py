@@ -17,7 +17,7 @@ STAGES = {
     "scope": ("明确研究范围", "确认这次研究的方向", "根据问题进入深度研究。"),
     "collect": ("收集研究资料", "查找可用于回答的资料", "核对资料是否与本次问题相关。"),
     "document": ("查阅文件原文", "寻找可核对的原文依据", "定位实际文件中的相关内容。"),
-    "verify": ("核对证据与引用", "检查回答引用", "检查引用是否指向本轮实际取得的资料。"),
+    "verify": ("核对证据与引用", "检查引用与计算", "检查引用是否指向本轮资料，并核对已引用的计算凭证。"),
     "answer": ("整理研究结论", "生成研究回答", "用已取得的资料回答，并保留尚未核实的部分。"),
 }
 SAFE_ISSUES = {
@@ -264,7 +264,7 @@ class ResearchProgress:
             stage = self.stages["verify"]
             passed = verification.get("answer_quality") != "unverified" and bool(verification.get("passed"))
             stage["findings"] = [{
-                "title": "引用检查完成" if passed else "部分内容仍待核实",
+                "title": ("引用与计算检查完成" if verification.get("calculation_checks") else "引用检查完成") if passed else "部分内容仍待核实",
                 "description": "此项检查不等同于对资料或分析结论的独立复核。",
                 "evidence_refs": [],
             }]

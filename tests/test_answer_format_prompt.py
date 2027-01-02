@@ -3,13 +3,9 @@ from types import SimpleNamespace
 
 from agent_service.agents.context import SYSTEM_PROMPT, build_agent_system_prompt
 from agent_service.agents.answer_guard import guard_answer
-from agent_service.agents.verify import verify_answer
+from agent_service.agents.verify import verify_raw_answer
 
-FACTS = [
-    {"fact_id": "E1-1", "entity": "宁德时代", "period": "2025-09-30", "metric": "销售毛利率", "value": "25.3098", "unit": "%"},
-    {"fact_id": "E1-6", "entity": "宁德时代", "period": "2025-09-30", "metric": "销售毛利率同比变化", "value": "-2.8752", "unit": "个百分点"},
-]
-EVIDENCES = [{"facts": FACTS}]
+EVIDENCES = [{"id": "E1-1"}, {"id": "E1-6"}]
 
 def test_prompt_has_no_four_section_template():
     for label in ("结论：", "依据：", "关键数据：", "待确认："):
@@ -99,7 +95,7 @@ def test_legacy_answer_still_passes_verification():
         "正文：毛利率同比下降 [E1-6]。\n"
         "边界：口径与缺失：累计口径，单季数据未取到。分歧：未取到多机构观点。"
     )
-    result = verify_answer(answer, EVIDENCES)
+    result = verify_raw_answer(answer, EVIDENCES)[1]
     assert result.passed, result.issues
 
 def test_new_answer_format_passes_verification():
@@ -109,5 +105,5 @@ def test_new_answer_format_passes_verification():
         "关键数据：销售毛利率 25.31% [E1-1]；同比 -2.88 个百分点 [E1-6]。\n"
         "待确认：本轮未发现明显缺口。"
     )
-    result = verify_answer(answer, EVIDENCES)
+    result = verify_raw_answer(answer, EVIDENCES)[1]
     assert result.passed, result.issues

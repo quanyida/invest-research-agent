@@ -73,12 +73,6 @@ def prepare(row):
             raise ValueError("duplicate evidence")
         text = unpack(e.get("raw_excerpt") or "")
         sources[ref] = text
-        for fact in e.get("facts") or []:
-            fid = fact.get("fact_id")
-            if fid and fid != ref:
-                if fid in sources:
-                    raise ValueError("duplicate fact")
-                sources[fid] = json.dumps(fact, ensure_ascii=False)
         lines = [line.strip("|").split("|") for line in text.splitlines() if line.startswith("|")]
         if ref not in refs or not lines or "证券简称" not in lines[0]:
             continue

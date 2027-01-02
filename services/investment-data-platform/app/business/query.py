@@ -11,6 +11,7 @@ from hashlib import sha256
 
 from ..data import DataError, dumps
 from .common import SourceRead
+from .numeric_schema import numeric_schema
 
 MAX_RESPONSE_BYTES = 900_000
 MAX_SOURCE_READS = 12
@@ -95,6 +96,8 @@ class SnapshotClient:
                           "rows":rows,"source_row_indices":indices,"source_total_rows":len(raw["data"]["rows"]),
                           "page":{"total_rows":len(rows),"offset":0,"returned_rows":len(rows),"truncated":False}}
             part["meta"]["projection_sha256"]=sha256(dumps([indices,rows]).encode("utf8")).hexdigest()
+            if schema := numeric_schema(part):
+                part["meta"]["numeric_schema"] = schema
             parts.append({"ref":ref,"envelope":part})
         allowed={p["ref"] for p in parts}
         def clean(value):

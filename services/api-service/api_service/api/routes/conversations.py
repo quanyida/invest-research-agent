@@ -117,7 +117,6 @@ def _evidence_payload(row: Any, turn: int | None = None) -> dict:
         "as_of_label": _field(row, "as_of_label"),
         "fetched_at": _iso(_field(row, "fetched_at")),
         "sections": payload.get("sections", []) if isinstance(payload, dict) else [],
-        "facts": _field(row, "facts", []),
         "raw_excerpt": _field(row, "raw_excerpt"),
         "truncated": bool(_field(row, "truncated", False)),
         "parse_quality": float(_field(row, "parse_quality", 0) or 0),
@@ -142,8 +141,6 @@ def _evidence_payload(row: Any, turn: int | None = None) -> dict:
         evidence_payload["presentation"] = payload["presentation"]
     if payload.get("run_id"):
         evidence_payload.update(run_id=payload["run_id"], source_tool=payload.get("source_tool"))
-        if isinstance(payload.get("calculation_atomic_lineage"), dict):
-            evidence_payload["calculation_atomic_lineage"] = payload["calculation_atomic_lineage"]
     if payload.get("evidence_type") == "calculation_receipt" and isinstance(payload.get("calculation_receipt"), dict):
         evidence_payload.update(evidence_type="calculation_receipt", calculation_receipt=payload["calculation_receipt"])
     return public_platform_source_links(apply_source_naming(evidence_payload))

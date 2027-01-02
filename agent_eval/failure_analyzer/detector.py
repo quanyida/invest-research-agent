@@ -169,12 +169,12 @@ def detect(trace):
         add("F05", "receipt_rejected", "凭证验证失败", "Checker 拒绝了引用的计算凭证",
             "凭证可能被篡改、引用错误或输入不可重放；需比对原始快照。",
             "harness", "confirmed", *refs)
-    if "fact_scope_mismatch" in codes:
-        issue = codes["fact_scope_mismatch"][3]
+    if scope_code := next((c for c in ("evidence_scope_mismatch", "fact_scope_mismatch") if c in codes), None):
+        issue = codes[scope_code][3]
         if issue.get("fields"):
             add("F04", "scope_mismatch", "引用的数据口径不符", "Checker 明确给出了不一致字段",
                 "需要复核选中的证据行，未能确定选错发生在哪一步。",
-                "harness", "confirmed", ck("fact_scope_mismatch"))
+                "harness", "confirmed", ck(scope_code))
     for code in ("calculation_value_mismatch", "conflicting_calculations"):
         if code in codes and not fault.get("armed"):
             add("F05", "calculation_mismatch", "计算值不符或凭证冲突", "Checker 给出明确的计算诊断",
@@ -250,6 +250,11 @@ def detect(trace):
         add("F03", "empty_evidence", "工具成功但证据台账为空",
             "已观测成功调用与空证据集合", "可能是源返回空或证据适配过滤，需查该调用原始结果。",
             "tool", "confirmed", flags["missing_evidence"], trace.ob(f"/{evidence_key}"), trace.ob("/tool_calls"))
+    if "unverifiable_evidence_data" in codes:
+        add("F03", "evidence_contract_missing", "缺少可核验的原始证据字段",
+            "Checker 无法确认字段来源、主体、期间、单位或成功调用授权",
+            "检查原始 DSH 字段契约和对应 ToolRecord；不能仅凭引用编号判断正确。",
+            "tool", "confirmed", ck("unverifiable_evidence_data"))
     if "non_atomic_fact" in codes:
         add("F03", "atomic_evidence_missing", "缺少可用原子事实", "Checker 拒绝非原子输入",
             "检查源字段是否聚合、是否有相应原始行。",

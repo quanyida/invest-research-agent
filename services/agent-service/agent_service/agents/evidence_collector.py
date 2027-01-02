@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 from packages.source_meta.source_registry import apply_source_naming
 from packages.source_meta.presentation import evidence_presentation
-from packages.source_meta.source_identity import document_display_fields, evidence_key, identify_source, public_platform_source_links
+from packages.source_meta.source_identity import canonical_url, document_display_fields, evidence_key, identify_source, public_platform_source_links
 
 @dataclass
 class ToolOutcome:
@@ -26,8 +26,6 @@ class ToolOutcome:
     upstream_calls: list[dict[str, Any] | str]
     raw_text: str | None = None
 
-
-FACT_ID_RE = re.compile(r"E\d+-\d+")
 
 @dataclass
 class ToolRecord:
@@ -273,13 +271,47 @@ def _row_source_fields(item: dict[str, Any]) -> dict[str, Any]:
 
 
 def _split_structured_evidence(evidence: dict[str, Any]) -> list[dict[str, Any]]:
-    raw_text = str(evidence.get("raw_text") or "").strip()
+    raw_text = str(evidence.get("source_raw_json") or evidence.get("raw_text") or "").strip()
     if not raw_text:
         return []
     try:
         envelope = json.loads(raw_text)
     except (TypeError, ValueError):
         return []
+    projected = envelope.get("data") if isinstance(envelope, dict) else None
+    if isinstance(projected, dict) and isinstance(projected.get("source_row_indices"), list):
+        rows, indices = projected.get("rows"), projected["source_row_indices"]
+        if (not isinstance(rows, list) or len(rows) != len(indices) or not rows
+                or any(not isinstance(row, dict) or not (_row_source_fields(row)["title"] or _row_source_fields(row)["url"])
+                       for row in rows)):
+            return []
+        result = []
+        for idx, row in zip(indices, rows):
+            clone = copy.deepcopy(evidence)
+            fields = _row_source_fields(row)
+            part = copy.deepcopy(envelope)
+            part["data"].update(rows=[row], columns=list(row), source_row_indices=[idx],
+                                page={"total_rows": 1, "offset": 0, "returned_rows": 1, "truncated": False})
+            part["meta"]["source_projection_sha256"] = part["meta"].get("projection_sha256")
+            part["meta"]["projection_sha256"] = hashlib.sha256(
+                json.dumps([[idx], [row]], ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf8")).hexdigest()
+            part_raw = json.dumps(part, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            article_url = canonical_url(fields["url"])
+            clone.update(raw_text=part_raw, raw_excerpt=part_raw[:2000], source_raw_json=part_raw,
+                         source_snapshot_sha256=hashlib.sha256(part_raw.encode("utf8")).hexdigest(),
+                         source_row_index=idx, source_title=fields["title"], source_url=article_url,
+                         source_type="web" if article_url else "api",
+                         source_link_kind="source_article" if article_url else None,
+                         source_publisher=fields["site"], source_published_at=fields["published_at"],
+                         source_items=[{"title": fields["title"], "url": fields["url"], "site": fields["site"],
+                                        "published_at": fields["published_at"], "snippet": fields["snippet"]}],
+                         results_count=1)
+            clone.pop("presentation", None)
+            # Group identical articles by verified URL, not by the source table.
+            clone["source_id"] = "src_" + hashlib.sha256(
+                json.dumps([evidence.get("source_id"), article_url or idx], ensure_ascii=False).encode("utf8")).hexdigest()
+            result.append(clone)
+        return result
     rows = _structured_rows(envelope)
     # 只保留能标识来源的条目（部分来源会在数组末尾塞一条“备注”说明）
     rows = [
@@ -332,7 +364,7 @@ def _split_evidence(evidence: dict[str, Any]) -> list[dict[str, Any]]:
     return _split_web_evidence(evidence) or _split_structured_evidence(evidence)
 
 
-def public_evidence_payload(evidence: dict[str, Any], fact_limit: int = 80) -> dict[str, Any]:
+def public_evidence_payload(evidence: dict[str, Any]) -> dict[str, Any]:
     """Evidence shape for SSE/history. Full raw_text stays out of the event log."""
     payload = apply_source_naming(dict(evidence or {}))
     payload.update(document_display_fields(evidence))
@@ -341,17 +373,14 @@ def public_evidence_payload(evidence: dict[str, Any], fact_limit: int = 80) -> d
 
     if preview := evidence_presentation(evidence):
         payload["presentation"] = preview
-    facts = list(payload.get("facts") or [])
-    payload["facts_total"] = len(facts)
-    payload["facts"] = facts[:fact_limit]
-    if len(facts) > fact_limit:
-        payload["facts_omitted"] = len(facts) - fact_limit
-
     raw_text = str(payload.get("raw_text") or "")
     raw_excerpt = str(payload.get("raw_excerpt") or "")
     payload["raw_excerpt"] = (raw_excerpt or raw_text)[:1200]
     payload.pop("raw_text", None)
     payload.pop("source_raw_json", None)
+    payload.pop("facts", None)
+    payload.pop("facts_total", None)
+    payload.pop("facts_omitted", None)
 
     source_items = payload.get("source_items")
     if not isinstance(source_items, list):
@@ -377,7 +406,6 @@ class EvidenceCollector:
         self.records: list[ToolRecord] = []
         self._by_key: dict[tuple[str, str], ToolRecord] = {}
         self.errors: list[str] = []
-        self._fact_seq = 0
         self._source_scope = tuple(map(str, source_scope)) if len(source_scope) == 3 and all(source_scope) else None
         self._exact_evidences: dict[tuple, dict[str, Any]] = {}
 
@@ -407,6 +435,8 @@ class EvidenceCollector:
         # web 渠道的展示名由 apply_source_naming 从网址反查站点，这里不覆盖。
         display_name = "" if channel == "web" else source_name
         base = copy.deepcopy(outcome.evidence) if outcome.evidence else None
+        if outcome.status != "ok":
+            base = None
         outcome_raw = str(getattr(outcome, "raw_text", "") or "").strip()
         if not outcome_raw and isinstance(base, dict):
             outcome_raw = str(base.get("raw_text") or "").strip()
@@ -435,9 +465,9 @@ class EvidenceCollector:
         if channel == "web" and outcome_raw and tool not in {"grep", "read_file"}:
             web_items, web_total, web_empty = _web_source_items(outcome_raw)
 
-        if outcome_raw:
+        if outcome_raw and outcome.status == "ok":
             if base is None:
-                base = {"facts": []}
+                base = {}
             base.setdefault("raw_text", outcome_raw)
             base.setdefault("raw_excerpt", outcome_raw[:2000])
         if base is not None:
@@ -447,7 +477,6 @@ class EvidenceCollector:
             elif (
                 channel == "web"
                 and web_empty
-                and not base.get("facts")
                 and not (
                     base.get("source_url")
                     or base.get("source_title")
@@ -459,6 +488,11 @@ class EvidenceCollector:
                 base["empty_result"] = True
         evidence_list: list[dict[str, Any] | None] = [None]
         if base is not None:
+            base.pop("facts", None)
+            if not (base.get("raw_text") or base.get("raw_excerpt") or base.get("source_raw_json")
+                    or base.get("sections") or base.get("source_items")
+                    or base.get("evidence_type") == "calculation_receipt"):
+                base["empty_result"] = True
             base["channel"] = channel
             base["source_kind"] = source_kind
             base["source_kind_label"] = source_kind_label
@@ -488,8 +522,8 @@ class EvidenceCollector:
                 evidence["source_kind_label"] = source_kind_label
                 if display_name:
                     evidence.setdefault("source_name", display_name)
-                self._rewrite_facts(evidence)
                 evidence["source_tool"] = tool
+                evidence.setdefault("tool", tool)
                 if self.run_id:
                     evidence["run_id"] = self.run_id
                 if exact_key is not None:
@@ -596,24 +630,6 @@ class EvidenceCollector:
         self.errors.append(code)
         return record
 
-    def _rewrite_facts(self, evidence: dict[str, Any]) -> None:
-        facts = list(evidence.get("facts") or [])
-        mapping: dict[str, str] = {}
-        for fact in facts:
-            old = str(fact.get("fact_id") or "")
-            self._fact_seq += 1
-            new = f"E{self.turn}-{self._fact_seq}"
-            fact["fact_id"] = new
-            if old:
-                mapping[old] = new
-        for fact in facts:
-            derived = fact.get("derived_from")
-            if isinstance(derived, list):
-                fact["derived_from"] = [
-                    mapping.get(str(item), str(item)) for item in derived
-                ]
-        evidence["facts"] = facts
-
     def _observation(self, record: ToolRecord, message: str = "") -> str:
         if record.status != "ok" or record.evidence is None:
             detail = message or record.error_code or record.status
@@ -627,7 +643,7 @@ class EvidenceCollector:
 
         evidence = record.evidence
         raw_text = str(evidence.get("raw_text") or "").strip()
-        if raw_text and evidence.get("empty_result"):
+        if evidence.get("empty_result"):
             lines = [
                 f'<tool_observation tool="{record.tool}" status="empty" cached="{str(record.cached).lower()}">',
                 raw_text,
@@ -644,34 +660,14 @@ class EvidenceCollector:
                 "</tool_observation>",
             ]
             return "\n".join(lines)
-        facts = list(evidence.get("facts") or [])
         lines = [
-            f'<tool_observation tool="{record.tool}" status="ok" cached="{str(record.cached).lower()}" '
-            f'as_of="{_safe(evidence.get("as_of_label"), 80)}">',
-            f'query: {_safe(record.query_text, 300)}',
+            f'<tool_observation tool="{record.tool}" status="ok" cached="{str(record.cached).lower()}">',
+            f"[{_safe(evidence.get('id'), 30)}]",
         ]
-        for fact in facts[:60]:
-            lines.append(
-                "[{fact_id}] entity={entity} | period={period} | metric={metric} | value={value} | unit={unit}".format(
-                    fact_id=_safe(fact.get("fact_id"), 30),
-                    entity=_safe(fact.get("entity"), 80),
-                    period=_safe(fact.get("period_label") or fact.get("period"), 80),
-                    metric=_safe(fact.get("metric"), 120),
-                    value=_safe(fact.get("value"), 300),
-                    unit=_safe(fact.get("unit"), 30),
-                )
-            )
-        if len(facts) > 60:
-            lines.append(f"（其余 {len(facts) - 60} 条 fact 已省略；如需更多请缩小查询范围）")
-        if not facts and evidence.get("raw_excerpt"):
-            lines.append(f"raw_excerpt: {_safe(evidence.get('raw_excerpt'), 1200)}")
-        if not raw_text and not facts and not evidence.get("raw_excerpt"):
-            rows = evidence.get("rows")
-            rows_label = f"，rows={rows}" if rows is not None else ""
-            lines.append(
-                "EMPTY_OBSERVATION: 工具返回成功但正文为空"
-                f"{rows_label}；数据已入库，不要用相同或近似参数重复查询。"
-            )
+        if evidence.get("raw_excerpt"):
+            lines.append(f"raw_excerpt: {_safe(evidence['raw_excerpt'], 1200)}")
+        elif evidence.get("evidence_type") != "calculation_receipt":
+            lines.append("EMPTY_OBSERVATION: 工具返回成功但正文为空；不要猜测数据。")
         lines.append("</tool_observation>")
         return "\n".join(lines)
 
@@ -691,7 +687,7 @@ class EvidenceCollector:
         result: list[dict[str, Any]] = []
         seen = set()
         for record in (self.records if records is None else records):
-            if record.evidence is None:
+            if record.evidence is None or record.status != "ok":
                 continue
             # 空结果只用于告诉模型“未取到”，不构成可展示、可引用的证据。
             if record.evidence.get("empty_result"):
@@ -704,11 +700,6 @@ class EvidenceCollector:
             evidence = copy.deepcopy(record.evidence)
             evidence["channel"] = str(evidence.get("channel") or record.channel or "unknown")
             evidence = apply_source_naming(evidence)
-            facts = list(evidence.get("facts") or [])
-            evidence["facts_total"] = len(facts)
-            evidence["facts"] = facts[:80]
-            if len(facts) > 80:
-                evidence["facts_omitted"] = len(facts) - 80
             raw_text = str(evidence.get("raw_text") or "")
             if raw_text:
                 evidence["raw_text"] = raw_text
@@ -724,9 +715,17 @@ class EvidenceCollector:
             if not record.is_primary:
                 continue
             evidence = record.evidence or {}
+            members = ([r for r in self.records if r.split_group == record.split_group]
+                       if record.split_group else [record])
+            authorized = [r.evidence for r in members if r.status == "ok" and r.evidence
+                          and not r.evidence.get("empty_result") and r.evidence.get("id")]
             result.append(
                 {
                     "kind": "tool",
+                    "run_id": self.run_id,
+                    "evidence_ids": list(dict.fromkeys(e["id"] for e in authorized)),
+                    "evidence_sha256": {e["id"]: hashlib.sha256(e["source_raw_json"].encode("utf8")).hexdigest()
+                                        for e in authorized if isinstance(e.get("source_raw_json"), str)},
                     "step": record.seq,
                     "tool": record.tool,
                     "server": str(evidence.get("server") or ""),

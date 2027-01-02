@@ -18,7 +18,7 @@ metadata:
 ## 可执行业务与参数
 
 ### period_statement
-东方财富指定报告期全市场截面，净利润不等于归母净利润；单公司归母/营业收入或历史财报优先company_history
+东方财富指定报告期全市场截面；锁定 AKShare stock_lrb_em 原始净利润列来自 PARENT_NETPROFIT（归母），勿与合并净利润或单季度混用；单公司历史财报优先company_history
 参数（必填标*）：
 - symbol*：string A股六位代码
 - date*：string 报告期末日期

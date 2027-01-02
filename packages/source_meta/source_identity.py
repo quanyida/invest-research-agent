@@ -10,8 +10,8 @@ from urllib.parse import urlsplit, urlunsplit
 SOURCE_FIELDS = (
     "source_identity_version", "source_type", "source_document_title",
     "source_document_url", "source_provider", "source_interface", "source_link_kind",
-    "source_query_sha256", "source_snapshot_sha256",
-    "file_sha256", "file_version", "file_location", "document_id",
+    "source_query_sha256", "source_snapshot_sha256", "source_verification_contract",
+    "file_sha256", "file_version", "file_location", "document_id", "source_row_index",
 )
 _FILE_TOOLS = {"grep", "read_file"}
 
@@ -61,9 +61,11 @@ def public_platform_source_links(evidence):
             and evidence.get("source_interface") != "read_document"):
         return evidence
     payload = dict(evidence)
-    url = canonical_url(payload.get("source_url")) if payload.get("source_link_kind") == "query_subject" else None
+    kind = payload.get("source_link_kind")
+    verified = kind == "query_subject" or (kind == "source_article" and payload.get("source_type") == "web")
+    url = canonical_url(payload.get("source_url")) if verified else None
     payload["source_url"] = url
-    payload["source_link_kind"] = "query_subject" if url else None
+    payload["source_link_kind"] = kind if url else None
     if "source_document_url" in payload:
         payload["source_document_url"] = None
     if isinstance(payload.get("source_items"), list):
@@ -101,6 +103,24 @@ def identify_source(evidence, tool, channel, args, scope):
         evidence.update(source_type="api", source_query_sha256=query)
         identity = ["api", scope, "AKTools", interface, args.get("params") or {}]
         locator = ["response", query]
+    elif (tool == "mcp__investment_data__read_document" and evidence.get("file_sha256")):
+        reference = evidence.get("_file_reference")
+        loc = evidence.get("file_location")
+        if scope is None or not reference or not isinstance(loc, dict) or not loc:
+            return None
+        evidence.update(source_type="file")
+        identity = ["file", scope, reference, evidence["file_sha256"], evidence.get("file_version")]
+        locator = loc
+    elif (tool.startswith("mcp__investment_data__") and evidence.get("source_id")
+          and evidence.get("source_snapshot_sha256")):
+        if evidence.get("source_link_kind") == "source_article" and canonical_url(evidence.get("source_url")):
+            evidence.update(source_document_url=evidence["source_url"],
+                            source_document_title=evidence.get("source_title"))
+            identity = ["web", scope, canonical_url(evidence["source_url"])]
+            locator = "document"
+        else:
+            evidence.setdefault("source_type","api")
+            return ["source_projection", evidence.get("source_row_index"), evidence["source_snapshot_sha256"]]
     elif channel == "web" and canonical_url(evidence.get("source_url")):
         # An unsplit multi-source response does not belong to the first article.
         items = evidence.get("source_items") or []
@@ -119,8 +139,7 @@ def identify_source(evidence, tool, channel, args, scope):
 
 def evidence_key(evidence, locator):
     # Do not deduplicate excerpts for which the unsliced raw payload is unknown.
-    # Fact IDs and derived receipts retain their existing allocation semantics.
-    if locator is None or evidence.get("facts") or evidence.get("truncated"):
+    if locator is None or evidence.get("truncated"):
         return None
     text = evidence.get("raw_text")
     if not isinstance(text, str) or not text.strip():

@@ -484,7 +484,7 @@
     "name": "period_statement",
     "endpoint": "get_financial_statements",
     "view": "period_snapshot",
-    "description": "东方财富指定报告期全市场截面，净利润不等于归母净利润；单公司归母/营业收入或历史财报优先company_history",
+    "description": "东方财富指定报告期全市场截面；锁定 AKShare stock_lrb_em 原始净利润列来自 PARENT_NETPROFIT（归母），勿与合并净利润或单季度混用；单公司历史财报优先company_history",
     "schema": {
       "type": "object",
       "properties": {

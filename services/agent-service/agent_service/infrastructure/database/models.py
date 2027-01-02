@@ -38,7 +38,6 @@ class Evidence(AgentBase):
     as_of_label: Mapped[str | None] = mapped_column(Text)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    facts: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     raw_excerpt: Mapped[str | None] = mapped_column(Text)
     truncated: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))
     parse_quality: Mapped[Decimal] = mapped_column(Numeric(3, 2), nullable=False, server_default=text("0.90"))

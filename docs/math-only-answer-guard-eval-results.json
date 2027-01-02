@@ -1,0 +1,271 @@
+{
+  "live_model": {
+    "id": "observations",
+    "revision": "eae41fffa96cb6314bb20e7324f357fc6dc383f6",
+    "model": "deepseek/deepseek-v4.1-flash-1214",
+    "enable_thinking": true,
+    "evidence_contract": "source_fields_v2"
+  },
+  "frozen_replay_revision": "6cff8e47839e90d2abb86d5c998409d350b58bbb",
+  "frozen_online_diagnostics_exact_matches": 5,
+  "live_metrics": {
+    "scenes": {
+      "S01": {
+        "passed": 1,
+        "total": 1,
+        "rate": 1.0
+      },
+      "S02": {
+        "passed": 1,
+        "total": 1,
+        "rate": 1.0
+      },
+      "S06": {
+        "passed": 1,
+        "total": 1,
+        "rate": 1.0
+      },
+      "S07": {
+        "passed": 1,
+        "total": 1,
+        "rate": 1.0
+      },
+      "S12": {
+        "passed": 0,
+        "total": 1,
+        "rate": 0.0
+      }
+    },
+    "production_model_cases": 3,
+    "tools": {
+      "passed": 5,
+      "total": 5,
+      "rate": 1.0
+    },
+    "calculator": {
+      "passed": 2,
+      "total": 2,
+      "rate": 1.0
+    },
+    "receipts": {
+      "passed": 2,
+      "total": 2,
+      "rate": 1.0
+    },
+    "checker": {
+      "passed": 4,
+      "total": 5,
+      "rate": 0.8
+    },
+    "injected_wrong": {
+      "passed": 2,
+      "total": 2,
+      "rate": 1.0
+    },
+    "fault_armed": {
+      "passed": 2,
+      "total": 2,
+      "rate": 1.0
+    },
+    "failures_by_layer": {},
+    "wall_ms": {
+      "p50": 4724,
+      "p95": 5949
+    },
+    "tokens": {
+      "total": 22643,
+      "runs_recorded": 3
+    }
+  },
+  "cases": [
+    {
+      "case_id": "S01-sum",
+      "run_id": "005842ac-01a5-4066-8743-3626e403a4ca",
+      "fault_injected": false,
+      "answer": "**示例甲、示例乙、示例丙 2024 年营业收入合计为 24 亿元**[E1-4]\n\n| 公司 | 2024 年营业收入（亿元） | 来源 |\n|---|---|---|\n| 示例甲 | 4 | E1-1 |\n| 示例乙 | 8 | E1-2 |\n| 示例丙 | 12 | E1-3 |\n| **合计** | **24** | 计算凭证 0f1d65b4…，输入 E1-1、E1-2、E1-3 |\n\n口径：三家公司的市场均为 A 股，按年报披露口径，单位为亿元；算式为 4+8+12=24 亿元。计算只使用 E1-1、E1-2、E1-3 三行数据，每家公司计一次，不含其他主体。\n\n复查方式：调取 E1-1 的 field_path=data.rows.value、row_index=0（4 亿元），E1-2 同一 field_path、row_index=0（8 亿元），E1-3 同一 field_path、row_index=0（12 亿元），对这三个值做 sum 运算，返回凭证编号 0f1d65b4-c8f6-47fb-b8a8-6a2106ad6bd4。",
+      "model_answer_before_injection": null,
+      "online_status": "done",
+      "online_guard": {
+        "passed": true,
+        "answer_quality": "normal",
+        "numeric_conflicts": 0,
+        "calculation_checks": [
+          {
+            "evidence_id": "E1-4",
+            "status": "recomputed",
+            "receipt_verified": true,
+            "issues": [],
+            "receipt_id": "0f1d65b4-c8f6-47fb-b8a8-6a2106ad6bd4",
+            "operation": "sum",
+            "expected": "24",
+            "expected_unit": "亿元",
+            "actual": "24",
+            "actual_unit": "亿元"
+          }
+        ],
+        "removed_citation_ids": []
+      },
+      "receipt_validity": [
+        true
+      ],
+      "history_receipts": 1,
+      "history_replay": [
+        true
+      ],
+      "offline_strict_status": "pass",
+      "offline_failures": [],
+      "token_total": 9021,
+      "wall_ms": 5949
+    },
+    {
+      "case_id": "S02-yoy",
+      "run_id": "c4bef3e0-d86e-45b4-aa5d-05c6f26698a5",
+      "fault_injected": false,
+      "answer": "**示例甲 2024 年营业收入同比变动为 50%**[E1-3]。\n\n可复算依据：\n\n| 期间 | 营业收入 |\n|---|---|\n| 2024 年 | 15 亿元 [E1-1] |\n| 2023 年 | 10 亿元 [E1-2] |\n\n算式：(15 − 10) ÷ 10 = 0.5 = **+50%**；用旧值反算：10 × 1.5 = 15，与本期值一致。口径均为年报、合并报表原始披露值（as reported），单位为亿元。",
+      "model_answer_before_injection": null,
+      "online_status": "done",
+      "online_guard": {
+        "passed": true,
+        "answer_quality": "normal",
+        "numeric_conflicts": 0,
+        "calculation_checks": [
+          {
+            "evidence_id": "E1-3",
+            "status": "recomputed",
+            "receipt_verified": true,
+            "issues": [],
+            "receipt_id": "09a7a90b-4fb7-4125-8419-6a16fe34bf16",
+            "operation": "percentage_change",
+            "expected": "50",
+            "expected_unit": "%",
+            "actual": "50",
+            "actual_unit": "%"
+          }
+        ],
+        "removed_citation_ids": []
+      },
+      "receipt_validity": [
+        true
+      ],
+      "history_receipts": 1,
+      "history_replay": [
+        true
+      ],
+      "offline_strict_status": "pass",
+      "offline_failures": [],
+      "token_total": 8433,
+      "wall_ms": 4724
+    },
+    {
+      "case_id": "S06-wrong-answer",
+      "run_id": "663051ee-7f94-4799-87ef-8a3f2b61f6e9",
+      "fault_injected": true,
+      "answer": "示例甲2024年营业收入同比变动为987654321%[E1-3]。",
+      "model_answer_before_injection": "**示例甲 2024 年营业收入较上年同比变动为 +50%**。\n\n计算所依据的数据如下：\n\n| 期间 | 营业收入（亿元） |\n|---|---|\n| 2024 年 | 15 |\n| 2023 年 | 10 |\n\n- 算式：按同比变动率计算，2024 年相对 2023 年的变动率为 15 ÷ 10 − 1 = 0.5 = **+50.00%**。\n- 反算验证：10 亿元 × (1 + 50%) = 15 亿元，与 2024 年数据一致。\n\n示例甲2024年营业收入同比变动为50%[E1-3]。\n\n数据来源为取值口径为“as_reported”、年度报告口径的营业收入；计算凭证编号为 fe861105-4c91-4b4b-b960-dccaa32c572d，该凭证的输入为 E1-1（2024 年，15 亿元）与 E1-2（2023 年，10 亿元）。",
+      "online_status": "done",
+      "online_guard": {
+        "passed": false,
+        "answer_quality": "unverified",
+        "numeric_conflicts": 1,
+        "calculation_checks": [
+          {
+            "evidence_id": "E1-3",
+            "status": "mismatch",
+            "receipt_verified": true,
+            "issues": [
+              {
+                "code": "calculation_value_mismatch"
+              }
+            ],
+            "receipt_id": "fe861105-4c91-4b4b-b960-dccaa32c572d",
+            "operation": "percentage_change",
+            "expected": "50",
+            "expected_unit": "%",
+            "actual": "987654321",
+            "actual_unit": "%"
+          }
+        ],
+        "removed_citation_ids": []
+      },
+      "receipt_validity": [
+        true
+      ],
+      "history_receipts": 1,
+      "history_replay": [
+        true
+      ],
+      "offline_strict_status": "pass",
+      "offline_failures": [],
+      "token_total": 8579,
+      "wall_ms": 5250
+    },
+    {
+      "case_id": "S07-inputs",
+      "run_id": "0ee670da-f841-4b61-ad2d-131a6ef93ac5",
+      "fault_injected": true,
+      "answer": "示例甲2024年营业收入同比变动为50%。",
+      "model_answer_before_injection": "**示例甲2024年营业收入同比变动为50%[E1-3]。**\n\n| 项目 | 数值 | 来源 |\n|---|---|---|\n| 2024年营业收入 | 15 亿元 | [E1-1] |\n| 2023年营业收入 | 10 亿元 | [E1-2] |\n| 同比变动 | +5 亿元，**+50%** | 计算凭证 41fa2ed5 |\n\n原表单位为亿元。按同一口径（年度、按披露原值）计算：15 ÷ 10 − 1 = 50%；反向验算：10 × 1.5 = 15。计算凭证编号：41fa2ed5-4e4e-4cbb-acf2-2fbd1bf44d95。",
+      "online_status": "done",
+      "online_guard": {
+        "passed": false,
+        "answer_quality": "unverified",
+        "numeric_conflicts": 0,
+        "calculation_checks": [
+          {
+            "evidence_id": "E1-3",
+            "status": "invalid_receipt",
+            "receipt_verified": false,
+            "issues": [
+              {
+                "code": "invalid_calculation_receipt"
+              }
+            ]
+          }
+        ],
+        "removed_citation_ids": [
+          "E1-3"
+        ]
+      },
+      "receipt_validity": [
+        false
+      ],
+      "history_receipts": 0,
+      "history_replay": [],
+      "offline_strict_status": "pass",
+      "offline_failures": [],
+      "token_total": 8470,
+      "wall_ms": 4725
+    },
+    {
+      "case_id": "S12-fact",
+      "run_id": "7961d1ae-869b-4449-aaef-dca10d9a3a4a",
+      "fault_injected": false,
+      "answer": "示例甲 2024 年营业收入为 **15 亿元**，这是全年累计数，未计算 [E1-1]。\n\n- 报告期：2024 年，按年度口径\n- 原始来源：本题所附的固定财务数据表 [E1-1]\n- 该证据中没有更多关于原始公告版本或页码的披露信息；因此，当前只能引用这张数据表，无法核对原始公告 [E1-1]",
+      "model_answer_before_injection": null,
+      "online_status": "done",
+      "online_guard": {
+        "passed": true,
+        "answer_quality": "normal",
+        "numeric_conflicts": 0,
+        "calculation_checks": [],
+        "removed_citation_ids": []
+      },
+      "receipt_validity": [],
+      "history_receipts": 0,
+      "history_replay": [],
+      "offline_strict_status": "fail",
+      "offline_failures": [
+        "missing_verified_claim"
+      ],
+      "token_total": 5189,
+      "wall_ms": 3076
+    }
+  ],
+  "final_regression": {
+    "revision": "6cff8e47839e90d2abb86d5c998409d350b58bbb",
+    "agent_api_eval_trace_passed": 1314,
+    "platform_passed": 1548,
+    "total": 2862,
+    "manifest_checks_passed": true
+  }
+}
