@@ -57,7 +57,7 @@ tools:
   type: tool
   category: calculation
   enabled: true
-  description: 对本轮已授权的原始 Evidence 字段执行确定性计算。输入 evidence_id、field_path（data.rows.原始列名）和 row_index（DSH source_row_index）；仅使用工具标明可核验的字段，不能自行输入数字。加权权重也必须引用 Evidence 字段；成功后返回可引用的计算凭证与陈述。百分比变动输入顺序是本期在前：默认同比；单季度环比请设 comparison=quarter_over_quarter。只使用本轮响应 numeric_schemas 声明的字段和原始 source_row_index；没有声明的 Evidence 不可计算。retryable=false 时不要变换参数重试，先取新的可核验原始证据，否则明确未取得计算凭证。
+  description: 对本轮已授权的原始 Evidence 字段执行确定性计算。输入 evidence_id、field_path（直接填写原始列名，例如 TOTAL_OPERATE_INCOME；兼容 data.rows. 前缀）和 row_index（DSH source_row_index）；仅使用工具标明可核验的字段，不能自行输入数字。加权权重也必须引用 Evidence 字段；成功后返回可引用的计算凭证与陈述。百分比变动输入顺序是本期在前：默认同比；单季度环比请设 comparison=quarter_over_quarter。只使用本轮响应 numeric_schemas 声明的字段和原始 source_row_index；没有声明的 Evidence 不可计算。retryable=false 时不要变换参数重试，先取新的可核验原始证据，否则明确未取得计算凭证。
   input_schema:
     type: object
     properties:
@@ -82,7 +82,7 @@ tools:
             field_path:
               type: string
               maxLength: 160
-              description: data.rows.原始列名（不是规范化别名）
+              description: 原始列名，例如 TOTAL_OPERATE_INCOME（兼容 data.rows. 前缀，不是规范化别名）
             row_index:
               type: integer
               minimum: 0
@@ -102,6 +102,7 @@ tools:
             field_path:
               type: string
               maxLength: 160
+              description: 原始权重列名（兼容 data.rows. 前缀）
             row_index:
               type: integer
               minimum: 0

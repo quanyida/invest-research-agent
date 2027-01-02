@@ -1,6 +1,7 @@
 """Public read-only tool: compute from current Run evidence, not caller values."""
 import time
 import json
+from itertools import chain, islice
 from dataclasses import dataclass
 
 from agentscope.middleware import MiddlewareBase
@@ -71,8 +72,22 @@ def _error(ctx, index, state, args, reason, started, fields):
     return ToolChunk(content=[TextBlock(text=message)], state=ToolResultState.ERROR)
 
 
+def _canonical_refs(refs):
+    """Accept an exact source column at the tool boundary; receipts stay canonical."""
+    if not isinstance(refs, list):
+        return refs
+    out = []
+    for ref in refs:
+        if isinstance(ref, dict) and isinstance(path := ref.get("field_path"), str):
+            # No path traversal: read_cell still looks up an exact allowlisted column.
+            if path and not path.startswith("data.rows."):
+                ref = {**ref, "field_path": "data.rows." + path}
+        out.append(ref)
+    return out
+
+
 class CalculationAvailabilityMiddleware(MiddlewareBase):
-    """Temporarily omit just the calculator schema after a blocked attempt.
+    """Expose the calculator only with enough attested cells and no retry block.
 
     The Toolkit and other tools are unchanged. Native AgentScope obtains its
     normal schemas next round; new attested source cells reopen calculation.
@@ -82,16 +97,17 @@ class CalculationAvailabilityMiddleware(MiddlewareBase):
         self.ctx = ctx
 
     async def on_model_call(self, agent, input_kwargs, next_handler):
-        state = getattr(self.ctx, "_calculation_retry_state", None)
-        if state is not None and state.blocked:
-            state = _retry_state(self.ctx, _input_index(self.ctx))
-            if state.blocked and input_kwargs.get("tools"):
-                tools = [t for t in input_kwargs["tools"]
-                         if t.get("function", {}).get("name") != TOOL]
-                if len(tools) != len(input_kwargs["tools"]):
-                    input_kwargs = {**input_kwargs, "tools": tools}
-                    if not tools:
-                        input_kwargs["tool_choice"] = None
+        tools = input_kwargs.get("tools") or []
+        if any(t.get("function", {}).get("name") == TOOL for t in tools):
+            index = _input_index(self.ctx)
+            state = _retry_state(self.ctx, index)
+            # All supported operations require at least two source cells.
+            candidates = chain.from_iterable(index.cells(eid) for eid in index.envelopes)
+            if state.blocked or len(list(islice(candidates, 2))) < 2:
+                tools = [t for t in tools if t.get("function", {}).get("name") != TOOL]
+                input_kwargs = {**input_kwargs, "tools": tools}
+                if not tools:
+                    input_kwargs["tool_choice"] = None
         return await next_handler(**input_kwargs)
 
 
@@ -109,7 +125,7 @@ async def calculate(ctx, operation, inputs, weights=None, comparison=None):
     if state.blocked:
         return _error(ctx, index, state, args, state.reason, started, fields)
     try:
-        receipt = create_receipt(index, operation, inputs, weights, comparison)
+        receipt = create_receipt(index, operation, _canonical_refs(inputs), _canonical_refs(weights), comparison)
     except CalculationError as exc:
         return _error(ctx, index, state, args, exc.reason, started, fields)
     state.failures = 0

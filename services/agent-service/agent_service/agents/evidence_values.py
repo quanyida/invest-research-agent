@@ -130,6 +130,12 @@ def _read_period(schema, row):
         label = _source_period(row[field])
         if label != period and not (period.endswith("年") and label == period[:4]+"-12-31"):
             return ""
+    if schema.get("scope", {}).get("basis") == "single_quarter":
+        if match := re.fullmatch(r"(\d{4})-(03-31|06-30|09-30|12-31)", period):
+            quarter = {"03-31": 1, "06-30": 2, "09-30": 3, "12-31": 4}[match[2]]
+            return f"{match[1]}Q{quarter}"
+        if not re.fullmatch(r"\d{4}Q[1-4]", period):
+            return ""
     return period
 
 

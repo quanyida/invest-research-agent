@@ -70,12 +70,20 @@ MCP Tool Description 直接声明：search_documents、download_document、grep_
 
 ### 可核验字段契约（可选）
 
-业务 source part 的 meta.numeric_schema 仅在实际来源字段的单位、主体/代码、报告期与口径有明确依据时提供。fields 按原始列名声明 metric、unit、kind；data.rows 和 source_row_indices 保持原始值与原始行序号。Agent 以此读取计算输入，不对未知字段逆向猜测单位或口径。第一批仅覆盖已核实文档单位的 A 股定期财务截面金额（stock_lrb_em、stock_zcfz_em、stock_zcfz_bj_em、stock_xjll_em）。stock_lrb_em 锁定源码将 PARENT_NETPROFIT 重命名为“净利润”，契约标为归母净利润；保留原始字段名。其它公司财报、分钟行情、估值、预测、非结构化资料未取得明确单位/期间等契约时仍可查阅引用，但不可确定性复算。
+业务 source part 的 meta.numeric_schema 仅在实际来源字段的单位、主体/代码、报告期与口径有明确依据时提供。fields 按原始列名声明 metric、unit、kind；data.rows 和 source_row_indices 保持原始值与原始行序号。Agent 以此读取计算输入，不对未知字段逆向猜测单位或口径。第一批仅覆盖已核实文档单位的 A 股定期财务截面金额（stock_lrb_em、stock_zcfz_em、stock_zcfz_bj_em、stock_xjll_em）。stock_lrb_em 锁定源码将 PARENT_NETPROFIT 重命名为“净利润”，契约标为归母净利润；保留原始字段名。未认证的其他公司财报、分钟行情、估值、预测、非结构化资料仍可查阅引用，但不可作为确定性计算凭证输入。
 
-### 年度利润表可核验字段（2027-01-01）
+### 年度、报告期及单季度利润表可核验字段（2027-01-02）
 
-在原有四个报告期截面源之外，stock_profit_sheet_by_yearly_em 的以下六个原始字段可以声明人民币元的金额契约：TOTAL_OPERATE_INCOME（营业总收入）、OPERATE_INCOME（营业收入）、OPERATE_PROFIT（营业利润）、TOTAL_PROFIT（利润总额）、NETPROFIT（净利润）、PARENT_NETPROFIT（归母净利润）。不认证 EPS、增长率、扣非字段等未经明确核对的列。
+在原有四个报告期截面源之外，stock_profit_sheet_by_yearly_em、stock_profit_sheet_by_report_em、stock_profit_sheet_by_quarterly_em 的以下六个原始字段可以声明人民币元的金额契约：TOTAL_OPERATE_INCOME（营业总收入）、OPERATE_INCOME（营业收入）、OPERATE_PROFIT（营业利润）、TOTAL_PROFIT（利润总额）、NETPROFIT（净利润）、PARENT_NETPROFIT（归母净利润）。不认证 EPS、增长率、扣非字段等未经明确核对的列。
 
-依据：实际安装 AKShare 1.21.1 中 stock_profit_sheet_by_yearly_em 将东方财富 NewFinanceAnalysis/lrbAjaxNew 的 reportDateType=1、reportType=1 原始 records 转 DataFrame，不缩放数值。核对了[东方财富官方财务分析页面](https://emweb.securities.eastmoney.com/PC_HSF10/NewFinanceAnalysis/Index?type=web&code=SH600519) 的利润表模板：每个选定字段对应实际会计科目，均经 formatMoney(value.<字段>)；[同页面公开金额格式化代码](https://emweb.securities.eastmoney.com/PC_HSF10/Content/js/lib/formatData.js?v=1.0.2.3052) 按 10^4、10^8、10^12 将原始金额显示为万、亿、万亿。该单位契约不依赖模型估测金额量级。
+依据：实际安装 AKShare 1.21.1 中 stock_profit_sheet_by_yearly_em 将东方财富 NewFinanceAnalysis/lrbAjaxNew 的 reportDateType=1、reportType=1 原始 records 转 DataFrame，不缩放数值。核对了[东方财富官方财务分析页面](https://emweb.securities.eastmoney.com/PC_HSF10/NewFinanceAnalysis/Index?type=web&code=SH600519) 的利润表模板：每个选定字段对应实际会计科目，均经 formatMoney(value.<字段>)；[同页面公开金额格式化代码](https://emweb.securities.eastmoney.com/PC_HSF10/Content/js/lib/formatData.js?v=1.0.2.3052) 按 10^4、10^8、10^12 将原始金额显示为万、亿、万亿。该单位契约不依赖模型估测金额量级。锁定 AKShare 源码 stock_three_report_em.py:142–188、191–237、240–288 表明三种利润表均直接取同一 lrbAjaxNew 原始 records，按报告期 reportDateType=0/reportType=1，年度 reportDateType=1/reportType=1，单季 reportDateType=0/reportType=2；没有金额缩放。
 
-每条原始行必须同时匹配请求的证券代码/市场、SECUCODE、主体名称、CURRENCY=CNY、REPORT_TYPE=年报、合法年末 REPORT_DATE；若有 REPORT_DATE_NAME 必须匹配年度。缺失、错配、非年报、未证明单位、质量警告时不签发 numeric_schema。period_field=REPORT_DATE 和 basis=annual 使同一原始投影内多个报告期可独立定位与核验。其他报告期/单季度、财务指标等接口仍然不自动认证。
+每条原始行必须同时匹配请求的证券代码/市场、SECUCODE、非空主体名称、CURRENCY=CNY、合法季度末 REPORT_DATE，以及对应原始 REPORT_TYPE（如有 REPORT_DATE_NAME 也必须匹配）。缺失或错配、未证明单位、质量警告时不签发 numeric_schema。报告期与单季即使日期相同也不是同一口径：
+
+| 上游接口 | scope.basis | 允许的原始 REPORT_TYPE | Agent 计算期间 |
+| --- | --- | --- | --- |
+| stock_profit_sheet_by_yearly_em | annual | 年报（仅 12-31） | YYYY年 |
+| stock_profit_sheet_by_report_em | reported_to_date | 一季报 / 中报 / 三季报 / 年报 | YYYY-MM-DD |
+| stock_profit_sheet_by_quarterly_em | single_quarter | 一季度 / 二季度 / 三季度 / 四季度 | YYYYQn |
+
+单季报告日只在已认证 single_quarter scope 下转为季度标签，允许同季同比/相邻单季环比；不修改原始日期，不把累计表当作单季表。保留原始行号，其他未核实的字段、财务指标与来源仍然不自动认证。
