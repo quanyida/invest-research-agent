@@ -11,8 +11,8 @@ import pytest
 
 from agent_service.agents.evidence_collector import EvidenceCollector, public_evidence_payload
 from agent_service.agents.calculation_receipt import EvidenceInputs, create_receipt, verify_receipt, CalculationError
-from agent_service.agents.answer_guard import guard_answer
-from agent_service.agents.claim_checker import check_claims
+from tests.offline_claim_guard import guard_answer
+from agent_eval.self_verification.claim_checker import check_claims
 from agent_service.tools.mcp.middleware import MCPGovernance
 from agent_service.infrastructure.events.persist import _evidence_row
 from api_service.api.routes.conversations import _evidence_payload

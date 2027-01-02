@@ -4,11 +4,11 @@ from uuid import uuid4
 
 import pytest
 
-from agent_service.agents.answer_guard import guard_answer
+from tests.offline_claim_guard import guard_answer
 from agent_service.agents.calculation_receipt import (
     EvidenceInputs, CalculationError, KIND, TOOL, create_receipt, verify_receipt,
 )
-from agent_service.agents.claim_checker import check_claims
+from agent_eval.self_verification.claim_checker import check_claims
 from packages.citations import build_citation_support
 
 

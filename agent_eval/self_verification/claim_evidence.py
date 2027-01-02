@@ -111,3 +111,13 @@ def bind_claims(answer: str, evidence_ids: set[str]) -> list[Claim]:
                 raw = raw[:-1].rstrip()
             claims.append(Claim(f"C{len(claims) + 1:03d}", raw, ids, status, issues))
     return claims
+
+
+def bind_evaluation_claims(answer, evidences, *, run_id=None, delivered_answer=None, quality_issues=()):
+    """Offline binding against the answer before invalid citations are removed."""
+    if any(issue.get("code") == "unsupported_search_claim" for issue in quality_issues):
+        answer = delivered_answer or ""
+    known = {str(e.get("citation_id") or e.get("id")) for e in evidences
+             if (e.get("citation_id") or e.get("id"))
+             and (run_id is None or e.get("run_id") == str(run_id))}
+    return bind_claims(answer, known)

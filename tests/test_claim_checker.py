@@ -3,9 +3,9 @@ from dataclasses import replace
 
 import pytest
 
-from agent_service.agents.answer_guard import guard_answer
-from agent_service.agents.claim_checker import check_claims
-from agent_service.agents.claim_evidence import Claim
+from tests.offline_claim_guard import guard_answer
+from agent_eval.self_verification.claim_checker import check_claims
+from agent_eval.self_verification.claim_evidence import Claim
 
 TEXT = "贵州茅台2024年营业收入为1741.44亿元"
 from agent_eval.self_verification.fixture import source_evidence, fixture_audits

@@ -1,10 +1,10 @@
 from agent_service.agents.verify import verify_raw_answer
-from agent_service.agents.claim_checker import check_claims
+from agent_eval.self_verification.claim_checker import check_claims
 from agent_eval.self_verification.fixture import source_evidence, fixture_audits
 
 
 import pytest
-from agent_service.agents.answer_guard import guard_answer
+from tests.offline_claim_guard import guard_answer
 
 FACTS = [
     {"fact_id": "E1-1", "entity": "宁德时代", "period": "2025-09-30", "metric": "销售毛利率", "value": "25.3098", "unit": "%"},
@@ -26,7 +26,7 @@ def test_negative_direction_and_restatement_pass():
     assert result.unverified == []
 
 
-def test_conclusion_without_citation_fails():
+def test_offline_conclusion_without_citation_is_unverified():
     answer = (
         "结论：销售毛利率为 25.31%，同比下降 2.88 个百分点。\n"
         "关键数字：25.3098% [E1-1]；28.185% [E1-5]；-2.8752 个百分点 [E1-6]。\n"
@@ -36,10 +36,10 @@ def test_conclusion_without_citation_fails():
     result = verify_raw_answer(answer, EVIDENCES)[1]
     guard = guard_answer(answer, EVIDENCES)
     checks=check_claims(guard.claims, EVIDENCES, tool_audits=[], run_id="fixture")
-    assert guard.answer_quality == "unverified" and any(c["status"] == "unverified" for c in checks)
+    assert guard.answer_quality == "normal" and any(c["status"] == "unverified" for c in checks)
 
 
-def test_fabricated_number_fails():
+def test_offline_fabricated_number_is_unverified():
     answer = (
         "结论：销售毛利率为 25.31% [E1-1]。\n"
         "关键数字：25.3098% [E1-1]。\n"
@@ -153,7 +153,7 @@ def test_misaligned_citation_is_not_reassigned():
     guard = guard_answer(answer, REPAIR_EVIDENCES)
     assert guard.answer == answer
     assert not guard.repaired
-    assert guard.answer_quality == "unverified"
+    assert guard.answer_quality == "normal"
     assert guard.verify.mode == "raw"
 
 def test_missing_citation_is_not_inferred_when_unique():
@@ -166,7 +166,7 @@ def test_missing_citation_is_not_inferred_when_unique():
     guard = guard_answer(answer, REPAIR_EVIDENCES)
     assert guard.answer == answer
     assert not guard.repaired
-    assert guard.answer_quality == "unverified"
+    assert guard.answer_quality == "normal"
     assert guard.verify.mode == "raw"
 
 def test_ambiguous_number_is_not_auto_cited():
@@ -225,7 +225,7 @@ def test_chinese_date_is_masked():
     result = verify_raw_answer(answer, [{"id": f["fact_id"]} for f in facts])[1]
     assert result.passed, result.issues
 
-def test_wrong_sign_is_flagged_against_cited_fact():
+def test_offline_wrong_sign_against_raw_evidence_is_unverified():
     facts = [
         {"fact_id": "E1-5", "entity": "比亚迪", "period": "2025-09-30", "metric": "净利润同比", "value": "-7.6803", "unit": "%"},
     ]
@@ -240,7 +240,7 @@ def test_wrong_sign_is_flagged_against_cited_fact():
     assert guard.answer == answer
     checks=check_claims(guard.claims, [{"id": "E1-5", "run_id":"fixture"}], tool_audits=[], run_id="fixture")
     assert all(c["status"] == "unverified" for c in checks)
-    assert guard.answer_quality == "unverified"
+    assert guard.answer_quality == "normal"
 
 
 def test_per_share_phrase_is_ignored():
@@ -278,10 +278,10 @@ def test_no_fabricated_digest_after_failure():
 
 def test_converted_rounded_and_derived_numbers_preserved():
     converted = "净利润为66899万元[E1-2]。"
-    assert guard_answer(converted, REPAIR_EVIDENCES).answer_quality == "unverified"
+    assert guard_answer(converted, REPAIR_EVIDENCES).answer_quality == "normal"
     rounded = "净利润为6689880万元[E1-2]。"
     assert guard_answer(rounded, REPAIR_EVIDENCES).answer == rounded
-    assert guard_answer(rounded, REPAIR_EVIDENCES).answer_quality == "unverified"
+    assert guard_answer(rounded, REPAIR_EVIDENCES).answer_quality == "normal"
     derived = "按上述估算约334.49亿元，另需确认币种。"
     assert guard_answer(derived, REPAIR_EVIDENCES).answer == derived
     assert guard_answer(derived, REPAIR_EVIDENCES).answer_quality == "unverified"

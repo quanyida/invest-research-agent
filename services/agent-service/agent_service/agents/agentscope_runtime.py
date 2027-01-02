@@ -28,7 +28,6 @@ from agent_service.agents.profile_context import UserProfileMiddleware
 from agent_service.agents.chat_context import ChatContextBuilder
 from agent_service.clients.history_client import load_history_turns
 from agent_service.agents.calculation_receipt import valid_receipt_evidences
-from agent_service.agents.claim_checker import check_claims
 from agent_service.agents.evidence_collector import public_evidence_payload
 from agent_service.agents.answer_guard import guard_answer, verify_payload
 from agent_service.agents.context import build_agent_system_prompt, unsupported_answer
@@ -415,7 +414,8 @@ class AgentScopeRunner:
 
         evidences = ctx.collector.public_evidences()
         errors = ctx.collector.error_messages()
-        claims = []
+        calculation_checks = []
+        tool_audits = ctx.collector.audits()
         if not ctx.plan.unsupported:
             progress.checking()
             if update := progress.changed():
@@ -425,13 +425,13 @@ class AgentScopeRunner:
                 evidences,
                 run_id=run.run_id,
                 errors=errors,
+                tool_audits=tool_audits,
                 public_search_failed=any(r.channel == "web" and r.error_code for r in ctx.collector.records),
                 empty_results=sum(bool((r.evidence or {}).get("empty_result")) for r in ctx.collector.records),
             )
             final_answer, final_verify = guard.answer, guard.verify
-            claims = guard.claims
+            calculation_checks = guard.calculation_checks
             quality, issues, repaired = guard.answer_quality, guard.quality_issues, guard.repaired
-        tool_audits = ctx.collector.audits()
         llm_audits = list(bridge.llm_audits)
         if financial_scripts is not None:
             meta["financial_script_runtime"] = {
@@ -445,18 +445,8 @@ class AgentScopeRunner:
                         if real_main and all(u["status"]=="available" for u in real_main) else None)
             usage.update(selector_calls=0,selector_total_tokens=0,
                          total_tokens_including_selector=main_total,selector_duration_ms=0)
-        verdict = verify_payload(final_verify, final_answer, evidences, claims=claims)
-        verdict["claim_checks"] = check_claims(
-            claims, evidences, tool_audits=tool_audits, run_id=run.run_id,
-        )
-        conflict_codes = {"value_mismatch", "conflicting_values", "calculation_value_mismatch",
-                          "conflicting_calculations"}
-        numeric_conflicts = sum(any(issue.get("code") in conflict_codes for issue in check["issues"])
-                                for check in verdict["claim_checks"])
-        verdict["numeric_conflicts"] = numeric_conflicts
-        if numeric_conflicts:
-            quality = "unverified"
-            issues.append({"code": "claim_verification_conflict", "count": numeric_conflicts})
+        verdict = verify_payload(final_verify, final_answer, evidences,
+                                 calculation_checks=calculation_checks)
         verdict.update(answer_quality=quality, quality_issues=issues, repaired=repaired)
         final_progress = progress.finish(final_answer, verdict)
         if final_progress:

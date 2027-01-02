@@ -163,8 +163,9 @@ def test_raw_web_currency_values_are_not_verified_by_a_citation():
     raw = "| 收入 | **$1,204.56** [E1-1] |\n| 成本 | **€800** [E1-1] |"
     result = guard_answer(raw, [{"id": "E1-1", "raw_text": "公告"}])
     assert result.answer == raw
-    assert result.answer_quality == "unverified"
-    assert result.verify.number_count == 2
+    assert result.answer_quality == "normal"
+    assert result.calculation_checks == []
+    assert result.verify.number_count == 0
     prose = "公式 $2 + 3 = 5$，代码示例 `$100` [E1-1]。"
     assert guard_answer(prose, [{"id": "E1-1"}]).verify.number_count == 0
 

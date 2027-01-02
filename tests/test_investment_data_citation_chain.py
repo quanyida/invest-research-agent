@@ -91,6 +91,5 @@ async def test_investment_evidence_reaches_answer_with_same_reference(direct, tr
     assert json.loads(e["source_raw_json"])["data"]["rows"][0]["报告期"] == "2025-12-31"
     v = answer.meta["verify"]
     assert v["cited_evidence_ids"] == ["E1-1"] and "E9-9" in v["removed_citation_ids"]
-    assert v["claim_checks"]
-    # The current checker cannot verify this unstructured arbitrary table.
-    assert all(check["status"] == "unverified" for check in v["claim_checks"])
+    assert "claims" not in v and "claim_checks" not in v
+    assert v["calculation_checks"] == []

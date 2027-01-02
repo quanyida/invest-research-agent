@@ -3,8 +3,9 @@ import json
 
 import pytest
 
-from agent_service.agents.answer_guard import guard_answer, verify_payload
-from agent_service.agents.claim_evidence import bind_claims
+from agent_service.agents.answer_guard import verify_payload
+from tests.offline_claim_guard import guard_answer
+from agent_eval.self_verification.claim_evidence import bind_claims
 
 
 def test_claim_boundaries_order_and_status():
@@ -28,9 +29,10 @@ def test_claim_boundaries_order_and_status():
     ]
     assert result.claims == guard_answer(text, evidence[::-1]).claims
     assert result.answer == text.replace("[E3-99]", "")
-    assert json.loads(json.dumps(verify_payload(
-        result.verify, result.answer, evidence, claims=result.claims,
-    )))["claims"] == [asdict(c) for c in result.claims]
+    payload = json.loads(json.dumps(verify_payload(result.verify, result.answer, evidence,
+                                           calculation_checks=result.calculation_checks)))
+    assert "claims" not in payload and "claim_checks" not in payload
+    assert payload["calculation_checks"] == []
 
 
 def test_compound_without_a_reliable_boundary_is_not_split():

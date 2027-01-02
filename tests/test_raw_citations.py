@@ -286,13 +286,13 @@ def test_event_bridge_emits_one_tool_end_for_split_group():
         if name == "evidence"
     )
 
-def test_raw_numbers_are_not_verified_by_citation_existence():
+def test_raw_numbers_are_not_automatically_checked():
     answer = "净利润折合约1.2亿元，估值10倍至12倍[E1-1]。"
     result = guard_answer(answer, [{"id": "E1-1", "raw_text": "公告"}])
     assert result.answer == answer
-    assert result.answer_quality == "unverified"
-    assert result.verify.number_count == 3
-    assert result.quality_issues == [{"code": "unverified_number", "count": 3}]
+    assert result.answer_quality == "normal"
+    assert result.verify.number_count == 0
+    assert result.quality_issues == [] and result.calculation_checks == []
 
 
 def test_partial_tool_failure_keeps_valid_source():

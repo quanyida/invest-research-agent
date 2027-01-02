@@ -98,9 +98,9 @@ API 会话列表用它判断 pending 消息是否还有对应任务。
   `meta.quality_issues` 保留各项原因。normal 仅表示未发现明确问题。
 - 用户取消调用 `POST /api/v1/messages/{message_id}/cancel?request_id=...`，由 API 转发至同作用域的 `POST /internal/v1/runs/by-message/{message_id}/cancel`。仅 queued/running 且请求号匹配可取消，过期请求返回 409。
 - SSE 的 verify 携带同一诊断，局部修正时先发 delta_reset 和定稿 delta，以 done.answer 为准。
-- `meta.verify.claim_checks` 是独立的确定性诊断：含 `claim_id`、`status`、`extracted`、`matched_evidence_ids`、`issues`。`sourced` 仅代表数值与本轮引用中同主体、指标及期间的事实一致；`unverified` 不表示事实错误。`recomputed` 只在本轮引用的计算凭证可独立复算、断言主体/期间/单位及结果匹配且不冲突时返回。旧 Run 可以没有本字段。
+- 新 Run 的 `meta.verify.calculation_checks` 仅诊断正文实际引用的计算凭证，按引用出现顺序记录 `evidence_id`、`receipt_verified`、`status`、`issues`；有效凭证携带 `receipt_id`、`operation`、`expected`、`expected_unit`，明确识别金额时另有 `actual`、`actual_unit`。状态：`recomputed`（凭证授权、复算及局部数值一致；不是语义支持判定）、`mismatch`、`conflict`、`invalid_receipt`、`unverified`（范围/单位/数值不明确）。无凭证引用时为空数组；普通事实不触发自动核验。显式算式仍走原有本地复算。
 - 计算证据的 `evidence_type=calculation_receipt`，`calculation_receipt` 包含 Run、版本、操作、公式、输入快照和来源、哈希、结果、舍入规则。历史消息接口返回相同证据引用和凭证；SSE 在成功事务提交后才发布凭证。该类型不计入独立原始来源数。
-- 新 Run 的 `meta.verify.claims` 按答复顺序提供 `claim_id`、`text`、`evidence_ids`、`verification_status` 和 `issues`。ID 仅在本 Run 内有效；只使用本轮 Evidence ID；不存在独立 Fact ID。linked 只表示编号存在，不代表证据支持陈述。invalid_reference 中的未知编号仅供诊断，不恢复到正文。旧 Run 可以没有该字段。
+- 新 Run 不再生成 `meta.verify.claims` 或 `claim_checks`，也不再以普通数字未核验降低答案质量。引用 ID 存在性、无效引用清理、资料缺失及执行边界仍照常检查；`number_count` 为旧契约兼容字段（新 Run 为 0）。旧 Run 的原始历史元数据原样保留，离线 Self-Verification Eval 仍独立执行原强规则。
 
 ### 订阅事件（SSE）
 

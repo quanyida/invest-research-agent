@@ -48,7 +48,7 @@ def test_same_source_same_location_and_content_reuses_id_preserving_audit_and_ss
     bridge = EventBridge(c, None)
     assert [kind for kind, _ in bridge.record_events(orig)] == ["tool_start", "evidence", "tool_end"]
     assert [kind for kind, _ in bridge.record_events(other_tool)] == ["tool_start", "tool_end"]
-    assert guard_answer("租赁负债原文如下[E1-1]。", c.public_evidences()).claims[0].verification_status == "linked"
+    assert guard_answer("租赁负债原文如下[E1-1]。", c.public_evidences()).verify.cited_evidence_ids == ["E1-1"]
     assert file_evidence(c, page=35).evidence["id"] == "E1-4"
 
 

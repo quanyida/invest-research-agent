@@ -196,3 +196,14 @@ def test_claim_metadata_serializes_with_run_evidence(monkeypatch):
     params = _result_params(fake)
     assert json.loads(params["meta"])["verify"] == {"claims": [claim], "claim_checks": [check]}
     assert _evidence_payload(fake.added[0], turn=1)["citation_id"] == claim["evidence_ids"][0]
+
+def test_math_only_metadata_serializes_without_claims(monkeypatch):
+    fake = _FakeSession()
+    monkeypatch.setattr(persist, "tenant_scope", _scope(fake))
+    check = {"evidence_id": "E1-2", "status": "mismatch", "receipt_verified": True,
+             "actual": "25", "expected": "20", "actual_unit": "%", "expected_unit": "%",
+             "issues": [{"code": "calculation_value_mismatch"}]}
+    meta = {"verify": {"passed": False, "calculation_checks": [check]}}
+    _persist(fake, meta=meta, answer="同比25%[E1-2]。")
+    saved = json.loads(_result_params(fake)["meta"])
+    assert saved == meta and "claims" not in saved["verify"] and "claim_checks" not in saved["verify"]

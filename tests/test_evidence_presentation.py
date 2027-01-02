@@ -73,7 +73,7 @@ def test_native_envelope_uses_full_rows_and_same_presentation_live_and_after_rel
     assert (p["displayed_rows"], p["returned_rows"], p["total_rows"], p["truncated"]) == (20, 40, 99, True)
     assert p["provider"] == "AKShare" and p["interface"] == "demo" and p["fetched_at"]
     assert history["citation_id"] == ev["id"] == "E1-1" and history["source_id"] == ev["source_id"]
-    assert guard_answer("营业情况见原始数据[E1-1]。", [ev]).claims[0].verification_status == "linked"
+    assert guard_answer("营业情况见原始数据[E1-1]。", [ev]).verify.cited_evidence_ids == ["E1-1"]
 
 
 def test_preview_failure_has_no_effect_on_evidence(monkeypatch):

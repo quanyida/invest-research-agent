@@ -11,7 +11,7 @@ from agent_service.agents.evidence_values import (
     _clean, _DERIVED, _NUMBER, _period, _UNITS, _value,
 )
 from agent_service.agents.calculation_receipt import EvidenceInputs, KIND, authorized_receipt
-from agent_service.agents.claim_evidence import Claim
+from agent_eval.self_verification.claim_evidence import Claim
 from packages.citations import mask_code
 
 _METRICS = {

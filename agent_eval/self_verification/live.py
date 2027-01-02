@@ -1,4 +1,4 @@
-"""Isolated fixture source; model, Toolkit, Guard, Checker and writer are production code."""
+"""Real model, Toolkit, math Guard and writer; stricter claim assessment is offline."""
 from __future__ import annotations
 
 from copy import deepcopy
@@ -22,6 +22,8 @@ from agent_service.infrastructure.database.session import agent_tenant_scope
 from agent_service.infrastructure.events.persist import RunFenced
 from agent_service.infrastructure.queue.run_queue import read_evidence_for_messages, read_run_evidence_for_replay
 from .fixture import source_evidence
+from .claim_evidence import bind_evaluation_claims
+from .claim_checker import check_claims
 from agent_service.tools.loader import ToolLoader
 from agent_service.tools.registry import Registry
 from agent_service.tools.validators import native
@@ -133,6 +135,7 @@ def _fault_boundary(fault, log):
                 r[fault] = "tampered"
             else:
                 raise ValueError("unknown fault")
+        log["guard_input_answer"] = answer
         return real_guard(answer, evidences, **kwargs)
 
     return guard
@@ -192,6 +195,12 @@ async def execute(item):
     evidence = result.evidences if result else ctx.collector.public_evidences()
     audits = result.tool_audits if result else ctx.collector.audits()
     ver = (result.meta.get("verify") or {}) if result else {}
+    offline_claims = bind_evaluation_claims(
+        fault.get("guard_input_answer", result.answer if result else ""), evidence,
+        run_id=run.run_id, delivered_answer=result.answer if result else "",
+        quality_issues=ver.get("quality_issues", []),
+    ) if result else []
+    offline_checks = check_claims(offline_claims, evidence, tool_audits=audits, run_id=run.run_id)
     receipts = _receipt_rows(evidence)
     index = EvidenceInputs(run.run_id, evidence, audits)
     history = _history(run)
@@ -202,8 +211,9 @@ async def execute(item):
     return dict(
         status="done" if committed else "fenced" if error == "RunFenced" else "error",
         error=error, failure_layer=layer, run_id=str(run.run_id), answer=result.answer if result else "",
-        wall_ms=elapsed_ms, started_at=started.isoformat(), claims=ver.get("claims", []),
-        claim_checks=ver.get("claim_checks", []), evidence=evidence, events=events,
+        wall_ms=elapsed_ms, started_at=started.isoformat(), claims=[asdict(c) for c in offline_claims],
+        claim_checks=offline_checks, calculation_checks=ver.get("calculation_checks", []),
+        evidence=evidence, events=events,
         tool_calls=audits, tool_executions=list(tool_executions.values()),
         llm_calls=result.llm_audits if result else [
             e["data"] for e in events if e["type"] == "llm_call"
