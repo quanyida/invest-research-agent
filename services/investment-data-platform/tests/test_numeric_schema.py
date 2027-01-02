@@ -66,7 +66,57 @@ def test_yearly_history_invalid_row_labels_fail_closed(key,value):
     assert numeric_schema(e) is None
 
 
-def test_yearly_history_contract_does_not_upgrade_other_endpoints():
+def test_income_history_contract_does_not_upgrade_unverified_other_endpoints():
+    e=annual_envelope()
+    e["meta"]["interface"]="stock_balance_sheet_by_report_em"
+    assert numeric_schema(e) is None
+
+
+@pytest.mark.parametrize(("interface","basis","labels"),[
+    ("stock_profit_sheet_by_report_em","reported_to_date",["一季报","中报","三季报","年报"]),
+    ("stock_profit_sheet_by_quarterly_em","single_quarter",["一季度","二季度","三季度","四季度"]),
+])
+def test_income_history_all_quarter_ends_and_explicit_columns(interface,basis,labels):
+    e=annual_envelope()
+    e["meta"]["interface"]=interface
+    original=e["data"]["rows"][0]
+    e["data"]["rows"]=[
+        {**original,"REPORT_DATE":f"2024-{end} 00:00:00",
+         "REPORT_TYPE":label,"REPORT_DATE_NAME":"2024"+label}
+        for end,label in zip(("03-31","06-30","09-30","12-31"),labels)
+    ]
+    schema=numeric_schema(e)
+    assert schema["scope"]["basis"]==basis
+    assert schema["period_field"]=="REPORT_DATE"
+    assert schema["fields"]["PARENT_NETPROFIT"]["unit"]=="元"
+    assert schema["fields"]["NETPROFIT"]["metric"]=="净利润"
+    assert not {"PARENT_NETPROFIT_YOY","BASIC_EPS"} & schema["fields"].keys()
+
+
+@pytest.mark.parametrize(("interface","label","bad_label"),[
+    ("stock_profit_sheet_by_report_em","一季报","一季度"),
+    ("stock_profit_sheet_by_quarterly_em","一季度","一季报"),
+])
+@pytest.mark.parametrize("mutation",["subject","exchange","currency","name","report_type","date_name","day","time","warning"])
+def test_income_history_incompatible_labels_fail_closed(interface,label,bad_label,mutation):
+    e=annual_envelope()
+    e["meta"]["interface"]=interface
+    row=e["data"]["rows"][0]
+    row.update(REPORT_DATE="2025-03-31 00:00:00",REPORT_TYPE=label,REPORT_DATE_NAME="2025"+label)
+    assert numeric_schema(e)
+    if mutation=="subject":row["SECURITY_CODE"]="600519"
+    elif mutation=="exchange":row["SECUCODE"]="000858.SH"
+    elif mutation=="currency":row["CURRENCY"]="USD"
+    elif mutation=="name":row["SECURITY_NAME_ABBR"]=""
+    elif mutation=="report_type":row["REPORT_TYPE"]=bad_label
+    elif mutation=="date_name":row["REPORT_DATE_NAME"]="2024"+label
+    elif mutation=="day":row["REPORT_DATE"]="2025-03-30"
+    elif mutation=="time":row["REPORT_DATE"]="2025-03-31 12:00:00"
+    else:e["quality"]["warnings"]=["partial"]
+    assert numeric_schema(e) is None
+
+
+def test_reported_history_annual_only_projection_retains_reported_basis():
     e=annual_envelope()
     e["meta"]["interface"]="stock_profit_sheet_by_report_em"
-    assert numeric_schema(e) is None
+    assert numeric_schema(e)["scope"]["basis"]=="reported_to_date"

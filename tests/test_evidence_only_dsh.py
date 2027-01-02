@@ -141,3 +141,84 @@ print(json.dumps(execute(service,"get_financial_statements",FAMILIES["get_financ
     assert check_claims(guarded.claims,evs,tool_audits=audits,run_id=run_id)[0]["status"]=="sourced"
     with pytest.raises(CalculationError):
         create_receipt(idx,"percentage_change",[ref(evs[0],"PARENT_NETPROFIT",0),ref(evs[0],"PARENT_NETPROFIT",2)])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("basis", ["reported", "single_quarter"])
+async def test_income_history_real_value_regression_and_quarter_scope(tmp_path, basis):
+    """Reproduce observed 2024Q1/2025Q1 amounts with a fixed provider table.
+
+    Extra rows are synthetic fillers only to preserve original row positions.
+    No user conversation identifiers, live upstream, or LLM calls.
+    """
+    from agentscope.message import ToolResultState
+    from agent_service.tools.tool.calculation import calculate
+    platform=Path(__file__).resolve().parents[1]/"services/investment-data-platform"
+    env=dict(os.environ,PYTHONUTF8="1",PYTHONPATH=str(platform)+os.pathsep+os.environ.get("PYTHONPATH",""))
+    fixture="""
+import pandas as pd, json, sys
+from pathlib import Path
+from types import SimpleNamespace
+from app.data import Catalog, DataService, AKShareProvider, Cache
+from app.business.contracts import FAMILIES
+from app.business.query import execute
+basis=sys.argv[2]
+reported=["一季报","中报","三季报","年报"]
+single=["一季度","二季度","三季度","四季度"]
+labels=single if basis=="single_quarter" else reported
+def history(symbol:str="SZ002594"):
+    rows=[]
+    for year,quarter in [(2026,3),(2026,2),(2026,1),(2025,4),(2025,3),(2025,2),(2025,1),(2024,4),(2024,3),(2024,2),(2024,1)]:
+        date=f"{year}-{['03-31','06-30','09-30','12-31'][quarter-1]}"
+        label=labels[quarter-1]
+        revenue,profit={(2025,1):(170360448000,9154985000),(2024,1):(124944397000,4568793000)}.get((year,quarter),(100,20))
+        rows.append({"SECURITY_CODE":"002594","SECUCODE":"002594.SZ","SECURITY_NAME_ABBR":"比亚迪",
+                     "REPORT_DATE":date+" 00:00:00","REPORT_TYPE":label,"REPORT_DATE_NAME":str(year)+label,"CURRENCY":"CNY",
+                     "TOTAL_OPERATE_INCOME":float(revenue),"OPERATE_INCOME":revenue,"PARENT_NETPROFIT":profit})
+    return pd.DataFrame(rows)
+catalog=Catalog(Path("app/providers/catalog.json"))
+provider=AKShareProvider(SimpleNamespace(stock_profit_sheet_by_report_em=history,stock_profit_sheet_by_quarterly_em=history))
+service=DataService(catalog,provider,Cache(Path(sys.argv[1])))
+out=[]
+for year in (2024,2025):
+    query={"symbol":"002594","market":"A","statement":"income","period_basis":basis,"start_date":str(year)+"0101","end_date":str(year)+"0331"}
+    out.append(execute(service,"get_financial_statements",FAMILIES["get_financial_statements"]["company_history"].spec,query))
+if basis=="single_quarter":
+    query={"symbol":"002594","market":"A","statement":"income","period_basis":basis,"start_date":"20250401","end_date":"20250630"}
+    out.append(execute(service,"get_financial_statements",FAMILIES["get_financial_statements"]["company_history"].spec,query))
+print(json.dumps(out,ensure_ascii=False))
+"""
+    res=subprocess.run([sys.executable,"-c",fixture,str(tmp_path),basis],cwd=platform,env=env,
+                       capture_output=True,text=True,encoding="utf8",check=True)
+    payloads=json.loads(res.stdout)
+    run=uuid4();collector=EvidenceCollector(2,run)
+    ctx=SimpleNamespace(run=SimpleNamespace(run_id=run),collector=collector)
+    mw=MCPGovernance(ctx)
+    endpoint="get_financial_statements";policy={"server":"investment_data","tool":endpoint,"result_policy":"investment_data"}
+    for i,payload in enumerate(payloads):
+        part=payload["parts"][0]["envelope"]
+        assert part["data"]["source_row_indices"]==[[10],[6],[5]][i]
+        assert part["meta"]["numeric_schema"]["scope"]["basis"]==("reported_to_date" if basis=="reported" else "single_quarter")
+        chunk=mw._business_result("mcp__investment_data__"+endpoint,policy,
+                                  {"request":{"view":"company_history",**payload["request"]}},
+                                  json.dumps(payload,ensure_ascii=False),32000,time.monotonic())
+        bound=json.loads(chunk.content[0].text)
+        assert bound["calculation_eligible_evidence_ids"]==[f"E2-{i+1}"]
+    for field,expected in [("TOTAL_OPERATE_INCOME","36.34900971"),("PARENT_NETPROFIT","100.38082268")]:
+        # Same short field paths and raw indices as the observed failed calls.
+        refs=[{"evidence_id":"E2-2","field_path":field,"row_index":6},{"evidence_id":"E2-1","field_path":field,"row_index":10}]
+        chunk=await calculate(ctx,"percentage_change",refs)
+        assert chunk.state==ToolResultState.SUCCESS
+        receipt=collector.public_evidences()[-1]["calculation_receipt"]
+        assert receipt["output"]==expected
+        assert [x["field_path"] for x in receipt["inputs"]]==["data.rows."+field]*2
+        expected_periods=["2025-03-31","2024-03-31"] if basis=="reported" else ["2025Q1","2024Q1"]
+        assert [x["period"] for x in receipt["inputs"]]==expected_periods
+        assert verify_receipt(receipt,EvidenceInputs(run,collector.public_evidences(),collector.audits()))
+    if basis=="single_quarter":
+        refs=[{"evidence_id":"E2-3","field_path":"PARENT_NETPROFIT","row_index":5},{"evidence_id":"E2-2","field_path":"PARENT_NETPROFIT","row_index":6}]
+        chunk=await calculate(ctx,"percentage_change",refs,comparison="quarter_over_quarter")
+        assert chunk.state==ToolResultState.SUCCESS
+        r=collector.public_evidences()[-1]["calculation_receipt"]
+        assert [x["period"] for x in r["inputs"]]==["2025Q2","2025Q1"]
+        assert verify_receipt(r,EvidenceInputs(run,collector.public_evidences(),collector.audits()))

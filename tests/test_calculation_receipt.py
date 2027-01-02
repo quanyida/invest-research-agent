@@ -295,7 +295,7 @@ async def test_untyped_evidence_blocks_calculator_until_new_authorized_source():
     schemas=[{"type":"function","function":{"name":"calculate_evidence"}},
              {"type":"function","function":{"name":"get_data"}}]
     async def next_handler(**kw):return kw
-    assert len((await mw.on_model_call(None,{"tools":schemas},next_handler))["tools"])==2
+    assert [t["function"]["name"] for t in (await mw.on_model_call(None,{"tools":schemas},next_handler))["tools"]]==["get_data"]
     fail=await calculate(ctx,"percentage_change",refs)
     body=json.loads(fail.content[0].text)
     assert fail.state==ToolResultState.ERROR and body["reason"]=="source_contract_unavailable"
@@ -321,7 +321,7 @@ async def test_untyped_evidence_blocks_calculator_until_new_authorized_source():
     assert collector.public_evidences()[-1]["calculation_receipt"]["output"]=="50"
     # No shared mutation across unrelated Run contexts.
     other_ctx=SimpleNamespace(run=SimpleNamespace(run_id=uuid4()),collector=EvidenceCollector(1,uuid4()))
-    assert len((await CalculationAvailabilityMiddleware(other_ctx).on_model_call(None,{"tools":schemas},next_handler))["tools"])==2
+    assert len((await CalculationAvailabilityMiddleware(other_ctx).on_model_call(None,{"tools":schemas},next_handler))["tools"])==1
 
 
 @pytest.mark.asyncio
@@ -351,4 +351,35 @@ async def test_wrong_reference_can_be_corrected_once_then_blocked_without_mutati
     async def next_handler(**kw): return kw
     out=await CalculationAvailabilityMiddleware(ctx).on_model_call(None,{"tools":schemas},next_handler)
     assert [x["function"]["name"] for x in out["tools"]]==["get_data"]
+    assert len(schemas)==2
+
+
+@pytest.mark.asyncio
+async def test_tool_accepts_exact_column_without_prefix_and_preserves_receipt_path():
+    from types import SimpleNamespace
+    from agentscope.message import ToolResultState
+    from agent_service.agents.evidence_collector import EvidenceCollector, ToolOutcome
+    from agent_service.tools.tool.calculation import calculate, CalculationAvailabilityMiddleware
+    run=uuid4()
+    collector=EvidenceCollector(1,run)
+    ctx=SimpleNamespace(run=SimpleNamespace(run_id=run),collector=collector)
+    mw=CalculationAvailabilityMiddleware(ctx)
+    schemas=[{"function":{"name":"calculate_evidence"}},{"function":{"name":"get_data"}}]
+    async def next_handler(**kw):return kw
+    assert len((await mw.on_model_call(None,{"tools":schemas},next_handler))["tools"])==1
+    for n,period,value in [(1,"2024年","30"),(2,"2023年","20")]:
+        ev=fact(run,n,period=period,value=value,tool="test_data")
+        collector.add_outcome("test_data",{"period":period},ToolOutcome("ok",ev,None,0,False,"",[]),channel="calculation")
+        assert len((await mw.on_model_call(None,{"tools":schemas},next_handler))["tools"])==n
+    refs=[{**ref(x),"field_path":"value"} for x in collector.public_evidences()]
+    ok=await calculate(ctx,"percentage_change",refs)
+    assert ok.state==ToolResultState.SUCCESS
+    receipt=collector.public_evidences()[-1]["calculation_receipt"]
+    assert receipt["output"]=="50"
+    assert [x["field_path"] for x in receipt["inputs"]]==["data.rows.value"]*2
+    assert verify_receipt(receipt,EvidenceInputs(run,collector.public_evidences(),collector.audits()))
+    # Bare names are exact columns, not path expressions; no untyped cells can enter.
+    for candidate in ("../value", "data.rows[0].value", "unknown"):
+        bad=await calculate(ctx,"percentage_change",[{**refs[0],"field_path":candidate},refs[1]])
+        assert bad.state==ToolResultState.ERROR
     assert len(schemas)==2
