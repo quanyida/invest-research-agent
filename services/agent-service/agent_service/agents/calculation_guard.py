@@ -38,7 +38,9 @@ def _number(text: str, expected_unit: str):
         return None
     before = text[:match.start()]
     # Do not interpret a digit from a malformed number or numeric interval.
-    if re.search(r"[\d.](?:\s+|\s*[-~～至到]\s*)$", before):
+    if (re.search(r"[\d.](?:\s+|\s*[-~～至到+×*/÷^]\s*)$", before)
+            or re.search(r"\d[eE][+-]?\s*$", before)
+            or re.search(r"(?:[<>≤≥]|不超过|不低于|大于|小于|至少|至多|超过|不足)\s*$", before)):
         return None
     amount = _value(match["num"])
     if amount is None:

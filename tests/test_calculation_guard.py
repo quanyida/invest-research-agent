@@ -48,6 +48,10 @@ def test_mock_answer_only_calculated_value_is_checked():
     ("同比增长20个百分点[E1-3]。","unverified"),
     ("同比增长2 0 %[E1-3]。","unverified"),
     ("同比增长10%-20%[E1-3]。","unverified"),
+    ("计算式为1/20%[E1-3]。","unverified"),
+    ("计算式为1 ÷ 20%[E1-3]。","unverified"),
+    ("同比为1e20%[E1-3]。","unverified"),
+    ("同比不超过20%[E1-3]。","unverified"),
     ("同比20%（对比去年10%）[E1-3]。","unverified"),
     ("据计算凭证[E1-3]。","unverified"),
 ])
