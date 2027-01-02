@@ -64,7 +64,7 @@ metadata:
 ### market_valuation
 乐咕乐股主板市场历史PE或PB，不同市场与个股区分
 参数（必填标*）：
-- market*：string ；可选值：上证/深证/创业板/科创版
+- market*：string Prefer SH/SZ/CHINEXT/STAR; legacy Chinese names also accepted；可选值：SH/SZ/CHINEXT/STAR/上证/深证/创业板/科创版
 - start_date*：string YYYYMMDD or YYYY-MM-DD
 - end_date：string YYYYMMDD or YYYY-MM-DD
 - measure：string ；可选值：PE/PB；默认 'PE'

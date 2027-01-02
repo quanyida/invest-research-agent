@@ -76,6 +76,10 @@ def public_case(endpoint,view,v):
 def test_consolidated_variant_real_signature(endpoint,view,variant):
     endpoint,view,q,args,_=public_case(endpoint,view,variant);spec=FAMILIES[endpoint][view].spec
     validate_request(spec,q)
+    wire=Draft202012Validator(native_request_type(endpoint).model_json_schema())
+    assert wire.is_valid({"view":view,**q})
+    assert not wire.is_valid(q)  # required view selector for every raw route
+    assert not wire.is_valid({"view":view,**q,"name":variant.interface})
     request=TypeAdapter(native_request_type(endpoint)).validate_python({"view":view,**q})
     given=request.model_dump(exclude_unset=True);given.pop("view")
     assert given==q

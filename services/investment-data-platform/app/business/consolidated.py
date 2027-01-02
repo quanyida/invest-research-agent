@@ -15,7 +15,7 @@ from datetime import datetime
 from ..data import DataError
 from .common import (
     CODE, DATE, BoundTicker, Filter, BoundDate, a_prefixed, ticker, require_day,
-    interval, text, choice, day, script, collect, display, catalog, present,
+    interval, text, choice, day, report_day, script, collect, display, catalog, present,
 )
 from .financial import period_end
 
@@ -151,7 +151,7 @@ def _binding(interface, token):
     elif transform.startswith("literal/"):
         return Binding(raw,"",transform,{},transform.split("/",1)[1])
     elif transform in {"day","report","day_hyphen"}:
-        schema=day(desc);example="20240930" if transform=="report" else "20240930"
+        schema=report_day(desc) if transform=="report" else day(desc);example="20240930"
     elif transform in {"a","a_upper","a_lower","a_suffix","cn_security_lower","cse_scope","b_lower","hk","hk4","us","us_em","security_ah","index_a","xq"}:
         schema=text(desc,32)
         example={"a":"600519","a_upper":"600519","a_lower":"600519","a_suffix":"600519",
@@ -160,7 +160,7 @@ def _binding(interface, token):
     elif transform in {"industry_or_all","distribution_date"}:
         schema=text(desc+"；all 表示不限");example="all"
     elif transform in {"year","year_quarter","report_label"}:
-        schema=day(desc+"；按报告期末日期或年末日期输入") if transform!="year" else {"type":"string","pattern":r"^(?:19|20)\d{2}$","description":desc}
+        schema=report_day(desc+"；按报告期末日期或年末日期输入") if transform!="year" else {"type":"string","pattern":r"^(?:19|20)\d{2}$","description":desc}
         example="2024" if transform=="year" else "20240930"
     elif transform=="clock":
         schema={"type":"string","pattern":r"^\d{2}:\d{2}:\d{2}$","description":desc};example="09:30:00" if key=="time_from" else "15:00:00"

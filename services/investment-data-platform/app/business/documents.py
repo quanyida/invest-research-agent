@@ -21,6 +21,9 @@ ANNOUNCEMENT_CATEGORIES={
 
 def search_documents(data,docs,symbol,kind,published_from,published_to,*,market="A",category=None,
                      keyword=None,institution=None,offset=0,limit=5,refresh=False):
+    # The pinned CNInfo functions index stock_id_map for nonempty symbols,
+    # but only initialize it for 沪深京/基金. Do not advertise broken HK issuer queries.
+    if market!="A":raise DataError("INVALID_ARGUMENTS","This pinned document provider supports A-share issuer queries only")
     try:code=ticker(symbol,market);a,b=interval(published_from,published_to)
     except ValueError as exc:raise DataError("INVALID_ARGUMENTS","Invalid security or publication interval") from exc
     if kind not in MAPPING or type(offset) is not int or offset<0 or type(limit) is not int or not 1<=limit<=100:

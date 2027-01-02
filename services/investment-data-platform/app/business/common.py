@@ -23,6 +23,9 @@ def choice(*values,default=None,desc=""):
 def day(desc="YYYYMMDD or YYYY-MM-DD"):
     return {"type":"string","pattern":r"^(?:20\d{6}|20\d{2}-\d{2}-\d{2})$","description":desc}
 
+def report_day(desc="报告期末 YYYYMMDD 或 YYYY-MM-DD"):
+    return {"type":"string","pattern":r"^(?:20\d{2}(?:0331|0630|0930|1231)|20\d{2}-(?:03-31|06-30|09-30|12-31))$","description":desc}
+
 def metrics(*values):
     return {"type":"array","minItems":1,"maxItems":12,"uniqueItems":True,
             "items":{"type":"string","enum":list(values)},"description":"所需指标；不填则提供可用原始字段"}

@@ -58,7 +58,7 @@ A股或港股公司概况
 - fields：array
 
 ### financial_indicators
-指定报告期主要财务指标
+指定报告期主要财务指标；annual 从报告期数据筛选年末，single_quarter 为单季度
 参数（必填标*）：
 - symbol*：string 证券代码
 - start_date*：string YYYYMMDD or YYYY-MM-DD
@@ -70,7 +70,7 @@ A股或港股公司概况
 公司业绩预告或快报，不能当作正式财报
 参数（必填标*）：
 - symbol*：string 证券代码
-- date*：string YYYYMMDD or YYYY-MM-DD
+- date*：string 报告期末 YYYYMMDD 或 YYYY-MM-DD
 - kind*：string ；可选值：forecast/flash
 
 ### company_statement

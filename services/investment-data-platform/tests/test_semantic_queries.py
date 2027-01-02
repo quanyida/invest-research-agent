@@ -163,4 +163,8 @@ def test_connect_holdings_canonical_schema_and_provider_direction_agree(directio
     assert result["result"]["records"][0]["values"]=={"当日收盘价":128.44}
     assert result["parts"][0]["envelope"]["data"]["rows"][0]["股票代码"]==symbol
     inconsistent={**q,"market":"A" if market=="HK" else "HK"}
-    with pytest.raises(DataError):invoke(data,"get_connect_holdings","holdings",inconsistent)
+    # The same illegal combination is now rejected by the wire model
+    # before calling the provider, while the direct execution still rejects it.
+    with pytest.raises(ValidationError):invoke(data,"get_connect_holdings","holdings",inconsistent)
+    with pytest.raises(DataError):execute(data,"get_connect_holdings",FAMILIES["get_connect_holdings"]["holdings"].spec,inconsistent)
+    assert len(data.calls)==1
