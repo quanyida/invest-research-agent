@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from copy import deepcopy
 from functools import lru_cache
 from typing import Annotated, Literal, Union
 from pydantic import ConfigDict, Field, create_model, model_validator
 from jsonschema import Draft202012Validator, ValidationError
 from ..data import DataError
 from . import quote, valuation, financial, flow, holder, board, research, issuance, other, extra, consolidated, semantic_quotes, semantic_financial
+from .wire_schema import request_schema
 
 # A view is an explicitly typed business variant. No upstream endpoint or
 # arbitrary params are accepted from the caller.
@@ -150,40 +152,18 @@ def family_description(endpoint):
             lines.append(f"{view}: {title}；{fixed_hint+'；' if fixed_hint else ''}{'/'.join(variable)}=>参数:{detail}{filter_hint}")
     return "每次必须填写view，只带适用字段；offset/limit过滤后分页。"+chr(10)+chr(10).join(lines)
 
-def _compact_wire_schema(schema):
-    # JSON-schema annotations duplicated by Pydantic are not useful to a model.
-    # Do not remove validation constraints. Null isn't a legal explicit view
-    # field (it is only the model's omitted-field default), so avoid suggesting it.
-    def visit(x):
-        if isinstance(x,list):
-            for v in x:visit(v)
-        elif isinstance(x,dict):
-            for k in list(x):
-                if k=="title" or k=="default" and x[k] is None:x.pop(k,None)
-                else:visit(x[k])
-            if isinstance(x.get("anyOf"),list) and len(x["anyOf"])==2:
-                nonnull=[v for v in x["anyOf"] if v!={"type":"null"}]
-                if len(nonnull)==1:
-                    x.pop("anyOf")
-                    for k,v in nonnull[0].items():x.setdefault(k,v)
-    visit(schema)
-    # The selected view description already explains its scope and applicable
-    # parameters. Do not repeat long generic explanations on every family.
-    common={"symbol":"证券代码","filter_symbol":"仅过滤市场清单的证券代码",
-            "start_date":"YYYYMMDD / YYYY-MM-DD","end_date":"YYYYMMDD / YYYY-MM-DD",
-            "market":"市场","kind":"业务数据类别","source":"数据来源",
-            "board":"板块名称/已确认代码","report_date":"报告期末","trade_date":"交易日",
-            "scope":"数据范围"}
-    for key,prop in schema.get("properties",{}).items():
-        if key in common:prop["description"]=common[key]
-        if key=="fields":
-            prop["description"]="所需原始字段或工具支持的业务指标"
-            if isinstance(prop.get("items"),dict):prop["items"].pop("description",None)
+@lru_cache(maxsize=None)
+def public_request_schema(endpoint):
+    schema=request_schema(endpoint,FAMILIES[endpoint])
+    Draft202012Validator.check_schema(schema)
+    return schema
 
 @lru_cache(maxsize=None)
 def native_request_type(endpoint):
-    """Single compact typed family schema. The per-view validator is still
-    mandatory and rejects wrong-view fields even when their family type fits.
+    """Native typed request with exact public view/variant schema.
+
+    Keep Pydantic as the MCP transport model; expose the actual route
+    contracts rather than the intermediate union of field names.
     """
     views=FAMILIES[endpoint]
     fields={}
@@ -197,7 +177,10 @@ def native_request_type(endpoint):
     @model_validator(mode="after")
     def exact(self):
         q=self.model_dump(exclude_unset=True)
-        route=views[q.pop("view")]
+        route=views[q["view"]]
+        if not Draft202012Validator(public_request_schema(endpoint)).is_valid(q):
+            raise ValueError("Arguments do not match the selected view and its supported parameter combinations")
+        q.pop("view")
         try:validate_request(route.spec,q)
         except DataError as exc:raise ValueError(exc.detail) from exc
         # For consolidated views, also validate the actual kind/source/market
@@ -217,6 +200,9 @@ def native_request_type(endpoint):
             try:consolidated._request(consolidated.choose_variant(group,q),q)
             except (DataError,ValueError) as exc:raise ValueError(str(exc)) from exc
         return self
+    def exact_wire_schema(schema):
+        schema.clear()
+        schema.update(deepcopy(public_request_schema(endpoint)))
     return create_model(endpoint.title().replace("_","")+"Request",
-                        __config__=ConfigDict(extra="forbid",strict=True,json_schema_extra=_compact_wire_schema),
+                        __config__=ConfigDict(extra="forbid",strict=True,json_schema_extra=exact_wire_schema),
                         __validators__={"_validate_view":exact},**models)

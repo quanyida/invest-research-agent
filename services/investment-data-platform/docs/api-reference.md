@@ -18,7 +18,7 @@
 |补充业务|get_market_attention、get_market_calendar、get_issuance、get_listing_status、get_peer_comparison|
 |文件|download_document、grep_document、read_document|
 
-结构化工具的 MCP JSON Schema 在家族层声明紧凑类型化参数和 view 枚举，禁止任意额外字段；服务端继而用精确的 view 及 kind/source/market 分支契约校验，禁止传入该业务分支不适用的字段。完整视图契约由 app/business/contracts.py 生成客户端清单。每项请求为 request + offset(默认0) + limit(默认24，最多100) + refresh(默认false)。不允许 name/params 原始接口透传。Agent 默认使用 run_financial_skill 批次；开启可选原生MCP模式时直接调用同一业务接口，财务三表同一接口下按 statement 和业务口径分别查询，避免不同报表证据混合。
+结构化工具的 MCP JSON Schema 由已部署的 93 个精确 View 契约生成：多 View 使用 oneOf，每个 View 保留独立的字段、类型、必填、默认、枚举、范围及 additionalProperties=false；多来源 View 继续按 kind/source/market 分支校验，语义规划器的有限参数组合以 anyOf/oneOf 条件公开。MCP list_tools 与 call_tool 使用同一公开 Schema，服务端仍校验实际日期、主体、市场及源适用性。每项请求为 request + offset(默认0，最多10000) + limit(默认24，最多100) + refresh(默认false)。不允许 name/params 原始接口透传。Agent 原生 MCP 直接注册，不增加工具。历史兼容业务清单仍由 contracts.py 生成；旧 Skill Script 入口不是当前生效链路。
 
 例如财务查询 request={"view":"company_history","symbol":"001270.SZ","statement":"income","start_date":"20250930","end_date":"20260930","fields":["total_operating_revenue","net_profit_parent"]}。支持已明确映射的英文业务字段及原始字段；未知字段不猜测。报告期/年报/单季/累计、A/H/US 路由按接口适用范围验证，未证明的母公司/合并口径明确拒绝。港美股长表可用 metric_name 指定原始项目。美股行情 ticker 在中台解析唯一供应商标识。
 
@@ -56,6 +56,13 @@ Catalog 的 `source_url` / `target_address` 来自固定 AKShare 文档，可能
 - 新增字段与参数兼容性由所选分支严格检查。原始查询来源、缓存、字段和行索引保持，不把不同供应商的指标混成一致事实。
 - 原生直接模式仍通过 AgentScope 原生 MCPClient/Toolkit 和 MCPGovernance；同 Run 相同请求复用已登记 Evidence，审计每次逻辑调用，跨源快照分页显式拒绝。不开实验开关时兼容现有金融 Skill 路径。实际默认切换取决于真实模型质量及成本评估，并非仅因工具数量减少。
 
+
+### 参数契约纠偏（2027-01-02）
+
+- investor_qa（巨潮互动易）必须给 symbol/start_date/end_date，不能附加 kind 或 fields；investor_interactions 的上证 e 互动为 kind=qa、source=sse、market=A、symbol，可选原始 fields，但上游没有日期参数；提问回答是 kind=answer 加 question_id。市场新闻 market_headlines 不接受个股 keyword/日期筛选；个股新闻使用 company View。
+- 财务指标 annual 是报告期原始数据中年末筛选，不能向上游发送不存在的 按年度 选项；报告期末类财报、股东及业绩预告/快报请求要求合法季度末。估值市场优先 SH/SZ/CHINEXT/STAR，兼容旧中文值，STAR 按上游真实枚举 科创版 映射至乐咕 PE/PB。
+- search_documents 仅承诺 A 股发行人：当前固定版本的巨潮公告/调研接口在非空港股代码下未初始化证券 ID 映射，不开放该不可用组合。research_report 支持 keyword/institution；announcement 支持 keyword/category；investor_activity 支持 keyword（本地标题过滤）。其余文档操作严格使用发现返回的 ref_ / doc_ 标识。read_document 单次最多20个连续位置，跨字段动态范围由服务端验证。
+- 审计台账：[41 个工具 / 93 个 View / 392 条实际 AKShare 源码、文档及签名核查](mcp-schema-upstream-audit.json)。离线校验不等于上游在线可用。
 
 ### 文档定位和取证契约（PR61 补充）
 

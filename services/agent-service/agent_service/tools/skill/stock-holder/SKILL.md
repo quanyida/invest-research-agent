@@ -21,19 +21,19 @@ metadata:
 查询指定日期股东户数及变化
 参数（必填标*）：
 - symbol*：string A股代码
-- date*：string YYYYMMDD or YYYY-MM-DD
+- date*：string 报告期末 YYYYMMDD 或 YYYY-MM-DD
 
 ### holder_statistics
 指定报告期十大股东持股统计，不混同沪深港通个股持股
 参数（必填标*）：
-- date*：string YYYYMMDD or YYYY-MM-DD
+- date*：string 报告期末 YYYYMMDD 或 YYYY-MM-DD
 - holder：string 股东名称，可选
 
 ### top_holders
 指定期十大股东或十大流通股东
 参数（必填标*）：
 - symbol*：string 证券代码
-- date*：string YYYYMMDD or YYYY-MM-DD
+- date*：string 报告期末 YYYYMMDD 或 YYYY-MM-DD
 - kind：string ；可选值：all/free_float；默认 'all'
 
 ### security_pledges
